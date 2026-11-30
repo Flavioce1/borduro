@@ -9,26 +9,39 @@ import type { Sample } from "../types";
 export interface GameProgress {
   /** Distance parcourue dans le jeu au moment de la derniere mesure du fichier, en metres. */
   distanceM: number;
-  /** Vitesse moyenne dans le jeu sur les dernieres secondes du fichier, en km/h. */
+  /** Vitesse moyenne dans le jeu sur les 30 dernieres secondes, en km/h (sert a compenser le retard). */
   speedKmh: number;
+  /** Vitesse moyenne sur les 5 dernieres minutes, en km/h : plus stable, sert a estimer le temps restant. */
+  trendSpeedKmh: number;
   /** Heure absolue (ms) de la derniere mesure du fichier. */
   lastSampleMs: number;
 }
 
-/** Fenetre utilisee pour lisser la vitesse (une vitesse instantanee est trop bruitee). */
+/** Fenetres de lissage de la vitesse (une vitesse instantanee est trop bruitee). */
 const SPEED_WINDOW_S = 30;
+const TREND_WINDOW_S = 300;
+
+/** Vitesse moyenne (km/h) sur les `windowS` dernieres secondes d'une liste de mesures avec distance. */
+export function averageSpeed(withDistance: readonly Sample[], windowS: number): number {
+  const last = withDistance[withDistance.length - 1];
+  if (!last || last.distanceM === undefined) return 0;
+  const from = withDistance.find((s) => s.t >= last.t - windowS) ?? last;
+  const dt = last.t - from.t;
+  const dd = last.distanceM - (from.distanceM ?? last.distanceM);
+  return dt > 0 ? (dd / dt) * 3.6 : (last.speedKmh ?? 0);
+}
 
 export function progressFromSamples(startMs: number, samples: readonly Sample[]): GameProgress | undefined {
   const withDistance = samples.filter((s) => typeof s.distanceM === "number");
   const last = withDistance[withDistance.length - 1];
   if (!last || last.distanceM === undefined) return undefined;
 
-  const from = withDistance.find((s) => s.t >= last.t - SPEED_WINDOW_S) ?? last;
-  const dt = last.t - from.t;
-  const dd = last.distanceM - (from.distanceM ?? last.distanceM);
-  const speedKmh = dt > 0 ? (dd / dt) * 3.6 : (last.speedKmh ?? 0);
-
-  return { distanceM: last.distanceM, speedKmh, lastSampleMs: startMs + last.t * 1000 };
+  return {
+    distanceM: last.distanceM,
+    speedKmh: averageSpeed(withDistance, SPEED_WINDOW_S),
+    trendSpeedKmh: averageSpeed(withDistance, TREND_WINDOW_S),
+    lastSampleMs: startMs + last.t * 1000,
+  };
 }
 
 /** Au-dela de ce retard, le fichier ne suit plus la course : on ne l'utilise pas. */
