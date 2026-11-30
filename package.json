@@ -5,6 +5,9 @@
   "type": "module",
   "description": "Coach de course cycliste en temps reel : moteur de calcul, adaptateurs de donnees, couche coach.",
   "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "postinstall": "install-electron"
@@ -35,5 +38,6 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents": false
-  }
+  },
+  "main": "./out/main/index.js"
 }
