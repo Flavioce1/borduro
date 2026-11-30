@@ -15,7 +15,14 @@ interface RawRecord {
  * et renvoie des mesures avec le temps en secondes depuis la premiere mesure.
  * Les mesures sans puissance sont ignorees.
  */
-export function parseFit(buffer: Buffer | ArrayBuffer): Promise<Sample[]> {
+export async function parseFit(buffer: Buffer | ArrayBuffer): Promise<Sample[]> {
+  return (await parseFitDetailed(buffer)).samples;
+}
+
+/** Comme parseFit, mais renvoie aussi l'heure absolue de la premiere mesure (ms depuis 1970). */
+export function parseFitDetailed(
+  buffer: Buffer | ArrayBuffer,
+): Promise<{ startMs: number | undefined; samples: Sample[] }> {
   const parser = new FitParser({ force: true, mode: "list" });
   return new Promise((resolve, reject) => {
     parser.parse(buffer as never, (error: unknown, data: unknown) => {
@@ -24,7 +31,11 @@ export function parseFit(buffer: Buffer | ArrayBuffer): Promise<Sample[]> {
         return;
       }
       const records = (data as { records?: RawRecord[] } | undefined)?.records ?? [];
-      resolve(recordsToSamples(records));
+      const first = records.find((r) => r.timestamp !== undefined)?.timestamp;
+      resolve({
+        startMs: first === undefined ? undefined : new Date(first).getTime(),
+        samples: recordsToSamples(records),
+      });
     });
   });
 }
