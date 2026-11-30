@@ -57,6 +57,8 @@ export class RaceEngine {
     readonly raceDistanceM: number,
     readonly source: RaceSource,
     private readonly onChange: () => void,
+    /** Ecart pour "je peux attaquer ?" sans chiffre (reglage). */
+    private readonly attackDeltaW?: number,
   ) {
     this.session = new RaceSession(model);
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
@@ -135,6 +137,7 @@ export class RaceEngine {
       avg30s: this.session.average(30),
       avg5min: this.session.average(300),
       progress: this.progress(),
+      defaultDeltaW: this.attackDeltaW,
     });
     const ex: Exchange = { at: this.elapsedS(), question, quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text };
     this.exchanges.unshift(ex);

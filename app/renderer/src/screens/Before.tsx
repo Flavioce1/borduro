@@ -10,6 +10,7 @@ export function Before(props: {
   profile: ProfileMessage | undefined;
   onStart: (source: RaceSource, raceDistanceM: number) => void;
   onBench: () => void;
+  onSettings: () => void;
 }) {
   const links = useLinks();
   const [sourceKind, setSourceKind] = useState<"sensors" | "replay">("sensors");
@@ -52,9 +53,14 @@ export function Before(props: {
     <main className="flex min-h-full flex-col">
       <header className="flex items-center justify-between border-b border-rule px-4 py-3">
         <span className="label">Avant la course</span>
-        <button type="button" onClick={props.onBench} className="label cursor-pointer hover:text-ink">
-          Banc d'essai
-        </button>
+        <span className="flex gap-4">
+          <button type="button" onClick={props.onBench} className="label cursor-pointer hover:text-ink">
+            Banc d'essai
+          </button>
+          <button type="button" onClick={props.onSettings} className="label cursor-pointer hover:text-ink">
+            Réglages
+          </button>
+        </span>
       </header>
 
       <section className="border-b border-rule px-4 py-4" aria-label="Profil">
