@@ -21,8 +21,10 @@ Spécification complète : [docs/PRD.md](docs/PRD.md). Règles d'interface : [do
    - sans clé, réponses simulées : `npm run server:fake`
    - avec Haiku : copie `server/.env.example` en `server/.env`, remplis `ANTHROPIC_API_KEY`, puis `npm run server`
 2. Dans un second terminal : `npm run dev`.
-3. Avant la course : choisis « Capteurs » ou « Rejeu d'une sortie », saisis la distance, « Départ ».
-4. En course : tape ta question (« je peux attaquer ? », « +80 W ? », « comment je suis ? »,
+3. Au premier lancement, l'écran « Première installation » vérifie tes sorties, tes capteurs et le serveur.
+   Tout se modifie ensuite dans « Réglages » (dossier, marge de sécurité, écart d'attaque, serveur).
+4. Avant la course : choisis « Capteurs » ou « Rejeu d'une sortie », saisis la distance, « Départ ».
+5. En course : tape ta question (« je peux attaquer ? », « +80 W ? », « comment je suis ? »,
    « il reste 5 km, je peux partir à 300 W ? ») puis Entrée.
 
 Banc d'essai des capteurs (phase 0) : lien « Banc d'essai » en haut de l'écran.
