@@ -1,14 +1,24 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import path from "node:path";
+import { validateCoachRequest } from "../../src/coach/request";
+import type { ProfileMessage, WindowMode } from "../shared/api";
+import { phrase } from "./coachClient";
 import { watchGameFile } from "./gameFile";
+import { activitiesDir, computeProfile, listRides, loadRide } from "./history";
+
+// Adresse du serveur et jeton d'abonne. En developpement : serveur local (npm run server).
+const serverConfig = {
+  serverUrl: process.env.COACH_SERVER_URL ?? "http://127.0.0.1:8787",
+  token: process.env.COACH_TOKEN ?? "jeton-de-dev",
+};
 
 let pendingBleChoice: ((deviceId: string) => void) | undefined;
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 380,
-    height: 720,
-    minWidth: 320,
+    width: 420,
+    height: 760,
+    minWidth: 300,
     minHeight: 420,
     backgroundColor: "#121211",
     title: "coach-course",
@@ -37,6 +47,9 @@ function createWindow(): BrowserWindow {
   const shot = process.env.COACH_SCREENSHOT;
   if (shot) {
     win.webContents.once("did-finish-load", () => {
+      // COACH_DEV_SCRIPT : fichier JavaScript execute dans l'interface avant la capture (tests manuels automatises).
+      const script = process.env.COACH_DEV_SCRIPT;
+      if (script) void import("node:fs").then((fs) => win.webContents.executeJavaScript(fs.readFileSync(script, "utf8"), true));
       setTimeout(async () => {
         const image = await win.webContents.capturePage();
         await import("node:fs").then((fs) => fs.promises.writeFile(shot, image.toPNG()));
@@ -58,6 +71,31 @@ function createWindow(): BrowserWindow {
 ipcMain.on("ble:choose", (_event, id: string) => {
   pendingBleChoice?.(id);
   pendingBleChoice = undefined;
+});
+
+const ridesDir = () => activitiesDir(app.getPath("documents"));
+let profileCache: Promise<ProfileMessage> | undefined;
+
+ipcMain.handle("profile:get", () => {
+  profileCache ??= computeProfile(ridesDir()).then(
+    (p) => ({ ok: true as const, ...p }),
+    (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }),
+  );
+  return profileCache;
+});
+ipcMain.handle("rides:list", () => listRides(ridesDir()));
+ipcMain.handle("rides:load", (_event, file: string) => loadRide(ridesDir(), file));
+// On reverifie la requete ici aussi : seuls des faits valides sortent de l'ordinateur.
+ipcMain.handle("coach:phrase", (_event, request: unknown) => phrase(validateCoachRequest(request), serverConfig));
+
+ipcMain.on("window:mode", (event, mode: WindowMode) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return;
+  const race = mode === "race";
+  win.setAlwaysOnTop(race, "floating");
+  win.setVisibleOnAllWorkspaces(race, { visibleOnFullScreen: true });
+  if (race) win.setBounds({ width: 340, height: 500 }, true);
+  else win.setBounds({ width: 420, height: 760 }, true);
 });
 
 ipcMain.on("window:always-on-top", (event, on: boolean) => {

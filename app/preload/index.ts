@@ -13,6 +13,11 @@ const api: CoachApi = {
   chooseBleDevice: (id) => ipcRenderer.send("ble:choose", id),
   onGameProgress: (cb) => listen<GameProgressMessage>("game:progress", cb),
   setAlwaysOnTop: (on) => ipcRenderer.send("window:always-on-top", on),
+  setWindowMode: (mode) => ipcRenderer.send("window:mode", mode),
+  getProfile: () => ipcRenderer.invoke("profile:get"),
+  listRides: () => ipcRenderer.invoke("rides:list"),
+  loadRide: (file) => ipcRenderer.invoke("rides:load", file),
+  phrase: (request) => ipcRenderer.invoke("coach:phrase", request),
   platform: process.platform,
 };
 
