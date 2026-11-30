@@ -1,4 +1,6 @@
 import type { CoachFacts } from "./decide";
+import type { CoachRequest } from "./request";
+import type { StatusFacts } from "./status";
 
 export const SYSTEM_PROMPT = [
   "Tu es un coach de course cycliste. Tu reponds en francais, en une ou deux phrases courtes, a voix haute.",
@@ -25,4 +27,26 @@ export function buildUserMessage(f: CoachFacts): string {
   ];
   if (f.profileLikelyLow) lines.push("Note : reserve negative, le profil sous-estime probablement l'athlete.");
   return lines.join("\n");
+}
+
+/** Message pour "comment je suis ?". */
+export function buildStatusMessage(f: StatusFacts): string {
+  const lines = [
+    "Question : comment je suis ?",
+    `Reserve d'energie : ${Math.round(f.balancePercent)} %`,
+    `Puissance critique (tenable longtemps) : ${f.cp} W`,
+  ];
+  if (f.avg30s !== undefined) lines.push(`Puissance moyenne 30 s : ${f.avg30s} W`);
+  if (f.avg5min !== undefined) lines.push(`Puissance moyenne 5 min : ${f.avg5min} W`);
+  if (f.remainingS !== undefined) lines.push(`Temps restant estime : ${fmtDuration(f.remainingS)}`);
+  if (f.maxPowerToFinish !== undefined) {
+    lines.push(`Puissance maximale tenable jusqu'a l'arrivee : ${f.maxPowerToFinish} W`);
+  }
+  if (f.profileLikelyLow) lines.push("Note : reserve negative, le profil sous-estime probablement l'athlete.");
+  return lines.join("\n");
+}
+
+/** Message envoye au modele, selon le type de question. */
+export function buildMessage(r: CoachRequest): string {
+  return r.kind === "attack" ? buildUserMessage(r.facts) : buildStatusMessage(r.facts);
 }
