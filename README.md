@@ -16,11 +16,18 @@ Spécification complète : [docs/PRD.md](docs/PRD.md). Règles d'interface : [do
 4. Profil depuis tes fichiers FIT :
    `npx tsx scripts/best-efforts.ts "$HOME/Documents/Zwift/Activities"`
 
+## Banc d'essai capteurs (phase 0)
+`npm run dev` ouvre l'application. Protocole et résultats : [docs/PHASE0.md](docs/PHASE0.md).
+
 ## Organisation du code
 - `src/history` : lecture des fichiers FIT.
 - `src/engine` : courbe de puissance, puissance critique, réserve W'.
 - `src/coach` : décision go / partial / no et message envoyé au modèle.
-- `src/adapters` : sources de données (rejeu d'une sortie, capteurs Bluetooth).
+- `src/sensors` : décodage des trames Bluetooth standard et contrôle des valeurs.
+- `src/race` : distance restante (fichier de sortie en cours de Zwift).
+- `src/adapters` : sources de données (rejeu d'une sortie).
+- `app/` : application Electron (main = Node, preload = pont sécurisé, renderer = interface).
+- Design system : [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 
 ## Licence
 Logiciel propriétaire, tous droits réservés. Voir [LICENSE](LICENSE).
