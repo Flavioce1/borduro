@@ -9,8 +9,3 @@ release/
 .env
 .env.*
 !.env.example
-
-# Notes de travail locales (hors depot)
-CLAUDE.md
-PROMPT.md
-.claude/
