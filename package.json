@@ -11,7 +11,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "postinstall": "install-electron",
-    "server": "tsx server/index.ts"
+    "server": "tsx server/index.ts",
+    "server:fake": "tsx server/index.ts --fake"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
