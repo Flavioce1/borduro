@@ -1,9 +1,9 @@
 {
-  "name": "coach-zwift",
+  "name": "coach-course",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Coach de course Zwift en temps reel : moteur de calcul, adaptateurs de donnees, couche coach.",
+  "description": "Coach de course cycliste en temps reel : moteur de calcul, adaptateurs de donnees, couche coach.",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -16,5 +16,6 @@
   },
   "dependencies": {
     "fit-file-parser": "^6.2.10"
-  }
+  },
+  "license": "UNLICENSED"
 }
