@@ -1,201 +1,248 @@
 import { useEffect, useState } from "react";
 import type { Sample } from "../../../../src/types";
 import type { ProfileMessage } from "../../../shared/api";
+import { Header, PrimaryButton } from "../components/Field";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceSource } from "../race/engine";
 
-/** Avant la course : profil, source des donnees, distance, depart. */
+/**
+ * Avant la course. Une seule priorite : arriver au depart en trois gestes.
+ * 1. capteurs connectes (un clic, ils sont retenus) ; 2. distance (une touche) ; 3. Depart.
+ * Le profil est rappele en une ligne ; le rejeu (test sans Zwift) est range en bas.
+ */
 export function Before(props: {
   profile: ProfileMessage | undefined;
+  recentKm: number[];
   onStart: (source: RaceSource, raceDistanceM: number) => void;
-  onBench: () => void;
   onSettings: () => void;
 }) {
   const links = useLinks();
-  const [sourceKind, setSourceKind] = useState<"sensors" | "replay">("sensors");
-  const [rides, setRides] = useState<{ file: string; sizeKb: number }[]>([]);
-  const [file, setFile] = useState("");
-  const [samples, setSamples] = useState<Sample[] | undefined>();
+  const [mode, setMode] = useState<"sensors" | "replay">("sensors");
+  const [kmText, setKmText] = useState(props.recentKm[0] !== undefined ? fmtKm(props.recentKm[0] * 1000) : "");
+  const [showRecords, setShowRecords] = useState(false);
+  const [replay, setReplay] = useState<{ file: string; samples: Sample[] } | undefined>();
   const [speed, setSpeed] = useState(10);
-  const [kmText, setKmText] = useState("");
-
-  useEffect(() => {
-    void window.coach.listRides().then(setRides);
-  }, []);
-
-  const pickRide = async (f: string) => {
-    setFile(f);
-    setSamples(undefined);
-    if (!f) return;
-    const s = await window.coach.loadRide(f);
-    setSamples(s);
-    const last = s[s.length - 1];
-    // Par defaut, la "course" rejouee est la sortie entiere.
-    if (last?.distanceM) setKmText(fmtKm(last.distanceM));
-  };
 
   const raceM = (parsePositive(kmText) ?? 0) * 1000;
   const p = props.profile;
-  const ready =
-    p?.ok === true &&
-    raceM > 0 &&
-    (sourceKind === "sensors" ? links.power.state === "connected" : samples !== undefined && samples.length > 0);
+  const sourceReady = mode === "sensors" ? links.power.state === "connected" : replay !== undefined;
+  const ready = p?.ok === true && raceM > 0 && sourceReady;
+
+  const missing =
+    p === undefined
+      ? "Lecture de tes sorties…"
+      : !p.ok
+        ? "Profil indisponible : vérifie le dossier des sorties dans les réglages."
+        : !sourceReady
+          ? mode === "sensors"
+            ? "Connecte ton home-trainer."
+            : "Choisis une sortie à rejouer."
+          : raceM <= 0
+            ? "Indique la distance de la course."
+            : "";
 
   const start = () => {
     if (!ready) return;
     const source: RaceSource =
-      sourceKind === "sensors" ? { kind: "sensors" } : { kind: "replay", file, samples: samples ?? [], speed };
+      mode === "sensors" ? { kind: "sensors" } : { kind: "replay", file: replay?.file ?? "", samples: replay?.samples ?? [], speed };
     props.onStart(source, raceM);
   };
 
   return (
     <main className="flex min-h-full flex-col">
-      <header className="flex items-center justify-between border-b border-rule px-4 py-3">
-        <span className="label">Avant la course</span>
-        <span className="flex gap-4">
-          <button type="button" onClick={props.onBench} className="label cursor-pointer hover:text-ink">
-            Banc d'essai
-          </button>
+      <Header
+        title="Avant la course"
+        right={
           <button type="button" onClick={props.onSettings} className="label cursor-pointer hover:text-ink">
             Réglages
           </button>
-        </span>
-      </header>
+        }
+      />
 
-      <section className="border-b border-rule px-4 py-4" aria-label="Profil">
-        <h2 className="label mb-3">Ton profil</h2>
+      <section className="border-b border-rule px-4 py-3" aria-label="Profil">
         {!p && <p className="text-ink-3">Lecture de tes sorties Zwift…</p>}
         {p?.ok === false && <p>Profil impossible : {p.error}</p>}
         {p?.ok && (
           <>
-            <div className="grid grid-cols-2 gap-4">
-              <Stat label="Puissance critique" value={fmtInt(p.model.cp)} unit="W" />
-              <Stat label="Réserve W'" value={(p.model.wPrime / 1000).toFixed(1).replace(".", ",")} unit="kJ" />
-            </div>
-            <div className="mt-4 grid grid-cols-4 gap-2 border-t border-rule pt-3">
-              {p.curve.map((c) => (
-                <div key={c.windowS} className="flex flex-col">
-                  <span className="label">{c.windowS < 60 ? `${c.windowS} s` : `${c.windowS / 60} min`}</span>
-                  <span className="figure text-lead">{fmtInt(c.watts)} W</span>
+            <button
+              type="button"
+              aria-expanded={showRecords}
+              onClick={() => setShowRecords(!showRecords)}
+              className="flex w-full cursor-pointer items-baseline justify-between gap-3 text-left"
+            >
+              <span className="flex items-baseline gap-2">
+                <span className="label">Profil</span>
+                <span className="figure text-lead">
+                  {fmtInt(p.model.cp)} W · {(p.model.wPrime / 1000).toFixed(1).replace(".", ",")} kJ
+                </span>
+              </span>
+              <span className="label text-ink-3">{showRecords ? "Masquer" : "Détails"}</span>
+            </button>
+            {showRecords && (
+              <div className="mt-3 flex flex-col gap-3">
+                <p className="text-ink-2">
+                  Puissance critique {fmtInt(p.model.cp)} W (tenable longtemps), réserve W'{" "}
+                  {(p.model.wPrime / 1000).toFixed(1).replace(".", ",")} kJ au-dessus. Calculées sur {p.rides} sorties,{" "}
+                  {Math.round((1 - p.safety) * 100)} % sous tes records :
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {p.curve.map((c) => (
+                    <div key={c.windowS} className="flex flex-col">
+                      <span className="label">{c.windowS < 60 ? `${c.windowS} s` : `${c.windowS / 60} min`}</span>
+                      <span className="figure text-lead">{fmtInt(c.watts)} W</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <p className="mt-3 text-ink-3">
-              {p.rides} sorties lues · marge de sécurité {Math.round((1 - p.safety) * 100)} % sous tes records
-            </p>
+              </div>
+            )}
           </>
         )}
       </section>
 
-      <section className="border-b border-rule" aria-label="Source des données">
-        <div className="grid grid-cols-2 border-b border-rule" role="radiogroup" aria-label="Source">
-          {(
-            [
-              ["sensors", "Capteurs"],
-              ["replay", "Rejeu d'une sortie"],
-            ] as const
-          ).map(([kind, label]) => (
-            <button
-              key={kind}
-              type="button"
-              role="radio"
-              aria-checked={sourceKind === kind}
-              onClick={() => setSourceKind(kind)}
-              className={`label cursor-pointer py-3 ${sourceKind === kind ? "bg-band text-ink" : "text-ink-3 hover:text-ink-2"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {sourceKind === "sensors" ? (
-          <SensorPanel />
-        ) : (
-          <div className="flex flex-col gap-3 px-4 py-4">
-            <label className="flex flex-col gap-1">
-              <span className="label">Sortie</span>
-              <select
-                value={file}
-                onChange={(e) => void pickRide(e.target.value)}
-                className="rounded-hair border border-rule bg-band px-2 py-2 text-ink"
-              >
-                <option value="">Choisir…</option>
-                {rides.map((r) => (
-                  <option key={r.file} value={r.file}>
-                    {r.file.replace(".fit", "")}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex items-center justify-between">
-              <span className="label">Vitesse du rejeu</span>
-              <span className="flex gap-1">
-                {[1, 10, 60].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={speed === s}
-                    onClick={() => setSpeed(s)}
-                    className={`figure cursor-pointer rounded-hair border px-3 py-1 ${speed === s ? "border-ink bg-ink text-ground" : "border-rule text-ink-2"}`}
-                  >
-                    ×{s}
-                  </button>
-                ))}
-              </span>
-            </div>
-            {samples && (
-              <p className="text-ink-3">
-                {Math.round((samples[samples.length - 1]?.t ?? 0) / 60)} min · {samples.length} mesures
-              </p>
-            )}
+      {mode === "sensors" ? (
+        <Step n={1} title="Capteurs" done={links.power.state === "connected"}>
+          <div className="-mx-4 -mb-4 border-t border-rule">
+            <SensorPanel />
           </div>
-        )}
-      </section>
+        </Step>
+      ) : (
+        <Step n={1} title="Sortie à rejouer" done={replay !== undefined}>
+          <ReplayPicker
+            onPick={(r) => {
+              setReplay(r);
+              const last = r?.samples[r.samples.length - 1];
+              if (last?.distanceM) setKmText(fmtKm(last.distanceM));
+            }}
+            speed={speed}
+            onSpeed={setSpeed}
+          />
+        </Step>
+      )}
 
-      <section className="flex flex-col gap-4 px-4 py-4" aria-label="Course">
-        <label className="flex items-center justify-between gap-3">
-          <span className="label">Distance de la course</span>
+      <Step n={2} title="Distance de la course" done={raceM > 0}>
+        <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-baseline gap-1">
             <input
               inputMode="decimal"
+              aria-label="Distance de la course en kilomètres"
               value={kmText}
               onChange={(e) => setKmText(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && start()}
               placeholder="—"
               className="figure w-24 rounded-hair border border-rule bg-band px-2 py-1 text-right text-figure-s text-ink placeholder:text-ink-3"
             />
             <span className="text-ink-2">km</span>
           </span>
-        </label>
+          {props.recentKm.map((km) => (
+            <button
+              key={km}
+              type="button"
+              onClick={() => setKmText(fmtKm(km * 1000))}
+              className="figure cursor-pointer rounded-hair border border-rule px-2 py-1 text-ink-2 hover:border-ink-2 hover:text-ink"
+            >
+              {fmtKm(km * 1000)}
+            </button>
+          ))}
+        </div>
+        <p className="text-ink-3">La distance restante suit ensuite le compteur de Zwift.</p>
+      </Step>
+
+      <footer className="mt-auto flex flex-col gap-3 px-4 py-4">
+        <PrimaryButton onClick={start} disabled={!ready}>
+          Départ
+        </PrimaryButton>
+        <p className="min-h-[22px] text-ink-3" aria-live="polite">
+          {missing}
+        </p>
         <button
           type="button"
-          onClick={start}
-          disabled={!ready}
-          className="figure cursor-pointer rounded-hair bg-ink px-3 py-3 text-figure-s text-ground uppercase disabled:cursor-not-allowed disabled:bg-band disabled:text-ink-3"
+          onClick={() => setMode(mode === "sensors" ? "replay" : "sensors")}
+          className="label cursor-pointer self-start text-ink-3 hover:text-ink"
         >
-          Départ
+          {mode === "sensors" ? "Essayer sans Zwift : rejouer une sortie" : "← Revenir aux capteurs"}
         </button>
-        {!ready && p?.ok && (
-          <p className="text-ink-3">
-            {sourceKind === "sensors" && links.power.state !== "connected"
-              ? "Connecte d'abord ton home-trainer."
-              : raceM <= 0
-                ? "Saisis la distance de la course."
-                : "Choisis une sortie à rejouer."}
-          </p>
-        )}
-      </section>
+      </footer>
     </main>
   );
 }
 
-function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
+function Step(props: { n: number; title: string; done: boolean; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="label">{label}</span>
-      <span className="flex items-baseline gap-1">
-        <span className="figure text-figure-m">{value}</span>
-        <span className="text-ink-2">{unit}</span>
-      </span>
+    <section className="flex flex-col gap-3 border-b border-rule px-4 py-4">
+      <h2 className="flex items-baseline justify-between">
+        <span className="flex items-baseline gap-3">
+          <span className="figure text-figure-s text-ink-3">{props.n}</span>
+          <span className="figure text-lead uppercase">{props.title}</span>
+        </span>
+        <span className={`label ${props.done ? "text-ink" : "text-ink-3"}`}>{props.done ? "Prêt" : "À faire"}</span>
+      </h2>
+      {props.children}
+    </section>
+  );
+}
+
+function ReplayPicker(props: {
+  onPick: (r: { file: string; samples: Sample[] } | undefined) => void;
+  speed: number;
+  onSpeed: (s: number) => void;
+}) {
+  const [rides, setRides] = useState<{ file: string; sizeKb: number }[]>([]);
+  const [file, setFile] = useState("");
+  const [info, setInfo] = useState("");
+
+  useEffect(() => {
+    void window.coach.listRides().then(setRides);
+  }, []);
+
+  const pick = async (f: string) => {
+    setFile(f);
+    props.onPick(undefined);
+    setInfo("");
+    if (!f) return;
+    setInfo("Lecture…");
+    const samples = await window.coach.loadRide(f);
+    setInfo(`${Math.round((samples[samples.length - 1]?.t ?? 0) / 60)} min de sortie`);
+    props.onPick({ file: f, samples });
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <select
+        value={file}
+        aria-label="Sortie à rejouer"
+        onChange={(e) => void pick(e.target.value)}
+        className="rounded-hair border border-rule bg-band px-2 py-2 text-ink"
+      >
+        <option value="">Choisir une sortie…</option>
+        {rides.map((r) => (
+          <option key={r.file} value={r.file}>
+            {rideLabel(r.file)}
+          </option>
+        ))}
+      </select>
+      <div className="flex items-center justify-between">
+        <span className="text-ink-3">{info}</span>
+        <span className="flex gap-1" role="group" aria-label="Vitesse du rejeu">
+          {[1, 10, 60].map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={props.speed === s}
+              onClick={() => props.onSpeed(s)}
+              className={`figure cursor-pointer rounded-hair border px-3 py-1 ${props.speed === s ? "border-ink bg-ink text-ground" : "border-rule text-ink-2"}`}
+            >
+              ×{s}
+            </button>
+          ))}
+        </span>
+      </div>
     </div>
   );
+}
+
+/** "2026-11-26-15-42-43.fit" -> "26/11/2026 à 15:42" */
+function rideLabel(file: string): string {
+  const m = file.match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]} à ${m[4]}:${m[5]}` : file.replace(/\.fit$/i, "");
 }

@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import type { ProfileMessage } from "../../shared/api";
-import type { Settings } from "../../shared/settings";
+import { pushRecentKm, type Settings } from "../../shared/settings";
 import { RaceEngine, type RaceSource } from "./race/engine";
 import { After } from "./screens/After";
 import { Before } from "./screens/Before";
@@ -33,6 +33,11 @@ export function App() {
 
   const start = (source: RaceSource, raceDistanceM: number) => {
     if (!profile?.ok || !settings) return;
+    if (source.kind === "sensors") {
+      void window.coach
+        .setSettings({ recentKm: pushRecentKm(settings.recentKm, raceDistanceM / 1000) })
+        .then(setSettings);
+    }
     const e = new RaceEngine(profile.model, raceDistanceM, source, refresh, settings.attackDeltaW);
     e.start();
     setEngine(e);
@@ -42,6 +47,7 @@ export function App() {
 
   const finish = () => {
     engine?.stop();
+    if (engine) void window.coach.saveRace(engine.journal());
     window.coach.setWindowMode("normal");
     setScreen("after");
   };
@@ -55,15 +61,17 @@ export function App() {
 
   if (!settings) return null;
   if (screen === "setup") return <Setup settings={settings} onDone={backWith} />;
-  if (screen === "settings") return <SettingsScreen settings={settings} onBack={backWith} />;
-  if (screen === "bench") return <Bench onBack={() => setScreen("before")} />;
+  if (screen === "settings") {
+    return <SettingsScreen settings={settings} onBack={backWith} onDiagnostic={() => setScreen("bench")} />;
+  }
+  if (screen === "bench") return <Bench onBack={() => setScreen("settings")} />;
   if (screen === "race" && engine) return <Race engine={engine} onFinish={finish} />;
   if (screen === "after" && engine) return <After engine={engine} onNew={() => setScreen("before")} />;
   return (
     <Before
       profile={profile}
+      recentKm={settings.recentKm}
       onStart={start}
-      onBench={() => setScreen("bench")}
       onSettings={() => setScreen("settings")}
     />
   );
