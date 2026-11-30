@@ -14,7 +14,7 @@ export interface Sample {
   distanceM?: number;
 }
 
-/** Ce qu'on sait de l'athlete avant la course (vient de Strava). */
+/** Ce qu'on sait de l'athlete avant la course (calcule depuis les fichiers FIT locaux). */
 export interface AthleteProfile {
   /** Meilleure puissance moyenne sur 5 minutes, en watts. */
   best5min: number;
