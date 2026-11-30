@@ -43,3 +43,14 @@ Les boutons principaux sont en encre inversée (fond clair, texte foncé) : pas 
 ## Interdits (rappel de UI-GUIDE.md)
 Inter, violet ou indigo, dégradés, `rounded-2xl`, ombres douces, icônes dans un rond,
 néons, textes factices. Toujours de vraies données en français.
+
+## Parcours utilisateur
+Chaque écran a une seule priorité.
+
+| Écran | Priorité | Ce qu'on a simplifié |
+| --- | --- | --- |
+| Première installation | Trouver tes sorties Zwift | 3 étapes numérotées, état « Prêt / À faire / Facultatif » ; seule la première est obligatoire |
+| Avant la course | Arriver au départ en 3 gestes | Capteurs retenus (un clic, plus de liste), distances récentes en un clic, profil réduit à une ligne, rejeu rangé en bas |
+| En course | Lire le verdict d'un coup d'œil | Raccourcis globaux (⌘ ⇧ A / ⌘ ⇧ E, Ctrl Maj sur Windows) qui marchent pendant que Zwift a le clavier ; deux gros boutons ; un verdict de plus d'une minute perd sa couleur et invite à redemander |
+| Après la course | Juger chaque conseil | « Utile / Pas utile » par conseil, total affiché ; journal enregistré sur l'ordinateur (critère du PRD : 4 utiles sur 5) |
+| Réglages | Tout ce qui ne sert pas à chaque course | Dossier, marge, écart d'attaque, capteurs retenus (« Oublier »), diagnostic, serveur |
