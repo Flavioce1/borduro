@@ -36,6 +36,15 @@ export interface PhraseMessage {
 
 export type WindowMode = "normal" | "race";
 
+/** Journal d'une course : resume et questions, jamais de serie de mesures. */
+export interface RaceJournal {
+  date: string;
+  source: string;
+  raceDistanceM: number;
+  summary: { durationS: number; avgPower: number | undefined; minBalancePercent: number; gapS: number };
+  exchanges: { atS: number; question: string; quickText: string; text?: string; verdict?: string; refused?: boolean; ms?: number; useful?: boolean }[];
+}
+
 export interface SetupStatus {
   activitiesDir: string;
   exists: boolean;
@@ -48,6 +57,14 @@ export interface CoachApi {
   onBleDevices(callback: (devices: BleDeviceChoice[]) => void): () => void;
   /** Choisit un capteur dans la liste ("" pour annuler la recherche). */
   chooseBleDevice(id: string): void;
+  /** Annonce le type de capteur recherche (pour reprendre le capteur deja choisi). */
+  expectBle(kind: "power" | "hr"): void;
+  /** Oublie le capteur retenu : la liste sera proposee a la prochaine connexion. */
+  forgetBle(kind: "power" | "hr"): void;
+  /** Question declenchee par un raccourci clavier global (pendant la course). */
+  onShortcutAsk(callback: (question: string) => void): () => void;
+  /** Enregistre le journal de course sur l'ordinateur ; renvoie le chemin du fichier. */
+  saveRace(journal: RaceJournal): Promise<string>;
   /** Suivi du fichier inProgressActivity.fit ecrit par Zwift. */
   onGameProgress(callback: (message: GameProgressMessage) => void): () => void;
   /** Garde la fenetre au-dessus du jeu. */

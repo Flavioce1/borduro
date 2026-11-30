@@ -11,6 +11,10 @@ function listen<T>(channel: string, callback: (value: T) => void): () => void {
 const api: CoachApi = {
   onBleDevices: (cb) => listen<BleDeviceChoice[]>("ble:devices", cb),
   chooseBleDevice: (id) => ipcRenderer.send("ble:choose", id),
+  expectBle: (kind) => ipcRenderer.send("ble:expect", kind),
+  forgetBle: (kind) => ipcRenderer.send("ble:forget", kind),
+  onShortcutAsk: (cb) => listen<string>("shortcut:ask", cb),
+  saveRace: (journal) => ipcRenderer.invoke("race:save", journal),
   onGameProgress: (cb) => listen<GameProgressMessage>("game:progress", cb),
   setAlwaysOnTop: (on) => ipcRenderer.send("window:always-on-top", on),
   setWindowMode: (mode) => ipcRenderer.send("window:mode", mode),

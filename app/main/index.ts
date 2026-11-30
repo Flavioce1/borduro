@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
@@ -26,6 +26,15 @@ function startWatcher(win: BrowserWindow) {
 }
 
 let pendingBleChoice: ((deviceId: string) => void) | undefined;
+/** Type de capteur en cours de recherche (annonce par l'interface juste avant). */
+let expectedKind: "power" | "hr" | undefined;
+let lastDevices: { id: string; name: string }[] = [];
+
+/** Raccourcis clavier globaux : ils marchent meme quand Zwift a le clavier. */
+const SHORTCUTS: Record<string, string> = {
+  "CommandOrControl+Shift+A": "je peux attaquer ?",
+  "CommandOrControl+Shift+E": "comment je suis ?",
+};
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -47,10 +56,15 @@ function createWindow(): BrowserWindow {
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
     pendingBleChoice = callback;
-    win.webContents.send(
-      "ble:devices",
-      devices.map((d) => ({ id: d.deviceId, name: d.deviceName || "Capteur sans nom" })),
-    );
+    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || "Capteur sans nom" }));
+    // Capteur deja choisi une fois : on le reprend directement, sans afficher la liste.
+    const known = expectedKind ? settings.get().devices[expectedKind] : undefined;
+    const match = known && lastDevices.find((d) => d.id === known.id || d.name === known.name);
+    if (match) {
+      chooseDevice(match.id);
+      return;
+    }
+    win.webContents.send("ble:devices", lastDevices);
   });
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -77,9 +91,21 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-ipcMain.on("ble:choose", (_event, id: string) => {
+function chooseDevice(id: string) {
+  const device = lastDevices.find((d) => d.id === id);
+  if (device && expectedKind) settings.update({ devices: { ...settings.get().devices, [expectedKind]: device } });
   pendingBleChoice?.(id);
   pendingBleChoice = undefined;
+}
+
+ipcMain.on("ble:expect", (_event, kind: "power" | "hr") => {
+  expectedKind = kind;
+});
+ipcMain.on("ble:choose", (_event, id: string) => chooseDevice(id));
+ipcMain.on("ble:forget", (_event, kind: "power" | "hr") => {
+  const devices = { ...settings.get().devices };
+  delete devices[kind];
+  settings.update({ devices });
 });
 
 let profileCache: Promise<ProfileMessage> | undefined;
@@ -116,15 +142,33 @@ ipcMain.handle("setup:status", (): SetupStatus => {
   const dir = ridesDir();
   return { activitiesDir: dir, exists: fs.existsSync(dir), rides: listRides(dir).length };
 });
+// Journal de course : enregistre sur l'ordinateur uniquement (resume + questions, aucune serie de watts).
+// Un fichier par course, nomme d'apres l'heure de depart : un nouvel enregistrement le remplace.
+ipcMain.handle("race:save", async (_event, journal: { date?: unknown }) => {
+  const dir = path.join(app.getPath("userData"), "courses");
+  await fs.promises.mkdir(dir, { recursive: true });
+  const stamp = typeof journal.date === "string" ? journal.date : new Date().toISOString();
+  const file = path.join(dir, `${stamp.replace(/[^0-9T]/g, "-")}.json`);
+  await fs.promises.writeFile(file, JSON.stringify(journal, null, 2));
+  return file;
+});
+
 ipcMain.handle("server:check", () => checkServer(settings.get().serverUrl, settings.get().token));
 
 ipcMain.on("window:mode", (event, mode: WindowMode) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) return;
   const race = mode === "race";
+  if (race) {
+    for (const [accelerator, question] of Object.entries(SHORTCUTS)) {
+      globalShortcut.register(accelerator, () => win.webContents.send("shortcut:ask", question));
+    }
+  } else {
+    globalShortcut.unregisterAll();
+  }
   win.setAlwaysOnTop(race, "floating");
   win.setVisibleOnAllWorkspaces(race, { visibleOnFullScreen: true });
-  if (race) win.setBounds({ width: 340, height: 500 }, true);
+  if (race) win.setBounds({ width: 340, height: 540 }, true);
   else win.setBounds({ width: 420, height: 760 }, true);
 });
 
@@ -142,6 +186,8 @@ void app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

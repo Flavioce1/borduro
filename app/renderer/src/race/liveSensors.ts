@@ -48,6 +48,7 @@ function push(metric: Metric, value: number) {
 export async function connect(kind: SensorKind): Promise<void> {
   links[kind] = { state: "searching" };
   changed();
+  window.coach.expectBle(kind);
   try {
     const handle = await connectSensor(kind, {
       onValue: push,
