@@ -4,7 +4,16 @@ import { Field, Header, PrimaryButton, SecondaryButton, inputClass } from "../co
 import { parsePositive } from "../format";
 
 /** Reglages : dossier des sorties, marge de securite, ecart d'attaque, serveur. */
-export function SettingsScreen({ settings, onBack }: { settings: Settings; onBack: (s: Settings) => void }) {
+export function SettingsScreen({
+  settings,
+  onBack,
+  onDiagnostic,
+}: {
+  settings: Settings;
+  onBack: (s: Settings) => void;
+  onDiagnostic: () => void;
+}) {
+  const [devices, setDevices] = useState(settings.devices);
   const [dir, setDir] = useState(settings.activitiesDir);
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
   const [deltaText, setDeltaText] = useState(String(settings.attackDeltaW));
@@ -67,6 +76,31 @@ export function SettingsScreen({ settings, onBack }: { settings: Settings; onBac
           <span className="text-ink-2">W</span>
         </span>
       </Field>
+
+      <h2 className="label px-4 pt-4 pb-2">Capteurs</h2>
+      {(["power", "hr"] as const).map((kind) => (
+        <Field
+          key={kind}
+          label={kind === "power" ? "Home-trainer" : "Cardio"}
+          help={devices[kind] ? `Retenu : ${devices[kind]?.name}` : "Aucun capteur retenu : la liste s'affichera à la connexion."}
+        >
+          {devices[kind] && (
+            <SecondaryButton
+              onClick={() => {
+                window.coach.forgetBle(kind);
+                const next = { ...devices };
+                delete next[kind];
+                setDevices(next);
+              }}
+            >
+              Oublier
+            </SecondaryButton>
+          )}
+        </Field>
+      ))}
+      <div className="border-b border-rule px-4 py-3">
+        <SecondaryButton onClick={onDiagnostic}>Diagnostic des capteurs</SecondaryButton>
+      </div>
 
       <h2 className="label px-4 pt-4 pb-2">Serveur du coach</h2>
       <Field label="Adresse">

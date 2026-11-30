@@ -81,7 +81,7 @@ export function Bench({ onBack }: { onBack: () => void }) {
     <main className="flex min-h-full flex-col">
       <header className="flex items-center justify-between border-b border-rule px-4 py-3">
         <button type="button" onClick={onBack} className="label cursor-pointer hover:text-ink">
-          ← Banc d'essai capteurs
+          ← Diagnostic des capteurs
         </button>
         <button
           type="button"

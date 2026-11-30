@@ -39,7 +39,7 @@ export function Setup({ settings, onDone }: { settings: Settings; onDone: (s: Se
     <main className="flex min-h-full flex-col">
       <Header title="Première installation" />
 
-      <Step n={1} title="Tes sorties Zwift">
+      <Step n={1} title="Tes sorties Zwift" state={status ? (status.rides > 0 ? "Prêt" : "À faire") : undefined}>
         {!status && <p className="text-ink-3">Recherche…</p>}
         {status && (
           <>
@@ -58,13 +58,13 @@ export function Setup({ settings, onDone }: { settings: Settings; onDone: (s: Se
         )}
       </Step>
 
-      <Step n={2} title="Tes capteurs" note="Facultatif ici : tu pourras les connecter avant chaque course.">
+      <Step n={2} title="Tes capteurs" state="Facultatif" note="Tu pourras aussi les connecter avant chaque course. Ils seront retenus.">
         <div className="-mx-4">
           <SensorPanel />
         </div>
       </Step>
 
-      <Step n={3} title="Le coach" note="Sans serveur, tu gardes les réponses calculées, sans reformulation.">
+      <Step n={3} title="Le coach" state={check?.ok ? "Prêt" : "Facultatif"} note="Sans serveur, tu gardes les réponses calculées, sans reformulation.">
         <label className="flex items-center justify-between gap-3">
           <span className="label">Jeton d'abonné</span>
           <input value={token} onChange={(e) => setToken(e.target.value)} className={`${inputClass} w-40`} />
@@ -89,12 +89,15 @@ export function Setup({ settings, onDone }: { settings: Settings; onDone: (s: Se
   );
 }
 
-function Step(props: { n: number; title: string; note?: string; children: React.ReactNode }) {
+function Step(props: { n: number; title: string; note?: string; state?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2 border-b border-rule px-4 py-4">
-      <h2 className="flex items-baseline gap-3">
-        <span className="figure text-figure-s text-ink-3">{props.n}</span>
-        <span className="figure text-lead uppercase">{props.title}</span>
+      <h2 className="flex items-baseline justify-between">
+        <span className="flex items-baseline gap-3">
+          <span className="figure text-figure-s text-ink-3">{props.n}</span>
+          <span className="figure text-lead uppercase">{props.title}</span>
+        </span>
+        {props.state && <span className="label">{props.state}</span>}
       </h2>
       {props.note && <p className="text-ink-3">{props.note}</p>}
       {props.children}
