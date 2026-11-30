@@ -6,10 +6,10 @@ import type { GameProgressMessage } from "../shared/api";
 
 /**
  * Surveille le fichier "inProgressActivity.fit" que Zwift ecrit pendant la sortie.
- * Lecture seule : on ne modifie jamais le fichier. Meme chemin sur Mac et Windows (dossier Documents).
+ * Lecture seule : on ne modifie jamais le fichier. Meme chemin sur Mac et Windows (Documents/Zwift/Activities).
  */
-export function watchGameFile(documentsDir: string, send: (m: GameProgressMessage) => void): () => void {
-  const file = path.join(documentsDir, "Zwift", "Activities", "inProgressActivity.fit");
+export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessage) => void): () => void {
+  const file = path.join(activitiesDir, "inProgressActivity.fit");
   let previousMtimeMs: number | undefined;
 
   const read = async (mtimeMs: number) => {

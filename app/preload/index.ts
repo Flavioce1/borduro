@@ -18,6 +18,11 @@ const api: CoachApi = {
   listRides: () => ipcRenderer.invoke("rides:list"),
   loadRide: (file) => ipcRenderer.invoke("rides:load", file),
   phrase: (request) => ipcRenderer.invoke("coach:phrase", request),
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  setSettings: (patch) => ipcRenderer.invoke("settings:set", patch),
+  chooseFolder: () => ipcRenderer.invoke("folder:choose"),
+  setupStatus: () => ipcRenderer.invoke("setup:status"),
+  checkServer: () => ipcRenderer.invoke("server:check"),
   platform: process.platform,
 };
 
