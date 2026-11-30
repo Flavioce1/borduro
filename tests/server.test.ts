@@ -36,6 +36,12 @@ describe("serveur coach", () => {
     expect(received).not.toContain("1,2,3");
   });
 
+  it("verifie un abonnement sans poser de question", async () => {
+    const me = (token: string) => fetch(url.replace("/v1/phrase", "/v1/me"), { headers: { authorization: `Bearer ${token}` } });
+    expect((await me("abc")).status).toBe(200);
+    expect((await me("pirate")).status).toBe(401);
+  });
+
   it("refuse une requete invalide", async () => {
     expect((await post({ kind: "status", facts: { cp: "beaucoup" } })).status).toBe(400);
   });

@@ -28,10 +28,15 @@ export function createCoachServer({ llm, tokens, perHour = 120, log = () => unde
     };
 
     if (req.method === "GET" && req.url === "/health") return send(200, { ok: true });
-    if (req.method !== "POST" || req.url !== "/v1/phrase") return send(404, { error: "Introuvable." });
 
     const token = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
-    if (!tokens.has(token)) return send(401, { error: "Abonnement non reconnu." });
+    const known = tokens.has(token);
+    // Verification de l'abonnement, utilisee par l'ecran d'installation.
+    if (req.method === "GET" && req.url === "/v1/me") {
+      return known ? send(200, { ok: true }) : send(401, { error: "Abonnement non reconnu." });
+    }
+    if (req.method !== "POST" || req.url !== "/v1/phrase") return send(404, { error: "Introuvable." });
+    if (!known) return send(401, { error: "Abonnement non reconnu." });
 
     const now = Date.now();
     const recent = (usage.get(token) ?? []).filter((t) => now - t < 3_600_000);
