@@ -13,6 +13,15 @@ export interface Settings {
   token: string;
   /** Vrai une fois la premiere installation terminee. */
   setupDone: boolean;
+  /** Capteurs deja choisis : reconnectes sans repasser par la liste. */
+  devices: Partial<Record<"power" | "hr", RememberedDevice>>;
+  /** Dernieres distances de course saisies (km), la plus recente en premier. */
+  recentKm: number[];
+}
+
+export interface RememberedDevice {
+  id: string;
+  name: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,7 +31,23 @@ export const DEFAULT_SETTINGS: Settings = {
   serverUrl: "http://127.0.0.1:8787",
   token: "jeton-de-dev",
   setupDone: false,
+  devices: {},
+  recentKm: [],
 };
+
+const MAX_RECENT = 4;
+
+/** Ajoute une distance en tete de liste, sans doublon, 4 au maximum. */
+export function pushRecentKm(list: readonly number[], km: number): number[] {
+  const rounded = Math.round(km * 10) / 10;
+  return [rounded, ...list.filter((k) => k !== rounded)].slice(0, MAX_RECENT);
+}
+
+function readDevice(v: unknown): RememberedDevice | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const { id, name } = v as Record<string, unknown>;
+  return typeof id === "string" && id && typeof name === "string" ? { id, name } : undefined;
+}
 
 /** Bornes des reglages chiffres (une valeur hors bornes est ramenee a la valeur par defaut). */
 export const LIMITS = {
@@ -47,5 +72,19 @@ export function normalizeSettings(raw: unknown): Settings {
     serverUrl: /^https?:\/\/[^\s]+$/.test(url) ? url.replace(/\/+$/, "") : DEFAULT_SETTINGS.serverUrl,
     token: str("token", DEFAULT_SETTINGS.token),
     setupDone: r.setupDone === true,
+    devices: devicesFrom(r.devices),
+    recentKm: Array.isArray(r.recentKm)
+      ? r.recentKm.filter((k): k is number => inRange(k, 0.1, 500)).slice(0, MAX_RECENT)
+      : [],
   };
+}
+
+function devicesFrom(raw: unknown): Settings["devices"] {
+  const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const out: Settings["devices"] = {};
+  const power = readDevice(r.power);
+  const hr = readDevice(r.hr);
+  if (power) out.power = power;
+  if (hr) out.hr = hr;
+  return out;
 }
