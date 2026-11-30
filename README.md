@@ -16,8 +16,17 @@ Spécification complète : [docs/PRD.md](docs/PRD.md). Règles d'interface : [do
 4. Profil depuis tes fichiers FIT :
    `npx tsx scripts/best-efforts.ts "$HOME/Documents/Zwift/Activities"`
 
-## Banc d'essai capteurs (phase 0)
-`npm run dev` ouvre l'application. Protocole et résultats : [docs/PHASE0.md](docs/PHASE0.md).
+## Lancer l'application
+1. Serveur du coach (garde la clé du modèle, jamais l'application) :
+   - sans clé, réponses simulées : `npm run server:fake`
+   - avec Haiku : copie `server/.env.example` en `server/.env`, remplis `ANTHROPIC_API_KEY`, puis `npm run server`
+2. Dans un second terminal : `npm run dev`.
+3. Avant la course : choisis « Capteurs » ou « Rejeu d'une sortie », saisis la distance, « Départ ».
+4. En course : tape ta question (« je peux attaquer ? », « +80 W ? », « comment je suis ? »,
+   « il reste 5 km, je peux partir à 300 W ? ») puis Entrée.
+
+Banc d'essai des capteurs (phase 0) : lien « Banc d'essai » en haut de l'écran.
+Protocole et résultats : [docs/PHASE0.md](docs/PHASE0.md).
 
 ## Organisation du code
 - `src/history` : lecture des fichiers FIT.
@@ -25,6 +34,8 @@ Spécification complète : [docs/PRD.md](docs/PRD.md). Règles d'interface : [do
 - `src/coach` : décision go / partial / no et message envoyé au modèle.
 - `src/sensors` : décodage des trames Bluetooth standard et contrôle des valeurs.
 - `src/race` : distance restante (fichier de sortie en cours de Zwift).
+- `src/live` : suivi de la course en direct (réserve W', moyennes 30 s et 5 min, coupures).
+- `server/` : serveur minimal (abonné, vérification des faits, appel au modèle).
 - `src/adapters` : sources de données (rejeu d'une sortie).
 - `app/` : application Electron (main = Node, preload = pont sécurisé, renderer = interface).
 - Design system : [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).

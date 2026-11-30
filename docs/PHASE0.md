@@ -29,12 +29,17 @@ Au premier « Connecter », macOS demande l'accès au Bluetooth. Si la fenêtre 
 Réglages Système > Confidentialité et sécurité > Bluetooth, autoriser « Electron »
 (ou le Terminal qui a lancé `npm run dev`), puis relancer.
 
+## Matériel
+Zwift Ride avec home-trainer Wahoo KICKR CORE 2, ceinture cardio Bluetooth.
+
 ## Résultats
 | Vérification | Résultat |
 | --- | --- |
 | Interface Electron + Vite + React, polices locales | OK (capture vérifiée) |
 | Bluetooth disponible dans Electron (`getAvailability`) | OK : `true` sur ce Mac |
-| Recherche de capteurs (`requestDevice`) | À confirmer : lancée en automatique (sans écran), le processus se fige. Cause probable : la demande de permission Bluetooth de macOS, qui attend un clic. À refaire à la main |
+| Recherche de capteurs (`requestDevice`) | OK après autorisation Bluetooth de macOS (le blocage venait de la demande de permission) |
+| Ceinture cardio lue en même temps par Zwift et par l'application | OK (test de Flavien, 30/11) |
+| Home-trainer KICKR CORE 2 (Zwift Ride) lu en même temps que Zwift | À confirmer |
 | Lecture du fichier `inProgressActivity.fit` depuis Electron | OK : lu et décodé (sortie du 26/11 : 32,2 km) |
 | Fréquence d'écriture de ce fichier pendant une sortie | À mesurer (fin de la sortie du 26/11 : le fichier avait 19 s de retard sur le fichier final) |
 | Lecture des capteurs en même temps que Zwift | À tester, dépend du matériel |
