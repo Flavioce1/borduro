@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+.DS_Store
+
+# Secrets : jamais dans le depot
+.env
+.env.*
+!.env.example
+
+# Notes de travail locales (hors depot)
+CLAUDE.md
+PROMPT.md
+.claude/
