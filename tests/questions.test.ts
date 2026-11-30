@@ -40,6 +40,12 @@ describe("prepareAnswer", () => {
     expect(r.quickText).toBe("Partiel : 300 W pendant 2 min 40 s maximum.");
   });
 
+  it("respecte l'ecart regle par l'utilisateur", () => {
+    const r = prepareAnswer("je peux attaquer ?", { ...ctx, defaultDeltaW: 50 });
+    if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();
+    expect(r.request.facts.targetPower).toBe(250);
+  });
+
   it("utilise la distance donnee dans la question", () => {
     const r = prepareAnswer("je peux attaquer à 300 W, il reste 1 km", ctx);
     if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();

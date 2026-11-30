@@ -14,6 +14,8 @@ export interface AnswerContext {
   balanceJ: number;
   avg30s?: number;
   avg5min?: number;
+  /** Ecart pour "je peux attaquer ?" sans chiffre (reglage). Par defaut DEFAULT_ATTACK_DELTA_W. */
+  defaultDeltaW?: number;
   /** Progression de course connue (fichier du jeu ou rejeu). */
   progress?: { remainingM: number; speedKmh: number };
 }
@@ -59,7 +61,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     return { kind: "refuse", text: "Pas de réponse : vitesse dans le jeu inconnue." };
   }
   const base = ctx.avg30s ?? ctx.power.value;
-  const targetPower = Math.round(q.targetPower ?? base + (q.deltaPower ?? DEFAULT_ATTACK_DELTA_W));
+  const targetPower = Math.round(q.targetPower ?? base + (q.deltaPower ?? ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W));
   const facts = decide(
     ctx.model,
     { powerNow: ctx.power.value, speedKmh, distanceRemainingM: remainingM, balanceJ: ctx.balanceJ },
