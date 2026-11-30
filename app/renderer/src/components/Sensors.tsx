@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import type { BleDeviceChoice } from "../../../shared/api";
+import type { Settings } from "../../../shared/settings";
 import type { SensorKind } from "../ble/sensors";
 import { connect, disconnect, links, onLinksChange } from "../race/liveSensors";
 
@@ -18,6 +19,10 @@ const TITLES: Record<SensorKind, string> = {
 /** Les deux lignes de connexion + la liste des capteurs trouves. */
 export function SensorPanel() {
   const l = useLinks();
+  const [known, setKnown] = useState<Settings["devices"]>({});
+  useEffect(() => {
+    void window.coach.getSettings().then((s) => setKnown(s.devices));
+  }, [l.power.state, l.hr.state]);
   const [devices, setDevices] = useState<BleDeviceChoice[] | undefined>();
   useEffect(() => window.coach.onBleDevices(setDevices), []);
   const searching = l.power.state === "searching" || l.hr.state === "searching";
@@ -28,19 +33,19 @@ export function SensorPanel() {
   return (
     <div>
       {(["power", "hr"] as const).map((kind) => (
-        <SensorRow key={kind} kind={kind} />
+        <SensorRow key={kind} kind={kind} knownName={known[kind]?.name} />
       ))}
       {devices && searching && <DeviceChooser devices={devices} />}
     </div>
   );
 }
 
-function SensorRow({ kind }: { kind: SensorKind }) {
+function SensorRow({ kind, knownName }: { kind: SensorKind; knownName: string | undefined }) {
   const s = useLinks()[kind];
-  const name = s.handle?.name ?? "";
+  const name = s.handle?.name ?? knownName ?? "";
   const stateText = {
-    idle: "non connecté",
-    searching: "recherche…",
+    idle: knownName ? `${knownName} · un clic pour reconnecter` : "non connecté",
+    searching: knownName ? `recherche de ${knownName}… pédale pour le réveiller` : "recherche…",
     connected: `${name} · connecté`,
     reconnecting: `${name} · reconnexion…`,
     lost: `${name} · perdu`,
@@ -49,8 +54,11 @@ function SensorRow({ kind }: { kind: SensorKind }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
       <div className="flex min-w-0 flex-col">
-        <span>{TITLES[kind]}</span>
-        <span className="truncate text-ink-3">{stateText}</span>
+        <span className="flex items-baseline gap-2">
+          {TITLES[kind]}
+          {s.state === "connected" && <span className="label text-ink">· OK</span>}
+        </span>
+        <span className={`truncate ${s.state === "lost" ? "text-ink" : "text-ink-3"}`}>{stateText}</span>
       </div>
       <button
         type="button"

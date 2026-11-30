@@ -6,6 +6,7 @@ import { averageSpeed, estimateRemaining, type GameProgress } from "../../../../
 import { LiveReadings } from "../../../../src/sensors/liveReadings";
 import { ReplaySource } from "../../../../src/adapters/replay";
 import type { Sample } from "../../../../src/types";
+import type { RaceJournal } from "../../../shared/api";
 import { liveReadings, onPower } from "./liveSensors";
 
 /**
@@ -16,7 +17,12 @@ import { liveReadings, onPower } from "./liveSensors";
 export type RaceSource = { kind: "sensors" } | { kind: "replay"; file: string; samples: Sample[]; speed: number };
 
 export interface Exchange {
+  /** Instant de la question en temps de course (s). */
   at: number;
+  /** Heure reelle de la question (ms) : sert a dire si la reponse est encore d'actualite. */
+  atMs: number;
+  /** Avis de l'utilisateur apres la course. */
+  useful?: boolean;
   question: string;
   /** Texte calcule par le code, affiche tout de suite. */
   quickText: string;
@@ -128,6 +134,26 @@ export class RaceEngine {
     return (Date.now() - this.startedAt) / 1000;
   }
 
+  /** Journal a enregistrer sur l'ordinateur (resume + questions, aucune serie de mesures). */
+  journal(): RaceJournal {
+    return {
+      date: new Date(this.startedAt).toISOString(),
+      source: this.source.kind === "replay" ? `rejeu ${this.source.file}` : "capteurs",
+      raceDistanceM: this.raceDistanceM,
+      summary: roundSummary(this.session.summary()),
+      exchanges: [...this.exchanges].reverse().map((e) => ({
+        atS: Math.round(e.at),
+        question: e.question,
+        quickText: e.quickText,
+        ...(e.text !== undefined && { text: e.text }),
+        ...(e.verdict !== undefined && { verdict: e.verdict }),
+        ...(e.refused !== undefined && { refused: e.refused }),
+        ...(e.ms !== undefined && { ms: Math.round(e.ms) }),
+        ...(e.useful !== undefined && { useful: e.useful }),
+      })),
+    };
+  }
+
   async ask(question: string): Promise<Exchange> {
     const t0 = performance.now();
     const prepared = prepareAnswer(question, {
@@ -139,7 +165,7 @@ export class RaceEngine {
       progress: this.progress(),
       defaultDeltaW: this.attackDeltaW,
     });
-    const ex: Exchange = { at: this.elapsedS(), question, quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text };
+    const ex: Exchange = { at: this.elapsedS(), atMs: Date.now(), question, quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text };
     this.exchanges.unshift(ex);
     if (prepared.kind === "refuse") {
       ex.refused = true;
@@ -160,4 +186,13 @@ export class RaceEngine {
     this.onChange();
     return ex;
   }
+}
+
+function roundSummary(s: RaceJournal["summary"]): RaceJournal["summary"] {
+  return {
+    durationS: Math.round(s.durationS),
+    avgPower: s.avgPower === undefined ? undefined : Math.round(s.avgPower),
+    minBalancePercent: Math.round(s.minBalancePercent),
+    gapS: Math.round(s.gapS),
+  };
 }
