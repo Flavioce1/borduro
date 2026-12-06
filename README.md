@@ -78,7 +78,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 
 ## Features
 
-- Bluetooth reading of standard profiles: Cycling Power (0x1818), Fitness Machine (0x1826, read-only) and Heart Rate (0x180D).
+- Bluetooth reading of standard profiles: Cycling Power (0x1818), Fitness Machine (0x1826, read-only, including the
+  trainer's status notifications) and Heart Rate (0x180D).
 - Power profile (CP, W′) computed from local FIT files and, optionally, your Strava rides, with a configurable safety margin.
 - Live W′ balance, 30 s and 5 min power, sensor drop-out detection.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
@@ -159,6 +160,41 @@ The language applies everywhere: screens, questions understood, the coach's answ
 speech synthesis. Questions are understood in both languages whatever the setting. To add a language, add a
 dictionary next to [`app/shared/i18n/fr.ts`](app/shared/i18n/fr.ts); `tests/i18n.test.ts` lists any missing string.
 
+## Supported games
+
+Borduro reads a game through a small adapter ([`src/game/adapter.ts`](src/game/adapter.ts)): each game declares
+what it offers (progress, grade, course profile, event, riders nearby, ride history), each with a quality,
+**exact** (from the game), **estimated** (computed by Borduro) or **none**, and its typical lag.
+
+| | Zwift | Sensors only (any game, or none) |
+| --- | --- | --- |
+| Distance and speed | Exact: activity file every ~40 s + positions in the log every ~8 s | Estimated from power with a road-cycling model, always shown with "≈" |
+| Grade | None from the game | The grade the game sends the trainer, if the trainer shares it (**untested**) |
+| Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance |
+| Riders nearby | Sauce for Zwift (optional), in memory only | None |
+| Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) |
+
+**Zwift** is read from the files it writes on the rider's computer ([`src/game/zwift.ts`](src/game/zwift.ts)).
+
+**Sensors only** ([`src/game/sensorsOnly.ts`](src/game/sensorsOnly.ts)) works with the rider's own trainer and
+sensors and nothing else. It is the shared base for games that write no live ride file: Rouvy and MyWhoosh,
+for example, record the ride to a FIT file or Strava only after it ends, and their terms forbid packet capture
+and reverse engineering, so the trainer and sensors are the only legitimate live source. Speed and distance come
+from the standard power-to-speed model ([`src/game/virtualSpeed.ts`](src/game/virtualSpeed.ts)): gravity, rolling
+resistance and air drag, with the rider's weight from Settings (no weight, no estimate) and an 8 kg bike. The
+grade comes from the trainer's Fitness Machine Status notifications when they arrive, else the road is taken as
+flat and the estimate says so. Whether a trainer sends these notifications to a second app while the game controls
+it has not been tested yet ([field-test protocol](docs/FIELD-TESTS.md#trainer-grade-alongside-the-game-not-yet-run)).
+
+How good is the estimate? On a synthetic Zwift-like ride with hidden game physics and stretches of draft
+(`npx tsx scripts/virtual-speed-benchmark.ts --synthetic`), the default model ends about 7 % short of the game's
+distance; fitted to the game's speed (the calibration hook, possible on Zwift where the exact speed is known), the
+error falls to about 0.2 %. Without any grade, on a hilly course, it is off by about 24 %: the trainer grade
+matters. The estimate is shown in **Settings → Sensor diagnostics** and is not used by the coach yet.
+
+Rouvy and MyWhoosh adapters do not exist yet; the interface leaves room for what they offer (no live distance,
+GPX routes before the ride, FIT history after it, Strava sync).
+
 ## Field testing
 
 The project is tested on real rides, not only in unit tests. Phase 0 checks the technical risks
@@ -185,6 +221,7 @@ reads it while it grows. Between two writes, the distance advances with the ride
 | [`src/coach`](src/coach) | Question parsing, decisions, fact validation, prompts |
 | [`src/rivals`](src/rivals) | Peloton clustering, bridge and rival assessment |
 | [`src/sensors`](src/sensors), [`src/live`](src/live), [`src/race`](src/race) | Bluetooth decoding, live session, race progress |
+| [`src/game`](src/game) | Game adapters (Zwift, sensors only) and the power-to-speed model |
 | [`src/history`](src/history) | FIT file parsing |
 | [`server/`](server) | Minimal API server: access tokens, fact validation, quotas, streaming (SSE) |
 | [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |

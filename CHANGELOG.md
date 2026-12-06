@@ -32,6 +32,16 @@ All notable changes to this project are documented here. The format follows
 - English and French interface, chosen in Settings (the system language by default). The coach answers,
   speaks and transcribes in the chosen language, and understands questions in both.
 
+- Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
+  history), each with a quality (exact, estimated, none) and a typical lag. Zwift now sits behind it, with the same
+  behaviour.
+- Sensors-only layer for games that share nothing live, or no game: speed and distance estimated from power with a
+  road-cycling model, always labelled as an estimate, plus a calibration hook that fits drag and rolling resistance
+  to a game's real speed, and a benchmark (`scripts/virtual-speed-benchmark.ts`). Not used by the coach yet.
+- The trainer's Fitness Machine Status (FTMS 0x2ADA) is read when offered: the grade the game sends the trainer,
+  shown in the sensor diagnostics with its age. Not yet field-tested (protocol in docs/FIELD-TESTS.md).
+- Altitude is read from FIT files.
+
 ### Changed
 
 - A full redesign of the interface, on every screen and in both themes: new design tokens (color, type, shape,
