@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # @types/node follows the Node version of Electron and CI, not the latest Node.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # A TypeScript major needs a deliberate migration, not an automatic bump.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
