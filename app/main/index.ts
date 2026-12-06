@@ -18,6 +18,7 @@ import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperMode
 import { watchZwiftLog } from "./zwiftLog";
 import { LiveDistance } from "../../src/race/liveDistance";
 import { migrateLegacyUserData } from "./userDataMigration";
+import { languageFromLocale, setLanguage } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
@@ -33,7 +34,14 @@ const secretCodec: SecretCodec = {
 
 let settingsStore: SettingsStore | undefined;
 const getSettingsStore = () => {
-  settingsStore ??= new SettingsStore(path.join(app.getPath("userData"), "settings.json"), secretCodec);
+  if (!settingsStore) {
+    settingsStore = new SettingsStore(
+      path.join(app.getPath("userData"), "settings.json"),
+      secretCodec,
+      languageFromLocale(app.getLocale()),
+    );
+    setLanguage(settingsStore.get().language);
+  }
   return settingsStore;
 };
 
@@ -255,6 +263,7 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   const store = getSettingsStore();
   const before = store.get();
   const after = store.update(patch);
+  setLanguage(after.language);
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||

@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { ProfileMessage, StravaStatusMessage } from "../../shared/api";
+import { setLanguage } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { RaceEngine, type RaceSource } from "./race/engine";
@@ -36,6 +37,13 @@ export function App() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  // The language is module state read by t(): set it before any child renders.
+  const language = settings?.language ?? "en";
+  setLanguage(language);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const theme: ThemeMode = settings?.theme ?? "system";
   const resolvedDark = theme === "dark" || (theme === "system" && systemDark);

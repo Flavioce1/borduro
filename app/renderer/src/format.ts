@@ -1,10 +1,22 @@
-const km1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+import { locale } from "../../shared/i18n";
 
-/** 12400 m -> "12.4" */
-export const fmtKm = (m: number) => km1.format(m / 1000);
-/** 1245.6 -> "1,246" (thousands separator) */
-export const fmtInt = (n: number) => int.format(n);
+/** Formatter for the current language, built once per language. */
+function cached<T>(build: (locale: string) => T): () => T {
+  const byLocale = new Map<string, T>();
+  return () => {
+    const key = locale();
+    let value = byLocale.get(key);
+    if (value === undefined) byLocale.set(key, (value = build(key)));
+    return value;
+  };
+}
+const km1 = cached((l) => new Intl.NumberFormat(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const int = cached((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0 }));
+
+/** 12400 m -> "12.4" (English) or "12,4" (French) */
+export const fmtKm = (m: number) => km1().format(m / 1000);
+/** 1245.6 -> "1,246" (English) or "1 246" (French) */
+export const fmtInt = (n: number) => int().format(n);
 /** 8.2 -> "8 s"; 75 -> "1 min 15 s" */
 export function fmtDuration(s: number): string {
   const total = Math.round(s);
@@ -18,7 +30,7 @@ export function parsePositive(text: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 export const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 export function fmtClock(seconds: number): string {
   const time = Math.floor(seconds);
