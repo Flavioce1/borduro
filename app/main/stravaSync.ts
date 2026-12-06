@@ -1,4 +1,4 @@
-import { curveFromStreams, parseActivity, type StravaRide } from "../../src/strava/activities";
+import { parseActivity, summaryFromStreams, type StravaRide } from "../../src/strava/activities";
 import { t } from "../shared/i18n";
 import { refreshIfNeeded, STRAVA_WEB, type StravaAccount } from "./stravaAuth";
 
@@ -90,7 +90,7 @@ export async function syncStrava(options: StravaSyncOptions): Promise<StravaSync
         if (!ride) continue;
         const previous = known.get(ride.id);
         // Keep the curve already read; refresh the summary (name, distance) in case it was edited.
-        known.set(ride.id, previous ? { ...ride, curve: previous.curve, complete: previous.complete } : ride);
+        known.set(ride.id, previous ? { ...ride, curve: previous.curve, ...(previous.npW !== undefined && { npW: previous.npW }), complete: previous.complete } : ride);
       }
       if (nearLimit) throw new RateLimited();
       if (items.length < 200) break;
@@ -102,7 +102,7 @@ export async function syncStrava(options: StravaSyncOptions): Promise<StravaSync
     options.onProgress?.(0, todo.length);
     for (const [index, ride] of todo.entries()) {
       const { body, nearLimit } = await getJson(`${api}/activities/${ride.id}/streams?keys=time,watts&key_by_type=true`, token);
-      known.set(ride.id, { ...ride, curve: curveFromStreams(body), complete: true });
+      known.set(ride.id, { ...ride, ...summaryFromStreams(body), complete: true });
       added += 1;
       save();
       options.onProgress?.(index + 1, todo.length);

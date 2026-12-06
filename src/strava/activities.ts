@@ -1,4 +1,5 @@
 import { powerCurve, toPerSecondPower, type PowerCurvePoint } from "../engine/powerCurve";
+import { normalizedPower, type RideStats } from "../history/rideStats";
 import type { Sample } from "../types";
 
 /** A Strava ride kept on this computer: a summary and its power curve, never the raw streams. */
@@ -16,6 +17,8 @@ export interface StravaRide {
   /** Measured by a power meter (Strava's `device_watts`); estimated power is never used. */
   measuredPower: boolean;
   avgPowerW?: number;
+  /** Normalized power, from the power stream (absent for rides read before it was kept). */
+  npW?: number;
   avgHr?: number;
   /** Best efforts, empty when the ride has no measured power or its streams were not read yet. */
   curve: PowerCurvePoint[];
@@ -62,6 +65,11 @@ export function parseActivity(item: unknown): StravaRide | undefined {
  * Missing values count as 0 W, as for FIT files (see toPerSecondPower).
  */
 export function curveFromStreams(body: unknown): PowerCurvePoint[] {
+  return summaryFromStreams(body).curve;
+}
+
+/** Power curve and normalized power of a ride, from its streams; the streams themselves are not kept. */
+export function summaryFromStreams(body: unknown): { curve: PowerCurvePoint[]; npW?: number } {
   const streams = (typeof body === "object" && body !== null ? body : {}) as Record<string, { data?: unknown }>;
   const time = Array.isArray(streams.time?.data) ? (streams.time.data as unknown[]) : [];
   const watts = Array.isArray(streams.watts?.data) ? (streams.watts.data as unknown[]) : [];
@@ -73,7 +81,22 @@ export function curveFromStreams(body: unknown): PowerCurvePoint[] {
     const w = num(watts[i]);
     samples.push({ t, power: w !== undefined && w >= 0 && w < 3000 ? w : 0 });
   }
-  return powerCurve(toPerSecondPower(samples));
+  const perSecond = toPerSecondPower(samples);
+  const np = normalizedPower(perSecond);
+  return { curve: powerCurve(perSecond), ...(np !== undefined && { npW: Math.round(np) }) };
+}
+
+/** A Strava ride as the coach's history sees it: only measured power counts, estimated power is ignored. */
+export function stravaRideStats(ride: StravaRide): RideStats {
+  return {
+    startMs: ride.startMs,
+    durationS: ride.movingMin * 60,
+    distanceKm: ride.distanceKm,
+    ...(ride.measuredPower && ride.avgPowerW !== undefined && { avgPowerW: ride.avgPowerW }),
+    ...(ride.measuredPower && ride.npW !== undefined && { npW: ride.npW }),
+    ...(ride.avgHr !== undefined && { avgHr: ride.avgHr }),
+    curve: ride.curve,
+  };
 }
 
 /** Distance and time ridden over the last 7 days. */

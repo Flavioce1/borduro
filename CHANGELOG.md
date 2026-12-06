@@ -31,6 +31,22 @@ All notable changes to this project are documented here. The format follows
   a test question checks the model, shows its latency and lists the available models.
 - English and French interface, chosen in Settings (the system language by default). The coach answers,
   speaks and transcribes in the chosen language, and understands questions in both.
+- Rider context in every answer, computed on the computer from the game files, Strava rides with power and the
+  race journal, and sent as bounded aggregates: best efforts, profile completeness, rides, hours and distance of
+  the last 7 and 28 days, days since a hard ride, freshness (training load with CP as threshold, 42- and 7-day
+  averages, only when the history allows it), usual heart rate at CP, highest heart rate, and how past races went.
+- Live context in every answer: power now and over 30 s, 3 and 5 min, reserve trend, heart rate and drift,
+  cadence, speed, time, distance done and to go, gradient of the last 200 m from the game file, and lost signals
+  (left out, never filled in).
+- Ride mode, chosen on the start screen: no finish line or target distance, the distance ridden in the race
+  window, and its own questions: "how hard can I keep going?", "am I in the right zone?" (Coggan's zones on CP),
+  "how long can I hold this?" (also understood in a race).
+- Free questions: a question the rules do not recognize goes to the model with every fact, cleaned of addresses,
+  long numbers and nearby riders' names, instead of being refused.
+- Heart-rate cautions: a heart rate as high as at CP while riding easy (or at the highest seen, in a ride) turns
+  a "yes" into "ease off"; a large drift is noted.
+- Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
+  local model's latency and faithfulness.
 
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
   history), each with a quality (exact, estimated, none) and a typical lag. Zwift now sits behind it, with the same
@@ -54,6 +70,9 @@ All notable changes to this project are documented here. The format follows
   unchanged. See [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 
 - The Strava access token pasted by hand is replaced by the Strava sign-in; the old token is ignored.
+- The coach no longer receives the Strava distance of the last 7 days on its own: the week's totals from every
+  source are part of the rider context. The system prompt has no example answer any more (small local models
+  copied it).
 
 - The app UI, the coach and the documentation are now in English: question parsing, spoken answers, the model
   prompt, speech recognition (whisper.cpp with `-l en`) and the text-to-speech voice.
@@ -91,6 +110,7 @@ All notable changes to this project are documented here. The format follows
   the distance now uses the dated activity file the game rewrites every ~40 s, corrects for corners, keeps moving
   through gaps (shown with "≈") and is refreshed every second. Median error 108 m → 2 m on a replayed ride.
 - Live speed reacts faster: last ~16 s of positions instead of 30 s.
+- Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
 
 ## [0.1.0] - 2026-11-30
 

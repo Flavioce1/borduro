@@ -40,10 +40,10 @@ sees raw data and is never asked to do math.
 ```mermaid
 flowchart LR
   subgraph Local["Rider's computer (all raw data stays here)"]
-    BLE["Bluetooth sensors<br/>power · heart rate · cadence"] --> LIVE["Live session<br/>W′ balance, 30 s / 5 min averages"]
-    FIT["Local FIT history"] --> PROFILE["Power profile<br/>critical power CP, W′"]
+    BLE["Bluetooth sensors<br/>power · heart rate · cadence"] --> LIVE["Live session<br/>W′ balance and trend, power averages,<br/>heart-rate drift"]
+    FIT["Local FIT history"] --> PROFILE["Power profile and history<br/>CP, W′, best efforts, training load,<br/>heart rate at CP"]
     MIC["Voice question"] --> STT["whisper.cpp<br/>on-device speech-to-text"]
-    STT --> PARSE["Question parser<br/>(attack, status, bridge, rival)"]
+    STT --> PARSE["Question parser<br/>(attack, status, hold, zone, bridge, rival,<br/>or a free question)"]
     PROFILE --> DECIDE
     LIVE --> DECIDE["Decision engine<br/>go / partial / no + numbers"]
     PARSE --> DECIDE
@@ -63,14 +63,19 @@ flowchart LR
    maximum power sustainable to the finish ([`src/coach/decide.ts`](src/coach/decide.ts)).
 3. **Deterministic answer first.** A template answer is displayed immediately, so the rider is never blocked
    on network latency.
-4. **Grounded generation.** Only a small, typed set of facts leaves the computer. The server rebuilds the
+4. **The rider and the ride in every answer.** Each question also carries what the app knows about the rider
+   (best efforts, recent training and freshness, usual heart rate at CP, highest heart rate, past races) and the
+   ride right now (power averages, reserve trend, heart rate and drift, cadence, speed, time, distance, recent
+   gradient), as rounded aggregates within bounds ([`src/coach/rider.ts`](src/coach/rider.ts),
+   [`src/coach/live.ts`](src/coach/live.ts)). A heart rate too high for the power turns a "yes" into "ease off".
+5. **Grounded generation.** Only a small, typed set of facts leaves the computer. The server rebuilds the
    request field by field from an allow-list with numeric bounds ([`src/coach/request.ts`](src/coach/request.ts)),
-   which blocks free text, prompt injection through data, and accidental leaks of personal data (rival names
-   are replaced by neutral labels). The system prompt forbids computing or inventing numbers
-   ([`src/coach/prompt.ts`](src/coach/prompt.ts)).
-5. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
+   which blocks prompt injection through data and accidental leaks of personal data (rival names are replaced by
+   neutral labels). The only text is a free question, cleaned of addresses, long numbers and riders' names. The
+   system prompt forbids computing or inventing numbers ([`src/coach/prompt.ts`](src/coach/prompt.ts)).
+6. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
    interpolated; when the facts are insufficient, the coach says so.
-6. **Swappable model.** The rider chooses who phrases the answers: the Borduro server, Claude or any
+7. **Swappable model.** The rider chooses who phrases the answers: the Borduro server, Claude or any
    OpenAI-compatible API with their own key, or a model running on their computer (Ollama, LM Studio). Every
    path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
 
@@ -81,7 +86,12 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - Bluetooth reading of standard profiles: Cycling Power (0x1818), Fitness Machine (0x1826, read-only, including the
   trainer's status notifications) and Heart Rate (0x180D).
 - Power profile (CP, W′) computed from local FIT files and, optionally, your Strava rides, with a configurable safety margin.
-- Live W′ balance, 30 s and 5 min power, sensor drop-out detection.
+- Live W′ balance and its trend, 30 s, 3 min and 5 min power, heart-rate drift, sensor drop-out detection.
+- Race or ride: a race has a finish line and a target distance; a ride has neither, and its own questions (*"how
+  hard can I keep going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*).
+- A coach that knows the rider: best efforts, training load and freshness over the last weeks, usual heart rate at
+  critical power, highest heart rate, and how past races went, in every answer.
+- Free questions (typed or spoken) answered from the same facts, with the numbers computed by the engine.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
   radio, with the most natural system voice (selectable in Settings).
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
@@ -121,13 +131,15 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
    automatically), weight and safety margin, Strava (optional), sensors, coach AI (server, own key or local model) with a test question, voice (spoken answers,
    on-device speech model) and race options, then a summary. **Settings → Run setup again** reopens it.
-2. On the start screen, connect a power sensor or start a Zwift ride, enter the target distance and start. The 3D
+2. On the start screen, connect a power sensor or start a Zwift ride, choose **Race** (enter the target distance)
+   or **Ride** (no finish line), and start. The 3D
    trainer pedals at your cadence once a sensor is connected, and the lamp on its flywheel guard shows the sensor state.
 3. During the race (floating window, light or dark theme):
-   - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`);
+   - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`); in a ride, the same keys ask
+     **Keep going?** and **Zone?**;
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);
-   - **Other**: a free question with a duration (*"+80 W for 2 min?"*) or about rivals (*"should I stay or bridge?"*,
-     *"is the rider ahead strong?"*);
+   - **Other**: a question with a duration (*"+80 W for 2 min?"*), about rivals (*"should I stay or bridge?"*,
+     *"is the rider ahead strong?"*), or anything about the ride (*"should I eat now?"*);
    - answers are read aloud (one click turns the voice off).
 4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
@@ -239,8 +251,8 @@ See [docs/LEGAL.md](docs/LEGAL.md).
 
 - Output guardrail: check that every number in the model's answer appears in the facts, and fall back to the
   deterministic answer otherwise.
-- Evaluation set: questions and race situations with expected verdicts, plus faithfulness and latency metrics
-  for each model.
+- Evaluation set: more situations, and live ratings from the race journal next to the offline scores
+  (synthetic scenarios and a local-model script are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
 
 ## Contributing

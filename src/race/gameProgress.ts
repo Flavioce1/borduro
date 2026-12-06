@@ -23,6 +23,29 @@ export interface GameProgress {
   lastPowerW?: number;
   lastHr?: number;
   lastCadence?: number;
+  /** Gradient of the last GRADE_DISTANCE_M ridden at the file's last record, in percent (the road behind, not ahead). */
+  gradePct?: number;
+  /** Time (ms) of the file record the gradient comes from: the file is written every ~40 s, so it can be that old. */
+  fileSampleMs?: number;
+}
+
+/** Distance over which the gradient is measured: long enough to smooth the altitude steps of the file. */
+export const GRADE_DISTANCE_M = 200;
+
+/** Gradient (%) of the last GRADE_DISTANCE_M of a ride, from distance and altitude; undefined without altitude. */
+export function recentGrade(withDistance: readonly Sample[]): number | undefined {
+  const last = withDistance[withDistance.length - 1];
+  if (last?.distanceM === undefined || last.altitudeM === undefined) return undefined;
+  for (let i = withDistance.length - 2; i >= 0; i--) {
+    const s = withDistance[i] as Sample;
+    if (s.distanceM === undefined || s.altitudeM === undefined) return undefined;
+    const run = last.distanceM - s.distanceM;
+    if (run >= GRADE_DISTANCE_M) {
+      const grade = ((last.altitudeM - s.altitudeM) / run) * 100;
+      return Number.isFinite(grade) ? Math.round(grade * 10) / 10 : undefined;
+    }
+  }
+  return undefined;
 }
 
 /** Speed smoothing windows (instantaneous speed is too noisy). */
@@ -43,6 +66,7 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
   const withDistance = samples.filter((s) => typeof s.distanceM === "number");
   const last = withDistance[withDistance.length - 1];
   if (!last || last.distanceM === undefined) return undefined;
+  const gradePct = recentGrade(withDistance);
 
   return {
     distanceM: last.distanceM,
@@ -53,6 +77,7 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
     ...(typeof last.power === "number" && Number.isFinite(last.power) && { lastPowerW: Math.round(last.power) }),
     ...(typeof last.hr === "number" && Number.isFinite(last.hr) && { lastHr: Math.round(last.hr) }),
     ...(typeof last.cadence === "number" && Number.isFinite(last.cadence) && { lastCadence: Math.round(last.cadence) }),
+    ...(gradePct !== undefined && { gradePct, fileSampleMs: startMs + last.t * 1000 }),
   };
 }
 

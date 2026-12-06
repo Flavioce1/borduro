@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { ProfileMessage, StravaStatusMessage } from "../../shared/api";
+import type { ProfileMessage, RideMode, StravaStatusMessage } from "../../shared/api";
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
@@ -124,9 +124,9 @@ export function App() {
     );
   };
 
-  const start = (source: RaceSource, raceDistanceM: number) => {
+  const start = (source: RaceSource, raceDistanceM: number, mode: RideMode = "race") => {
     if (!profile?.ok || !settings) return;
-    if (source.kind === "sensors") {
+    if (source.kind === "sensors" && mode === "race") {
       void window.coach
         .setSettings({ recentKm: pushRecentKm(settings.recentKm, raceDistanceM / 1000) })
         .then(setSettings, () => undefined);
@@ -141,7 +141,8 @@ export function App() {
       },
       settings.attackDeltaW,
       settings.weightKg,
-      recentWeekKm(strava),
+      profile.rider,
+      mode,
     );
     race.start();
     playSfx("countdown");
@@ -212,7 +213,7 @@ export function App() {
     <Shell page={page} onNavigate={setScreen} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
       {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>{t("Could not save the race report to the local history.")}</AlertDescription></Alert>}
       <div hidden={screen !== "before"} className="page-enter">
-        <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} onStart={start} onProfile={() => setScreen("profile")} />
+        <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} mode={settings.startMode} onModeChange={(startMode) => patchSettings({ startMode })} onStart={start} onProfile={() => setScreen("profile")} />
       </div>
       {(screen === "settings" || screen === "bench") && (
         <div hidden={screen !== "settings"} className="page-enter">
@@ -260,10 +261,4 @@ export function App() {
       )}
     </Shell>
   );
-}
-
-/** Distance of the last 7 days, only when Strava was read recently enough for it to still be true. */
-function recentWeekKm(strava: StravaStatusMessage | undefined): number | undefined {
-  if (!strava?.connected || strava.lastSyncMs === undefined) return undefined;
-  return Date.now() - strava.lastSyncMs < 2 * 86_400_000 ? strava.weekKm : undefined;
 }

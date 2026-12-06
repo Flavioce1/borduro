@@ -22,8 +22,9 @@ describe("normalizeSettings", () => {
   });
 
   it("keeps the profile and in-race UI options", () => {
-    const s = normalizeSettings({ profileDays: 0, weightKg: 71.44, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true });
-    expect(s).toMatchObject({ profileDays: 0, weightKg: 71.4, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true });
+    const s = normalizeSettings({ profileDays: 0, weightKg: 71.44, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true, startMode: "ride" });
+    expect(s).toMatchObject({ profileDays: 0, weightKg: 71.4, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true, startMode: "ride" });
+    expect(normalizeSettings({ startMode: "sprint" }).startMode).toBe("race");
   });
 });
 

@@ -10,7 +10,12 @@ This document sets out the data protection principles and the usage limits of Bo
   - Voice recordings (transcribed locally with `whisper.cpp`, then deleted from the temporary folder immediately).
   - Race journal (`userData/courses/`) and settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; the keys are never sent back to the interface).
 - **On our minimal server (`server/`):**
-  - Receives only **aggregated facts that are already computed** (e.g. verdict, target watts, reserve percentage, time left), filtered field by field by `validateCoachRequest`.
+  - Receives only **aggregated facts that are already computed**, filtered field by field by `validateCoachRequest`, each within numeric bounds:
+    - the question's facts (e.g. verdict, target watts, reserve percentage, time left);
+    - the ride mode (race or ride);
+    - the rider's profile and history as rounded aggregates: critical power, W′, weight, best 5 s / 1 / 5 / 20 min powers, number of rides in the profile and age of the newest in days, rides, hours and kilometres of the last 7 and 28 days, days since the last hard ride, a freshness band, usual heart rate at critical power, highest heart rate seen, and a summary of the races ridden with the coach (count, median duration and distance, how many emptied the reserve or ended in a blow-up). No date, place, ride name or data series;
+    - the ride right now: power and its 30 s / 3 / 5 min averages, reserve and its trend, heart rate and its drift, cadence, speed, elapsed time, distance done and (in a race) to go, gradient of the last 200 m, and which signals were lost.
+  - **Free questions** (typed with *Other* or spoken): the text of the question is sent, after removing email and web addresses, numbers of eight digits or more, every character outside letters, digits and punctuation, and the names of the riders around; it is capped at 160 characters. The server rejects a question that was not cleaned this way. Avoid saying anything personal in a free question.
   - Stores no race history, no FIT profiles, no audio data and no names of other riders.
   - Keeps only the question count per access token, in memory, for the hourly quota.
 - **With the rider's own AI (optional, chosen in Settings):**
@@ -30,12 +35,12 @@ This document sets out the data protection principles and the usage limits of Bo
   - Uses the rider's **own** Strava API application (client ID and secret entered in the app); no Borduro credentials exist or ship with the code.
   - Scopes `read,activity:read_all,profile:read_all`: the rider's own activities and weight only. The Strava API gives no access to other riders' activities.
   - Kept on the computer in `userData/strava.json` (mode 600): the client secret and tokens are encrypted with the system keychain; for each ride, a summary (name, date, distance, time, average power and heart rate) and its power curve (best 5 s, 1, 5 and 20 min). Raw streams are read, reduced to the curve, and never stored.
-  - Sent to the coach server: only the distance ridden in the last 7 days, as one of the aggregated facts, and only if Strava was updated in the last 2 days.
+  - Sent to the coach server: no Strava data as such. Rides with a power meter feed the rider aggregates above (best efforts, training load, weekly and monthly hours and distance), the same way as the game's files.
   - **Disconnect Strava** revokes access on Strava (`/oauth/deauthorize`) and deletes the Strava data kept on the computer.
 
 ## 3. Sports and health disclaimer
 
-Borduro provides mathematical estimates (critical power, Skiba's W′ model) for guidance only, to help manage effort. The application is neither a medical device nor a cardiac monitoring tool. Users remain solely responsible for the intensity of their effort and for their physical safety.
+Borduro provides mathematical estimates (critical power, Skiba's W′ model) for guidance only, to help manage effort. The application is neither a medical device nor a cardiac monitoring tool. Its heart-rate cautions (a heart rate unusually high for the power, or near the highest seen) only compare the rider with their own history: they detect nothing medical and their absence proves nothing. Users remain solely responsible for the intensity of their effort and for their physical safety.
 
 ## 4. If you distribute a version of Borduro
 

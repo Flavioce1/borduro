@@ -132,6 +132,8 @@ export class LiveDistance {
       trendSpeedKmh,
       lastSampleMs: nowMs,
       ...(fit.rideStartMs !== undefined && { rideStartMs: fit.rideStartMs }),
+      // The gradient is only in the file: it keeps the time of its record so its age can be judged.
+      ...(fit.gradePct !== undefined && fit.fileSampleMs !== undefined && { gradePct: fit.gradePct, fileSampleMs: fit.fileSampleMs }),
       estimated,
     };
   }

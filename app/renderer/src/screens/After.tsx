@@ -35,7 +35,7 @@ export function After({ engine, onNew, onJournal, save }: {
   const race = engine.journal();
   return (
     <>
-      <PageHeading title={t("Race review")} actions={
+      <PageHeading title={race.mode === "ride" ? t("Ride review") : t("Race review")} actions={
         <>
           <Button type="button" variant="outline" onClick={onJournal}>{t("Open history")}</Button>
           <Button type="button" onClick={onNew}>{t("New race")}</Button>
@@ -49,7 +49,8 @@ export function After({ engine, onNew, onJournal, save }: {
 }
 
 export function raceLabel(race: RaceJournal) {
-  return `${isReplaySource(race.source) ? t("Demo") : t("Zwift live")} · ${t("{km} km target", { km: fmtKm(race.raceDistanceM) })}`;
+  const target = race.mode === "ride" ? t("Ride, no finish line") : t("{km} km target", { km: fmtKm(race.raceDistanceM) });
+  return `${isReplaySource(race.source) ? t("Demo") : t("Zwift live")} · ${target}`;
 }
 
 export const raceDate = (race: RaceJournal) =>
