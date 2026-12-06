@@ -88,6 +88,28 @@ To fill in afterwards:
 | Notification rate on a steady grade | Not yet run |
 | Estimated speed and distance against Zwift's (flat, climb, descent) | Not yet run |
 
+## Alerts and a handlebar remote (not yet run)
+
+**Status: not yet run.** The alerts and the remote keys are covered by unit tests and the end-to-end test only.
+
+1. Pair a Bluetooth media remote with the computer. In **Settings → Handlebar remote**, press its play/pause button
+   in **Ask by voice**, and its next-track button in **Status?**. Note what the panel says (macOS: allow
+   Accessibility when asked, restart Borduro if the key still does not respond). Try a volume button too and note
+   whether macOS lets it through.
+2. Start a race of 20–30 km in Zwift with voice on. Press the remote's buttons with Zwift in front: note whether
+   each press reaches Borduro, and the delay before recording starts.
+3. Ride the race without asking anything for the first 10 minutes. Note every alert (time, text), whether it came
+   at a bad moment (sprint, corner, during a question), and whether one ever overlapped the voice or a sound.
+4. Turn the heart-rate strap off for a minute, then back on: note "Heart rate signal lost" and "is back".
+5. After the race, rate every alert in the review. Note thresholds that felt too early, too late or too frequent.
+
+| Check | Result |
+| --- | --- |
+| Media keys from a BT remote reach Borduro with Zwift in front (macOS / Windows) | Not yet run |
+| Volume keys usable on macOS | Not yet run |
+| Alert timing and frequency during a real race | Not yet run |
+| No overlap between alerts, answers and interface sounds | Not yet run |
+
 ## Fallback if Web Bluetooth fails under Electron
 1. **Bluetooth on the Node side** (`@stoprocent/noble`, CoreBluetooth on Mac, WinRT on Windows):
    same standards, same decoders (`src/sensors`), only the transport changes.

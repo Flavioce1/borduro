@@ -4,6 +4,7 @@
  * A rider can instead bring their own AI: a model provider's API key, or a model running on this computer.
  */
 import { isLanguage, type Language } from "./i18n";
+import { canonicalAccelerator, sameShortcut } from "./shortcuts";
 
 export type ThemeMode = "system" | "light" | "dark";
 
@@ -39,6 +40,17 @@ export interface Settings {
   voiceEnabled: boolean;
   /** Name of the system voice chosen for the coach (empty = the most natural one available). */
   voiceName: string;
+  /**
+   * The coach speaks first: short alerts during the race (reserve, heart rate, sensors, distance to go), decided by
+   * fixed rules, without a question. On by default: they are rare, and the mute button silences them with the voice.
+   */
+  alertsEnabled: boolean;
+  /**
+   * Keys of a handlebar remote (Electron accelerators, "" for none): one asks by voice like the microphone shortcut,
+   * the other asks "Status?". Held as global shortcuts while the race window is open.
+   */
+  remoteVoiceKey: string;
+  remoteStatusKey: string;
   /** Uses the dark theme for the floating window during the race. */
   raceDark: boolean;
   /** Plays the interface sounds (buttons, verdicts, race start). They stay silent while the coach speaks. */
@@ -94,6 +106,9 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   voiceEnabled: true,
   voiceName: "",
+  alertsEnabled: true,
+  remoteVoiceKey: "",
+  remoteStatusKey: "",
   raceDark: false,
   sfxEnabled: true,
   sfxVolume: 0.4,
@@ -165,6 +180,10 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
   const weightKg = inRange(r.weightKg, LIMITS.weightKg.min, LIMITS.weightKg.max)
     ? Math.round(r.weightKg * 10) / 10
     : undefined;
+  // A key that is not a valid accelerator is dropped; the status key cannot repeat the voice key.
+  const remoteVoiceKey = canonicalAccelerator(r.remoteVoiceKey) ?? "";
+  const statusKey = canonicalAccelerator(r.remoteStatusKey) ?? "";
+  const remoteStatusKey = remoteVoiceKey && statusKey && (["darwin", "win32"] as const).some((p) => sameShortcut(statusKey, remoteVoiceKey, p)) ? "" : statusKey;
   const profileDays =
     typeof r.profileDays === "number" && PROFILE_WINDOWS.includes(r.profileDays as (typeof PROFILE_WINDOWS)[number])
       ? r.profileDays
@@ -182,6 +201,9 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     theme: THEME_MODES.includes(r.theme as ThemeMode) ? (r.theme as ThemeMode) : DEFAULT_SETTINGS.theme,
     voiceEnabled: typeof r.voiceEnabled === "boolean" ? r.voiceEnabled : DEFAULT_SETTINGS.voiceEnabled,
     voiceName: str("voiceName", DEFAULT_SETTINGS.voiceName).slice(0, 200),
+    alertsEnabled: typeof r.alertsEnabled === "boolean" ? r.alertsEnabled : DEFAULT_SETTINGS.alertsEnabled,
+    remoteVoiceKey,
+    remoteStatusKey,
     raceDark: typeof r.raceDark === "boolean" ? r.raceDark : DEFAULT_SETTINGS.raceDark,
     sfxEnabled: typeof r.sfxEnabled === "boolean" ? r.sfxEnabled : DEFAULT_SETTINGS.sfxEnabled,
     sfxVolume: inRange(r.sfxVolume, LIMITS.sfxVolume.min, LIMITS.sfxVolume.max)

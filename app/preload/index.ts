@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage } from "../shared/api";
+import type { ShortcutFailure } from "../shared/shortcuts";
 
 /** Subscribes a callback to a channel and returns an unsubscribe function. */
 function listen<T>(channel: string, callback: (value: T) => void): () => void {
@@ -16,7 +17,9 @@ const api: CoachApi = {
   forgetBle: (kind) => ipcRenderer.send("ble:forget", kind),
   onShortcutAsk: (cb) => listen<string>("shortcut:ask", cb),
   onShortcutVoice: (cb) => listen<void>("shortcut:voice", () => cb()),
-  onShortcutWarning: (cb) => listen<string[]>("shortcut:warning", cb),
+  onShortcutWarning: (cb) => listen<ShortcutFailure[]>("shortcut:warning", cb),
+  checkShortcut: (accelerator) => ipcRenderer.invoke("shortcut:check", accelerator),
+  allowMediaKeys: () => ipcRenderer.invoke("shortcut:allow-media-keys"),
   onCoachDelta: (cb) => listen<{ requestId: string; text: string }>("coach:delta", cb),
   saveRace: (journal) => ipcRenderer.invoke("race:save", journal),
   listRaces: () => ipcRenderer.invoke("race:list"),
