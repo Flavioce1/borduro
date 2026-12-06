@@ -69,6 +69,9 @@ describe("altitude tracks", () => {
       { t: 4, power: 200, distanceM: 40, altitudeM: 10 },
     ];
     expect(trackFromSamples(samples)?.altM).toEqual([10, 10, 10]);
+    // A file that starts a few metres in still covers the start.
+    const late = samples.map((s) => ({ ...s, distanceM: (s.distanceM ?? 0) + 6 }));
+    expect(trackFromSamples(late)?.fromM).toBe(0);
   });
 });
 
