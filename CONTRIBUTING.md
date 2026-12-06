@@ -21,6 +21,19 @@ npm run dev           # desktop app
 Node.js 22 or later is required. No API key is needed for development: the simulated model streams answers built
 from the facts. Use **FIT replay** on the start screen if you have no sensors.
 
+## README screenshots
+
+The images in `docs/images` are taken from the built app with a made-up rider, so no personal data ends up in them:
+
+```bash
+npm run screenshots                       # build, then retake all five images
+node scripts/screenshots/run.mjs race     # retake one set only: start, setup, dark or race
+```
+
+The rides, the route log and the race journal are written to a temporary folder (see
+[`scripts/screenshots`](scripts/screenshots)), with dates relative to today so that the profile never goes stale.
+The committed images come from a 2x screen; on a 1x screen the window shots come out narrower.
+
 ## Project principles
 
 These rules keep the coach trustworthy. Pull requests that break them will be asked to change.

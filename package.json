@@ -30,6 +30,7 @@
     "start": "electron-vite preview",
     "test": "vitest run",
     "test:e2e": "npm run build && node scripts/run-e2e.mjs",
+    "screenshots": "npm run build && node scripts/screenshots/run.mjs",
     "typecheck": "tsc --noEmit",
     "pack": "npm run build && electron-builder --dir -c.mac.identity=null",
     "dist:mac": "npm run build && electron-builder --mac",
