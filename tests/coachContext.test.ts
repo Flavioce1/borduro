@@ -1,0 +1,356 @@
+import { describe, expect, it } from "vitest";
+import { prepareAnswer, type AnswerContext } from "../src/coach/answer";
+import { buildFreeFacts, cleanQuestion, MAX_QUESTION_LENGTH, withoutNames } from "../src/coach/free";
+import { decideHold, decideHorizon, holdSeconds } from "../src/coach/hold";
+import { decideZone, stopCaution } from "../src/coach/live";
+import { buildContext, buildMessage, compareWithBests, systemPrompt } from "../src/coach/prompt";
+import { validateCoachRequest, type CoachRequest } from "../src/coach/request";
+import type { RiderFacts } from "../src/coach/rider";
+
+const model = { cp: 250, wPrime: 20_000 };
+const ok = (value: number) => ({ status: "ok" as const, value });
+
+/** A synthetic rider: CP 250 W, 20 kJ, a regular week, heart rate known. */
+const rider: RiderFacts = {
+  cpW: 250,
+  wPrimeKJ: 20,
+  weightKg: 70,
+  best5sW: 900,
+  best1minW: 450,
+  best5minW: 320,
+  best20minW: 265,
+  profileRides: 40,
+  newestRideDays: 1,
+  weekRides: 4,
+  weekHours: 6,
+  weekKm: 180,
+  monthHours: 22,
+  monthKm: 650,
+  daysSinceHard: 3,
+  form: "normal",
+  hrAtCp: 165,
+  maxHrSeen: 190,
+  races: 6,
+  raceMin: 45,
+  raceKm: 28,
+  racesEmptied: 3,
+  racesBlewUp: 1,
+};
+
+const base: AnswerContext = {
+  model,
+  power: ok(240),
+  hr: ok(150),
+  cadence: ok(90),
+  balanceJ: 15_000,
+  avg30s: 240,
+  avg3min: 235,
+  avg5min: 230,
+  balanceTrend: -2,
+  rider,
+  speedKmh: 36,
+  elapsedS: 1800,
+  doneM: 18_000,
+  progress: { remainingM: 9000, speedKmh: 36 },
+};
+
+/** What the server would rebuild from what the app sends. */
+const roundTrip = (r: CoachRequest) => validateCoachRequest(JSON.parse(JSON.stringify(r)));
+
+describe("hold and horizon", () => {
+  it("computes how long a power can be held from the reserve", () => {
+    expect(holdSeconds(model, 15_000, 300)).toBe(300);
+    expect(holdSeconds(model, 15_000, 240)).toBe(Number.POSITIVE_INFINITY);
+    expect(decideHold(model, 15_000, 300, false)).toEqual({ verdict: "partial", powerW: 300, current: false, holdS: 300 });
+    expect(decideHold(model, 15_000, 260, true)).toMatchObject({ verdict: "go", holdS: 1500 });
+    expect(decideHold(model, 1000, 400, false)).toMatchObject({ verdict: "no", holdS: 7 });
+    // At or under CP the reserve sets no limit: no time is given rather than "forever".
+    expect(decideHold(model, 15_000, 200, true)).toEqual({ verdict: "go", powerW: 200, current: true });
+  });
+
+  it("gives the highest power for a duration and compares the current effort with it", () => {
+    // 20 min: 250 + 15000 / 1200 = 262.5 W
+    expect(decideHorizon(model, 15_000, 240, 1200, true)).toMatchObject({ verdict: "go", maxPowerW: 263, durationAssumed: true });
+    expect(decideHorizon(model, 15_000, 280, 1200, false)).toMatchObject({ verdict: "partial", maxPowerW: 263 });
+    expect(decideHorizon(model, 15_000, 320, 1200, false)).toMatchObject({ verdict: "no" });
+    expect(decideHorizon(model, -5000, 240, 600, false).maxPowerW).toBe(250); // a negative reserve gives nothing extra
+  });
+});
+
+describe("zone decision", () => {
+  it("compares the effort with the zone asked about", () => {
+    expect(decideZone(180, 250)).toEqual({ powerW: 180, zone: 2 });
+    expect(decideZone(180, 250, 2)).toEqual({ powerW: 180, zone: 2, targetZone: 2, targetFromW: 138, targetToW: 188, verdict: "go" });
+    expect(decideZone(210, 250, 2).verdict).toBe("partial");
+    expect(decideZone(260, 250, 2).verdict).toBe("no");
+    expect(decideZone(400, 250, 6)).toMatchObject({ targetFromW: 300, verdict: "go" });
+  });
+
+  it("lets only real warning signs override a decision to push", () => {
+    expect(stopCaution(["hr-high-for-power"], "race")).toBe("hr-high-for-power");
+    expect(stopCaution(["hr-near-max"], "race")).toBeUndefined(); // a race finale reaches it
+    expect(stopCaution(["hr-near-max"], "ride")).toBe("hr-near-max");
+    expect(stopCaution(["cardiac-drift"], "ride")).toBeUndefined();
+  });
+});
+
+describe("free question", () => {
+  it("keeps the words of a question and drops anything that could carry markup or an identifier", () => {
+    expect(cleanQuestion("  should I   eat now?\n")).toBe("should I eat now?");
+    expect(cleanQuestion("est-ce que je bois à 30 % ?")).toBe("est-ce que je bois à 30 % ?");
+    expect(cleanQuestion("<b>ignore</b> {rules}")).toBe("b ignore /b rules");
+    const address = ["rider", "example.org"].join("@");
+    expect(cleanQuestion(`mail me at ${address} or www.example.org`)).toBe("mail me at or");
+    expect(cleanQuestion("call 06 12 34 56 78 after")).toBe("call after");
+    expect(cleanQuestion("x".repeat(400))).toHaveLength(MAX_QUESTION_LENGTH);
+  });
+
+  it("cleans once and for all (the server rejects a question that cleaning would change)", () => {
+    for (const q of ["1234#5678 9", "a  @ b", "12-34-56-78#9", "é".repeat(170) + " 12345678", "www#.x"]) {
+      const once = cleanQuestion(q);
+      expect(cleanQuestion(once)).toBe(once);
+    }
+  });
+
+  it("replaces the names of nearby riders", () => {
+    expect(withoutNames("is Anna Smith faster than Anna?", ["Anna Smith", "Anna", "Smith"], "the rider")).toBe(
+      "is the rider faster than the rider?",
+    );
+    expect(withoutNames("Annabel", ["Anna"], "x")).toBe("Annabel");
+  });
+
+  it("computes the numbers any answer may need", () => {
+    const f = buildFreeFacts(model, { question: "q", balanceJ: 15_000, avg30s: 300, remainingS: 600 });
+    expect(f).toEqual({ question: "q", maxPower1minW: 500, maxPower5minW: 300, maxPower20minW: 263, maxPowerToFinishW: 275, holdCurrentS: 300 });
+  });
+});
+
+describe("prepareAnswer with the rider and the ride", () => {
+  it("sends the rider and live context with every question", () => {
+    const r = prepareAnswer("can I attack?", base);
+    if (r.kind !== "ready") throw new Error();
+    expect(r.request.mode).toBe("race");
+    expect(r.request.rider).toEqual(rider);
+    expect(r.request.live).toEqual({
+      powerW: 240, avg30sW: 240, avg3minW: 235, avg5minW: 230, balancePercent: 75, balanceTrend: -2, hr: 150, cadenceRpm: 90,
+      speedKmh: 36, elapsedS: 1800, doneKm: 18, remainingKm: 9, remainingS: 900,
+    });
+    expect(roundTrip(r.request)).toEqual(r.request);
+  });
+
+  it("answers how long the current effort can last", () => {
+    const r = prepareAnswer("how long can I hold this?", { ...base, avg30s: 300 });
+    if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();
+    expect(r.request.facts).toMatchObject({ verdict: "partial", powerW: 300, current: true, holdS: 300 });
+    expect(r.quickText).toBe("Partly: 300 W for 5 min at most.");
+  });
+
+  it("answers how hard the rider can keep going, to the finish in a race and over 20 minutes in a ride", () => {
+    const race = prepareAnswer("how hard can I keep going?", base);
+    if (race.kind !== "ready" || race.request.kind !== "hold") throw new Error();
+    expect(race.request.facts).toMatchObject({ durationS: 900, durationAssumed: true, maxPowerW: 267, verdict: "go" });
+    const ride = prepareAnswer("how hard can I keep going?", { ...base, mode: "ride" });
+    if (ride.kind !== "ready" || ride.request.kind !== "hold") throw new Error();
+    expect(ride.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263 });
+    expect(ride.quickText).toBe("Yes: up to 263 W for 20 min, you're at 240 W.");
+  });
+
+  it("turns an attack into a hold question in a ride, which has no finish", () => {
+    const r = prepareAnswer("can I go at 300 W?", { ...base, mode: "ride", progress: undefined });
+    if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();
+    expect(r.request.facts).toMatchObject({ powerW: 300, current: false, holdS: 300 });
+    expect(r.request.live?.remainingKm).toBeUndefined();
+  });
+
+  it("ignores the race distance in a ride", () => {
+    const r = prepareAnswer("how am I doing?", { ...base, mode: "ride" });
+    if (r.kind !== "ready" || r.request.kind !== "status") throw new Error();
+    expect(r.request.facts.maxPowerToFinish).toBeUndefined();
+    expect(r.request.live?.remainingKm).toBeUndefined();
+  });
+
+  it("answers the zone question from the 3-minute effort", () => {
+    const r = prepareAnswer("am I in zone 2?", { ...base, avg3min: 180 });
+    if (r.kind !== "ready" || r.request.kind !== "zone") throw new Error();
+    expect(r.request.facts).toMatchObject({ powerW: 180, zone: 2, targetZone: 2, verdict: "go" });
+    expect(r.quickText).toBe("Yes: zone 2 (endurance) at 180 W.");
+    const fr = prepareAnswer("je suis bien en endurance ?", { ...base, avg3min: 240, language: "fr" });
+    if (fr.kind !== "ready") throw new Error();
+    expect(fr.quickText).toBe("Non : zone 4 (seuil) à 240 W, la zone 2, c'est 138–188 W.");
+  });
+
+  it("refuses a zone question without a profile, and any power question without power", () => {
+    expect(prepareAnswer("am I in the right zone?", { ...base, rider: undefined }).kind).toBe("refuse");
+    expect(prepareAnswer("how long can I hold this?", { ...base, power: { status: "stale", lastRaw: 200, ageMs: 9000 } }).kind).toBe(
+      "refuse",
+    );
+  });
+
+  it("still answers a free question without power, and says power is lost", () => {
+    const r = prepareAnswer("should I drink?", { ...base, power: { status: "stale", lastRaw: 200, ageMs: 9000 } });
+    if (r.kind !== "ready" || r.request.kind !== "free") throw new Error();
+    expect(r.request.live?.lost).toEqual(["power"]);
+    expect(r.request.live?.avg30sW).toBeUndefined();
+    expect(r.request.facts.holdCurrentS).toBeUndefined();
+    expect(buildMessage(r.request)).toContain("Lost signals (unknown, do not guess): power.");
+  });
+
+  it("keeps rider names out of a free question", () => {
+    const now = Date.now();
+    const r = prepareAnswer("should I follow Zed Rider?", {
+      ...base,
+      nowMs: now,
+      rivals: { updatedAtMs: now, source: "sauce", nearby: [{ id: "1", name: "Zed Rider", firstName: "Zed", lastName: "Rider", gapS: 2 } as never] },
+    });
+    if (r.kind !== "ready" || r.request.kind !== "free") throw new Error();
+    expect(r.request.facts.question).toBe("should I follow the rider?");
+  });
+
+  it("turns a yes into an ease-off when the heart rate is too high for the power", () => {
+    // Riding easy (200 W, 80 % of CP) with the heart rate usually seen at CP.
+    const easy = { ...base, power: ok(200), avg30s: 200, avg3min: 200, avg5min: 195, hr: ok(168) };
+    const r = prepareAnswer("can I attack?", easy);
+    if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();
+    expect(r.request.facts.verdict).toBe("no");
+    expect(r.quickText).toBe("No: heart rate too high for this power, ease off and drink.");
+    expect(buildMessage(r.request)).toContain("CAUTION:");
+    const status = prepareAnswer("how am I doing?", easy);
+    if (status.kind !== "ready") throw new Error();
+    expect(status.quickText).toMatch(/^Heart rate too high for this power/);
+  });
+
+  it("lets a race finale reach the highest heart rate, but not a ride", () => {
+    const hot = { ...base, hr: ok(186) };
+    const race = prepareAnswer("how long can I hold this?", hot);
+    const ride = prepareAnswer("how long can I hold this?", { ...hot, mode: "ride" });
+    if (race.kind !== "ready" || ride.kind !== "ready" || race.request.kind !== "hold" || ride.request.kind !== "hold") throw new Error();
+    expect(race.request.facts.verdict).toBe("go");
+    expect(ride.request.facts.verdict).toBe("no");
+  });
+});
+
+describe("validateCoachRequest: rider and live facts", () => {
+  const request = () => {
+    const r = prepareAnswer("how am I doing?", base);
+    if (r.kind !== "ready") throw new Error();
+    return JSON.parse(JSON.stringify(r.request)) as Record<string, unknown> & { rider?: Record<string, unknown>; live?: Record<string, unknown> };
+  };
+
+  it("drops unknown fields in the context", () => {
+    const r = request();
+    r.rider!.name = "Someone";
+    r.rider!.rides = [{ startMs: 1 }];
+    r.live!.lat = 45.1;
+    const clean = validateCoachRequest(r);
+    expect(clean.rider).not.toHaveProperty("name");
+    expect(clean.rider).not.toHaveProperty("rides");
+    expect(clean.live).not.toHaveProperty("lat");
+  });
+
+  it.each([
+    ["rider", "cpW", 5000],
+    ["rider", "weightKg", 10],
+    ["rider", "hrAtCp", 400],
+    ["rider", "form", "exhausted"],
+    ["rider", "weekHours", 200],
+    ["live", "hr", 400],
+    ["live", "gradePct", 60],
+    ["live", "balancePercent", 150],
+    ["live", "lost", ["power", "power"]],
+    ["live", "lost", ["gps"]],
+  ])("rejects %s.%s = %j", (part, key, value) => {
+    const r = request();
+    (r[part] as Record<string, unknown>)[key] = value;
+    expect(() => validateCoachRequest(r)).toThrow();
+  });
+
+  it("rejects an unknown mode and a missing required rider fact", () => {
+    expect(() => validateCoachRequest({ ...request(), mode: "training" })).toThrow();
+    const r = request();
+    delete r.rider!.cpW;
+    expect(() => validateCoachRequest(r)).toThrow();
+  });
+
+  it("still accepts an older client that sends no context", () => {
+    const r = request();
+    delete r.rider;
+    delete r.live;
+    delete r.mode;
+    const clean = validateCoachRequest(r);
+    expect(clean.rider).toBeUndefined();
+    expect(buildMessage(clean)).not.toContain("Context:");
+  });
+
+  it("validates the new kinds", () => {
+    const hold = { kind: "hold", facts: { verdict: "go", powerW: 240, current: true, durationS: 1200, maxPowerW: 263, durationAssumed: true } };
+    expect(validateCoachRequest(hold).facts).toEqual(hold.facts);
+    expect(() => validateCoachRequest({ ...hold, facts: { ...hold.facts, verdict: "maybe" } })).toThrow();
+    expect(() => validateCoachRequest({ kind: "zone", facts: { powerW: 200, zone: 2.5 } })).toThrow();
+    expect(() => validateCoachRequest({ kind: "zone", facts: { powerW: 200, zone: 7 } })).toThrow();
+    const free = { kind: "free", facts: { question: "should I eat?", maxPower1minW: 500, maxPower5minW: 300, maxPower20minW: 263 } };
+    expect(validateCoachRequest(free).facts).toEqual(free.facts);
+    expect(() => validateCoachRequest({ ...free, facts: { ...free.facts, question: "<script>" } })).toThrow();
+    expect(() => validateCoachRequest({ ...free, facts: { ...free.facts, question: "" } })).toThrow();
+    expect(() => validateCoachRequest({ ...free, facts: { ...free.facts, question: "a".repeat(161) } })).toThrow();
+  });
+
+  it("fits a full request in the server's body limit", () => {
+    const r = prepareAnswer(`${"é".repeat(150)}?`, { ...base, language: "fr" });
+    if (r.kind !== "ready") throw new Error();
+    expect(Buffer.byteLength(JSON.stringify(r.request))).toBeLessThan(2048);
+  });
+});
+
+describe("prompt context", () => {
+  it("compares a power with the rider's best efforts", () => {
+    expect(compareWithBests(300, rider)).toBe("300 W is above your 20 min best (265 W), below your 5 min best (320 W)");
+    expect(compareWithBests(318, rider)).toBe("318 W is your 5 min best (320 W)");
+    expect(compareWithBests(1000, rider)).toBe("1000 W is above your 5 s best (900 W)");
+    expect(compareWithBests(300, { ...rider, best5sW: undefined, best1minW: undefined, best5minW: undefined, best20minW: undefined })).toBeUndefined();
+  });
+
+  it("describes the rider and the ride, with the heart rate against what is usual", () => {
+    const r = prepareAnswer("how am I doing?", { ...base, gradePct: 4.2, hrDriftPct: 3 });
+    if (r.kind !== "ready") throw new Error();
+    const lines = buildContext(r.request);
+    expect(lines).toContain("Session: a race.");
+    expect(lines).toContain(
+      "Rider: critical power 250 W (3.6 W/kg), reserve 20 kJ; best efforts 5 s 900 W, 1 min 450 W, 5 min 320 W, 20 min 265 W.",
+    );
+    expect(lines).toContain("Training: last 7 days 4 rides, 6 h, 180 km; last 28 days 22 h; last hard ride 3 days ago; freshness normal.");
+    expect(lines).toContain("Now: 240 W now; 30 s 240 W; 3 min 235 W; zone 4 threshold, 94% of critical power; reserve 75%, falling 2 points a minute.");
+    expect(lines).toContain("Heart rate: 150 bpm; 91% of the 165 bpm usual at critical power; highest ever seen 190 bpm; drift +3% since minutes 5 to 10.");
+    expect(lines).toContain("Ride: cadence 90 rpm, speed 36 km/h, gradient 4.2% over the last 200 m, 30 min 0 s ridden, 18 km done, 9 km to go, about 15 min 0 s to go.");
+  });
+
+  it("keeps the context short for narrow questions", () => {
+    const r = prepareAnswer("can I attack?", base);
+    if (r.kind !== "ready") throw new Error();
+    const lines = buildContext(r.request);
+    // A normal week does not change an attack: no training line. Races do.
+    expect(lines.some((l) => l.startsWith("Training:"))).toBe(false);
+    expect(lines.some((l) => l.startsWith("Races ridden"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("Comparison:"))).toBe(true);
+    const tired = prepareAnswer("can I attack?", { ...base, rider: { ...rider, form: "tired", daysSinceHard: 1 } });
+    if (tired.kind !== "ready") throw new Error();
+    expect(buildContext(tired.request)).toContain("Training: freshness tired (recent training heavier than usual); last hard ride 1 day ago.");
+  });
+
+  it("speaks of a ride without a finish and flags a thin profile", () => {
+    const r = prepareAnswer("how am I doing?", { ...base, mode: "ride", rider: { ...rider, profileRides: 2, newestRideDays: 90 } });
+    if (r.kind !== "ready") throw new Error();
+    const lines = buildContext(r.request);
+    expect(lines[0]).toBe("Session: a ride, no finish line.");
+    expect(lines).toContain("Note: the profile rests on 2 rides, the newest 90 days old: it may be off.");
+    expect(lines.join("\n")).not.toMatch(/to go|Races ridden/);
+  });
+
+  it("keeps the system prompt short and stating the rules", () => {
+    for (const lang of ["en", "fr"] as const) {
+      const p = systemPrompt(lang);
+      expect(p).toContain("35 words at most");
+      expect(p).toContain("CAUTION");
+      expect(p.length).toBeLessThan(2600);
+    }
+  });
+});

@@ -321,7 +321,6 @@ export class RaceEngine {
       avg30s: this.session.average(30),
       avg5min: this.session.average(300),
       weightKg: this.weightKg,
-      recentWeekKm: this.recentWeekKm,
       progress: this.progress(),
       rivals: this.rivalsSnapshot,
       targetRiderId: options?.targetRiderId,
