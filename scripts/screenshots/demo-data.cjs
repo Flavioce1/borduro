@@ -1,0 +1,171 @@
+/**
+ * Synthetic data for the README screenshots: a made-up rider, a made-up route and a made-up game log. No real data.
+ * The rides are deterministic, so every run gives the same power profile (CP 247 W, W′ 19.7 kJ).
+ *
+ * The ride dates are relative to today, so the profile (rides of the last 90 days) never ages out.
+ *
+ *   writeDemoData(dir) → { activitiesDir, newestRide }   (writes dir/Activities/*.fit and dir/Logs/*.txt)
+ */
+const fs = require("node:fs");
+const path = require("node:path");
+
+const FIT_EPOCH_S = 631_065_600;
+
+// A small deterministic generator: the same rides on every run.
+const SEED = 20261206;
+let seed = SEED;
+const rnd = () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+};
+
+/** points: { atS, power, hr, cadence, speed (m/s), distanceM } */
+function fitFile(points) {
+  const definition = Buffer.from([
+    0x40, 0, 0, 20, 0, 7,
+    253, 4, 0x86, // timestamp
+    2, 2, 0x84, // altitude, (m + 500) × 5
+    3, 1, 0x02, // heart rate
+    4, 1, 0x02, // cadence
+    5, 4, 0x86, // distance, cm
+    6, 2, 0x84, // speed, mm/s
+    7, 2, 0x84, // power
+  ]);
+  const records = points.map((p) => {
+    const b = Buffer.alloc(17);
+    b.writeUInt8(0x00, 0);
+    b.writeUInt32LE(p.atS - FIT_EPOCH_S, 1);
+    b.writeUInt16LE(Math.round((p.altitudeM + 500) * 5), 5);
+    b.writeUInt8(Math.round(p.hr), 7);
+    b.writeUInt8(Math.round(p.cadence), 8);
+    b.writeUInt32LE(Math.round(p.distanceM * 100), 9);
+    b.writeUInt16LE(Math.round(p.speed * 1000), 13);
+    b.writeUInt16LE(Math.max(0, Math.round(p.power)), 15);
+    return b;
+  });
+  const data = Buffer.concat([definition, ...records]);
+  const header = Buffer.alloc(14);
+  header.writeUInt8(14, 0);
+  header.writeUInt8(0x20, 1);
+  header.writeUInt16LE(2132, 2);
+  header.writeUInt32LE(data.length, 4);
+  header.write(".FIT", 8, "ascii");
+  return Buffer.concat([header, data, Buffer.alloc(2)]);
+}
+
+/** A ride from a list of blocks [seconds, watts]; noise and a slow drift make it look ridden. */
+function ride(startDate, blocks, altitude = () => 12) {
+  const startS = Math.floor(startDate.getTime() / 1000);
+  const points = [];
+  let t = 0;
+  let distance = 0;
+  let hr = 105;
+  let drift = 0;
+  let speed = 7;
+  for (const [seconds, watts] of blocks) {
+    for (let i = 0; i < seconds; i++) {
+      drift = drift * 0.96 + (rnd() - 0.5) * 6;
+      const power = watts <= 0 ? 0 : watts + drift + (rnd() - 0.5) * 14;
+      const targetHr = 95 + Math.min(92, power * 0.29);
+      hr += (targetHr - hr) * 0.02;
+      // A flat road at that power, roughly: speed follows the cube root of power.
+      const targetSpeed = 2.05 * Math.cbrt(Math.max(30, power)) - 1.6;
+      speed += (targetSpeed - speed) * 0.08;
+      distance += speed;
+      points.push({ atS: startS + t, altitudeM: Math.round(altitude(distance) * 5) / 5, power, hr, cadence: power > 0 ? 84 + Math.min(18, power / 40) + (rnd() - 0.5) * 3 : 0, speed, distanceM: distance });
+      t++;
+    }
+  }
+  return points;
+}
+
+const name = (d) => {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.fit`;
+};
+
+/**
+ * A made-up route, no real one: 0.6 km of lead-in, then 31 km with two climbs and a finish that rises.
+ * Altitude in metres along the ride (lead-in included).
+ */
+const ROUTE = { name: "Demo Hills", worldId: 1, routeM: 31_000, leadinM: 600, ascentM: 214 };
+const ramp = (d, from, to, pct) => (pct / 100) * Math.min(Math.max(d - from, 0), to - from);
+function routeAltitude(rideM) {
+  // Past the finish, the route starts again, as Zwift loops it.
+  const d = rideM < ROUTE.leadinM ? rideM : ROUTE.leadinM + ((rideM - ROUTE.leadinM) % ROUTE.routeM);
+  return 20
+    + ramp(d, 7600, 9800, 5) - ramp(d, 11000, 13200, 5) // a 2.2 km climb at 5 %, then down
+    + ramp(d, 18600, 21100, 4) - ramp(d, 22500, 25000, 4) // 2.5 km at 4 %, then down
+    + ramp(d, 30400, 31600, 6); // the last 1.2 km at 6 %
+}
+
+const warm = [[420, 150], [180, 185], [120, 150]];
+const cool = [[360, 135]];
+/** Rides as [days before today, local start time], blocks of [seconds, watts], and the route when on one. */
+const RIDES = [
+  // The best efforts of the profile, spread over several rides.
+  [[78, "17:30"], [...warm, [1200, 276], [300, 150], [900, 205], ...cool]],
+  [[70, "09:10"], [...warm, [720, 289], [300, 140], [720, 262], [300, 140], ...cool]],
+  [[63, "17:45"], [...warm, [300, 331], [300, 140], [300, 318], [300, 140], [180, 372], ...cool]],
+  [[54, "18:05"], [...warm, [60, 512], [240, 140], [60, 498], [240, 140], [15, 880], [240, 140], [10, 965], [300, 140], [1500, 200], ...cool]],
+  [[43, "09:00"], [...warm, [2100, 214], ...cool], ROUTE],
+  [[34, "17:20"], [...warm, [480, 301], [240, 140], [480, 296], [240, 140], [480, 290], ...cool]],
+  [[22, "18:45"], [...warm, [900, 268], [200, 140], [30, 640], [300, 140], [900, 250], ...cool]],
+  [[15, "09:30"], [...warm, [2000, 228], [120, 340], ...cool], ROUTE],
+  // The newest ride is the one the race window replays: a race with surges.
+  [[8, "18:02"], [
+    [240, 255], [45, 420], [300, 262], [60, 360], [420, 248], [30, 520], [360, 240], [90, 345], [480, 252], [40, 470],
+    [420, 236], [120, 318], [300, 244], [60, 395], [360, 250], [25, 610], [200, 230], [60, 330], [240, 245], [20, 720], [120, 160],
+  ]],
+];
+
+const two = (n) => String(n).padStart(2, "0");
+const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+const day = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+/** A made-up game log in the format Borduro reads: the route set a few seconds before `at`. */
+function routeLog(at, endMs) {
+  const set = new Date(at.getTime() - 20_000);
+  const open = new Date(set.getTime() - 60_000);
+  return [
+    `[${clock(open)}] Log Time: ${clock(open)} ${day(open)}`,
+    `[${clock(set)}] INFO LEVEL: [Route] Setting Route:   ${ROUTE.name}`,
+    `[${clock(set)}] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=${ROUTE.worldId} route=  ${ROUTE.name}`,
+    `[${clock(set)}] INFO LEVEL: [Route] Route stats: ${ROUTE.routeM * 100}cm long with ${ROUTE.leadinM * 100}cm leadin and ${ROUTE.ascentM * 100}cm ascent`,
+    `[${clock(new Date(endMs))}] INFO LEVEL: done`,
+  ].join("\n");
+}
+
+/** Local date `daysAgo` days before `now`, at "hh:mm". */
+function rideDate(now, daysAgo, time) {
+  const [h, m] = time.split(":").map(Number);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, h, m, 0);
+}
+
+/** Writes the rides and the logs; the game log says the route is set now, before a ride. */
+function writeDemoData(dir, now = new Date()) {
+  seed = SEED;
+  const ACTIVITIES = path.join(dir, "Activities");
+  const LOGS = path.join(dir, "Logs");
+  fs.mkdirSync(ACTIVITIES, { recursive: true });
+  fs.mkdirSync(LOGS, { recursive: true });
+  let old = 0;
+  for (const [[daysAgo, time], blocks, route] of RIDES) {
+    const date = rideDate(now, daysAgo, time);
+    const file = path.join(ACTIVITIES, name(date));
+    const points = ride(date, blocks, route ? routeAltitude : undefined);
+    fs.writeFileSync(file, fitFile(points));
+    const stamp = new Date(date.getTime() + 3600_000);
+    fs.utimesSync(file, stamp, stamp);
+    if (route) {
+      const log = path.join(LOGS, `Log (old ${++old}).txt`);
+      fs.writeFileSync(log, routeLog(date, (points.at(-1).atS + 60) * 1000));
+      fs.utimesSync(log, stamp, stamp);
+    }
+  }
+  // The game is open on the same route now, before the ride starts.
+  fs.writeFileSync(path.join(LOGS, "Log.txt"), routeLog(new Date(now.getTime() + 20_000), now.getTime()));
+  const [[daysAgo, time]] = RIDES.at(-1);
+  return { activitiesDir: ACTIVITIES, newestRide: rideDate(now, daysAgo, time) };
+}
+
+module.exports = { writeDemoData };
