@@ -271,30 +271,34 @@ describe("Strava sync", () => {
 
 describe("Strava data on disk", () => {
   const codec = {
-    isAvailable: () => true,
-    encrypt: (plain: string) => Buffer.from(plain).toString("base64"),
-    decrypt: (encoded: string) => Buffer.from(encoded, "base64").toString(),
+    isAvailable: async () => true,
+    encrypt: async (plain: string) => Buffer.from(plain).toString("base64"),
+    decrypt: async (encoded: string) => ({ text: Buffer.from(encoded, "base64").toString(), reseal: false }),
   };
 
-  it("encrypts the secret and tokens, and reads them back", () => {
+  it("encrypts the secret and tokens, and reads them back", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-strava-"));
     const file = path.join(dir, "strava.json");
-    new StravaStore(file, codec).update({ clientId: "123", clientSecret: "s3cret", account: account(), lastSyncMs: 42, rides: [] });
+    const store = await StravaStore.load(file, codec);
+    store.update({ clientId: "123", clientSecret: "s3cret", account: account(), lastSyncMs: 42, rides: [] });
+    await store.flush();
     const onDisk = fs.readFileSync(file, "utf8");
     expect(onDisk).not.toMatch(/s3cret|access-0|refresh-0/);
     // Windows has no POSIX permissions: the file lives in the user's own profile folder there.
     if (process.platform !== "win32") expect((fs.statSync(file).mode & 0o777).toString(8)).toBe("600");
-    const read = new StravaStore(file, codec).get();
+    const read = (await StravaStore.load(file, codec)).get();
     expect(read).toMatchObject({ clientId: "123", clientSecret: "s3cret", lastSyncMs: 42 });
     expect(read.account).toMatchObject({ accessToken: "access-0", refreshToken: "refresh-0" });
   });
 
-  it("drops the connection when the keychain cannot decrypt it (e.g. another computer)", () => {
+  it("drops the connection when the keychain cannot decrypt it (e.g. another computer)", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-strava-"));
     const file = path.join(dir, "strava.json");
-    new StravaStore(file, codec).update({ clientId: "123", clientSecret: "s3cret", account: account(), rides: [] });
-    const locked = { ...codec, decrypt: () => { throw new Error("locked"); } };
-    const read = new StravaStore(file, locked).get();
+    const store = await StravaStore.load(file, codec);
+    store.update({ clientId: "123", clientSecret: "s3cret", account: account(), rides: [] });
+    await store.flush();
+    const locked = { ...codec, decrypt: async () => { throw new Error("locked"); } };
+    const read = (await StravaStore.load(file, locked)).get();
     expect(read.account).toBeUndefined();
     expect(read.clientId).toBe("123");
   });

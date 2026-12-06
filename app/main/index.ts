@@ -29,22 +29,30 @@ if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_
 // Tokens encrypted by the keychain under the old name can no longer be read: they must be entered again, once.
 else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
 
+// Values written by the former synchronous API (encryptString) decrypt the same way.
 const secretCodec: SecretCodec = {
-  isAvailable: () => app.isReady() && safeStorage.isEncryptionAvailable(),
-  encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
-  decrypt: (encoded) => safeStorage.decryptString(Buffer.from(encoded, "base64")),
+  isAvailable: () => (app.isReady() ? safeStorage.isAsyncEncryptionAvailable() : Promise.resolve(false)),
+  encrypt: async (plain) => (await safeStorage.encryptStringAsync(plain)).toString("base64"),
+  decrypt: async (encoded) => {
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(Buffer.from(encoded, "base64"));
+    return { text: result, reseal: shouldReEncrypt };
+  },
 };
 
+// Both files are read once the app is ready (the keychain is only reachable then), before the first window.
 let settingsStore: SettingsStore | undefined;
+let stravaStore: StravaStore | undefined;
+async function loadStores() {
+  settingsStore = await SettingsStore.load(
+    path.join(app.getPath("userData"), "settings.json"),
+    secretCodec,
+    languageFromLocale(app.getLocale()),
+  );
+  setLanguage(settingsStore.get().language);
+  stravaStore = await StravaStore.load(path.join(app.getPath("userData"), "strava.json"), secretCodec);
+}
 const getSettingsStore = () => {
-  if (!settingsStore) {
-    settingsStore = new SettingsStore(
-      path.join(app.getPath("userData"), "settings.json"),
-      secretCodec,
-      languageFromLocale(app.getLocale()),
-    );
-    setLanguage(settingsStore.get().language);
-  }
+  if (!settingsStore) throw new Error("Settings read before the app is ready");
   return settingsStore;
 };
 
@@ -52,8 +60,10 @@ const getSettingsStore = () => {
 const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
-let stravaStore: StravaStore | undefined;
-const getStravaStore = () => (stravaStore ??= new StravaStore(path.join(app.getPath("userData"), "strava.json"), secretCodec));
+const getStravaStore = () => {
+  if (!stravaStore) throw new Error("Strava data read before the app is ready");
+  return stravaStore;
+};
 const whisperConfig = () => {
   const s = getSettingsStore().get();
   return {
@@ -477,10 +487,22 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
   }
 });
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
+  await loadStores();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+// Settings are written in the background: let the last write finish before quitting.
+let savedBeforeQuit = false;
+app.on("before-quit", (event) => {
+  if (savedBeforeQuit || !(settingsStore?.saving || stravaStore?.saving)) return;
+  event.preventDefault();
+  void Promise.all([settingsStore?.flush(), stravaStore?.flush()]).finally(() => {
+    savedBeforeQuit = true;
+    app.quit();
   });
 });
 
