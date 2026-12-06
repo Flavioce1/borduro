@@ -19,7 +19,7 @@ import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceEngine } from "../race/engine";
 import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
-import { speak, stopSpeech } from "../race/speech";
+import { isSpeaking, speak, stopSpeech } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
 import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
 
@@ -28,6 +28,21 @@ export function verdictWord(verdict: Verdict): string {
   return verdict === "go" ? t("Yes") : verdict === "partial" ? t("Partly") : t("No");
 }
 const FRESH_MS = 60_000;
+/** The alert's cue plays first; the voice starts once it has rung (speech cuts any interface sound). */
+const ALERT_CUE_MS = 420;
+
+/** The headline of an alert, from the rule that spoke. */
+export function alertTitle(rule: string): string {
+  const toGo = /^to-go-([\d.]+)km$/.exec(rule);
+  if (toGo) return t("{km} km to go", { km: toGo[1] ?? "" });
+  if (rule.startsWith("reserve-back")) return t("Reserve back");
+  if (rule.startsWith("reserve")) return t("Reserve");
+  if (rule.startsWith("caution")) return t("Heart rate");
+  if (rule.endsWith("-lost")) return t("Signal lost");
+  if (rule.endsWith("-back")) return t("Signal back");
+  if (rule === "over-cp") return t("Pace");
+  return t("Coach");
+}
 
 export function Race({
   engine,
@@ -115,6 +130,10 @@ export function Race({
     setShortcutWarning(failed.some((f) => !f.role.startsWith("remote")));
     setRemoteNotice(failed.filter((f) => f.role.startsWith("remote")).map(remoteKeyMessage).join(" "));
   }), []);
+  // The alerts stay silent while the rider records a question or it is being transcribed.
+  useEffect(() => {
+    engine.listening = voiceState !== "idle";
+  }, [engine, voiceState]);
   useEffect(() => () => {
     clearTimeout(recordLimitTimer.current);
     recorder.current?.cancel();
@@ -154,9 +173,26 @@ export function Race({
     playSfx(last.refused || !last.verdict ? "notice" : last.verdict);
   }, [last]);
 
-  const ageMs = last ? Math.max(0, now - last.atMs) : 0;
+  // The coach spoke first: the alert takes the stage until the rider asks again.
+  const lastAlert = engine.alerts.at(-1);
+  const alert = lastAlert && (!last || lastAlert.atMs > last.atMs) ? lastAlert : undefined;
+  const announcedAlert = useRef(lastAlert?.atMs);
+  useEffect(() => {
+    if (!lastAlert || announcedAlert.current === lastAlert.atMs) return;
+    announcedAlert.current = lastAlert.atMs;
+    playSfx("alert");
+    if (!voiceEnabled) return;
+    const timer = setTimeout(() => {
+      // The rider asked meanwhile: their answer comes first.
+      if (isSpeaking() || (engine.exchanges[0]?.atMs ?? 0) > lastAlert.atMs) return;
+      speak(lastAlert.text);
+    }, ALERT_CUE_MS);
+    return () => clearTimeout(timer);
+  }, [engine, lastAlert, voiceEnabled]);
+
+  const ageMs = alert ? Math.max(0, now - alert.atMs) : last ? Math.max(0, now - last.atMs) : 0;
   const fresh = ageMs < FRESH_MS;
-  const pending = last !== undefined && last.ms === undefined;
+  const pending = !alert && last !== undefined && last.ms === undefined;
   const ride = engine.mode === "ride";
   const progress = engine.progress();
   const completed = progress && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
@@ -166,8 +202,11 @@ export function Race({
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
   const reserve = engine.session.balancePercent;
-  const title = !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
-  const text = last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
+  const title = alert ? alertTitle(alert.rule)
+    : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
+  const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
+  const verdict = alert ? undefined : last?.verdict;
+  const shownAt = alert?.atMs ?? last?.atMs;
   const responseTime = last?.ms !== undefined && !last.refused ? fmtDecimal(last.ms / 1000) : undefined;
   const demo = engine.source.kind === "demo";
   const groupAhead = engine.groupAheadSummary();
@@ -265,16 +304,17 @@ export function Race({
         <section
           role="region"
           aria-label={t("Coach advice")}
-          data-verdict={fresh ? last?.verdict : undefined}
+          data-verdict={fresh ? verdict : undefined}
+          data-alert-rule={alert?.rule}
           className="coach-stage flex flex-1 basis-0 flex-col overflow-y-auto px-4 py-3"
         >
-          {last && <span key={last.atMs} className="coach-wash" aria-hidden />}
+          {shownAt !== undefined && <span key={shownAt} className="coach-wash" aria-hidden />}
           <div className="my-auto grid gap-2">
             <div aria-live="polite">
-              <div key={last?.atMs ?? 0} className={last ? "verdict-reveal" : undefined}>
-                <h1 className={last?.verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
+              <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
+                <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
                 <p className="coach-text mt-1.5 text-[15px]/5 wrap-anywhere">
-                  {text ? <StreamText key={last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
+                  {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
                 </p>
               </div>
             </div>
@@ -285,9 +325,10 @@ export function Race({
               </p>
             ) : voiceNotice ? (
               <p className="text-xs text-muted-foreground" role="status">{voiceNotice}</p>
-            ) : last && (
+            ) : shownAt !== undefined && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {pending && <Spinner />}
+                {alert && `${t("The coach spoke first")} · `}
                 {!fresh ? t("Old advice · ask again")
                   : pending ? t("Coach is answering…")
                   : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}

@@ -95,6 +95,16 @@ export interface RaceJournal {
     transcribeMs?: number;
     useful?: boolean;
   }[];
+  /** What the coach said without being asked (absent from journals saved before alerts, and when none was said). */
+  alerts?: JournalAlert[];
+}
+
+/** An alert in the race journal: when, which rule, what was said, and the rider's rating. */
+export interface JournalAlert {
+  atS: number;
+  rule: string;
+  text: string;
+  useful?: boolean;
 }
 
 export interface WhisperStatusMessage {

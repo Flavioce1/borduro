@@ -28,6 +28,14 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "The {key} key is already one of Borduro's shortcuts.": "La touche {key} est déjà un raccourci de Borduro.",
   "The {key} key cannot be used as a shortcut.": "La touche {key} ne peut pas servir de raccourci.",
 
+  // The coach speaks first
+  "The coach spoke first": "Le coach a parlé de lui-même",
+  "Reserve": "Réserve",
+  "Reserve back": "Réserve remontée",
+  "Signal back": "Signal revenu",
+  "Pace": "Allure",
+  "Coach": "Coach",
+
   // Before the race
   "Computing your profile…": "Calcul du profil en cours…",
   "Check your rides folder in Settings.": "Vérifie ton dossier de sorties dans les réglages.",

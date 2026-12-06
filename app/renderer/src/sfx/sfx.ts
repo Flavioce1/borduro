@@ -21,11 +21,12 @@ export type SfxName =
   | "partial"
   | "no"
   | "notice"
+  | "alert"
   | "finish";
 
 const NAMES: ReadonlySet<string> = new Set<SfxName>([
   "tap", "press", "toggleOn", "toggleOff", "next", "back", "confirm", "error",
-  "connect", "countdown", "go", "partial", "no", "notice", "finish",
+  "connect", "countdown", "go", "partial", "no", "notice", "alert", "finish",
 ]);
 
 /** D major pentatonic, in hertz. */
@@ -178,6 +179,11 @@ const SOUNDS: Record<SfxName, (ctx: AudioContext, out: AudioNode) => void> = {
     tone(ctx, out, { freq: NOTE.Fs4, to: NOTE.D4, dur: 0.42, gain: 0.3, type: "triangle", attack: 0.008, at: 0.15 });
   },
   notice: (ctx, out) => bell(ctx, out, NOTE.B4, 0, 0.26, 0.2),
+  // The coach is about to speak without being asked: two high bells, short enough to end before the voice starts.
+  alert: (ctx, out) => {
+    bell(ctx, out, NOTE.Fs5, 0, 0.12, 0.24);
+    bell(ctx, out, NOTE.B5, 0.1, 0.2, 0.26);
+  },
   finish: (ctx, out) => {
     const rise = [NOTE.D4, NOTE.A4, NOTE.D5, NOTE.Fs5, NOTE.A5];
     rise.forEach((freq, i) => bell(ctx, out, freq, i * 0.085, 0.3, 0.2));
