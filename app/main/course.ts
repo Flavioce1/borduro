@@ -1,0 +1,229 @@
+import fs from "node:fs";
+import path from "node:path";
+import { parseFitDetailed } from "../../src/history/fit";
+import { calibrationPoints, DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
+import { buildCourse, trackFromSamples, type AltitudeTrack, type RideOnRoute, type RouteKey } from "../../src/race/course";
+import { parseRouteLog, rideStartFromFileName, routeOfRide, type RouteLog } from "../../src/race/routeLog";
+import { calibrateSpeed } from "../../src/race/timeToFinish";
+import type { Sample } from "../../src/types";
+import type { CourseMessage } from "../shared/api";
+
+/**
+ * The course profile of the route being ridden, built in the main process from files on this computer only:
+ * - every saved ride in Zwift/Activities is matched to its route through the logs in Zwift/Logs (Log.txt and the
+ *   game's "Log (old N).txt" copies), and its altitude kept in an index in the app's data folder, so a ride stays
+ *   usable after the game has deleted its log;
+ * - the route set now comes from Log.txt, the altitude ridden so far from the ride file being recorded.
+ * Nothing leaves the computer: the coach only receives the facts computed from the profile.
+ */
+
+const INDEX_VERSION = 1;
+/** A route set in Log.txt more than this long ago is not the one about to be ridden. */
+const ROUTE_FRESH_MS = 2 * 3_600_000;
+
+interface IndexedRide {
+  size: number;
+  mtimeMs: number;
+  startMs?: number;
+  endMs?: number;
+  route?: RouteKey;
+  /** Altitude track (ride metres, 0.1 m), kept only for a ride whose route is known. */
+  track?: AltitudeTrack;
+}
+
+interface CourseIndex {
+  version: number;
+  rides: Record<string, IndexedRide>;
+}
+
+const isDatedRide = (name: string) => rideStartFromFileName(name) !== undefined;
+const isLog = (name: string) => /^Log(?: \(old \d+\))?\.txt$/i.test(name);
+const compact = (t: AltitudeTrack): AltitudeTrack => ({ ...t, altM: t.altM.map((a) => Math.round(a * 10) / 10) });
+
+export interface CourseServiceOptions {
+  activitiesDir: string;
+  /** JSON file of the index, in the app's data folder. */
+  indexFile: string;
+  /** The rider's weight (settings), for times on the road; without it the profile is sent without a road model. */
+  weightKg: () => number | undefined;
+  send: (message: CourseMessage | undefined) => void;
+  nowMs?: () => number;
+}
+
+export class CourseService {
+  private index: CourseIndex = { version: INDEX_VERSION, rides: {} };
+  private loaded = false;
+  private scanning: Promise<void> | undefined;
+  private log: RouteLog | undefined;
+  private logMtimeMs = 0;
+  private ride: { file: string; startMs?: number; samples: readonly Sample[] } | undefined;
+  private last: string | undefined;
+
+  constructor(private readonly options: CourseServiceOptions) {}
+
+  private now(): number {
+    return this.options.nowMs?.() ?? Date.now();
+  }
+
+  private get logsDir(): string {
+    return path.join(path.dirname(this.options.activitiesDir), "Logs");
+  }
+
+  /** Log.txt was read (the content of the whole file). */
+  onLog(content: string, mtimeMs: number): void {
+    this.log = parseRouteLog(content);
+    this.logMtimeMs = mtimeMs;
+    this.update();
+  }
+
+  /** The ride file being recorded was read. */
+  onRide(file: string, startMs: number | undefined, samples: readonly Sample[]): void {
+    this.ride = { file: path.basename(file), ...(startMs !== undefined && { startMs }), samples };
+    this.update();
+  }
+
+  /** A ride was saved: index it (and any other new ride). */
+  onNewRide(): void {
+    this.scanning = undefined;
+    void this.scan().then(() => this.update());
+  }
+
+  /** Reads the index, then indexes the rides it does not hold yet. Runs once until onNewRide. */
+  scan(): Promise<void> {
+    this.scanning ??= this.doScan().catch(() => undefined);
+    return this.scanning;
+  }
+
+  private async doScan(): Promise<void> {
+    if (!this.loaded) {
+      this.loaded = true;
+      try {
+        const saved = JSON.parse(await fs.promises.readFile(this.options.indexFile, "utf8")) as CourseIndex;
+        if (saved.version === INDEX_VERSION && saved.rides && typeof saved.rides === "object") this.index = saved;
+      } catch {
+        // No index yet, or unreadable: start again.
+      }
+    }
+    const names = await fs.promises.readdir(this.options.activitiesDir).catch(() => [] as string[]);
+    const logs = await this.readLogs();
+    let changed = false;
+    for (const name of names.filter(isDatedRide)) {
+      const file = path.join(this.options.activitiesDir, name);
+      const stat = await fs.promises.stat(file).catch(() => undefined);
+      if (!stat?.isFile() || stat.size < 10_240) continue;
+      if (name === this.ride?.file) continue; // Being recorded: the live samples cover it.
+      const known = this.index.rides[name];
+      if (known && known.size === stat.size && Math.abs(known.mtimeMs - stat.mtimeMs) < 1) {
+        if (known.route || known.startMs === undefined || known.endMs === undefined) continue;
+        // Indexed without a route: read again only if a log now names one.
+        if (!routeOfRide(logs, known.startMs, known.endMs)) continue;
+      }
+      const startMs = rideStartFromFileName(name);
+      const entry = await this.indexRide(file, stat, startMs, logs);
+      this.index.rides[name] = entry;
+      changed = true;
+    }
+    for (const name of Object.keys(this.index.rides)) {
+      if (!names.includes(name)) {
+        delete this.index.rides[name];
+        changed = true;
+      }
+    }
+    if (changed) await this.save();
+  }
+
+  private async indexRide(file: string, stat: fs.Stats, startMs: number | undefined, logs: readonly RouteLog[]): Promise<IndexedRide> {
+    const entry: IndexedRide = { size: stat.size, mtimeMs: stat.mtimeMs };
+    try {
+      const { samples } = await parseFitDetailed(await fs.promises.readFile(file));
+      const lastT = samples[samples.length - 1]?.t;
+      if (startMs === undefined || lastT === undefined) return entry;
+      entry.startMs = startMs;
+      entry.endMs = startMs + lastT * 1000;
+      const route = routeOfRide(logs, entry.startMs, entry.endMs);
+      const track = route && trackFromSamples(samples);
+      if (route && track) {
+        entry.route = { name: route.name, ...(route.worldId !== undefined && { worldId: route.worldId }), routeM: route.routeM, leadinM: route.leadinM };
+        entry.track = compact(track);
+      }
+    } catch {
+      // Unreadable file: kept in the index without a route so it is not read again.
+    }
+    return entry;
+  }
+
+  private async readLogs(): Promise<RouteLog[]> {
+    const names = await fs.promises.readdir(this.logsDir).catch(() => [] as string[]);
+    const logs: RouteLog[] = [];
+    for (const name of names.filter(isLog)) {
+      try {
+        const log = parseRouteLog(await fs.promises.readFile(path.join(this.logsDir, name), "utf8"));
+        if (log) logs.push(log);
+      } catch {
+        // A log being rotated by the game: skipped this time.
+      }
+    }
+    return logs;
+  }
+
+  private async save(): Promise<void> {
+    try {
+      await fs.promises.mkdir(path.dirname(this.options.indexFile), { recursive: true });
+      const tmp = `${this.options.indexFile}.tmp`;
+      await fs.promises.writeFile(tmp, JSON.stringify(this.index));
+      await fs.promises.rename(tmp, this.options.indexFile);
+    } catch {
+      // The index is a cache: it is rebuilt on the next start.
+    }
+  }
+
+  /** The route ridden now and its profile, or undefined when the route is not known. */
+  current(): CourseMessage | undefined {
+    const log = this.log;
+    if (!log) return undefined;
+    const now = this.now();
+    let route: RouteKey | undefined;
+    let rideStartMs: number | undefined;
+    const ride = this.ride;
+    const rideStart = ride && (rideStartFromFileName(ride.file) ?? ride.startMs);
+    // The ride under way: its route, unless another one was set since (then that ride is over or left its route).
+    if (ride && rideStart !== undefined) {
+      route = routeOfRide([log], rideStart, now);
+      if (route) rideStartMs = ride.startMs;
+    }
+    if (!route) {
+      // Before the ride: the route last set, if the game set it recently.
+      const lastEvent = log.events[log.events.length - 1];
+      if (!lastEvent || now - this.logMtimeMs > ROUTE_FRESH_MS) return undefined;
+      route = lastEvent;
+    }
+    const key: RouteKey = { name: route.name.trim(), ...(route.worldId !== undefined && { worldId: route.worldId }), routeM: route.routeM, leadinM: route.leadinM };
+    const past: RideOnRoute[] = Object.entries(this.index.rides).flatMap(([name, r]) =>
+      r.route && r.track && name !== ride?.file ? [{ route: r.route, track: r.track }] : [],
+    );
+    const own = rideStartMs !== undefined && ride ? trackFromSamples(ride.samples) : undefined;
+    const profile = buildCourse({ route: key, ...(own && { track: own }) }, past);
+    const weightKg = this.options.weightKg();
+    const params = weightKg !== undefined ? { ...DEFAULT_RIDE_PARAMS, riderKg: weightKg } : undefined;
+    const calibration = rideStartMs !== undefined && ride && params ? calibrateSpeed(calibrationPoints(ride.samples), params) : undefined;
+    return {
+      ...(rideStartMs !== undefined && { rideStartMs }),
+      route: key,
+      ...(profile && { profile }),
+      ...(params && calibration && { road: { params, speedRatio: calibration.ratio }, calibratedS: calibration.seconds }),
+    };
+  }
+
+  /** Sends the course when it changed. The index is read the first time a route is known. */
+  private update(): void {
+    if (this.log && !this.scanning) {
+      void this.scan().then(() => this.update());
+      return;
+    }
+    const message = this.current();
+    const text = JSON.stringify(message ?? null);
+    if (text === this.last) return;
+    this.last = text;
+    this.options.send(message);
+  }
+}

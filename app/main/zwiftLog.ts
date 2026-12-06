@@ -55,6 +55,7 @@ export function watchZwiftLog(
   activitiesDir: string,
   onRoute: (route: ZwiftLogRoute | undefined) => void,
   onPositions?: (positions: PositionPoint[]) => void,
+  onContent?: (content: string, mtimeMs: number) => void,
 ): () => void {
   const file = zwiftLogPath(activitiesDir);
   let lastMtimeMs = 0;
@@ -68,6 +69,7 @@ export function watchZwiftLog(
       if (stopped) return;
       onRoute(parseZwiftLogRoute(content, mtimeMs));
       onPositions?.(parseLogPositions(content, Date.now()));
+      onContent?.(content, mtimeMs);
     } catch {
       if (!stopped) onRoute(undefined);
     }

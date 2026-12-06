@@ -1,5 +1,6 @@
 import { ZwiftAdapter } from "../../src/game/zwift";
-import type { GameProgressMessage, ZwiftRouteInfo } from "../shared/api";
+import type { CourseMessage, GameProgressMessage, ZwiftRouteInfo } from "../shared/api";
+import { CourseService } from "./course";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
 import { watchZwiftLog } from "./zwiftLog";
 
@@ -10,6 +11,14 @@ export interface ZwiftWatchEvents {
   onRoute(route: ZwiftRouteInfo | undefined): void;
   /** A finished ride was saved: the power profile needs refreshing. */
   onNewRide(): void;
+  /** Profile of the route ridden, from the rider's earlier rides on it. */
+  onCourse?(course: CourseMessage | undefined): void;
+}
+
+export interface ZwiftWatchOptions {
+  /** Index of the rides on each route, in the app's data folder. Without it no course profile is built. */
+  courseIndexFile?: string;
+  weightKg?: () => number | undefined;
 }
 
 /**
@@ -17,15 +26,38 @@ export interface ZwiftWatchEvents {
  * The FIT file gives the exact distance every ~40 s; the log gives the position every ~8 s.
  * In between, the live estimate is sent every second so the race screen never waits for a write.
  */
-export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents): () => void {
+export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, options: ZwiftWatchOptions = {}): () => void {
   const zwift = new ZwiftAdapter<GameProgressMessage>();
-  const stopFile = watchGameFile(activitiesDir, (m) => events.onProgress(zwift.onFile(m, Date.now())));
+  const course = options.courseIndexFile
+    ? new CourseService({
+        activitiesDir,
+        indexFile: options.courseIndexFile,
+        weightKg: options.weightKg ?? (() => undefined),
+        send: (m) => {
+          zwift.setCourse(m?.profile);
+          events.onCourse?.(m);
+        },
+      })
+    : undefined;
+  const stopFile = watchGameFile(
+    activitiesDir,
+    (m) => events.onProgress(zwift.onFile(m, Date.now())),
+    course && ((file, startMs, samples) => course.onRide(file, startMs, samples)),
+  );
   const timer = setInterval(() => {
     const m = zwift.tick(Date.now());
     if (m) events.onProgress(m);
   }, 1000);
-  const stopActivities = watchActivitiesDir(activitiesDir, events.onNewRide);
-  const stopLog = watchZwiftLog(activitiesDir, events.onRoute, (positions) => zwift.onPositions(positions));
+  const stopActivities = watchActivitiesDir(activitiesDir, () => {
+    course?.onNewRide();
+    events.onNewRide();
+  });
+  const stopLog = watchZwiftLog(
+    activitiesDir,
+    events.onRoute,
+    (positions) => zwift.onPositions(positions),
+    course && ((content, mtimeMs) => course.onLog(content, mtimeMs)),
+  );
   return () => {
     clearInterval(timer);
     stopFile();

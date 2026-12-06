@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { BleDeviceChoice, CoachApi, GameProgressMessage } from "../shared/api";
+import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage } from "../shared/api";
 
 /** Subscribes a callback to a channel and returns an unsubscribe function. */
 function listen<T>(channel: string, callback: (value: T) => void): () => void {
@@ -26,6 +26,7 @@ const api: CoachApi = {
   onRivals: (cb) => listen<RivalsSnapshot>("rivals:update", cb),
   onZwiftRoute: (cb) => listen("game:route", cb),
   getLiveGame: () => ipcRenderer.invoke("game:live"),
+  onCourse: (cb) => listen<CourseMessage | undefined>("game:course", cb),
   onProfileStale: (cb) => listen<void>("profile:stale", () => cb()),
   setAlwaysOnTop: (on) => ipcRenderer.send("window:always-on-top", on),
   setWindowMode: (mode) => ipcRenderer.send("window:mode", mode),
