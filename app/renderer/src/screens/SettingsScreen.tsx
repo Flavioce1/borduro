@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
 import { aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
+import { RemoteKeys } from "../components/RemoteKeys";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
@@ -44,6 +45,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
   const [voiceEnabled, setVoiceEnabled] = useState(settings.voiceEnabled);
   const [voiceName, setVoiceName] = useState(settings.voiceName);
+  const [alertsEnabled, setAlertsEnabled] = useState(settings.alertsEnabled);
   const [sfxEnabled, setSfxEnabled] = useState(settings.sfxEnabled);
   const [sfxVolume, setSfxVolume] = useState(settings.sfxVolume);
   const [raceDark, setRaceDark] = useState(settings.raceDark);
@@ -127,6 +129,11 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     } catch {
       setSauceMessage(t("Could not test Sauce for Zwift."));
     }
+  };
+
+  const toggleAlerts = (on: boolean) => {
+    setAlertsEnabled(on);
+    void window.coach.setSettings({ alertsEnabled: on }).then(onSaved, () => undefined);
   };
 
   // Like the language and the theme, interface sounds apply and are saved at once.
@@ -333,6 +340,13 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               {voiceEnabled && <VoicePicker id="voice-name" language={language} value={voiceName} onChange={setVoiceName} />}
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
+                  <FieldLabel htmlFor="alerts-enabled">{t("The coach speaks first")}</FieldLabel>
+                  <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
+                </FieldContent>
+                <Switch id="alerts-enabled" checked={alertsEnabled} onCheckedChange={toggleAlerts} />
+              </Field>
+              <Field orientation="horizontal" className="items-center justify-between gap-3">
+                <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="sfx-enabled">{t("Interface sounds")}</FieldLabel>
                   <FieldDescription>{t("Quiet sounds for buttons, the start of a race and each verdict. They stop when the coach speaks.")}</FieldDescription>
                 </FieldContent>
@@ -388,6 +402,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 </div>
               )}
             </FieldGroup>
+          </section>
+          <section className="panel panel-pad" aria-labelledby="remote-settings">
+            <h2 className="section-title mb-4" id="remote-settings">{t("Handlebar remote")}</h2>
+            <RemoteKeys settings={settings} onSaved={onSaved} />
           </section>
           <section className="panel panel-pad" aria-labelledby="rivals-settings">
             <h2 className="section-title mb-4 flex items-center gap-1.5" id="rivals-settings"><ZwiftMark />{t("Live rivals (Sauce for Zwift)")}</h2>

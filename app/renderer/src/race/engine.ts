@@ -1,6 +1,8 @@
 import { ReplaySource } from "../../../../src/adapters/replay";
+import { AlertMonitor } from "../../../../src/coach/alerts";
 import { prepareAnswer } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
+import { buildLiveFacts } from "../../../../src/coach/live";
 import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
@@ -14,6 +16,7 @@ import type { RaceJournal, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
 import { fmtDecimal } from "../format";
 import { liveReadings, onValue } from "./liveSensors";
+import { isSpeaking } from "./speech";
 
 /**
  * Wires everything together during a race or a ride: data source (sensors or demo), W' balance, heart rate,
@@ -52,6 +55,21 @@ export interface Exchange {
   transcribeMs?: number;
 }
 
+/** Something the coach said without being asked (see src/coach/alerts.ts). */
+export interface AlertEntry {
+  /** Race time (s) and wall-clock time (ms) of the alert. */
+  at: number;
+  atMs: number;
+  /** Stable name of the rule that spoke ("reserve-below-25"), for tuning from the journal. */
+  rule: string;
+  text: string;
+  /** The rider's feedback after the race. */
+  useful?: boolean;
+}
+
+/** The alert rules look at the ride this often. */
+const ALERT_TICK_MS = 500;
+
 /** A gradient read from the game file is passed on for this long after its record. */
 const GRADE_MAX_AGE_MS = 60_000;
 
@@ -69,6 +87,10 @@ export class RaceEngine {
   readonly session: RaceSession;
   readonly readings: LiveReadings;
   readonly exchanges: Exchange[] = [];
+  /** Alerts said during the ride, oldest first. */
+  readonly alerts: AlertEntry[] = [];
+  /** Set by the race window while the rider records a voice question or it is being transcribed. */
+  listening = false;
   readonly startedAt = Date.now();
   bonked?: boolean;
   note?: string;
@@ -87,6 +109,9 @@ export class RaceEngine {
   private lastBleHrMs = 0;
   private pendingStreams = new Map<string, Exchange>();
   private reqCounter = 0;
+  private readonly monitor: AlertMonitor | undefined;
+  /** When the last answer to a question arrived (ms): alerts let it sink in. */
+  private lastAnswerMs: number | undefined;
 
   constructor(
     readonly model: CriticalPowerModel,
@@ -100,7 +125,10 @@ export class RaceEngine {
     /** The rider's profile and history (computed by the main process), sent with every question. */
     private readonly rider?: RiderFacts,
     readonly mode: RideMode = "race",
+    /** The coach speaks first (setting): alerts decided by fixed rules, without a question. */
+    alerts = false,
   ) {
+    if (alerts) this.monitor = new AlertMonitor();
     if (source.kind === "sensors" && source.fromRideStart) this.startDistanceM = 0;
     this.session = new RaceSession(model);
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
@@ -157,6 +185,10 @@ export class RaceEngine {
   }
 
   start(): void {
+    if (this.monitor) {
+      const id = setInterval(() => this.checkAlerts(), ALERT_TICK_MS);
+      this.stops.push(() => clearInterval(id));
+    }
     this.stops.push(
       window.coach.onCoachDelta(({ requestId, text }) => {
         const target = this.pendingStreams.get(requestId);
@@ -331,6 +363,47 @@ export class RaceEngine {
     return (Date.now() - (rideStartMs ?? this.startedAt)) / 1000;
   }
 
+  /**
+   * Lets the alert rules look at the ride. They read the same live facts as a question (a lost signal has no value),
+   * and stay silent while the coach speaks, the rider asks or records, or an answer has just come.
+   */
+  private checkAlerts(): void {
+    if (!this.monitor) return;
+    const nowMs = Date.now();
+    const { power, hr, cadence } = this.readings.snapshot(nowMs);
+    const live = buildLiveFacts({
+      power,
+      hr,
+      cadence,
+      balancePercent: this.session.balancePercent,
+      avg30s: this.session.average(30),
+      avg3min: this.session.average(180),
+      avg5min: this.session.average(300),
+      hrDriftPct: this.session.hrDriftPercent(),
+    });
+    const pending = this.exchanges[0] !== undefined && this.exchanges[0].ms === undefined;
+    const progress = this.progress();
+    const alert = this.monitor.tick(
+      {
+        nowS: nowMs / 1000,
+        mode: this.mode,
+        language: getLanguage(),
+        model: this.model,
+        balanceJ: this.session.balanceJ,
+        live,
+        ...(this.rider && { rider: this.rider }),
+        ...(progress && { progress }),
+      },
+      {
+        busy: pending || this.listening || isSpeaking(),
+        ...(this.lastAnswerMs !== undefined && { lastAnswerS: this.lastAnswerMs / 1000 }),
+      },
+    );
+    if (!alert) return;
+    this.alerts.push({ at: this.elapsedS(), atMs: nowMs, rule: alert.rule, text: alert.text });
+    this.onChange();
+  }
+
   /** Journal saved on the computer (summary and questions, no time series of readings). */
   journal(): RaceJournal {
     return {
@@ -352,6 +425,14 @@ export class RaceEngine {
         ...(e.transcribeMs !== undefined && { transcribeMs: Math.round(e.transcribeMs) }),
         ...(e.useful !== undefined && { useful: e.useful }),
       })),
+      ...(this.alerts.length > 0 && {
+        alerts: this.alerts.map((a) => ({
+          atS: Math.round(a.at),
+          rule: a.rule,
+          text: a.text,
+          ...(a.useful !== undefined && { useful: a.useful }),
+        })),
+      }),
     };
   }
 
@@ -394,6 +475,7 @@ export class RaceEngine {
     if (prepared.kind === "refuse") {
       ex.refused = true;
       ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
+      this.lastAnswerMs = Date.now();
       this.onChange();
       return ex;
     }
@@ -416,6 +498,7 @@ export class RaceEngine {
       this.pendingStreams.delete(requestId);
     }
     ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
+    this.lastAnswerMs = Date.now();
     this.onChange();
     return ex;
   }
