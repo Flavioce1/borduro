@@ -17,10 +17,11 @@ import { fetchStravaRecent } from "./stravaClient";
 import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
 import { watchZwiftLog } from "./zwiftLog";
 import { LiveDistance } from "../../src/race/liveDistance";
+import { migrateLegacyUserData } from "./userDataMigration";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
-// The project used to be called "coach-course": take over its folder (settings, known sensors, race journal).
+// The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
 // Tokens encrypted by the keychain under the old name can no longer be read: they must be entered again, once.
 else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
 
@@ -131,7 +132,7 @@ const SHORTCUTS: Record<string, string> = {
 const VOICE_SHORTCUT = "CommandOrControl+Shift+V";
 
 const NORMAL_SIZE = { width: 1060, height: 790 };
-const RACE_SIZE = { width: 352, height: 550 };
+const RACE_SIZE = { width: 352, height: 560 };
 const RACE_EXPANDED_SIZE = { width: 840, height: 610 };
 const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
 
@@ -402,13 +403,3 @@ app.on("will-quit", () => {
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
-
-function migrateLegacyUserData(legacyDir: string, userDataDir: string): void {
-  try {
-    if (legacyDir !== userDataDir && fs.existsSync(legacyDir) && !fs.existsSync(userDataDir)) {
-      fs.renameSync(legacyDir, userDataDir);
-    }
-  } catch {
-    // Best-effort migration: without it, the app starts with fresh settings.
-  }
-}
