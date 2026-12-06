@@ -9,7 +9,7 @@
 and get a spoken answer in one or two sentences, grounded in your live power, your fatigue and the distance left.
 
 <p align="center">
-  <img src="docs/images/prepare.jpg" alt="Race setup screen: sensors, detected Zwift route, target distance and power profile" width="62%">
+  <img src="docs/images/prepare.jpg" alt="Race setup screen: sensors, target distance and power profile" width="62%">
   &nbsp;
   <img src="docs/images/race.jpg" alt="Floating race window: W' reserve, 30 s power and the coach's answer" width="27%">
 </p>
@@ -73,8 +73,7 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs
 - Live W′ balance, 30 s and 5 min power, sensor drop-out detection.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
-- Replay mode: re-run any FIT file as if it were live, useful for testing and demos.
-- Post-race review: rate each piece of advice, race journal with Markdown export.
+- Post-race review: rate each piece of advice; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
 
 ## Quick start
@@ -91,8 +90,6 @@ npm run dev                          # desktop app, in a second terminal
 To use a real model, copy `server/.env.example` to `server/.env`, set `ANTHROPIC_API_KEY`, then run `npm run server`.
 The API key lives on the server only and never ships with the desktop app.
 
-No sensors? Pick **FIT replay** on the start screen and load any `.fit` activity.
-
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
 details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -101,7 +98,7 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
    automatically), weight and safety margin, Strava (optional), sensors, coach server test, voice (spoken answers,
    on-device speech model) and race options, then a summary. **Settings → Run setup again** reopens it.
-2. On the start screen, pick **Zwift live** or **FIT replay**, enter the target distance and start.
+2. On the start screen, connect a power sensor or start a Zwift ride, enter the target distance and start.
 3. During the race (floating window, light or dark theme):
    - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`);
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);

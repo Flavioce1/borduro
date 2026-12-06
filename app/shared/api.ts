@@ -49,13 +49,24 @@ export interface PhraseMessage {
 
 export type WindowMode = "normal" | "race";
 
-/** True for a FIT replay. Journals saved before the English UI used "rejeu <file>". */
+/**
+ * True for a race played back from a FIT file rather than ridden live (the former replay mode,
+ * now the hidden demo). Journals saved before the English UI used "rejeu <file>".
+ * The history leaves them out: it only keeps races ridden with Borduro.
+ */
 export const isReplaySource = (source: string): boolean => /^(replay|rejeu)\b/.test(source);
+
+export interface DemoRide {
+  file: string;
+  samples: Sample[];
+  /** Playback speed (COACH_DEMO_SPEED, 10 by default). */
+  speed: number;
+}
 
 /** Race journal: summary and questions, never a series of readings. */
 export interface RaceJournal {
   date: string;
-  /** "sensors" for a live race, "replay <file>" for a FIT replay. */
+  /** "sensors" for a live race; "replay <file>" in journals saved by the former replay mode. */
   source: string;
   raceDistanceM: number;
   summary: { durationS: number; avgPower: number | undefined; minBalancePercent: number; gapS: number };
@@ -190,9 +201,11 @@ export interface CoachApi {
   setNativeTheme(theme: ThemeMode): void;
   /** Profile computed from local FIT files. */
   getProfile(): Promise<ProfileMessage>;
-  /** Rides available for replay. */
-  listRides(): Promise<{ file: string; sizeKb: number }[]>;
-  loadRide(file: string): Promise<Sample[]>;
+  /**
+   * Recorded ride used by the automated UI test and the README screenshots (COACH_DEMO_RIDE);
+   * null in normal use, where the interface offers no playback.
+   */
+  demoRide(): Promise<DemoRide | null>;
   getSettings(): Promise<Settings>;
   /** Updates settings; returns the saved settings (validated values). */
   setSettings(patch: Partial<Settings>): Promise<Settings>;

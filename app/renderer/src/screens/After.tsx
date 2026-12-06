@@ -52,7 +52,7 @@ export function After({ engine, onNew, onJournal, save }: {
 }
 
 export function raceLabel(race: RaceJournal) {
-  return `${isReplaySource(race.source) ? t("FIT replay") : t("Zwift live")} · ${t("{km} km target", { km: fmtKm(race.raceDistanceM) })}`;
+  return `${isReplaySource(race.source) ? t("Demo") : t("Zwift live")} · ${t("{km} km target", { km: fmtKm(race.raceDistanceM) })}`;
 }
 
 export const raceDate = (race: RaceJournal) =>

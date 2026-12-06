@@ -4,14 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { isReplaySource, type RaceJournal } from "../../../shared/api";
+import type { RaceJournal } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtInt, fmtKm } from "../format";
 import { RaceReport, raceDate, raceLabel } from "./After";
-
-type Filter = "all" | "live" | "replay";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
   const lines = [`# ${t("Borduro race history")}`, ""];
@@ -37,7 +34,6 @@ function formatJournalMarkdown(races: RaceJournal[]): string {
 export function Journal({ version, onNew, onDeleted }: { version: number; onNew: () => void; onDeleted?: (date: string) => void }) {
   const [races, setRaces] = useState<RaceJournal[]>();
   const [selectedDate, setSelectedDate] = useState<string>();
-  const [filter, setFilter] = useState<Filter>("all");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
@@ -137,17 +133,8 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
     );
   }
 
-  const hasLive = !!races?.some((r) => !isReplaySource(r.source));
-  const hasReplay = !!races?.some((r) => isReplaySource(r.source));
-  const showFilters = hasLive && hasReplay;
-  const visible = races?.filter((r) => {
-    if (filter === "live") return !isReplaySource(r.source);
-    if (filter === "replay") return isReplaySource(r.source);
-    return true;
-  });
-
-  // Phase 3 criteria summary (over the visible races)
-  const evaluated = visible ?? [];
+  // Phase 3 criteria summary
+  const evaluated = races ?? [];
   const allAnswered = evaluated.flatMap((r) => r.exchanges.filter((e) => !e.refused));
   const judged = allAnswered.filter((e) => e.useful !== undefined);
   const usefulCount = judged.filter((e) => e.useful).length;
@@ -159,25 +146,9 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       <PageHeading
         title={t("Race history")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {showFilters && (
-              <ToggleGroup
-                variant="outline"
-                type="single"
-                size="sm"
-                value={filter}
-                onValueChange={(value) => { if (value === "all" || value === "live" || value === "replay") setFilter(value); }}
-                aria-label={t("Filter by mode")}
-              >
-                <ToggleGroupItem value="all">{t("All")}</ToggleGroupItem>
-                <ToggleGroupItem value="live">{t("Zwift live")}</ToggleGroupItem>
-                <ToggleGroupItem value="replay">{t("FIT replay")}</ToggleGroupItem>
-              </ToggleGroup>
-            )}
-            {!!races?.length && (
-              <Button type="button" variant="outline" size="sm" onClick={() => void exportAll()}>{t("Export")}</Button>
-            )}
-          </div>
+          !!races?.length && (
+            <Button type="button" variant="outline" size="sm" onClick={() => void exportAll()}>{t("Export")}</Button>
+          )
         }
       >
         {exportMessage && <p role="status">{exportMessage}</p>}
@@ -202,10 +173,10 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
           </EmptyContent>
         </Empty>
       )}
-      {!!visible?.length && (
+      {!!races?.length && (
         <div className="grid gap-5">
           <section aria-label={t("Validation summary")} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Metric label={t("Races")} value={`${visible.length}`} unit="/ 5" />
+            <Metric label={t("Races")} value={`${races.length}`} unit="/ 5" />
             <Metric label={t("Useful tips")} value={judged.length ? `${Math.round((usefulCount / judged.length) * 100)}` : "—"} unit={judged.length ? "%" : undefined} />
             <Metric label={t("Slowest answer")} value={slowestMs === undefined ? "—" : (slowestMs / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit={slowestMs === undefined ? undefined : "s"} />
             <Metric label={t("Blow-ups")} value={`${bonkedCount}`} />
@@ -220,7 +191,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
               </TableRow>
             </TableHeader>
             <TableBody>
-              {visible.map((race) => (
+              {races.map((race) => (
                 <TableRow key={race.date}>
                   <TableCell className="whitespace-normal">
                     <Button type="button" variant="link" className="h-auto min-h-8 max-w-full justify-start whitespace-normal p-0 text-left" onClick={() => setSelectedDate(race.date)}>

@@ -57,6 +57,9 @@ async function run() {
   const userData = await fs.mkdtemp(path.join(os.tmpdir(), "coach-e2e-"));
   try {
     process.env.COACH_USER_DATA = userData;
+    // Hidden demo: plays back the newest Zwift ride so the race screen runs without sensors.
+    process.env.COACH_DEMO_RIDE = "latest";
+    process.env.COACH_DEMO_SPEED = "60";
     await fs.mkdir(path.join(userData, "courses"), { recursive: true });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
@@ -74,6 +77,21 @@ async function run() {
       raceDistanceM: 23500,
       summary: { durationS: 3170, avgPower: 218, minBalancePercent: 31, gapS: 0 },
       exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Advice already saved.", useful: true }],
+    }));
+    await fs.writeFile(path.join(userData, "courses", "older.json"), JSON.stringify({
+      date: "2026-01-02T18:00:00.000Z",
+      source: "sensors",
+      raceDistanceM: 42000,
+      summary: { durationS: 4300, avgPower: 205, minBalancePercent: 12, gapS: 0 },
+      exchanges: [],
+    }));
+    // Journal of the former FIT replay mode: kept on disk, left out of the history.
+    await fs.writeFile(path.join(userData, "courses", "replayed.json"), JSON.stringify({
+      date: "2026-01-01T10:00:00.000Z",
+      source: "replay 2025-12-31-10-00-00.fit",
+      raceDistanceM: 20000,
+      summary: { durationS: 2400, avgPower: 230, minBalancePercent: 40, gapS: 0 },
+      exchanges: [],
     }));
     await fs.writeFile(path.join(userData, "courses", "damaged.json"), "{");
 
@@ -153,24 +171,12 @@ async function run() {
     assert.ok(await button("Profile"));
     await waitText("W/kg");
 
-    // 4. FIT replay + dark mode + pause + question with a duration + Finish confirmation
+    // 4. Race (hidden demo source) + dark mode + question with a duration + Finish confirmation
     assert.ok(await button("Start"));
-    await evaluate('document.querySelector("[data-slot=tabs-trigger]").focus()');
-    await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
-    await until(() => evaluate('document.activeElement?.textContent.includes("FIT replay")'), "keyboard navigation in the mode picker");
-    win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Return" });
-    win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Return" });
-    await until(() => evaluate('document.activeElement?.getAttribute("aria-selected") === "true"'), "keyboard activation of replay");
-    await until(() => evaluate('document.querySelector("#replay-ride")?.options.length > 1'), "rides for replay");
-    await evaluate(`{
-      const picker = document.querySelector("#replay-ride");
-      picker.selectedIndex = 1;
-      picker.dispatchEvent(new Event("change", { bubbles: true }));
-    }`);
-    await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "replay ready");
-    assert.ok(await button("×60"));
-    assert.ok(await button("Start the replay"));
-    await waitText("Replay ×60");
+    assert.ok(!(await evaluate('document.body.innerText.includes("replay")')), "no replay mode on the start screen");
+    await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "race ready");
+    assert.ok(await button("Start the race"));
+    await waitText("Demo ×60");
     await until(() => win.getBounds().width === 352, "floating window");
     assert.ok(win.isAlwaysOnTop());
     await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "remaining distance");
@@ -186,10 +192,6 @@ async function run() {
     await until(() => phraseRequests === 1, "peloton analysis sent");
     assert.ok(await button("Hide the Nearby riders"));
     await until(() => win.getBounds().width === 352, "window collapsed");
-
-    assert.ok(await button("Pause replay"));
-    await waitText("pause");
-    assert.ok(await button("Resume replay"));
 
     // Attack question + free question with a duration + rivals (Phase 4) + mic button (Phase 2)
     assert.ok(await evaluate('!!document.querySelector("button[aria-label*=voice]")'), "mic button present");
@@ -226,19 +228,16 @@ async function run() {
     await until(() => win.getBounds().width === 1060, "size restored");
     assert.ok(!win.isAlwaysOnTop());
 
-    // 5. Journal: 5-race summary, export, Live / Replay filter, deletion with confirmation
+    // 5. History: only races ridden live (the demo and the old replay journal stay out),
+    // 5-race summary, export, deletion with confirmation
     assert.ok(await button("Open history"));
     await waitText("Export");
     await waitText("Blow-ups");
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "two races");
+    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "two live races");
     await waitText("Zwift live");
-    await waitText("FIT replay");
-    assert.ok(await button("FIT replay"));
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "replay filter");
-    assert.ok(await button("All"));
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "all races");
+    assert.ok(!(await evaluate('document.body.innerText.includes("Demo")')), "demo race not saved");
 
-    // Open the replayed race and delete it, with confirmation
+    // Open the latest race and delete it, with confirmation
     await evaluate('document.querySelector("main table tbody button").click()');
     await waitText("Delete");
     assert.ok(await button("Delete"));

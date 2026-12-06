@@ -97,6 +97,8 @@ export function App() {
   }, [settings?.setupDone]);
 
   const saveRace = (race: RaceEngine) => {
+    // The demo ride drives the automated UI test only: it never belongs in the rider's history.
+    if (race.source.kind === "demo") return;
     const id = ++journalRequest.current;
     void window.coach.saveRace(race.journal()).then(
       () => {

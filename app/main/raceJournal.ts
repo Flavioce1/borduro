@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { RaceJournal } from "../shared/api";
+import { isReplaySource, type RaceJournal } from "../shared/api";
 
 const pendingWrites = new Map<string, Promise<string>>();
 
@@ -29,6 +29,7 @@ export function saveRace(dir: string, journal: RaceJournal): Promise<string> {
   return result;
 }
 
+/** Races ridden with Borduro, newest first. Journals of the former FIT replay mode stay on disk but are left out. */
 export async function listRaces(dir: string): Promise<RaceJournal[]> {
   await Promise.allSettled(pendingWrites.values());
   const files = await fs.readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
@@ -39,7 +40,7 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
     files.filter((file) => file.isFile() && file.name.endsWith(".json")).map(async ({ name }) => {
       try {
         const value: unknown = JSON.parse(await fs.readFile(path.join(dir, name), "utf8"));
-        return isJournal(value) ? value : undefined;
+        return isJournal(value) && !isReplaySource(value.source) ? value : undefined;
       } catch {
         return undefined;
       }
