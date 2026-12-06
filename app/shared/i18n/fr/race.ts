@@ -32,6 +32,11 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Home trainer with a road bike mounted on it": "Home trainer avec un vélo de route monté dessus",
   "{rpm} rpm live": "{rpm} tr/min en direct",
   "Start the race": "Démarrer la course",
+  "Start the ride": "Démarrer la sortie",
+  "Session": "Séance",
+  "Ride": "Sortie",
+  "No finish line: the coach talks time, intensity and zones.": "Pas de ligne d’arrivée : le coach parle durée, intensité et zones.",
+  "A finish line: the coach manages your reserve to it.": "Une ligne d’arrivée : le coach gère ta réserve jusque-là.",
 
   // During the race
   "Yes": "Oui",
@@ -78,6 +83,13 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Attack?": "Attaquer ?",
   "how am I doing?": "comment je suis ?",
   "Status?": "Mon état ?",
+  "how hard can I keep going?": "jusqu’où je peux pousser ?",
+  "Keep going?": "Jusqu’où ?",
+  "am I in the right zone?": "je suis dans la bonne zone ?",
+  "Zone?": "Ma zone ?",
+  "how long can I hold this?": "combien de temps je peux tenir ?",
+  "How long?": "Combien de temps ?",
+  "Distance": "Distance",
   "stay here or bridge?": "je reste ici ou je saute ?",
   "Bridge?": "Je saute ?",
   "is the rider ahead strong?": "celui devant est-il fort ?",
@@ -121,9 +133,11 @@ export const FR_RACE: Readonly<Record<string, string>> = {
 
   // After the race
   "Race review": "Bilan de course",
+  "Ride review": "Bilan de sortie",
   "Open history": "Ouvrir le journal",
   "New race": "Nouvelle course",
   "{km} km target": "{km} km cible",
+  "Ride, no finish line": "Sortie, sans ligne d’arrivée",
   "Race measures": "Mesures de la course",
   "Measured time": "Durée mesurée",
   "Average power": "Puissance moyenne",
