@@ -9,9 +9,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { estimateRemaining } from "../../../../src/race/gameProgress";
 import type { Metric as SensorMetric, Reading } from "../../../../src/sensors/liveReadings";
 import type { GameProgressMessage } from "../../../shared/api";
+import { locale, t } from "../../../shared/i18n";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { Metric, PageHeading, ZwiftMark } from "../components/Shell";
-import { clock, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
+import { clock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import { liveReadings, onValue, sensorLog } from "../race/liveSensors";
 
 /**
@@ -49,7 +50,7 @@ export function Bench({ onBack }: { onBack: () => void }) {
       window.coach.onGameProgress((m) => {
         setGame(m);
         if (m.writeIntervalS !== undefined) setIntervals((xs) => [...xs, m.writeIntervalS as number].slice(-50));
-        if (m.error) addLog("Zwift file unreadable right now (being written?)");
+        if (m.error) addLog(t("Zwift file unreadable right now (being written?)"));
       }),
     [],
   );
@@ -86,38 +87,38 @@ export function Bench({ onBack }: { onBack: () => void }) {
     const lagS = Math.max(0, (Date.now() - progress.lastSampleMs) / 1000);
     const covered = progress.distanceM + (progress.speedKmh / 3.6) * lagS;
     setStartDistanceM(covered);
-    addLog(`Start marked at ${fmtKm(covered)} km on the Zwift odometer`);
+    addLog(t("Start marked at {km} km on the Zwift odometer", { km: fmtKm(covered) }));
   };
 
   const allLog = [...log, ...sensorLog.map((text) => ({ at: 0, text }))];
 
   return (
     <>
-      <Button type="button" variant="ghost" className="mb-2 -ml-2" onClick={onBack}>← Back to settings</Button>
-      <PageHeading title="Diagnostic" actions={
+      <Button type="button" variant="ghost" className="mb-2 -ml-2" onClick={onBack}>{t("← Back to settings")}</Button>
+      <PageHeading title={t("Diagnostic")} actions={
         <div className="flex items-center gap-2">
           <Switch id="diagnostic-on-top" checked={onTop} onCheckedChange={toggleOnTop} />
-          <Label htmlFor="diagnostic-on-top">Always on top</Label>
+          <Label htmlFor="diagnostic-on-top">{t("Always on top")}</Label>
         </div>
       } />
       <div className="workspace-grid">
         <div className="grid gap-5">
           <section aria-labelledby="diagnostic-measures">
-            <h2 className="section-title mb-3" id="diagnostic-measures">Live measures</h2>
+            <h2 className="section-title mb-3" id="diagnostic-measures">{t("Live measures")}</h2>
             <div className="grid grid-cols-3 gap-3">
-              <Figure label="Power" unit="W" reading={snap.power} rate={rate("power")} />
-              <Figure label="Heart rate" unit="bpm" reading={snap.hr} rate={rate("hr")} />
-              <Figure label="Cadence" unit="rpm" reading={snap.cadence} rate={rate("cadence")} />
+              <Figure label={t("Power")} unit="W" reading={snap.power} rate={rate("power")} />
+              <Figure label={t("Heart rate")} unit="bpm" reading={snap.hr} rate={rate("hr")} />
+              <Figure label={t("Cadence")} unit={t("rpm")} reading={snap.cadence} rate={rate("cadence")} />
             </div>
           </section>
           <Separator />
           <SensorPanel />
           <section aria-labelledby="diagnostic-log">
-            <h2 className="section-title mb-2" id="diagnostic-log">Diagnostic log</h2>
-            {allLog.length === 0 ? <p className="text-sm text-muted-foreground">No events yet.</p> : (
-              <Table className="table-fixed" aria-label="Bluetooth and Zwift events">
+            <h2 className="section-title mb-2" id="diagnostic-log">{t("Diagnostic log")}</h2>
+            {allLog.length === 0 ? <p className="text-sm text-muted-foreground">{t("No events yet.")}</p> : (
+              <Table className="table-fixed" aria-label={t("Bluetooth and Zwift events")}>
                 <TableHeader>
-                  <TableRow><TableHead scope="col" className="w-24">Time</TableHead><TableHead scope="col">Event</TableHead></TableRow>
+                  <TableRow><TableHead scope="col" className="w-24">{t("Clock")}</TableHead><TableHead scope="col">{t("Event")}</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
                   {allLog.map((line, index) => (
@@ -132,26 +133,30 @@ export function Bench({ onBack }: { onBack: () => void }) {
           </section>
         </div>
         <section className="grid justify-items-start gap-3" aria-labelledby="zwift-counter">
-          <h2 className="section-title flex items-center gap-1.5" id="zwift-counter"><ZwiftMark />Zwift odometer</h2>
+          <h2 className="section-title flex items-center gap-1.5" id="zwift-counter"><ZwiftMark />{t("Zwift odometer")}</h2>
           <Field className="max-w-40 gap-2">
-            <FieldLabel htmlFor="diagnostic-distance">Target distance</FieldLabel>
+            <FieldLabel htmlFor="diagnostic-distance">{t("Target distance")}</FieldLabel>
             <InputGroup>
               <InputGroupInput id="diagnostic-distance" aria-describedby="diagnostic-distance-unit" inputMode="decimal" value={raceKmText} onChange={(event) => setRaceKmText(event.target.value)} />
               <InputGroupAddon align="inline-end"><InputGroupText id="diagnostic-distance-unit">km</InputGroupText></InputGroupAddon>
             </InputGroup>
           </Field>
-          <Button type="button" onClick={markStart} disabled={!progress || raceM <= 0}>Mark the start</Button>
-          <Metric label="Remaining" value={remaining ? fmtKm(remaining.remainingM) : "—"} unit="km" />
+          <Button type="button" onClick={markStart} disabled={!progress || raceM <= 0}>{t("Mark the start")}</Button>
+          <Metric label={t("Remaining")} value={remaining ? fmtKm(remaining.remainingM) : "—"} unit="km" />
           <p className="text-sm text-muted-foreground">
             {!game
-              ? "Waiting for the Zwift ride file."
+              ? t("Waiting for the Zwift ride file.")
               : !progress
-                ? "Zwift file found, no distance yet."
+                ? t("Zwift file found, no distance yet.")
                 : now - progress.lastSampleMs > 10 * 60_000
-                  ? `No Zwift ride in progress. Last activity detected on ${new Date(progress.lastSampleMs).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short", hourCycle: "h23" })}.`
-                  : `Zwift odometer ${fmtKm(progress.distanceM)} km at ${fmtInt(progress.speedKmh)} km/h · reading from ${fmtDuration(
-                      (now - progress.lastSampleMs) / 1000,
-                    )} ago${medianInterval !== undefined ? ` · written about every ${fmtDuration(medianInterval)}` : ""}`}
+                  ? t("No Zwift ride in progress. Last activity detected on {date}.", {
+                      date: new Date(progress.lastSampleMs).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short", hourCycle: "h23" }),
+                    })
+                  : `${t("Zwift odometer {km} km at {speed} km/h · reading from {age} ago", {
+                      km: fmtKm(progress.distanceM),
+                      speed: fmtInt(progress.speedKmh),
+                      age: fmtDuration((now - progress.lastSampleMs) / 1000),
+                    })}${medianInterval !== undefined ? ` · ${t("written about every {interval}", { interval: fmtDuration(medianInterval) })}` : ""}`}
           </p>
         </section>
       </div>
@@ -163,12 +168,12 @@ function Figure(props: { label: string; unit: string; reading: Reading; rate: nu
   const { reading } = props;
   const status =
     reading.status === "ok"
-      ? `${props.rate.toFixed(1)} readings/s`
+      ? t("{rate} readings/s", { rate: fmtDecimal(props.rate) })
       : reading.status === "missing"
-        ? "no signal"
+        ? t("no signal")
         : reading.status === "stale"
-          ? `lost for ${fmtDuration((reading.ageMs ?? 0) / 1000)}`
-          : `value rejected: ${fmtInt(reading.lastRaw ?? 0)}`;
+          ? t("lost for {duration}", { duration: fmtDuration((reading.ageMs ?? 0) / 1000) })
+          : t("value rejected: {value}", { value: fmtInt(reading.lastRaw ?? 0) });
   return (
     <Metric label={props.label} unit={props.unit} value={reading.value !== undefined ? fmtInt(reading.value) : "—"}>
       <p className="text-xs text-muted-foreground">{status}</p>

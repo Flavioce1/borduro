@@ -2,9 +2,13 @@
  * App settings, stored on the user's computer.
  * The access token authorizes the app with the server; it is NOT the model key (which stays on the server).
  */
+import { isLanguage, type Language } from "./i18n";
+
 export type ThemeMode = "system" | "light" | "dark";
 
 export interface Settings {
+  /** Language of the interface, the coach (questions and answers) and the voice. */
+  language: Language;
   /** Zwift rides folder (empty = default folder Documents/Zwift/Activities). */
   activitiesDir: string;
   /** Safety margin applied to best efforts: 0.95 = 5% below your best numbers. */
@@ -49,6 +53,7 @@ export interface RememberedDevice {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: "en",
   activitiesDir: "",
   safety: 0.95,
   profileDays: 90,
@@ -97,7 +102,7 @@ const inRange = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
 /** Reads a settings file (possibly old or corrupted) and returns safe settings. */
-export function normalizeSettings(raw: unknown): Settings {
+export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAULT_SETTINGS.language): Settings {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const str = (k: keyof Settings, d: string) => (typeof r[k] === "string" ? (r[k] as string).trim() : d);
   const url = str("serverUrl", DEFAULT_SETTINGS.serverUrl);
@@ -110,6 +115,8 @@ export function normalizeSettings(raw: unknown): Settings {
       ? r.profileDays
       : DEFAULT_SETTINGS.profileDays;
   return {
+    // No language saved yet (first launch, or settings from before the choice existed): follow the system.
+    language: isLanguage(r.language) ? r.language : systemLanguage,
     activitiesDir: str("activitiesDir", DEFAULT_SETTINGS.activitiesDir),
     safety: inRange(r.safety, LIMITS.safety.min, LIMITS.safety.max) ? r.safety : DEFAULT_SETTINGS.safety,
     profileDays,

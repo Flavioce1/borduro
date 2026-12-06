@@ -5,6 +5,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { getLanguage, t, type Language } from "../shared/i18n";
 
 const execFileAsync = promisify(execFile);
 
@@ -31,6 +32,8 @@ export interface WhisperConfig {
   modelPath?: string;
   userDataDir: string;
   resourcesDir?: string;
+  /** Spoken language (the app language by default). The default models are multilingual. */
+  language?: Language;
 }
 
 const MODEL_URLS = {
@@ -107,25 +110,25 @@ export function getWhisperStatus(config: WhisperConfig): WhisperStatus {
   const binaryPath = findWhisperBinary(config);
   const modelPath = findWhisperModel(config);
   if (binaryPath && modelPath) {
-    return { ready: true, binaryPath, modelPath, message: "Local Whisper ready (100% offline)." };
+    return { ready: true, binaryPath, modelPath, message: t("Local Whisper ready (100% offline).") };
   }
   if (!binaryPath && !modelPath) {
     return {
       ready: false,
-      message: "Local Whisper not set up: install whisper-cpp (brew install whisper-cpp), then download a model.",
+      message: t("Local Whisper not set up: install whisper-cpp (brew install whisper-cpp), then download a model."),
     };
   }
   if (!binaryPath) {
     return {
       ready: false,
       modelPath,
-      message: "Model found, but the whisper-cli binary is missing (install whisper-cpp or set its path).",
+      message: t("Model found, but the whisper-cli binary is missing (install whisper-cpp or set its path)."),
     };
   }
   return {
     ready: false,
     binaryPath,
-    message: "whisper-cli found. Download a speech model (tiny, ~75 MB) to enable local dictation.",
+    message: t("whisper-cli found. Download a speech model (tiny, ~75 MB) to enable local dictation."),
   };
 }
 
@@ -141,7 +144,7 @@ export function cleanWhisperOutput(raw: string): string {
 export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Promise<TranscribeResult> {
   const started = Date.now();
   if (wav.byteLength < 100) {
-    return { ok: false, error: "Recording too short.", ms: Date.now() - started };
+    return { ok: false, error: t("Recording too short."), ms: Date.now() - started };
   }
   const status = getWhisperStatus(config);
   if (!status.ready || !status.binaryPath || !status.modelPath) {
@@ -153,15 +156,15 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
     await fsp.writeFile(tmpFile, wav);
     const { stdout } = await execFileAsync(
       status.binaryPath,
-      ["-m", status.modelPath, "-l", "en", "-nt", "-np", "-f", tmpFile],
+      ["-m", status.modelPath, "-l", config.language ?? getLanguage(), "-nt", "-np", "-f", tmpFile],
       { timeout: 10_000, windowsHide: true, maxBuffer: 512 * 1024 },
     );
     const text = cleanWhisperOutput(stdout);
-    if (!text) return { ok: false, error: "No speech detected.", ms: Date.now() - started };
+    if (!text) return { ok: false, error: t("No speech detected."), ms: Date.now() - started };
     return { ok: true, text, ms: Date.now() - started };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    return { ok: false, error: `Whisper failed: ${message}`, ms: Date.now() - started };
+    return { ok: false, error: t("Whisper failed: {message}", { message }), ms: Date.now() - started };
   } finally {
     await fsp.rm(tmpFile, { force: true }).catch(() => undefined);
   }
@@ -181,7 +184,7 @@ export async function downloadWhisperModel(
   try {
     await fsp.mkdir(modelsDir, { recursive: true });
     const res = await fetch(url, { redirect: "follow" });
-    if (!res.ok || !res.body) return { ok: false, error: `Download refused (${res.status}).` };
+    if (!res.ok || !res.body) return { ok: false, error: t("Download refused ({status}).", { status: res.status }) };
 
     const total = Number(res.headers.get("content-length") ?? 0);
     let received = 0;

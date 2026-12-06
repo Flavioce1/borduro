@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { Llm } from "../src/coach/coach";
-import { buildMessage, SYSTEM_PROMPT } from "../src/coach/prompt";
+import { buildMessage, systemPrompt } from "../src/coach/prompt";
 import { validateCoachRequest } from "../src/coach/request";
 
 /**
@@ -102,7 +102,7 @@ export function createCoachServer({
       });
       try {
         const text = (
-          await llm.completeStream({ system: SYSTEM_PROMPT, user: buildMessage(request) }, (delta) => {
+          await llm.completeStream({ system: systemPrompt(request.language), user: buildMessage(request) }, (delta) => {
             res.write(`event: delta\ndata: ${JSON.stringify({ delta })}\n\n`);
           })
         ).trim();
@@ -119,7 +119,7 @@ export function createCoachServer({
     }
 
     try {
-      const text = (await llm.complete({ system: SYSTEM_PROMPT, user: buildMessage(request) })).trim();
+      const text = (await llm.complete({ system: systemPrompt(request.language), user: buildMessage(request) })).trim();
       const ms = Date.now() - started;
       log(`${request.kind} ${ms} ms`);
       return send(200, { text, modelMs: ms });

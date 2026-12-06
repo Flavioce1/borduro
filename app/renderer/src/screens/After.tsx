@@ -7,12 +7,11 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Item, ItemGroup, ItemHeader } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
 import { isReplaySource, type RaceJournal } from "../../../shared/api";
+import { locale, t } from "../../../shared/i18n";
 import { Metric, PageHeading } from "../components/Shell";
-import { fmtClock, fmtDuration, fmtInt, fmtKm } from "../format";
+import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
-import { verdictWords } from "./Race";
-
-const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "short", hourCycle: "h23" });
+import { verdictWord } from "./Race";
 
 export function After({ engine, onNew, onJournal, save }: {
   engine: RaceEngine;
@@ -39,10 +38,10 @@ export function After({ engine, onNew, onJournal, save }: {
   const race = engine.journal();
   return (
     <>
-      <PageHeading title="Race review" actions={
+      <PageHeading title={t("Race review")} actions={
         <>
-          <Button type="button" variant="outline" onClick={onJournal}>Open history</Button>
-          <Button type="button" onClick={onNew}>New race</Button>
+          <Button type="button" variant="outline" onClick={onJournal}>{t("Open history")}</Button>
+          <Button type="button" onClick={onNew}>{t("New race")}</Button>
         </>
       }>
         <p>{raceLabel(race)}</p>
@@ -53,10 +52,11 @@ export function After({ engine, onNew, onJournal, save }: {
 }
 
 export function raceLabel(race: RaceJournal) {
-  return `${isReplaySource(race.source) ? "FIT replay" : "Zwift live"} · ${fmtKm(race.raceDistanceM)} km target`;
+  return `${isReplaySource(race.source) ? t("FIT replay") : t("Zwift live")} · ${t("{km} km target", { km: fmtKm(race.raceDistanceM) })}`;
 }
 
-export const raceDate = (race: RaceJournal) => dateLabel.format(new Date(race.date));
+export const raceDate = (race: RaceJournal) =>
+  new Date(race.date).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short", hourCycle: "h23" });
 
 export function RaceReport({
   race,
@@ -80,37 +80,37 @@ export function RaceReport({
   return (
     <div className="grid gap-4">
       <Separator />
-      <section aria-label="Race measures" className="grid gap-3">
+      <section aria-label={t("Race measures")} className="grid gap-3">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Metric label="Measured time" value={fmtClock(summary.durationS)} />
-          <Metric label="Average power" value={avgPower === undefined ? "—" : fmtInt(avgPower)} unit="W" />
-          <Metric label="Lowest reserve" value={avgPower === undefined ? "—" : fmtInt(summary.minBalancePercent)} unit="%" />
-          <Metric label="Slowest response" value={slowest === undefined ? "—" : (slowest / 1000).toFixed(1)} unit="s" />
+          <Metric label={t("Measured time")} value={fmtClock(summary.durationS)} />
+          <Metric label={t("Average power")} value={avgPower === undefined ? "—" : fmtInt(avgPower)} unit="W" />
+          <Metric label={t("Lowest reserve")} value={avgPower === undefined ? "—" : fmtInt(summary.minBalancePercent)} unit="%" />
+          <Metric label={t("Slowest response")} value={slowest === undefined ? "—" : fmtDecimal(slowest / 1000)} unit="s" />
         </div>
         {summary.gapS > 0 && (
-          <p className="text-sm text-muted-foreground">Power dropped out for {fmtDuration(summary.gapS)}. The reserve was frozen during those gaps.</p>
+          <p className="text-sm text-muted-foreground">{t("Power dropped out for {duration}. The reserve was frozen during those gaps.", { duration: fmtDuration(summary.gapS) })}</p>
         )}
         {onBonked ? (
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <span className="text-sm text-muted-foreground">Did the coach make you blow up?</span>
-            <ButtonGroup aria-label="Did the coach make you blow up?">
-              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === false} onClick={() => onBonked(false)}>No</Button>
-              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === true} onClick={() => onBonked(true)}>Yes</Button>
+            <span className="text-sm text-muted-foreground">{t("Did the coach make you blow up?")}</span>
+            <ButtonGroup aria-label={t("Did the coach make you blow up?")}>
+              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === false} onClick={() => onBonked(false)}>{t("No")}</Button>
+              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === true} onClick={() => onBonked(true)}>{t("Yes")}</Button>
             </ButtonGroup>
           </div>
         ) : race.bonked !== undefined && (
           <p className="text-sm text-muted-foreground">
-            {race.bonked ? "Blow-up reported in this race." : "Well-managed finish (no blow-up)."}
+            {race.bonked ? t("Blow-up reported in this race.") : t("Well-managed finish (no blow-up).")}
           </p>
         )}
       </section>
       <Separator />
       <section className="min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="section-title" id="report-advice">Coach advice</h2>
-          {judged.length > 0 && <p className="text-sm text-muted-foreground">{useful} of {judged.length} rated useful</p>}
+          <h2 className="section-title" id="report-advice">{t("Coach advice")}</h2>
+          {judged.length > 0 && <p className="text-sm text-muted-foreground">{t("{useful} of {total} rated useful", { useful, total: judged.length })}</p>}
         </div>
-        {exchanges.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No questions asked during this race.</p>}
+        {exchanges.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t("No questions asked during this race.")}</p>}
         <ItemGroup>
           {exchanges.map((exchange, index) => (
             <Item key={index} role="listitem" className="grid gap-2 rounded-none border-x-0 border-t-0 border-b-border px-0 py-4 wrap-anywhere">
@@ -118,25 +118,25 @@ export function RaceReport({
                 <time dateTime={`PT${exchange.atS}S`} className="text-muted-foreground">{fmtClock(exchange.atS)}</time>
                 <ExchangeBadge exchange={exchange} />
               </ItemHeader>
-              <p className="text-muted-foreground">“{exchange.question}”</p>
+              <p className="text-muted-foreground">{t("“{question}”", { question: exchange.question })}</p>
               <p className="exchange-answer text-base">{exchange.text ?? exchange.quickText}</p>
               {exchange.text && exchange.quickText !== exchange.text && (
                 <Collapsible>
                   <CollapsibleTrigger asChild>
                     <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180">
-                      Show calculation<ChevronDown aria-hidden />
+                      {t("Show calculation")}<ChevronDown aria-hidden />
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
                 </Collapsible>
               )}
               {onJudge && !exchange.refused ? (
-                <ButtonGroup aria-label="Was this advice useful?">
-                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === true} onClick={() => onJudge(index, true)}>Useful</Button>
-                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === false} onClick={() => onJudge(index, false)}>Not useful</Button>
+                <ButtonGroup aria-label={t("Was this advice useful?")}>
+                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === true} onClick={() => onJudge(index, true)}>{t("Useful")}</Button>
+                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === false} onClick={() => onJudge(index, false)}>{t("Not useful")}</Button>
                 </ButtonGroup>
               ) : exchange.useful !== undefined && (
-                <p className="text-sm text-muted-foreground">{exchange.useful ? "Useful" : "Not useful"}</p>
+                <p className="text-sm text-muted-foreground">{exchange.useful ? t("Useful") : t("Not useful")}</p>
               )}
             </Item>
           ))}
@@ -149,10 +149,10 @@ export function RaceReport({
 const verdictTones = { go: "success", partial: "warning", no: "danger" } as const;
 
 function ExchangeBadge({ exchange }: { exchange: RaceJournal["exchanges"][number] }) {
-  if (exchange.refused) return <Badge size="md">Not enough data</Badge>;
+  if (exchange.refused) return <Badge size="md">{t("Not enough data")}</Badge>;
   const { verdict } = exchange;
   if (verdict === "go" || verdict === "partial" || verdict === "no") {
-    return <Badge size="md" tone={verdictTones[verdict]}>{verdictWords[verdict]}</Badge>;
+    return <Badge size="md" tone={verdictTones[verdict]}>{verdictWord(verdict)}</Badge>;
   }
-  return <Badge size="md">Status</Badge>;
+  return <Badge size="md">{t("Status")}</Badge>;
 }

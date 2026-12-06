@@ -5,6 +5,7 @@ import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from 
 import { parseFit } from "../../src/history/fit";
 import { profileFromCurve } from "../../src/profile";
 import type { Sample } from "../../src/types";
+import { t, tn } from "../shared/i18n";
 import { isRecording } from "./gameFile";
 
 /** Folder where Zwift stores rides (same relative path on Mac and Windows). */
@@ -124,7 +125,7 @@ export async function computeProfile(
     listRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
   );
   const allEntries = [...primaryRides, ...extraRides];
-  if (allEntries.length === 0) throw new Error(`No rides found in ${dir}.`);
+  if (allEntries.length === 0) throw new Error(t("No rides found in {dir}.", { dir }));
 
   const cache = readCache(opts.cacheFile);
   let cacheDirty = false;
@@ -158,7 +159,9 @@ export async function computeProfile(
   }
 
   if (parsed.length === 0) {
-    throw new Error(`No usable rides in ${dir} (${skipped} unreadable file${skipped > 1 ? "s" : ""}).`);
+    throw new Error(
+      tn(skipped, "No usable rides in {dir} ({n} unreadable file).", "No usable rides in {dir} ({n} unreadable files).", { dir }),
+    );
   }
 
   const buildFrom = (subset: { ride: RideInfo; imported: boolean; curve: PowerCurvePoint[] }[]) => {

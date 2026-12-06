@@ -109,7 +109,10 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
 
-The app and the coach speak English: questions, answers, speech recognition and speech synthesis.
+The app and the coach speak English or French (Settings → Language; the first launch follows the system language).
+The language applies everywhere: screens, questions understood, the coach's answers, speech recognition and
+speech synthesis. Questions are understood in both languages whatever the setting. To add a language, add a
+dictionary next to [`app/shared/i18n/fr.ts`](app/shared/i18n/fr.ts); `tests/i18n.test.ts` lists any missing string.
 
 ## Field testing
 
