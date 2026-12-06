@@ -1,5 +1,5 @@
 import { featuresAhead } from "./ahead";
-import type { CourseProfile } from "./course";
+import { altitudeAt, STEP_M, type CourseProfile } from "./course";
 
 /**
  * The course in one line before the start: its distance, how many climbs, and whether the finish rises.
@@ -21,7 +21,10 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 /** The brief from the start of the ride to `toM` (ride metres), or undefined when the profile is not trusted. */
 export function courseBrief(course: CourseProfile, toM: number): CourseBrief | undefined {
   if (course.confidence === "low" || !(toM > 0)) return undefined;
-  const { features, knownToM } = featuresAhead(course, 0, toM, { untilM: toM });
+  // A ride file starts a few metres in: the first known point within 200 m stands for the start.
+  let startM = 0;
+  while (startM < 200 && altitudeAt(course, startM) === undefined) startM += STEP_M;
+  const { features, knownToM } = featuresAhead(course, startM, toM - startM, { untilM: toM });
   // Nothing known from the start (an unknown lead-in): the line would describe a course the rider has not seen.
   if (knownToM < Math.min(toM, 1000)) return undefined;
   const climbs = features.filter((f) => f.kind === "climb");

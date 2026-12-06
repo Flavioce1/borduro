@@ -81,7 +81,8 @@ export function trackFromSamples(samples: readonly Sample[], stepM = STEP_M, smo
   const first = points[0];
   const last = points[points.length - 1];
   if (!first || !last || points.length < 2) return undefined;
-  const fromM = Math.ceil(first.d / stepM) * stepM;
+  // A file starts a few metres in: within the first step, the first altitude stands for the start.
+  const fromM = first.d <= stepM ? 0 : Math.ceil(first.d / stepM) * stepM;
   const n = Math.floor((last.d - fromM) / stepM) + 1;
   if (n < 2) return undefined;
   const altM: number[] = [];
