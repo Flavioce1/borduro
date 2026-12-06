@@ -110,6 +110,10 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Dark": "Sombre",
   "Coach voice": "Voix du coach",
   "Reads advice aloud in your headphones.": "Lit les conseils à voix haute dans tes écouteurs.",
+  "Interface sounds": "Sons de l’interface",
+  "Quiet sounds for buttons, the start of a race and each verdict. They stop when the coach speaks.":
+    "Des sons discrets pour les boutons, le départ d’une course et chaque verdict. Ils se taisent quand le coach parle.",
+  "Sound volume": "Volume des sons",
   "Force dark theme during races": "Forcer le thème sombre en course",
   "Useful when the app is in light mode but you want a dark race window.": "Utile si l’application est en mode clair mais que tu veux la fenêtre de course sombre.",
   "Auto-start on a Zwift ride": "Démarrage auto sur sortie Zwift",
@@ -179,7 +183,9 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Could not delete this race.": "Impossible de supprimer cette course.",
   "History exported.": "Journal exporté.",
   "Could not export the history.": "Impossible d’exporter le journal.",
-  "← Back to history": "← Retour au journal",
+  "Back to history": "Retour au journal",
+  "Each race you finish is kept here, on this computer, with the coach's advice and your rating of it.":
+    "Chaque course terminée est gardée ici, sur cet ordinateur, avec les conseils du coach et ton avis sur chacun.",
   "Confirm delete": "Confirmer la suppression",
   "Delete": "Supprimer",
   "Race history": "Journal de course",

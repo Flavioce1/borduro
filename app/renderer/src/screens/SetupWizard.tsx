@@ -14,10 +14,12 @@ import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { SensorPanel } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
+import { TrainerHero } from "../components/TrainerHero";
 import { aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { fmtDecimal, parsePositive } from "../format";
+import { playSfx } from "../sfx/sfx";
 
 type StepId = "language" | "zwift" | "profile" | "strava" | "sensors" | "coach" | "voice" | "race" | "summary";
 const STEPS: readonly StepId[] = ["language", "zwift", "profile", "strava", "sensors", "coach", "voice", "race", "summary"];
@@ -59,6 +61,7 @@ export function SetupWizard({
   onDone: (settings: Settings) => void;
 }) {
   const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [status, setStatus] = useState<SetupStatus>();
   const [strava, setStrava] = useState<StravaStatusMessage>();
   const [serverOk, setServerOk] = useState<boolean>();
@@ -92,6 +95,8 @@ export function SetupWizard({
   };
 
   const go = async (next: number) => {
+    const target = Math.max(0, Math.min(STEPS.length - 1, next));
+    if (target === index) return;
     setError("");
     if (next > index && saver.current) {
       setBusy(true);
@@ -105,7 +110,9 @@ export function SetupWizard({
       }
     }
     saver.current = undefined;
-    setIndex(Math.max(0, Math.min(STEPS.length - 1, next)));
+    setDirection(target > index ? "forward" : "back");
+    playSfx(target > index ? "next" : "back");
+    setIndex(target);
   };
 
   const canFinish = (status?.rides ?? 0) > 0 || (strava?.ridesWithPower ?? 0) > 0;
@@ -113,7 +120,9 @@ export function SetupWizard({
     setBusy(true);
     setError("");
     try {
-      onDone(await window.coach.setSettings({ setupDone: true }));
+      const updated = await window.coach.setSettings({ setupDone: true });
+      playSfx("confirm");
+      onDone(updated);
     } catch {
       setError(t("Could not finish setup."));
     } finally {
@@ -123,65 +132,75 @@ export function SetupWizard({
 
   const props: StepProps = { settings, save, onSaver: (fn) => (saver.current = fn) };
   return (
-    <>
+    <div className="page-enter">
       <PageHeading title={t("First-time setup")}>
         <p>{t("A few steps to set up Borduro. Everything can be changed later in Settings.")}</p>
       </PageHeading>
-      <div className="grid gap-6 md:grid-cols-[180px_minmax(0,1fr)] md:gap-10">
-        <nav aria-label={t("Setup steps")} className="hidden md:block">
-          <ol className="grid gap-0.5 text-sm">
-            {STEPS.map((id, i) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => void go(i)}
-                  aria-current={i === index ? "step" : undefined}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground hover:bg-muted aria-[current=step]:bg-muted aria-[current=step]:font-medium aria-[current=step]:text-foreground"
-                >
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full border text-[11px] tabular-nums">
-                    {i < index ? <Check className="size-3" aria-hidden /> : i + 1}
-                  </span>
-                  {stepTitle(id)}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <section aria-labelledby="setup-step-title" className="grid min-w-0 content-start gap-5">
-          <div className="grid gap-1">
-            <p className="text-xs text-muted-foreground">{t("Step {n} of {total}", { n: index + 1, total: STEPS.length })}</p>
-            <h2 id="setup-step-title" ref={heading} tabIndex={-1} className="section-title outline-none">{stepTitle(step)}</h2>
+      <div className="setup-grid">
+        <aside className="stage setup-stage">
+          <TrainerHero />
+          <nav aria-label={t("Setup steps")}>
+            <ol className="step-list">
+              {STEPS.map((id, i) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="step-item"
+                    data-sfx="none"
+                    data-done={i < index}
+                    aria-current={i === index ? "step" : undefined}
+                    onClick={() => void go(i)}
+                  >
+                    <span className="step-mark">{i < index ? <Check className="size-3" aria-hidden /> : i + 1}</span>
+                    {stepTitle(id)}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+        <section aria-labelledby="setup-step-title" className="panel panel-pad grid min-w-0 content-start gap-5">
+          <div className="grid gap-3">
+            <div className="step-blades" aria-hidden>
+              {STEPS.map((id, i) => <i key={id} data-on={i <= index} />)}
+            </div>
+            <div className="grid gap-0.5">
+              <p className="text-[13px] font-[540] text-muted-foreground">{t("Step {n} of {total}", { n: index + 1, total: STEPS.length })}</p>
+              <h2 id="setup-step-title" ref={heading} tabIndex={-1} className="page-title text-[26px] outline-none">{stepTitle(step)}</h2>
+            </div>
           </div>
 
-          {step === "language" && <LanguageStep {...props} />}
-          {step === "zwift" && <ZwiftStep status={status} onRefresh={refreshStatus} />}
-          {step === "profile" && <ProfileStep {...props} />}
-          {step === "strava" && (
-            <StravaStep status={strava} onChange={setStrava} weightKg={settings.weightKg} onUseWeight={(kg) => void save({ weightKg: kg })} />
-          )}
-          {step === "sensors" && <SensorsStep />}
-          {step === "coach" && <CoachStep {...props} onTested={setServerOk} />}
-          {step === "voice" && <VoiceStep {...props} whisper={whisper} onWhisper={setWhisper} />}
-          {step === "race" && <RaceStep {...props} />}
-          {step === "summary" && (
-            <SummaryStep settings={settings} status={status} strava={strava} serverOk={serverOk} whisper={whisper} onEdit={(id) => void go(STEPS.indexOf(id))} />
-          )}
+          <div key={step} className="setup-step" data-direction={direction}>
+            {step === "language" && <LanguageStep {...props} />}
+            {step === "zwift" && <ZwiftStep status={status} onRefresh={refreshStatus} />}
+            {step === "profile" && <ProfileStep {...props} />}
+            {step === "strava" && (
+              <StravaStep status={strava} onChange={setStrava} weightKg={settings.weightKg} onUseWeight={(kg) => void save({ weightKg: kg })} />
+            )}
+            {step === "sensors" && <SensorsStep />}
+            {step === "coach" && <CoachStep {...props} onTested={setServerOk} />}
+            {step === "voice" && <VoiceStep {...props} whisper={whisper} onWhisper={setWhisper} />}
+            {step === "race" && <RaceStep {...props} />}
+            {step === "summary" && (
+              <SummaryStep settings={settings} status={status} strava={strava} serverOk={serverOk} whisper={whisper} onEdit={(id) => void go(STEPS.indexOf(id))} />
+            )}
+          </div>
 
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {step === "summary" && !canFinish && (
             <p className="text-sm text-muted-foreground" role="status">{t("Add Zwift rides or connect Strava to build your profile.")}</p>
           )}
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center gap-2 border-t pt-4">
             {index > 0 && (
-              <Button type="button" variant="ghost" onClick={() => void go(index - 1)} disabled={busy}>{t("Back")}</Button>
+              <Button type="button" variant="ghost" data-sfx="none" onClick={() => void go(index - 1)} disabled={busy}>{t("Back")}</Button>
             )}
             <div className="ml-auto flex flex-wrap gap-2">
               {step === "summary" ? (
-                <Button type="button" onClick={() => void finish()} disabled={!canFinish || busy}>
+                <Button type="button" size="lg" data-sfx="none" onClick={() => void finish()} disabled={!canFinish || busy}>
                   {busy && <Spinner />}{t("Build my profile")}
                 </Button>
               ) : (
-                <Button type="button" onClick={() => void go(index + 1)} disabled={busy}>
+                <Button type="button" size="lg" data-sfx="none" onClick={() => void go(index + 1)} disabled={busy}>
                   {busy && <Spinner />}{t("Continue")}
                 </Button>
               )}
@@ -189,12 +208,12 @@ export function SetupWizard({
           </div>
         </section>
       </div>
-    </>
+    </div>
   );
 }
 
 function Hint({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
+  return <p className="max-w-[64ch] text-sm text-muted-foreground">{children}</p>;
 }
 
 function LanguageStep({ settings, save }: StepProps) {
@@ -234,7 +253,7 @@ function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () 
   return (
     <div className="grid gap-3">
       <Hint>{t("Borduro builds your power profile from the rides Zwift saves on this computer. The folder is found automatically when Zwift is installed in the usual place.")}</Hint>
-      <p role="status" className="flex items-center gap-1.5 font-medium">
+      <p role="status" className="flex items-center gap-2 text-[19px] font-[660] [font-stretch:104%]">
         <ZwiftMark />
         {!status ? t("Looking for the folder…")
           : !status.exists ? t("Folder not found")
@@ -273,7 +292,7 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
   });
 
   return (
-    <FieldGroup className="gap-4">
+    <FieldGroup className="field-rows gap-0">
       <Field data-invalid={checked && invalidWeight} className="gap-2">
         <FieldLabel htmlFor="setup-weight">{t("Weight (optional)")}</FieldLabel>
         <InputGroup className="max-w-28">
@@ -300,7 +319,7 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
           value={String(profileDays)}
           onValueChange={(value) => { if (value === "90" || value === "0") setProfileDays(Number(value)); }}
           aria-labelledby="setup-window-label"
-          className="w-fit"
+          className="w-fit!"
         >
           <ToggleGroupItem value="90">{t("90 days")}</ToggleGroupItem>
           <ToggleGroupItem value="0">{t("All time")}</ToggleGroupItem>
@@ -314,7 +333,7 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
 function StravaStep(props: { status?: StravaStatusMessage; onChange: (s: StravaStatusMessage) => void; weightKg?: number; onUseWeight: (kg: number) => void }) {
   return (
     <div className="grid gap-3">
-      <p className="flex items-center gap-1.5 text-sm font-medium"><StravaMark />{t("Optional")}</p>
+      <p className="flex items-center gap-1.5 text-sm font-[580]"><StravaMark />{t("Optional")}</p>
       <Hint>{t("Connect once; later, “Update from Strava” in Settings or Profile reads only the new rides.")}</Hint>
       <StravaPanel status={props.status} onChange={props.onChange} weightKg={props.weightKg} onUseWeight={props.onUseWeight} />
     </div>
@@ -370,7 +389,7 @@ function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper
   };
 
   return (
-    <FieldGroup className="gap-4">
+    <FieldGroup className="field-rows gap-0">
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-voice">{t("Coach voice")}</FieldLabel>
@@ -381,8 +400,15 @@ function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper
       {settings.voiceEnabled && (
         <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} />
       )}
+      <Field orientation="horizontal" className="items-center justify-between gap-3">
+        <FieldContent className="min-w-0">
+          <FieldLabel htmlFor="setup-sfx">{t("Interface sounds")}</FieldLabel>
+          <FieldDescription>{t("Quiet sounds for buttons, the start of a race and each verdict. They stop when the coach speaks.")}</FieldDescription>
+        </FieldContent>
+        <Switch id="setup-sfx" checked={settings.sfxEnabled} onCheckedChange={(on) => void save({ sfxEnabled: on })} />
+      </Field>
       <div className="grid gap-2">
-        <p className="text-sm font-medium">{t("Voice input (local Whisper)")}</p>
+        <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
         <Hint>{t("Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.")}</Hint>
         {whisper && <p className="text-xs text-muted-foreground" role="status">{whisper.message}</p>}
         {downloading !== undefined ? (
@@ -419,7 +445,7 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
   };
 
   return (
-    <FieldGroup className="gap-4">
+    <FieldGroup className="field-rows gap-0">
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Auto-start on a Zwift ride")}</FieldLabel>
@@ -522,17 +548,17 @@ function SummaryStep({
     },
   ];
   return (
-    <ul className="grid gap-0 text-sm">
+    <ul className="stagger text-sm">
       {rows.map((row) => (
-        <li key={row.step} className="flex items-center gap-3 border-b border-border py-2.5 last:border-b-0">
-          <span className={`grid size-5 shrink-0 place-items-center rounded-full ${row.ok ? "bg-primary text-primary-foreground" : "border"}`} aria-hidden>
+        <li key={row.step} className="summary-row">
+          <span className="summary-mark" data-ok={row.ok} aria-hidden>
             {row.ok && <Check className="size-3" />}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-medium">{stepTitle(row.step)}</span>
+            <span className="block font-[600]">{stepTitle(row.step)}</span>
             <span className="block text-muted-foreground wrap-anywhere">{row.value}</span>
           </span>
-          <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(row.step)}>{t("Edit")}</Button>
+          <Button type="button" variant="ghost" size="sm" data-sfx="none" onClick={() => onEdit(row.step)}>{t("Edit")}</Button>
         </li>
       ))}
     </ul>

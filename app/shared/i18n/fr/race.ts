@@ -29,6 +29,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Join": "Rejoindre",
   "Target distance": "Distance cible",
   "Recent distances": "Distances récentes",
+  "Home trainer with a road bike mounted on it": "Home trainer avec un vélo de route monté dessus",
+  "{rpm} rpm live": "{rpm} tr/min en direct",
   "Start the race": "Démarrer la course",
 
   // During the race
@@ -143,7 +145,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   // Diagnostic
   "Zwift file unreadable right now (being written?)": "Fichier Zwift illisible à cet instant (écriture en cours ?)",
   "Start marked at {km} km on the Zwift odometer": "Départ donné à {km} km du compteur Zwift",
-  "← Back to settings": "← Retour aux réglages",
+  "Back to settings": "Retour aux réglages",
   "Diagnostic": "Diagnostic",
   "Always on top": "Toujours visible",
   "Diagnostic log": "Journal du diagnostic",

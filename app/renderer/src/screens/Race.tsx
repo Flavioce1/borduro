@@ -1,26 +1,26 @@
 import { ChevronDown, Mic, Moon, Send, Square, Sun, Users, Volume2, VolumeX, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/affectui/badge";
 import { Spinner } from "@/components/affectui/spinner";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Verdict } from "../../../../src/coach/decide";
 import type { NearbyRider } from "../../../../src/rivals/types";
 import type { Reading } from "../../../../src/sensors/liveReadings";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, ZwiftMark } from "../components/Shell";
+import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceEngine } from "../race/engine";
 import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
 import { speak, stopSpeech } from "../race/speech";
+import { playSfx } from "../sfx/sfx";
 import { shortcutLabel } from "../shortcuts";
 
 /** The verdict as a one-word headline, in the current language. */
@@ -138,6 +138,16 @@ export function Race({
     speak(last.text ?? last.quickText);
   }, [voiceEnabled, last, last?.ms, last?.text]);
 
+  // Each new answer is announced by the sound of its verdict: the only sound of a question, so the buttons
+  // that ask stay silent (and so does the microphone button, whose sound would be recorded).
+  // The voice reads the answer once it is complete, and cuts what is left of the sound.
+  const announced = useRef(last?.atMs);
+  useEffect(() => {
+    if (!last || announced.current === last.atMs) return;
+    announced.current = last.atMs;
+    playSfx(last.refused || !last.verdict ? "notice" : last.verdict);
+  }, [last]);
+
   const ageMs = last ? Math.max(0, now - last.atMs) : 0;
   const fresh = ageMs < FRESH_MS;
   const pending = last !== undefined && last.ms === undefined;
@@ -189,17 +199,19 @@ export function Race({
 
   return (
     <main
-      className={expanded ? "grid min-h-full bg-background text-foreground md:grid-cols-[352px_minmax(0,1fr)]" : "race-shell bg-background text-foreground"}
+      className={expanded
+        ? "grid min-h-full bg-background text-foreground md:h-full md:grid-cols-[352px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]"
+        : "race-shell bg-background text-foreground"}
       data-theme={raceDark ? "dark" : undefined}
     >
-      <div className="race-shell min-w-0">
-        <header className="px-4 pt-2.5 pb-2">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className={expanded ? "race-shell min-w-0 md:overflow-y-auto" : "race-shell min-w-0 flex-1"}>
+        <header className="race-header">
+          <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
+            <p className="race-source">
               {!demo && <ZwiftMark size={13} />}
-              <span>{source}</span>
+              <span className="truncate">{source}</span>
             </p>
-            <div className="flex items-center gap-0.5">
+            <div className="flex shrink-0 items-center gap-0.5">
               <Button
                 type="button"
                 variant={expanded ? "secondary" : "ghost"}
@@ -235,47 +247,51 @@ export function Race({
           </div>
           <div className="flex items-end justify-between gap-2">
             <Metric label={t("Remaining")} value={progress ? `${progress.estimated ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />
-            <div className="text-right">
-              <Metric label={t("Time")} value={fmtClock(engine.elapsedS())} />
-            </div>
+            <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
         </header>
-        <Progress className="h-1 rounded-none [&>[data-slot=progress-indicator]]:transition-none" value={clampPercent(completed * 100)} aria-hidden />
+        <div className="race-progress" aria-hidden><i style={{ "--value": clampPercent(completed * 100) / 100 } as CSSProperties} /></div>
 
-        <Alert
+        <section
           role="region"
           aria-label={t("Coach advice")}
           data-verdict={fresh ? last?.verdict : undefined}
-          className="coach-stage flex flex-1 flex-col justify-center gap-2 rounded-none border-0 bg-[var(--verdict-bg,var(--background))] px-4 py-4"
+          className="coach-stage flex flex-1 basis-0 flex-col overflow-y-auto px-4 py-3"
         >
-          <div aria-live="polite">
-            <h1 className={last?.verdict ? "coach-verdict" : "coach-title"}>{title}</h1>
-            <p className="mt-1 text-base/5 wrap-anywhere">{text ?? t("Ask a question during the race.")}</p>
+          {last && <span key={last.atMs} className="coach-wash" aria-hidden />}
+          <div className="my-auto grid gap-2">
+            <div aria-live="polite">
+              <div key={last?.atMs ?? 0} className={last ? "verdict-reveal" : undefined}>
+                <h1 className={last?.verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
+                <p className="coach-text mt-1.5 text-[15px]/5 wrap-anywhere">
+                  {text ? <StreamText key={last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
+                </p>
+              </div>
+            </div>
+            {voiceState !== "idle" ? (
+              <p className="flex items-center gap-1.5 text-xs font-[560] text-foreground" role="status">
+                <Spinner />
+                {voiceState === "recording" ? t("Listening… ({shortcut} to send)", { shortcut: shortcutLabel("V") }) : t("Transcribing locally…")}
+              </p>
+            ) : voiceNotice ? (
+              <p className="text-xs text-muted-foreground" role="status">{voiceNotice}</p>
+            ) : last && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {pending && <Spinner />}
+                {!fresh ? t("Old advice · ask again")
+                  : pending ? t("Coach is answering…")
+                  : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
+              </p>
+            )}
           </div>
-          {voiceState !== "idle" ? (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-foreground" role="status">
-              <Spinner />
-              {voiceState === "recording" ? t("Listening… ({shortcut} to send)", { shortcut: shortcutLabel("V") }) : t("Transcribing locally…")}
-            </p>
-          ) : voiceNotice ? (
-            <p className="text-xs text-muted-foreground" role="status">{voiceNotice}</p>
-          ) : last && (
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {pending && <Spinner />}
-              {!fresh ? t("Old advice · ask again")
-                : pending ? t("Coach is answering…")
-                : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
-            </p>
-          )}
-        </Alert>
-        <Separator />
+        </section>
 
-        <section className="grid grid-cols-2 gap-3 px-4 py-3" aria-label={t("Key measures")}>
-          <Metric label={t("W′ reserve")} value={fmtInt(reserve)} unit="%">
-            <Progress className="mt-1 h-1.5 bg-[var(--reserve-bg)] [&>[data-slot=progress-indicator]]:bg-[var(--gold)] [&>[data-slot=progress-indicator]]:transition-none" value={clampPercent(reserve)} aria-hidden />
+        <section className="grid grid-cols-2 gap-3 border-t px-4 py-2.5" aria-label={t("Key measures")}>
+          <Metric label={t("W′ reserve")} value={<AnimatedNumber value={reserve} format={fmtInt} />} unit="%">
+            <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve) / 100 } as CSSProperties} /></div>
             {reserve < 0 && <p className="text-xs text-muted-foreground">{t("Beyond your profile")}</p>}
           </Metric>
-          <Metric label={t("Power · 30 s")} value={avg30 === undefined ? "—" : fmtInt(avg30)} unit="W">
+          <Metric label={t("Power · 30 s")} value={<AnimatedNumber value={avg30} format={fmtInt} />} unit="W">
             <p className="text-xs text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(power.value ?? 0) }) : readingText(power)}</p>
           </Metric>
         </section>
@@ -283,15 +299,15 @@ export function Race({
           <LiveValue label={t("Heart rate")} reading={hr} unit="bpm" />
           <LiveValue label={t("Cadence")} reading={cadence} unit={t("rpm")} />
           <div className="min-w-0">
-            <p className="text-xs leading-tight text-muted-foreground">{t("Speed")}</p>
-            <p className="text-lg font-semibold tabular-nums">
-              {speed === undefined ? "—" : fmtInt(speed)}<span className="ml-1 text-xs font-medium text-muted-foreground">km/h</span>
+            <p className="metric-label">{t("Speed")}</p>
+            <p className="live-value">
+              <AnimatedNumber value={speed} format={fmtInt} /><span className="metric-unit">km/h</span>
             </p>
           </div>
         </section>
 
         {typing ? (
-          <div className="grid gap-1.5 px-3 pb-3">
+          <div className="grid gap-1.5 px-3 pt-1 pb-3">
             <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
               <FieldLabel className="sr-only" htmlFor="question">{t("Your question")}</FieldLabel>
               <InputGroup className="h-11">
@@ -305,27 +321,28 @@ export function Race({
                   autoComplete="off"
                 />
                 <InputGroupAddon align="inline-end">
-                  <InputGroupButton type="submit" size="icon-sm" aria-label={t("Send")} disabled={!question.trim()}><Send aria-hidden /></InputGroupButton>
+                  <InputGroupButton type="submit" size="icon-sm" aria-label={t("Send")} disabled={!question.trim()} data-sfx="none"><Send aria-hidden /></InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
               <Button type="button" variant="outline" size="icon" className="size-11" aria-label={t("Close question")} onClick={closeQuestion}><X aria-hidden /></Button>
             </form>
             {engine.hasFreshRivals && (
               <div className="flex flex-wrap gap-1.5">
-                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask(t("stay here or bridge?")); }}>{t("Bridge?")}</Button>
-                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask(t("is the rider ahead strong?")); }}>{t("Rider ahead?")}</Button>
-                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask(t("how strong are the riders around me?")); }}>{t("Peloton form")}</Button>
+                <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("stay here or bridge?")); }}>{t("Bridge?")}</Button>
+                <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("is the rider ahead strong?")); }}>{t("Rider ahead?")}</Button>
+                <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("how strong are the riders around me?")); }}>{t("Peloton form")}</Button>
               </div>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto_auto] items-stretch gap-1.5 px-3 pb-3">
+          <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto_auto] items-stretch gap-1.5 px-3 pt-1 pb-3">
             <AskButton primary label={t("Attack?")} hint={shortcutLabel("A")} onClick={() => void engine.ask(t("can I attack?"))} />
             <AskButton label={t("Status?")} hint={shortcutLabel("E")} onClick={() => void engine.ask(t("how am I doing?"))} />
             <Button
               type="button"
               variant={voiceState === "recording" ? "destructive" : "outline"}
-              className="h-full px-2.5"
+              data-sfx="none"
+              className={voiceState === "recording" ? "recording-ring h-full rounded-[12px] px-3" : "h-full rounded-[12px] px-3"}
               disabled={voiceState === "transcribing"}
               onClick={() => void toggleVoiceCapture()}
               aria-label={voiceState === "recording" ? t("Stop and send the voice question") : t("Ask by voice ({shortcut})", { shortcut: shortcutLabel("V") })}
@@ -333,32 +350,31 @@ export function Race({
             >
               {voiceState === "recording" ? <Square className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
             </Button>
-            <Button ref={otherQuestion} type="button" variant="outline" className="h-full px-2.5" onClick={() => setTyping(true)} aria-label={t("Ask another question")}>{t("Other")}</Button>
+            <Button ref={otherQuestion} type="button" variant="outline" className="h-full rounded-[12px] px-3" onClick={() => setTyping(true)} aria-label={t("Ask another question")}>{t("Other")}</Button>
           </div>
         )}
 
-        <Separator />
-        <footer className="flex items-start justify-between gap-1 px-2 py-1">
+        <footer className="flex items-start justify-between gap-1 border-t px-2 py-1">
           <div className="min-w-0 flex-1">
             <Collapsible>
               <CollapsibleTrigger asChild>
-                <Button type="button" variant="ghost" className="[&[data-state=open]>svg]:rotate-180">
+                <Button type="button" variant="ghost" size="sm" className="[&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">
                   {t("Details")}<ChevronDown aria-hidden />
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-2.5 px-2 pt-1 pb-2">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt>{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
-                  {groupAhead && <><dt>{t("Group ahead")}</dt><dd>{groupAhead}</dd></>}
+                  <dt className="text-muted-foreground">{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
+                  {groupAhead && <><dt className="text-muted-foreground">{t("Group ahead")}</dt><dd>{groupAhead}</dd></>}
                   {!demo && progress && progress.lagS >= 20 && (
-                    <><dt>{t("Zwift lag")}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
+                    <><dt className="text-muted-foreground">{t("Zwift lag")}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
                   )}
-                  {responseTime && <><dt>{t("Response")}</dt><dd>{responseTime} s{last?.error ? ` · ${t("computed locally")}` : ""}</dd></>}
+                  {responseTime && <><dt className="text-muted-foreground">{t("Response")}</dt><dd>{responseTime} s{last?.error ? ` · ${t("computed locally")}` : ""}</dd></>}
                 </dl>
                 {!demo && (
                   <form className="flex items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); applyRecalibration(); }}>
                     <FieldLabel className="sr-only" htmlFor="recal-km">{t("Correct the remaining distance (km)")}</FieldLabel>
-                    <InputGroup className="h-8 max-w-36">
+                    <InputGroup className="h-8.5 max-w-40">
                       <InputGroupInput
                         id="recal-km"
                         inputMode="decimal"
@@ -379,15 +395,15 @@ export function Race({
             </Collapsible>
           </div>
           {confirmEnd ? (
-            <Button type="button" variant="destructive" size="sm" className="mt-0.5" onClick={onFinish}>{t("Confirm")}</Button>
+            <Button type="button" variant="destructive" size="sm" onClick={onFinish} data-sfx="none">{t("Confirm")}</Button>
           ) : (
-            <Button type="button" variant="ghost" onClick={() => setConfirmEnd(true)}>{t("Finish")}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmEnd(true)}>{t("Finish")}</Button>
           )}
         </footer>
       </div>
 
       {expanded && (
-        <aside className="flex min-w-0 flex-col gap-4 border-t border-border p-4 md:border-t-0 md:border-l" aria-label={t("Race tables")}>
+        <aside className="rise flex min-w-0 flex-col gap-4 border-t border-border p-4 md:min-h-0 md:overflow-y-auto md:border-t-0 md:border-l" aria-label={t("Race tables")}>
           <section aria-labelledby="my-live-table">
             <h2 id="my-live-table" className="section-title mb-2">{t("My data")}</h2>
             <Table aria-label={t("My live data")} className="text-xs">
@@ -402,7 +418,7 @@ export function Race({
               </TableHeader>
               <TableBody>
                 <TableRow>
-                  <TableCell className="font-semibold">
+                  <TableCell className="font-[640]">
                     {power.status === "ok" && power.value !== undefined ? `${fmtInt(power.value)} W` : "—"}
                     {power.status === "ok" && power.value !== undefined && engine.myWeightKg && (
                       <span className="ml-1 font-normal text-muted-foreground">
@@ -423,9 +439,7 @@ export function Race({
             </Table>
           </section>
 
-          <Separator />
-
-          <section className="flex min-h-0 flex-1 flex-col gap-2" aria-labelledby="nearby-riders-table">
+          <section className="flex flex-col gap-2 border-t border-border pt-4" aria-labelledby="nearby-riders-table">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="nearby-riders-table" className="section-title">
                 {t("Nearby riders")} {riders.length > 0 ? `(${riders.length})` : ""}
@@ -450,6 +464,7 @@ export function Race({
                   variant="outline"
                   size="xs"
                   disabled={riders.length === 0}
+                  data-sfx="none"
                   onClick={() => void engine.ask(t("how strong are the riders around me?"))}
                 >
                   {t("Analyze peloton")}
@@ -461,7 +476,7 @@ export function Race({
                 {t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
               </p>
             ) : (
-              <div className="min-h-0 flex-1 overflow-auto">
+              <div>
                 <Table aria-label={t("Nearby riders, live")} className="text-xs">
                   <TableHeader>
                     <TableRow>
@@ -499,29 +514,31 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
   const gapLabel = `${rider.gapS > 0 ? "+" : ""}${fmtDecimal(rider.gapS)} s`;
   return (
     <TableRow>
-      <TableCell className={rider.gapS > 1.5 ? "font-medium" : "text-muted-foreground"}>{gapLabel}</TableCell>
-      <TableCell className="whitespace-normal">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <TableCell className={rider.gapS > 1.5 ? "font-[600]" : "text-muted-foreground"}>{gapLabel}</TableCell>
+      {/* The one column that gives way: a long name or team is cut rather than pushing the figures out. */}
+      <TableCell className="w-full max-w-0">
+        <div className="flex min-w-0 items-center gap-1.5">
           {rider.flag && <span title={rider.country}>{rider.flag}</span>}
           <Button
             type="button"
             variant="link"
-            className="h-auto p-0 text-left text-xs font-medium"
+            className="h-auto min-w-0 shrink justify-start p-0 text-left text-xs font-[600]"
             onClick={onInspect}
             title={t("Ask the coach how strong this rider is")}
+            data-sfx="none"
           >
-            {rider.name}
+            <span className="truncate">{rider.name}</span>
           </Button>
           {rider.category && <Badge size="sm">{rider.category}</Badge>}
         </div>
         {(rider.country || rider.team || rider.racingScore) && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="truncate text-[11px] text-muted-foreground">
             {[rider.country, rider.team, rider.racingScore ? `RS ${rider.racingScore}` : undefined].filter(Boolean).join(" · ")}
           </p>
         )}
       </TableCell>
       <TableCell className="text-right">
-        <div className="font-medium">{rider.powerW !== undefined ? `${fmtInt(rider.powerW)} W` : "—"}</div>
+        <div className="font-[600]">{rider.powerW !== undefined ? `${fmtInt(rider.powerW)} W` : "—"}</div>
         <div className="text-[11px] text-muted-foreground">
           {[
             rider.wkg !== undefined ? `${fmtDecimal(rider.wkg)} W/kg` : undefined,
@@ -548,8 +565,9 @@ function AskButton({ label, hint, onClick, primary = false }: { label: string; h
     <Button
       type="button"
       variant={primary ? "default" : "outline"}
-      className="grid h-auto min-h-13 justify-items-start justify-start gap-0.5 px-2.5 py-2 text-left"
+      className="grid h-auto min-h-[52px] justify-start justify-items-start gap-[3px] rounded-[12px] px-2.5 py-[7px] text-left text-[14px] font-[620]"
       onClick={onClick}
+      data-sfx="none"
     >
       {label}
       <Kbd className={primary ? "bg-primary-foreground/15 text-primary-foreground" : undefined}>{hint}</Kbd>
@@ -572,10 +590,10 @@ function LiveValue({ label, reading, unit }: { label: string; reading: Reading; 
   const ok = reading.status === "ok" && reading.value !== undefined;
   return (
     <div className="min-w-0">
-      <p className="text-xs leading-tight text-muted-foreground">{label}</p>
-      <p className={ok ? "text-lg font-semibold tabular-nums" : "pt-1 text-xs text-muted-foreground"}>
-        {ok ? fmtInt(reading.value ?? 0) : readingText(reading)}
-        {ok && <span className="ml-1 text-xs font-medium text-muted-foreground">{unit}</span>}
+      <p className="metric-label">{label}</p>
+      <p className={ok ? "live-value" : "pt-1 text-xs text-muted-foreground"}>
+        {ok ? <AnimatedNumber value={reading.value} format={fmtInt} /> : readingText(reading)}
+        {ok && <span className="metric-unit">{unit}</span>}
       </p>
     </div>
   );

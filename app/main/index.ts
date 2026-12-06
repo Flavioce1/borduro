@@ -160,14 +160,19 @@ const NORMAL_SIZE = { width: 1060, height: 790 };
 const RACE_SIZE = { width: 352, height: 560 };
 const RACE_EXPANDED_SIZE = { width: 840, height: 610 };
 const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
+/** The canvas color of each theme (--canvas in tokens.css), shown while the page loads or the window resizes. */
+const WINDOW_BACKGROUND = { light: "#f1f4ee", dark: "#07130d" };
+const windowBackground = () => (nativeTheme.shouldUseDarkColors ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light);
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     ...NORMAL_SIZE,
     minWidth: 300,
     minHeight: 420,
-    backgroundColor: "#ffffff",
+    backgroundColor: windowBackground(),
     title: "Borduro",
+    // macOS: the app bar stands in for the title bar, with the window buttons inside it.
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 22 } } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),
       contextIsolation: true,
@@ -485,7 +490,7 @@ ipcMain.on("window:theme", (event, theme: "system" | "light" | "dark") => {
   nativeTheme.themeSource = theme;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) {
-    win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#0b2d1b" : "#ffffff");
+    win.setBackgroundColor(windowBackground());
   }
 });
 

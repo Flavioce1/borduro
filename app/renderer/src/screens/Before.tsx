@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import type { DemoRide, GameProgressMessage, ProfileMessage, ZwiftRouteInfo } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Separator } from "@/components/ui/separator";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { PageHeading, ZwiftMark } from "../components/Shell";
+import { TrainerHero } from "../components/TrainerHero";
 import { fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceSource } from "../race/engine";
 import { ProfilePreview } from "./Profile";
@@ -116,51 +114,50 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
   return (
     <>
       <PageHeading title={t("Prepare a race")} />
-      <div className="workspace-grid">
-        <form onSubmit={(event) => { event.preventDefault(); start(); }}>
-          <FieldGroup className="gap-5">
-            <div className="grid gap-3">
-              {zwiftSummary && (
-                <Alert className="flex flex-wrap items-center justify-between gap-2 bg-secondary/50 py-2.5">
-                  <AlertDescription className="flex items-center gap-1.5 text-foreground" role="status">
-                    <ZwiftMark size={14} />
-                    <span>{zwiftSummary}</span>
-                  </AlertDescription>
-                  {ready && liveReady && (
-                    <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>
-                  )}
-                </Alert>
+      <div className="start-grid">
+        <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile}>
+          <TrainerHero />
+        </ProfilePreview>
+        <form className="grid min-w-0 content-start gap-4" onSubmit={(event) => { event.preventDefault(); start(); }}>
+          {zwiftSummary && (
+            <div className="rise flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5">
+              <p className="flex min-w-0 items-center gap-2 text-sm font-[540]" role="status">
+                <ZwiftMark size={15} />
+                <span>{zwiftSummary}</span>
+              </p>
+              {ready && liveReady && (
+                <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>
               )}
-              <SensorPanel />
             </div>
-            <Separator />
-            <Field className="max-w-64 gap-2">
-              <FieldLabel htmlFor="race-distance">{t("Target distance")}</FieldLabel>
-              <InputGroup className="h-10">
-                <InputGroupInput id="race-distance" aria-describedby="race-distance-unit" inputMode="decimal" value={km} onChange={(event) => setKm(event.target.value)} />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupText id="race-distance-unit">km</InputGroupText>
-                </InputGroupAddon>
-              </InputGroup>
-              {recentKm.length > 0 && (
-                <ButtonGroup aria-label={t("Recent distances")} className="w-full flex-wrap gap-y-1">
-                  {recentKm.map((recent) => (
-                    <Button key={recent} type="button" size="sm" variant="outline" aria-pressed={distance === recent} className="aria-pressed:bg-secondary" onClick={() => setKm(fmtKm(recent * 1000))}>
-                      {fmtKm(recent * 1000)} km
-                    </Button>
-                  ))}
-                </ButtonGroup>
-              )}
-            </Field>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Button type="submit" className="min-h-11" disabled={!ready}>
-                {t("Start the race")}
-              </Button>
-              {reason && <p className="text-sm text-muted-foreground" role="status">{reason}</p>}
-            </div>
-          </FieldGroup>
+          )}
+          <div className="panel px-4 py-1">
+            <SensorPanel />
+          </div>
+          <Field className="gap-2">
+            <FieldLabel htmlFor="race-distance">{t("Target distance")}</FieldLabel>
+            <InputGroup className="h-[58px] rounded-[14px]">
+              <InputGroupInput id="race-distance" className="h-full px-4 text-[30px] font-[640] tracking-[-0.01em] [font-stretch:80%]" aria-describedby="race-distance-unit" inputMode="decimal" value={km} onChange={(event) => setKm(event.target.value)} />
+              <InputGroupAddon align="inline-end" className="pr-4">
+                <InputGroupText id="race-distance-unit" className="text-base">km</InputGroupText>
+              </InputGroupAddon>
+            </InputGroup>
+            {recentKm.length > 0 && (
+              <div role="group" aria-label={t("Recent distances")} className="flex flex-wrap gap-1.5">
+                {recentKm.map((recent) => (
+                  <button key={recent} type="button" className="chip" aria-pressed={distance === recent} data-sfx="tap" onClick={() => setKm(fmtKm(recent * 1000))}>
+                    {fmtKm(recent * 1000)} km
+                  </button>
+                ))}
+              </div>
+            )}
+          </Field>
+          <div className="grid gap-2">
+            <Button type="submit" className="start-button h-[54px] w-full rounded-[14px] text-base font-[660] [font-stretch:108%]" disabled={!ready} data-sfx="none">
+              {t("Start the race")}
+            </Button>
+            {reason && <p className="text-sm text-muted-foreground" role="status">{reason}</p>}
+          </div>
         </form>
-        <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile} />
       </div>
     </>
   );
