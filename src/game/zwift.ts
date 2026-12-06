@@ -1,3 +1,4 @@
+import type { CourseProfile } from "../race/course";
 import type { GameProgress } from "../race/gameProgress";
 import { LiveDistance } from "../race/liveDistance";
 import type { PositionPoint } from "../race/zwiftOdometer";
@@ -16,8 +17,10 @@ export const ZWIFT_CAPABILITIES: GameCapabilities = {
   ],
   // Zwift writes no live grade. The trainer may report the grade Zwift sends it: see the sensors-only layer.
   grade: [],
-  // Log.txt gives the route length and total ascent, not an elevation profile.
-  courseProfile: [],
+  // Log.txt names the route; the rider's earlier rides on it give its altitude (src/race/course.ts).
+  courseProfile: [
+    { quality: "estimated", via: "the rider's earlier rides on the same route (activity files + Log.txt route)", untested: true },
+  ],
   event: [
     { quality: "exact", typicalLagS: 1, via: "Sauce for Zwift (event distance)", optional: true },
     { quality: "estimated", via: "route length and lead-in from Log.txt" },
@@ -41,6 +44,16 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
   readonly capabilities = ZWIFT_CAPABILITIES;
   private distance = new LiveDistance();
   private lastFit: M | undefined;
+  private profile: CourseProfile | undefined;
+
+  /** The profile of the route ridden, built from the rider's earlier rides on it (see app/main/course.ts). */
+  setCourse(profile: CourseProfile | undefined): void {
+    this.profile = profile;
+  }
+
+  course(): CourseProfile | undefined {
+    return this.profile;
+  }
 
   /** A new read of the activity file. Returns the message to send: the live estimate when there is one. */
   onFile(m: M, nowMs: number): M {

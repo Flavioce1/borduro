@@ -11,6 +11,8 @@
  * the parsing and the models live in their own modules (src/race, src/sensors, src/game/virtualSpeed).
  */
 
+import type { CourseProfile } from "../race/course";
+
 export type Quality = "exact" | "estimated" | "none";
 
 /** One way a game provides a capability, in order of preference. */
@@ -80,4 +82,6 @@ export interface GameAdapter {
   readonly capabilities: GameCapabilities;
   /** Live values at `nowMs`. Pure read: calling it twice gives the same answer. */
   live(nowMs: number): GameLiveState;
+  /** The profile of the route ridden, when the game's capabilities include one and it is known. */
+  course?(): CourseProfile | undefined;
 }

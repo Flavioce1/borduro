@@ -165,7 +165,8 @@ describe("ZwiftAdapter", () => {
   it("describes what Zwift offers", () => {
     expect(bestQuality(ZWIFT_CAPABILITIES.progress)).toBe("exact");
     expect(bestQuality(ZWIFT_CAPABILITIES.grade)).toBe("none");
-    expect(bestQuality(ZWIFT_CAPABILITIES.courseProfile)).toBe("none");
+    expect(bestQuality(ZWIFT_CAPABILITIES.courseProfile)).toBe("estimated");
+    expect(ZWIFT_CAPABILITIES.courseProfile[0]?.untested).toBe(true);
     expect(ZWIFT_CAPABILITIES.ridersNearby.every((s) => s.optional)).toBe(true);
   });
 });

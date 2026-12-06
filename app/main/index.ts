@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { DemoRide, GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { CourseMessage, DemoRide, GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
@@ -60,6 +60,7 @@ const getSettingsStore = () => {
 const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
+const courseIndexFile = () => path.join(app.getPath("userData"), "course-index.json");
 const getStravaStore = () => {
   if (!stravaStore) throw new Error("Strava data read before the app is ready");
   return stravaStore;
@@ -78,10 +79,12 @@ const whisperConfig = () => {
 let lastGameProgress: GameProgressMessage | undefined;
 let lastRivalsSnapshot: RivalsSnapshot | undefined;
 let lastZwiftRoute: ZwiftRouteInfo | undefined;
+let lastCourse: CourseMessage | undefined;
 
 let stopWatcher: (() => void) | undefined;
 function startWatcher(win: BrowserWindow) {
   stopWatcher?.();
+  lastCourse = undefined;
   stopWatcher = watchZwift(ridesDir(), {
     onProgress: (m) => {
       lastGameProgress = m;
@@ -95,7 +98,11 @@ function startWatcher(win: BrowserWindow) {
       profileCache = undefined;
       if (!win.isDestroyed()) win.webContents.send("profile:stale");
     },
-  });
+    onCourse: (course) => {
+      lastCourse = course;
+      if (!win.isDestroyed()) win.webContents.send("game:course", course);
+    },
+  }, { courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
 }
 
 let stopRivals: (() => void) | undefined;
@@ -297,6 +304,7 @@ ipcMain.handle("game:live", () => ({
   ...(lastGameProgress && { game: lastGameProgress }),
   ...(lastRivalsSnapshot && { rivals: lastRivalsSnapshot }),
   ...(lastZwiftRoute && { route: lastZwiftRoute }),
+  ...(lastCourse && { course: lastCourse }),
 }));
 ipcMain.handle("folder:choose", async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
