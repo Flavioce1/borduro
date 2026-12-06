@@ -3,6 +3,7 @@
  * The UI has no direct access to Node: it is safer that way.
  */
 import type { CoachRequest } from "../../src/coach/request";
+import type { RiderFacts } from "../../src/coach/rider";
 import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { GameProgress } from "../../src/race/gameProgress";
@@ -38,6 +39,8 @@ export type ProfileMessage =
       skipped: number;
       windowDays: number;
       usedAllHistory: boolean;
+      /** What the coach knows about the rider, computed from the whole history (weight is added at question time). */
+      rider: RiderFacts;
     }
   | { ok: false; error: string };
 
@@ -63,11 +66,17 @@ export interface DemoRide {
   speed: number;
 }
 
+/** A race has a finish line; a ride (training, group ride) has none. */
+export type RideMode = "race" | "ride";
+
 /** Race journal: summary and questions, never a series of readings. */
 export interface RaceJournal {
   date: string;
   /** "sensors" for a live race; "replay <file>" in journals saved by the former replay mode. */
   source: string;
+  /** Absent from journals saved before rides were coached: those are races. */
+  mode?: RideMode;
+  /** Target distance of a race; 0 for a ride. */
   raceDistanceM: number;
   summary: { durationS: number; avgPower: number | undefined; minBalancePercent: number; gapS: number };
   /** Phase 3 evaluation: did the coach make you blow up? */

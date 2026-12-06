@@ -63,6 +63,27 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     expect(res.model.cp).toBeGreaterThan(200);
   });
 
+  it("reuses the ride aggregates kept in the cache, without reading the file again", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-stats-"));
+    dirs.push(dir);
+    const name = "2026-11-20-18-00-00.fit";
+    // Not a FIT file: the only way to get a ride from it is the cache.
+    await fs.writeFile(path.join(dir, name), Buffer.alloc(12_000, 0x41));
+    const stat = await fs.stat(path.join(dir, name));
+    const curve = [
+      { windowS: 300, watts: 320 },
+      { windowS: 1200, watts: 260 },
+    ];
+    const stats = { startMs: Date.UTC(2026, 10, 20, 17), durationS: 3600, workKJ: 800, npW: 240, curve };
+    const cacheFile = path.join(dir, "fit-cache.json");
+    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats } }));
+
+    const res = await computeProfile(dir, { cacheFile, nowMs: Date.UTC(2026, 11, 1) });
+    expect(res.rides).toBe(1);
+    expect(res.skipped).toBe(0);
+    expect(res.rideStats).toEqual([stats]);
+  });
+
   it("falls back to the full history when no ride falls within the last 90 days", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-old-"));
     dirs.push(dir);

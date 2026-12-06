@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import type { RaceRecord } from "../../src/coach/rider";
 import { isReplaySource, type RaceJournal } from "../shared/api";
 
 const pendingWrites = new Map<string, Promise<string>>();
@@ -49,6 +50,18 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
   return results.filter((race) => race !== undefined).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
 
+/** The races (not the rides) of the journal, as the coach's race history sees them, newest first. */
+export function raceRecords(journals: readonly RaceJournal[]): RaceRecord[] {
+  return journals
+    .filter((j) => (j.mode ?? "race") === "race")
+    .map((j) => ({
+      durationS: j.summary.durationS,
+      distanceM: j.raceDistanceM,
+      minBalancePercent: j.summary.minBalancePercent,
+      ...(j.bonked !== undefined && { bonked: j.bonked }),
+    }));
+}
+
 export async function deleteRace(dir: string, date: string): Promise<boolean> {
   await Promise.allSettled(pendingWrites.values());
   const files = await fs.readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
@@ -82,9 +95,10 @@ function isNumber(value: unknown): value is number {
 
 function isJournal(value: unknown): value is RaceJournal {
   if (!isRecord(value) || !isRecord(value.summary)) return false;
-  const { date, source, raceDistanceM, summary, exchanges, bonked, note } = value;
+  const { date, source, mode, raceDistanceM, summary, exchanges, bonked, note } = value;
   return typeof date === "string" && Number.isFinite(Date.parse(date)) &&
     typeof source === "string" && isNumber(raceDistanceM) &&
+    (mode === undefined || mode === "race" || mode === "ride") &&
     isNumber(summary.durationS) && isNumber(summary.minBalancePercent) && isNumber(summary.gapS) &&
     (summary.avgPower === undefined || isNumber(summary.avgPower)) &&
     (bonked === undefined || typeof bonked === "boolean") &&

@@ -7,9 +7,12 @@
  *   when only the average power is known (older Strava summaries), the average is used, which under-counts
  *   variable rides. A ride without measured power has no load: it is counted in time and distance only.
  * - Fitness (chronic load) and fatigue (acute load) are exponentially weighted daily averages over 42 and 7 days
- *   (Banister's impulse-response model, as popularized by the Performance Manager Chart).
- * - Freshness = fitness − fatigue. It is reported only when the history is long enough (42 days) and most of the
- *   recent riding has a power-based load; otherwise the coach is not told anything about freshness.
+ *   (Banister's impulse-response model, as popularized by the Performance Manager Chart). Both start from the
+ *   average daily load of the first 42 days: the history usually begins when the app was installed, not when the
+ *   rider started training, and starting from zero would read a steady rider as tired for months.
+ * - Freshness = fitness − fatigue, at the end of yesterday (going into today). It is reported only when the history
+ *   is long enough (42 days), most of the last 42 days of riding has a power-based load, and there was riding in at
+ *   least 4 of the last 6 weeks (see src/coach/rider.ts); otherwise the coach is told nothing about freshness.
  * Heart rate plays no part in the load: no heart-rate load is mixed in.
  */
 
@@ -75,8 +78,11 @@ export function trainingLoad(rides: readonly { startMs: number; load: number }[]
     const d = dayOf(r.startMs);
     if (d <= today) daily.set(d, (daily.get(d) ?? 0) + r.load);
   }
-  let chronic = 0;
-  let acute = 0;
+  let seed = 0;
+  for (let d = first; d < first + CHRONIC_DAYS; d++) seed += daily.get(d) ?? 0;
+  seed /= CHRONIC_DAYS;
+  let chronic = seed;
+  let acute = seed;
   for (let d = first; d <= today; d++) {
     const load = daily.get(d) ?? 0;
     chronic += (load - chronic) / CHRONIC_DAYS;
