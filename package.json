@@ -44,14 +44,14 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/web-bluetooth": "^0.0.22",
-    "@vitejs/plugin-react": "^6.3.0",
-    "electron": "^45.5.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "dependencies": {
@@ -69,10 +69,10 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "fit-file-parser": "^6.2.10",
-    "lucide-react": "^1.85.0",
+    "lucide-react": "^1.87.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tailwind-merge": "^3.7.2"
+    "tailwind-merge": "^3.7.3"
   },
   "license": "MIT",
   "allowScripts": {
