@@ -12,6 +12,21 @@ export const FR_RACE: Readonly<Record<string, string>> = {
 
   // Shortcuts
   "Ctrl Shift {letter}": "Ctrl Maj {letter}",
+  "Shift": "Maj",
+  "Play/Pause": "Lecture/Pause",
+  "Next track": "Piste suivante",
+  "Previous track": "Piste précédente",
+  "Media stop": "Arrêt média",
+  "Volume up": "Volume +",
+  "Volume down": "Volume −",
+  "Volume mute": "Sourdine",
+  "Space bar": "Barre d’espace",
+  "The {key} key needs the Accessibility permission on macOS: allow it in Settings, Handlebar remote.":
+    "La touche {key} demande l’autorisation Accessibilité de macOS : autorise-la dans Réglages, Télécommande au guidon.",
+  "The {key} key is held by another app: choose another one in Settings.":
+    "La touche {key} est prise par une autre app : choisis-en une autre dans les réglages.",
+  "The {key} key is already one of Borduro's shortcuts.": "La touche {key} est déjà un raccourci de Borduro.",
+  "The {key} key cannot be used as a shortcut.": "La touche {key} ne peut pas servir de raccourci.",
 
   // Before the race
   "Computing your profile…": "Calcul du profil en cours…",

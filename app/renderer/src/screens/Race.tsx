@@ -21,7 +21,7 @@ import type { RaceEngine } from "../race/engine";
 import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
 import { speak, stopSpeech } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
-import { shortcutLabel } from "../shortcuts";
+import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
 
 /** The verdict as a one-word headline, in the current language. */
 export function verdictWord(verdict: Verdict): string {
@@ -54,6 +54,8 @@ export function Race({
   const [shortcutWarning, setShortcutWarning] = useState(false);
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [voiceNotice, setVoiceNotice] = useState("");
+  /** A handlebar remote key that could not be held when the race window opened. */
+  const [remoteNotice, setRemoteNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const otherQuestion = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -109,7 +111,10 @@ export function Race({
   // The global shortcuts ask the race questions; in a ride, the same keys ask the ride's questions.
   useEffect(() => window.coach.onShortcutAsk((text) => void engine.ask(engine.mode === "ride" ? rideQuestion(text) : text)), [engine]);
   useEffect(() => window.coach.onShortcutVoice(() => void toggleVoiceCapture()), [toggleVoiceCapture]);
-  useEffect(() => window.coach.onShortcutWarning((failed) => setShortcutWarning(failed.length > 0)), []);
+  useEffect(() => window.coach.onShortcutWarning((failed) => {
+    setShortcutWarning(failed.some((f) => !f.role.startsWith("remote")));
+    setRemoteNotice(failed.filter((f) => f.role.startsWith("remote")).map(remoteKeyMessage).join(" "));
+  }), []);
   useEffect(() => () => {
     clearTimeout(recordLimitTimer.current);
     recorder.current?.cancel();
@@ -288,6 +293,7 @@ export function Race({
                   : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
               </p>
             )}
+            {remoteNotice && <p className="text-xs text-muted-foreground" role="status">{remoteNotice}</p>}
           </div>
         </section>
 
