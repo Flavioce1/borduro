@@ -12,6 +12,8 @@ export interface Sample {
   speedKmh?: number;
   /** Distance covered in metres. */
   distanceM?: number;
+  /** Altitude in metres (the game's virtual altitude in a Zwift file). */
+  altitudeM?: number;
 }
 
 /** What we know about the athlete before the race (computed from local FIT files). */

@@ -8,6 +8,8 @@ interface RawRecord {
   cadence?: number;
   speed?: number;
   distance?: number;
+  altitude?: number;
+  enhanced_altitude?: number;
 }
 
 /**
@@ -78,6 +80,8 @@ export function recordsToSamples(records: readonly RawRecord[]): Sample[] {
     if (typeof r.cadence === "number") sample.cadence = r.cadence;
     if (typeof r.speed === "number") sample.speedKmh = r.speed * 3.6;
     if (typeof r.distance === "number") sample.distanceM = r.distance;
+    const altitude = r.enhanced_altitude ?? r.altitude;
+    if (typeof altitude === "number" && Number.isFinite(altitude)) sample.altitudeM = altitude;
     samples.push(sample);
   }
   return samples;
