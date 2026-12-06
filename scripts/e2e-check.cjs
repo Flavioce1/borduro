@@ -118,6 +118,21 @@ async function run() {
       exchanges: [],
     }));
     await fs.writeFile(path.join(userData, "courses", "damaged.json"), "{");
+    // A connected Strava account whose ride names are far wider than the profile's side column:
+    // the responsive phase checks that they truncate instead of pushing the page sideways.
+    const now = Date.now();
+    await fs.writeFile(path.join(userData, "strava.json"), JSON.stringify({
+      clientId: "1", clientSecret: "e2e", lastSyncMs: now,
+      account: { clientId: "1", clientSecret: "e2e", accessToken: "e2e", refreshToken: "e2e", expiresAt: Math.floor(now / 1000) + 86400, scope: "activity:read_all" },
+      rides: [
+        "Zwift - Race: Stage 2 - ZRacing - Watopia Islands - The Classic (D) with a very long title that never wraps",
+        "Zwift - Easy spin after the ZRacing race, The Classic (Côte de Granit Rose), with the club",
+      ].map((name, i) => ({
+        id: `e2e-${i}`, name, startMs: now - (i + 1) * 86400000, startLocalMs: now - (i + 1) * 86400000,
+        distanceKm: 30, movingMin: 60, virtual: true, measuredPower: true, avgPowerW: 210, complete: true,
+        curve: [{ windowS: 5, watts: 880 }, { windowS: 60, watts: 380 }, { windowS: 300, watts: 270 }, { windowS: 1200, watts: 220 }],
+      })),
+    }));
 
     await import(pathToFileURL(path.resolve("out/main/index.js")).href);
     await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "Electron window");
@@ -169,6 +184,7 @@ async function run() {
     assert.ok(await button("View profile"));
     await waitText("Best efforts");
     assert.ok(await evaluate('!!document.querySelector("main svg[role=img]")'), "SVG power curve");
+    await waitText("Recent activity (7 days)");
     await checkFit("profile");
 
     // 3. Settings: System/Light/Dark theme + weight + voice + Whisper + rivals + Strava + server test
