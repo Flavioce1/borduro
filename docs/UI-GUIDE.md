@@ -23,13 +23,27 @@ A single web interface in TypeScript, packaged in Electron (identical on Mac and
 - A deliberate visual direction tied to the use case: read at a glance, under full effort, in a small window.
 - "In race" screen: one dominant figure (the verdict), a second level (W′ reserve, power), everything else hidden. Strong contrast, zero decoration.
 - Real data and real copy in every mockup (e.g. "Attack possible: 160 s at 300 W"), no placeholder text.
-- A font chosen for its figures (tabular numerals, legible from a distance), not a default.
-- Signal colors reserved for meaning: green sustainable, amber partial, red no. Nothing else uses these colors.
-- Accessibility: strong contrast, large targets, keyboard navigation, no information carried by color alone.
+- One typeface chosen for its figures and its width axis (Archivo: condensed tabular numerals for measurements, a wide cut for titles), not a default.
+- Signal colors reserved for meaning: green sustainable, amber partial, red no, gold for the W′ reserve. Nothing else uses these colors.
+- Shape follows the role of the element, not one radius for everything: 10 px controls, 18 px panels, 22 px for the stage. Two levels of elevation, with shadows tinted by the palette.
+- One theatrical place, the stage with the 3D home trainer, and calm screens around it. The trainer never appears in the race window.
+- Accessibility: strong contrast (WCAG AA in both themes), large targets, keyboard navigation with a visible focus ring, no information carried by color alone.
 - Windows compatible: no native macOS controls.
 
-## A note on the current mockups (docs/mockups)
-They are used to validate the screen structure. They use Inter, a standard dark theme (background #0F1115, blue accent #5B9DFF) and generic panels: these are defaults to replace. The application uses the light theme described in [the design system](DESIGN-SYSTEM.md).
+## Motion
+- Motion answers an action or a change of state: a step sliding in, the verdict landing, the theme cross-fading. One entrance per screen, not one per element.
+- Short and interruptible: 120 to 560 ms, with the easings and durations of `tokens.css`. Movement uses `transform` and `opacity`.
+- `prefers-reduced-motion: reduce` switches transitions and animations off; figures change at once and the 3D trainer is a still image.
+- In the race window, only what is in progress loops: a pending answer, a recording, a sensor reconnecting.
+
+## Sound
+- Interface sounds are synthesized in the app (Web Audio); no audio file ships with it.
+- Quiet by default, with a switch and a volume in **Settings → Interface sounds**, and in the first-time setup.
+- A sound never plays while the coach speaks: the voice always wins. Without audio output, nothing happens and nothing fails.
+- A sound confirms something the screen also shows (a verdict, a connected sensor, the start of the race). No information is carried by sound alone.
+
+## A note on the mockups (docs/mockups)
+They were used to validate the screen structure, before the visual design. They use Inter, a standard dark theme (background #0F1115, blue accent #5B9DFF) and generic panels: defaults that the application replaced. The current design, in light and dark themes, is described in [the design system](DESIGN-SYSTEM.md).
 
 ## Sources
 - https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list

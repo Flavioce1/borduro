@@ -1,13 +1,13 @@
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { RaceJournal } from "../../../shared/api";
-import { locale, t, tn } from "../../../shared/i18n";
+import { t, tn } from "../../../shared/i18n";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
-import { fmtClock, fmtInt, fmtKm } from "../format";
+import { fmtClock, fmtDecimal, fmtInt } from "../format";
 import { RaceReport, raceDate, raceLabel } from "./After";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
@@ -109,12 +109,12 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
 
   if (selected) {
     return (
-      <>
-        <Button type="button" variant="ghost" className="mb-2 -ml-2" onClick={() => {
+      <div key={selected.date} className="page-enter">
+        <Button type="button" variant="ghost" size="sm" className="mb-3 -ml-2.5" data-sfx="back" onClick={() => {
           setSelectedDate(undefined);
           setConfirmDelete(false);
           setActionError("");
-        }}>{t("← Back to history")}</Button>
+        }}><ArrowLeft aria-hidden />{t("Back to history")}</Button>
         <PageHeading
           title={raceDate(selected)}
           actions={
@@ -129,7 +129,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
         </PageHeading>
         {actionError && <Alert variant="destructive" className="mb-4"><AlertDescription>{actionError}</AlertDescription></Alert>}
         <RaceReport race={selected} onJudge={judgeSelected} onBonked={bonkSelected} />
-      </>
+      </div>
     );
   }
 
@@ -140,6 +140,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
   const usefulCount = judged.filter((e) => e.useful).length;
   const slowestMs = allAnswered.reduce<number | undefined>((max, e) => e.ms === undefined ? max : Math.max(max ?? 0, e.ms), undefined);
   const bonkedCount = evaluated.filter((r) => r.bonked === true).length;
+  const seconds = (ms: number) => fmtDecimal(ms / 1000);
 
   return (
     <>
@@ -166,54 +167,63 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       )}
       {!error && !races && <p className="text-sm text-muted-foreground" role="status">{t("Loading history…")}</p>}
       {races?.length === 0 && (
-        <Empty className="items-start gap-3 p-0 md:p-0">
-          <EmptyHeader className="items-start"><EmptyTitle>{t("No races saved yet")}</EmptyTitle></EmptyHeader>
-          <EmptyContent className="w-auto items-start">
-            <Button type="button" variant="outline" onClick={onNew}>{t("Prepare a race")}</Button>
-          </EmptyContent>
-        </Empty>
+        <section className="panel panel-pad rise grid justify-items-start gap-4">
+          <div>
+            <h2 className="section-title">{t("No races saved yet")}</h2>
+            <p className="mt-1 max-w-[52ch] text-muted-foreground">{t("Each race you finish is kept here, on this computer, with the coach's advice and your rating of it.")}</p>
+          </div>
+          <Button type="button" onClick={onNew}>{t("Prepare a race")}</Button>
+        </section>
       )}
       {!!races?.length && (
-        <div className="grid gap-5">
-          <section aria-label={t("Validation summary")} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Metric label={t("Races")} value={`${races.length}`} unit="/ 5" />
-            <Metric label={t("Useful tips")} value={judged.length ? `${Math.round((usefulCount / judged.length) * 100)}` : "—"} unit={judged.length ? "%" : undefined} />
-            <Metric label={t("Slowest answer")} value={slowestMs === undefined ? "—" : (slowestMs / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit={slowestMs === undefined ? undefined : "s"} />
-            <Metric label={t("Blow-ups")} value={`${bonkedCount}`} />
+        <div className="stagger grid gap-5">
+          <section aria-label={t("Validation summary")} className="panel panel-pad">
+            <div className="figure-strip" data-columns="4">
+              <Metric label={t("Races")} value={`${races.length}`} unit="/ 5" />
+              <Metric
+                label={t("Useful tips")}
+                value={<AnimatedNumber value={judged.length ? Math.round((usefulCount / judged.length) * 100) : undefined} format={fmtInt} from={0} durationMs={900} />}
+                unit={judged.length ? "%" : undefined}
+              />
+              <Metric
+                label={t("Slowest answer")}
+                value={<AnimatedNumber value={slowestMs} format={seconds} from={0} durationMs={900} />}
+                unit={slowestMs === undefined ? undefined : "s"}
+              />
+              <Metric label={t("Blow-ups")} value={`${bonkedCount}`} />
+            </div>
           </section>
-          <Separator />
-          <Table aria-label={t("Saved races")} className="table-fixed">
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">{t("Race")}</TableHead>
-                <TableHead scope="col" className="w-16 text-right sm:w-24">{t("Duration")}</TableHead>
-                <TableHead scope="col" className="w-20 text-right sm:w-36">{t("Avg (W)")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {races.map((race) => (
-                <TableRow key={race.date}>
-                  <TableCell className="whitespace-normal">
-                    <Button type="button" variant="link" className="h-auto min-h-8 max-w-full justify-start whitespace-normal p-0 text-left" onClick={() => setSelectedDate(race.date)}>
-                      <time dateTime={race.date}>{raceDate(race)}</time>
-                    </Button>
-                    <p className="text-xs text-muted-foreground sm:text-sm">
-                      {raceLabel(race)}
-                      {race.exchanges.length > 0 ? ` · ${tn(race.exchanges.length, "{n} tip", "{n} tips")}` : ""}
-                      {race.bonked === false ? " · OK" : race.bonked === true ? ` · ${t("Bonked")}` : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-right">{fmtClock(race.summary.durationS)}</TableCell>
-                  <TableCell className="text-right">{race.summary.avgPower === undefined ? "—" : fmtInt(race.summary.avgPower)}</TableCell>
+          <section className="panel overflow-hidden px-2 py-1 sm:px-3">
+            <Table aria-label={t("Saved races")} className="table-fixed">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">{t("Race")}</TableHead>
+                  <TableHead scope="col" className="w-16 text-right sm:w-24">{t("Duration")}</TableHead>
+                  <TableHead scope="col" className="w-20 text-right sm:w-36">{t("Avg (W)")}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {races.map((race) => (
+                  <TableRow key={race.date}>
+                    <TableCell className="whitespace-normal">
+                      <Button type="button" variant="link" className="h-auto min-h-8 max-w-full justify-start whitespace-normal p-0 text-left font-[620]" onClick={() => setSelectedDate(race.date)}>
+                        <time dateTime={race.date}>{raceDate(race)}</time>
+                      </Button>
+                      <p className="text-xs text-muted-foreground sm:text-sm">
+                        {raceLabel(race)}
+                        {race.exchanges.length > 0 ? ` · ${tn(race.exchanges.length, "{n} tip", "{n} tips")}` : ""}
+                        {race.bonked === false ? " · OK" : race.bonked === true ? ` · ${t("Bonked")}` : ""}
+                      </p>
+                    </TableCell>
+                    <TableCell className="text-right text-[17px] font-[600] [font-stretch:84%]">{fmtClock(race.summary.durationS)}</TableCell>
+                    <TableCell className="text-right text-[17px] font-[600] [font-stretch:84%]">{race.summary.avgPower === undefined ? "—" : fmtInt(race.summary.avgPower)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </section>
         </div>
       )}
     </>
   );
 }
-
-// Keeps fmtKm imported for future changes
-void fmtKm;

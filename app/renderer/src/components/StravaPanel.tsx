@@ -152,20 +152,20 @@ export function StravaPanel({
   }
 
   return (
-    <FieldGroup className="gap-3">
+    <FieldGroup className="gap-4">
       <FieldDescription>
         {t("Reads your own rides with a power meter to complete your power profile. Only power curves and ride summaries are kept on this computer.")}
       </FieldDescription>
       <Collapsible>
         <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 h-auto min-h-8 whitespace-normal text-left [&[data-state=open]>svg]:rotate-180">
+          <Button type="button" variant="ghost" size="sm" className="-ml-2 h-auto min-h-8 whitespace-normal text-left [&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">
             {t("Create your Strava API application (2 minutes)")}<ChevronDown aria-hidden />
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="mt-1 grid gap-1 text-xs text-muted-foreground">
           <p>
             {t("1. Open")}{" "}
-            <a className="underline" href="https://www.strava.com/settings/api" target="_blank" rel="noreferrer">strava.com/settings/api</a>
+            <a className="font-[560] text-foreground underline underline-offset-2" href="https://www.strava.com/settings/api" target="_blank" rel="noreferrer">strava.com/settings/api</a>
             {" "}{t("and create an application (any name and website).")}
           </p>
           <p>{t("2. Set “Authorization Callback Domain” to localhost.")}</p>

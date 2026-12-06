@@ -1,11 +1,12 @@
-import { useEffect, useReducer, useState } from "react";
+import { Activity, HeartPulse } from "lucide-react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import type { BleDeviceChoice } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import type { SensorKind } from "../ble/sensors";
 import { connect, disconnect, links, onLinksChange } from "../race/liveSensors";
+import { playSfx } from "../sfx/sfx";
 
 export function useLinks() {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -29,13 +30,22 @@ export function SensorPanel() {
     if (!searching) setDevices(undefined);
   }, [searching]);
 
+  // A sensor that has just connected says so.
+  const before = useRef({ power: power.state, hr: hr.state });
+  useEffect(() => {
+    const was = before.current;
+    if ((power.state === "connected" && was.power === "searching") || (hr.state === "connected" && was.hr === "searching")) {
+      playSfx("connect");
+    }
+    before.current = { power: power.state, hr: hr.state };
+  }, [power.state, hr.state]);
+
   return (
     <div className="grid gap-3">
-      <ItemGroup aria-label={t("Sensors")}>
+      <div role="list" aria-label={t("Sensors")}>
         <SensorRow kind="power" link={power} knownName={known.power?.name} />
-        <ItemSeparator />
         <SensorRow kind="hr" link={hr} knownName={known.hr?.name} />
-      </ItemGroup>
+      </div>
       {devices && searching && <DeviceChooser devices={devices} />}
     </div>
   );
@@ -52,45 +62,50 @@ function SensorRow({ kind, link, knownName }: { kind: SensorKind; link: (typeof 
   }[link.state];
   const linked = link.state !== "idle" && link.state !== "searching";
   const action = linked ? t("Disconnect") : t("Connect");
+  const Icon = kind === "power" ? Activity : HeartPulse;
 
   return (
-    <Item role="listitem" size="sm" className="flex-nowrap px-0">
-      <ItemContent className="min-w-0">
-        <ItemTitle>{sensorTitle(kind)}</ItemTitle>
-        <ItemDescription className="line-clamp-none text-pretty wrap-anywhere" role="status">{status}</ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        <Button
-          type="button"
-          disabled={link.state === "searching"}
-          onClick={() => (linked ? disconnect(kind) : void connect(kind))}
-          aria-label={`${action} — ${sensorTitle(kind)}`}
-          variant="outline"
-        >
-          {action}
-        </Button>
-      </ItemActions>
-    </Item>
+    <div role="listitem" className="sensor-row" data-state={link.state}>
+      <span className="sensor-icon" aria-hidden><Icon className="size-[18px]" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-[600]">{sensorTitle(kind)}</p>
+        <p className="flex items-center gap-1.5 text-[13px] text-pretty text-muted-foreground wrap-anywhere" role="status">
+          <span className="status-dot" data-state={link.state} aria-hidden />
+          {status}
+        </p>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        disabled={link.state === "searching"}
+        onClick={() => (linked ? disconnect(kind) : void connect(kind))}
+        aria-label={`${action} — ${sensorTitle(kind)}`}
+        variant="outline"
+        data-sfx="tap"
+      >
+        {action}
+      </Button>
+    </div>
   );
 }
 
 function DeviceChooser({ devices }: { devices: BleDeviceChoice[] }) {
   return (
-    <section className="border-t border-border pt-3" aria-label={t("Sensors found")}>
+    <section className="rise rounded-[14px] border border-border bg-[var(--well)] p-3" aria-label={t("Sensors found")}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{t("Sensors found")}</h3>
-        <Button type="button" variant="ghost" onClick={() => window.coach.chooseBleDevice("")}>{t("Cancel")}</Button>
+        <h3 className="text-sm font-[620]">{t("Sensors found")}</h3>
+        <Button type="button" variant="ghost" size="sm" onClick={() => window.coach.chooseBleDevice("")}>{t("Cancel")}</Button>
       </div>
       {devices.length === 0 && <p className="text-sm text-muted-foreground">{t("Pedal to wake up your sensor.")}</p>}
-      <ItemGroup>
+      <div role="list" className="mt-1 grid gap-1">
         {devices.map((device) => (
-          <Item key={device.id} role="listitem" className="p-0">
-            <Button type="button" variant="ghost" className="h-auto min-h-9 w-full justify-start whitespace-normal" onClick={() => window.coach.chooseBleDevice(device.id)}>
+          <div key={device.id} role="listitem">
+            <Button type="button" variant="ghost" className="h-auto min-h-9 w-full justify-start whitespace-normal py-1.5 text-left" onClick={() => window.coach.chooseBleDevice(device.id)}>
               {device.name}
             </Button>
-          </Item>
+          </div>
         ))}
-      </ItemGroup>
+      </div>
     </section>
   );
 }

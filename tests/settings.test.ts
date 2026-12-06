@@ -27,6 +27,23 @@ describe("normalizeSettings", () => {
   });
 });
 
+describe("interface sounds", () => {
+  it("are on and quiet by default", () => {
+    expect(normalizeSettings({})).toMatchObject({ sfxEnabled: true, sfxVolume: 0.4 });
+  });
+
+  it("keeps a valid choice", () => {
+    expect(normalizeSettings({ sfxEnabled: false, sfxVolume: 0.756 })).toMatchObject({ sfxEnabled: false, sfxVolume: 0.76 });
+    expect(normalizeSettings({ sfxVolume: 0 }).sfxVolume).toBe(0);
+  });
+
+  it("resets a volume out of range or of the wrong type", () => {
+    expect(normalizeSettings({ sfxVolume: 3 }).sfxVolume).toBe(0.4);
+    expect(normalizeSettings({ sfxVolume: -0.2 }).sfxVolume).toBe(0.4);
+    expect(normalizeSettings({ sfxVolume: "loud", sfxEnabled: "yes" })).toMatchObject({ sfxEnabled: true, sfxVolume: 0.4 });
+  });
+});
+
 describe("remembered sensors and distances", () => {
   it("keeps valid sensors and ignores the rest", () => {
     const s = normalizeSettings({ devices: { power: { id: "A0C7", name: "KICKR CORE A0C7" }, hr: { id: 3 } } });

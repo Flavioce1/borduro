@@ -1,9 +1,10 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { ProfileMessage, StravaStatusMessage } from "../../shared/api";
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
+import { crossFade } from "./lib/motion";
 import { RaceEngine, type RaceSource } from "./race/engine";
 import { setPreferredVoice } from "./race/speech";
 import { After } from "./screens/After";
@@ -14,6 +15,7 @@ import { Profile } from "./screens/Profile";
 import { Race } from "./screens/Race";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SetupWizard } from "./screens/SetupWizard";
+import { configureSfx, installClickSounds, playSfx } from "./sfx/sfx";
 
 type Screen = Page | "setup" | "race" | "after" | "bench";
 
@@ -43,6 +45,9 @@ export function App() {
   const language = settings?.language ?? "en";
   setLanguage(language);
   setPreferredVoice(settings?.voiceName ?? "");
+  // Interface sounds follow the settings too; nothing plays before they are loaded.
+  configureSfx({ enabled: settings?.sfxEnabled ?? false, volume: settings?.sfxVolume ?? 0 });
+  useEffect(() => installClickSounds(), []);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
@@ -50,9 +55,16 @@ export function App() {
   const theme: ThemeMode = settings?.theme ?? "system";
   const resolvedDark = theme === "dark" || (theme === "system" && systemDark);
 
-  useEffect(() => {
-    if (resolvedDark) document.documentElement.dataset.theme = "dark";
-    else delete document.documentElement.dataset.theme;
+  // The first theme is applied before the first paint; a later change cross-fades.
+  const themeApplied = useRef(false);
+  useLayoutEffect(() => {
+    const apply = () => {
+      if (resolvedDark) document.documentElement.dataset.theme = "dark";
+      else delete document.documentElement.dataset.theme;
+    };
+    if (themeApplied.current) crossFade(apply);
+    else apply();
+    themeApplied.current = true;
   }, [resolvedDark]);
 
   useEffect(() => {
@@ -132,6 +144,7 @@ export function App() {
       recentWeekKm(strava),
     );
     race.start();
+    playSfx("countdown");
     setEngine(race);
     window.coach.setWindowMode("race");
     setScreen("race");
@@ -142,6 +155,7 @@ export function App() {
     finished.current = engine;
     engine.stop();
     saveRace(engine);
+    playSfx("finish");
     window.coach.setWindowMode("normal");
     setScreen("after");
   };
@@ -197,11 +211,11 @@ export function App() {
   return (
     <Shell page={page} onNavigate={setScreen} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
       {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>{t("Could not save the race report to the local history.")}</AlertDescription></Alert>}
-      <div hidden={screen !== "before"}>
+      <div hidden={screen !== "before"} className="page-enter">
         <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} onStart={start} onProfile={() => setScreen("profile")} />
       </div>
       {(screen === "settings" || screen === "bench") && (
-        <div hidden={screen !== "settings"}>
+        <div hidden={screen !== "settings"} className="page-enter">
           <SettingsScreen
             settings={settings}
             onSaved={onSaved}
@@ -213,30 +227,36 @@ export function App() {
           />
         </div>
       )}
-      {screen === "bench" && <Bench onBack={() => setScreen("settings")} />}
+      {screen === "bench" && <div className="page-enter"><Bench onBack={() => setScreen("settings")} /></div>}
       {screen === "after" && engine && (
-        <After engine={engine} onNew={() => setScreen("before")} onJournal={() => setScreen("journal")} save={() => saveRace(engine)} />
+        <div className="page-enter">
+          <After engine={engine} onNew={() => setScreen("before")} onJournal={() => setScreen("journal")} save={() => saveRace(engine)} />
+        </div>
       )}
       {screen === "journal" && (
-        <Journal
-          version={journalVersion}
-          onNew={() => setScreen("before")}
-          onDeleted={(date) => {
-            if (finished.current && new Date(finished.current.startedAt).toISOString() === date) {
-              finished.current = undefined;
-            }
-          }}
-        />
+        <div className="page-enter">
+          <Journal
+            version={journalVersion}
+            onNew={() => setScreen("before")}
+            onDeleted={(date) => {
+              if (finished.current && new Date(finished.current.startedAt).toISOString() === date) {
+                finished.current = undefined;
+              }
+            }}
+          />
+        </div>
       )}
       {screen === "profile" && (
-        <Profile
-          profile={profile}
-          weightKg={settings.weightKg}
-          strava={strava}
-          onStravaChange={setStrava}
-          onProfileReload={loadProfile}
-          onSettings={() => setScreen("settings")}
-        />
+        <div className="page-enter">
+          <Profile
+            profile={profile}
+            weightKg={settings.weightKg}
+            strava={strava}
+            onStravaChange={setStrava}
+            onProfileReload={loadProfile}
+            onSettings={() => setScreen("settings")}
+          />
+        </div>
       )}
     </Shell>
   );

@@ -13,6 +13,37 @@ const RATE = 1.04;
 /** Voice chosen in Settings (its name); empty for the best available one. */
 let preferredVoice = "";
 
+/** The sentence being read, if any: the interface sounds stay silent meanwhile (see sfx/sfx.ts). */
+let current: SpeechSynthesisUtterance | undefined;
+let currentSince = 0;
+const activityListeners = new Set<(speaking: boolean) => void>();
+/** The system voice takes a moment to start: until then `speechSynthesis.speaking` is still false. */
+const START_GRACE_MS = 1500;
+
+function setCurrent(utterance: SpeechSynthesisUtterance | undefined): void {
+  const was = current !== undefined;
+  current = utterance;
+  currentSince = utterance ? Date.now() : 0;
+  if (was !== (utterance !== undefined)) activityListeners.forEach((cb) => cb(utterance !== undefined));
+}
+
+/** True while the coach is speaking, or about to. */
+export function isSpeaking(): boolean {
+  if (!current) return false;
+  if (!available()) return false;
+  const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending || Date.now() - currentSince < START_GRACE_MS) return true;
+  // The end event was lost (it happens when the system voice is interrupted): forget the sentence.
+  setCurrent(undefined);
+  return false;
+}
+
+/** Calls back when the coach starts or stops speaking. */
+export function onSpeechActivity(callback: (speaking: boolean) => void): () => void {
+  activityListeners.add(callback);
+  return () => activityListeners.delete(callback);
+}
+
 const available = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
 /** Voices of the language that are worth offering, best first (novelty voices left out). */
@@ -55,13 +86,21 @@ export function speak(text: string, voiceName?: string): void {
       utterance.voice = voice;
       utterance.lang = voice.lang;
     }
+    const done = () => {
+      if (current === utterance) setCurrent(undefined);
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
+    setCurrent(utterance);
     window.speechSynthesis.speak(utterance);
   } catch {
+    setCurrent(undefined);
     // Speech is optional: never disrupt the race screen.
   }
 }
 
 export function stopSpeech(): void {
+  setCurrent(undefined);
   if (!available()) return;
   try {
     window.speechSynthesis.cancel();
