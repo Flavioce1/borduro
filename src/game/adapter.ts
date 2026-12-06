@@ -55,7 +55,7 @@ export function bestQuality(capability: Capability): Quality {
 export interface LiveValue<T> {
   value: T;
   quality: Exclude<Quality, "none">;
-  /** Absolute time (ms) the value refers to. */
+  /** Absolute time (ms) the value refers to: compare it with the current time to judge how fresh it is. */
   atMs: number;
 }
 
@@ -66,7 +66,7 @@ export interface LiveProgress {
   speedKmh: number;
 }
 
-/** What the game holds right now. A missing field means "none": unknown, or too old to use. */
+/** What the game holds right now. A missing field means "none": unknown, or too old for the adapter to use. */
 export interface GameLiveState {
   progress?: LiveValue<LiveProgress>;
   /** Grade in percent (5 means 5 %). */
