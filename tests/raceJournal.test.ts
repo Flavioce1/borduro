@@ -53,6 +53,15 @@ describe("local journal", () => {
     expect(await fs.readdir(dir)).toEqual([path.basename(secondFile)]);
   });
 
+  it("leaves journals of the former replay mode out of the history, without deleting them", async () => {
+    await saveRace(dir, race);
+    await saveRace(dir, { ...race, date: "2026-11-29T11:00:00.000Z", source: "replay 2026-11-20-18-00-00.fit" });
+    await saveRace(dir, { ...race, date: "2026-11-28T10:00:00.000Z", source: "rejeu 2026-11-19-18-00-00.fit" });
+
+    await expect(listRaces(dir)).resolves.toEqual([race]);
+    expect(await fs.readdir(dir)).toHaveLength(3);
+  });
+
   it("deletes the chosen race without touching the others", async () => {
     const other = { ...race, date: "2026-11-28T10:00:00.000Z", exchanges: [] };
     await saveRace(dir, race);

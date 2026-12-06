@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { DemoRide, GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import type { Settings } from "../shared/settings";
 import { phrase } from "./coachClient";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
@@ -264,8 +264,15 @@ ipcMain.handle("profile:get", () => {
   );
   return profileCache;
 });
-ipcMain.handle("rides:list", () => listRides(ridesDir()).map(({ file, sizeKb }) => ({ file, sizeKb })));
-ipcMain.handle("rides:load", (_event, file: string) => loadRide(ridesDir(), file));
+// Dev tool: COACH_DEMO_RIDE=latest plays back the newest Zwift ride so the automated UI test and the
+// README screenshots can drive a race without sensors. Normal use never sets it: the app offers no playback.
+ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
+  if (process.env.COACH_DEMO_RIDE !== "latest") return null;
+  const newest = listRides(ridesDir())[0];
+  if (!newest) return null;
+  const speed = Number(process.env.COACH_DEMO_SPEED);
+  return { file: newest.file, samples: await loadRide(ridesDir(), newest.file), speed: speed > 0 ? speed : 10 };
+});
 // Validate the request here too: only valid facts leave the computer.
 ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);

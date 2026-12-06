@@ -1,4 +1,4 @@
-import { ChevronDown, Mic, Moon, Pause, Play, Send, Square, Sun, Users, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, Mic, Moon, Send, Square, Sun, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/affectui/badge";
 import { Spinner } from "@/components/affectui/spinner";
@@ -151,7 +151,7 @@ export function Race({
   const title = !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
   const text = last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
   const responseTime = last?.ms !== undefined && !last.refused ? fmtDecimal(last.ms / 1000) : undefined;
-  const replay = engine.source.kind === "replay";
+  const demo = engine.source.kind === "demo";
   const groupAhead = engine.groupAheadSummary();
   const riders = engine.nearbyRiders();
   const visibleRiders = riders.filter((r) => {
@@ -196,21 +196,10 @@ export function Race({
         <header className="px-4 pt-2.5 pb-2">
           <div className="mb-1 flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              {!replay && <ZwiftMark size={13} />}
+              {!demo && <ZwiftMark size={13} />}
               <span>{source}</span>
             </p>
             <div className="flex items-center gap-0.5">
-              {replay && !engine.replayDone && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => engine.togglePause()}
-                  aria-label={engine.paused ? t("Resume replay") : t("Pause replay")}
-                >
-                  {engine.paused ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
-                </Button>
-              )}
               <Button
                 type="button"
                 variant={expanded ? "secondary" : "ghost"}
@@ -361,28 +350,12 @@ export function Race({
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                   <dt>{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
                   {groupAhead && <><dt>{t("Group ahead")}</dt><dd>{groupAhead}</dd></>}
-                  {!replay && progress && progress.lagS >= 20 && (
+                  {!demo && progress && progress.lagS >= 20 && (
                     <><dt>{t("Zwift lag")}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
                   )}
                   {responseTime && <><dt>{t("Response")}</dt><dd>{responseTime} s{last?.error ? ` · ${t("computed locally")}` : ""}</dd></>}
                 </dl>
-                {replay && !engine.replayDone && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ToggleGroup
-                      variant="outline"
-                      type="single"
-                      size="sm"
-                      value={String(engine.replaySpeed)}
-                      onValueChange={(value) => { if (value) engine.setReplaySpeed(Number(value)); }}
-                      aria-label={t("Replay speed")}
-                    >
-                      {[1, 10, 60].map((rate) => (
-                        <ToggleGroupItem key={rate} value={String(rate)}>×{rate}</ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  </div>
-                )}
-                {!replay && (
+                {!demo && (
                   <form className="flex items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); applyRecalibration(); }}>
                     <FieldLabel className="sr-only" htmlFor="recal-km">{t("Correct the remaining distance (km)")}</FieldLabel>
                     <InputGroup className="h-8 max-w-36">
@@ -404,7 +377,6 @@ export function Race({
                 )}
               </CollapsibleContent>
             </Collapsible>
-            {engine.replayDone && <p className="px-2 text-xs text-muted-foreground" role="status">{t("Replay finished")}</p>}
           </div>
           {confirmEnd ? (
             <Button type="button" variant="destructive" size="sm" className="mt-0.5" onClick={onFinish}>{t("Confirm")}</Button>

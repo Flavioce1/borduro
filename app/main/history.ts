@@ -223,7 +223,7 @@ export async function importFitFiles(filePaths: readonly string[], importDir: st
   return count;
 }
 
-/** Loads a ride for replay mode. */
+/** Loads a recorded ride (the hidden demo of the automated UI test). */
 export async function loadRide(dir: string, file: string): Promise<Sample[]> {
   // path.basename prevents escaping the Activities folder with a crafted file name.
   return parseFit(await fs.promises.readFile(path.join(dir, path.basename(file))));

@@ -15,18 +15,19 @@ import { fmtDecimal } from "../format";
 import { liveReadings, onPower } from "./liveSensors";
 
 /**
- * Wires everything together during a race: data source (sensors or replay), W' balance,
+ * Wires everything together during a race: data source (sensors or demo), W' balance,
  * remaining distance, nearby rivals held in memory, questions and answers (including streaming).
  */
 
 /**
  * - sensors: live race. `fromRideStart`: joining a Zwift ride already under way; the target distance
  *   and the race clock count from the start of the ride (not from the click).
- * - replay: replay of a FIT file.
+ * - demo: a recorded ride played back, only for the automated UI test and the README screenshots
+ *   (enabled by COACH_DEMO_RIDE, never offered in the interface).
  */
 export type RaceSource =
   | { kind: "sensors"; fromRideStart?: boolean }
-  | { kind: "replay"; file: string; samples: Sample[]; speed: number };
+  | { kind: "demo"; file: string; samples: Sample[]; speed: number };
 
 export interface Exchange {
   /** When the question was asked, in race time (s). */
@@ -64,7 +65,6 @@ export class RaceEngine {
   readonly readings: LiveReadings;
   readonly exchanges: Exchange[] = [];
   readonly startedAt = Date.now();
-  replayDone = false;
   bonked?: boolean;
   note?: string;
   notes: string[] = [];
@@ -73,10 +73,9 @@ export class RaceEngine {
   private game: GameProgress | undefined;
   private startDistanceM: number | undefined;
   private manualRemainingM: number | undefined;
-  private replaySource: ReplaySource | undefined;
-  private replayRecent: Sample[] = [];
-  private replayLast: Sample | undefined;
-  private replayFirstDistance: number | undefined;
+  private demoRecent: Sample[] = [];
+  private demoLast: Sample | undefined;
+  private demoFirstDistance: number | undefined;
   private rivalsSnapshot: RivalsSnapshot | undefined;
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
@@ -100,14 +99,6 @@ export class RaceEngine {
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
   }
 
-  get paused(): boolean {
-    return this.replaySource?.isPaused ?? false;
-  }
-
-  get replaySpeed(): number {
-    return this.replaySource?.currentSpeed ?? (this.source.kind === "replay" ? this.source.speed : 1);
-  }
-
   get hasFreshRivals(): boolean {
     return this.rivalsSnapshot !== undefined && Date.now() - this.rivalsSnapshot.updatedAtMs < 15_000;
   }
@@ -124,9 +115,7 @@ export class RaceEngine {
 
   /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). */
   sourceLabel(): string {
-    if (this.source.kind === "replay") {
-      return this.paused ? t("Replay ×{speed} · paused", { speed: this.replaySpeed }) : t("Replay ×{speed}", { speed: this.replaySpeed });
-    }
+    if (this.source.kind === "demo") return t("Demo ×{speed}", { speed: this.source.speed });
     const now = Date.now();
     if (now - this.lastBlePowerMs <= 5000) return t("Zwift live");
     if (now - this.lastSaucePowerMs <= 8000) return t("Zwift live · Sauce");
@@ -140,19 +129,6 @@ export class RaceEngine {
     if (!ahead) return undefined;
     const watts = ahead.avgPowerW !== undefined ? ` · ${Math.round(ahead.avgPowerW)} W` : "";
     return tn(ahead.size, "+{gap} s ({n} rider{watts})", "+{gap} s ({n} riders{watts})", { gap: fmtDecimal(ahead.gapS), watts });
-  }
-
-  togglePause(): void {
-    if (!this.replaySource || this.replayDone) return;
-    if (this.replaySource.isPaused) this.replaySource.resume();
-    else this.replaySource.pause();
-    this.onChange();
-  }
-
-  setReplaySpeed(speed: number): void {
-    if (!this.replaySource || this.replayDone) return;
-    this.replaySource.setSpeed(speed);
-    this.onChange();
   }
 
   /** Resets the remaining distance mid-race (useful when Zwift is slow to sync its file). */
@@ -200,13 +176,9 @@ export class RaceEngine {
         () => undefined,
       );
     } else {
-      const replay = new ReplaySource(this.source.samples, this.source.speed);
-      this.replaySource = replay;
-      this.stops.push(() => replay.stop());
-      void replay.start((s) => this.onReplaySample(s)).then(() => {
-        this.replayDone = true;
-        this.onChange();
-      });
+      const demo = new ReplaySource(this.source.samples, this.source.speed);
+      this.stops.push(() => demo.stop());
+      void demo.start((s) => this.onDemoSample(s));
     }
   }
 
@@ -258,7 +230,7 @@ export class RaceEngine {
     }
   }
 
-  private onReplaySample(s: Sample) {
+  private onDemoSample(s: Sample) {
     const now = Date.now();
     this.readings.set("power", s.power, now);
     if (s.hr !== undefined) this.readings.set("hr", s.hr, now);
@@ -266,20 +238,20 @@ export class RaceEngine {
     this.session.addPower(s.power, s.t);
     this.rivalsSnapshot = simulateReplayRivals(s, now);
     if (s.distanceM !== undefined) {
-      this.replayFirstDistance ??= s.distanceM;
-      this.replayRecent.push(s);
-      while (this.replayRecent.length > 0 && (this.replayRecent[0] as Sample).t < s.t - 300) this.replayRecent.shift();
+      this.demoFirstDistance ??= s.distanceM;
+      this.demoRecent.push(s);
+      while (this.demoRecent.length > 0 && (this.demoRecent[0] as Sample).t < s.t - 300) this.demoRecent.shift();
     }
-    this.replayLast = s;
+    this.demoLast = s;
   }
 
   /** Remaining distance and speed, or undefined when unknown. */
   progress(): Progress | undefined {
-    if (this.source.kind === "replay") {
-      const last = this.replayRecent[this.replayRecent.length - 1];
+    if (this.source.kind === "demo") {
+      const last = this.demoRecent[this.demoRecent.length - 1];
       if (!last || last.distanceM === undefined) return undefined;
-      const speedKmh = averageSpeed(this.replayRecent, 300);
-      const covered = last.distanceM - (this.replayFirstDistance ?? 0);
+      const speedKmh = averageSpeed(this.demoRecent, 300);
+      const covered = last.distanceM - (this.demoFirstDistance ?? 0);
       return { remainingM: Math.max(0, this.raceDistanceM - covered), speedKmh, lagS: 0 };
     }
     const now = Date.now();
@@ -301,16 +273,16 @@ export class RaceEngine {
     return undefined;
   }
 
-  /** Recent in-game speed (km/h; last ~16 s live, 30 s in replay), undefined when the source is too old. */
+  /** Recent in-game speed (km/h; last ~16 s live, 30 s in the demo), undefined when the source is too old. */
   liveSpeedKmh(): number | undefined {
-    if (this.source.kind === "replay") return this.replayRecent.length > 1 ? averageSpeed(this.replayRecent, 30) : undefined;
+    if (this.source.kind === "demo") return this.demoRecent.length > 1 ? averageSpeed(this.demoRecent, 30) : undefined;
     if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
     return this.game.speedKmh;
   }
 
-  /** Elapsed race time, in seconds (file time when replaying). */
+  /** Elapsed race time, in seconds (file time in the demo). */
   elapsedS(): number {
-    if (this.source.kind === "replay") return this.replayLast?.t ?? 0;
+    if (this.source.kind === "demo") return this.demoLast?.t ?? 0;
     const rideStartMs = this.source.fromRideStart ? this.game?.rideStartMs : undefined;
     return (Date.now() - (rideStartMs ?? this.startedAt)) / 1000;
   }
@@ -319,7 +291,7 @@ export class RaceEngine {
   journal(): RaceJournal {
     return {
       date: new Date(this.startedAt).toISOString(),
-      source: this.source.kind === "replay" ? `replay ${this.source.file}` : "sensors",
+      source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
       summary: roundSummary(this.session.summary()),
       ...(this.bonked !== undefined && { bonked: this.bonked }),
