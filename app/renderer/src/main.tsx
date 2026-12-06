@@ -5,7 +5,7 @@ import "./styles/interface.css";
 import { App } from "./App";
 
 const root = document.getElementById("root");
-if (!root) throw new Error("Element #root introuvable.");
+if (!root) throw new Error("Element #root not found.");
 createRoot(root).render(
   <StrictMode>
     <App />

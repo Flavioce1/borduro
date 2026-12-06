@@ -11,15 +11,15 @@ interface RawRecord {
 }
 
 /**
- * Lit un fichier FIT (activite enregistree par Zwift, Garmin, Wahoo...)
- * et renvoie des mesures avec le temps en secondes depuis la premiere mesure.
- * Les mesures sans puissance sont ignorees.
+ * Reads a FIT file (activity recorded by Zwift, Garmin, Wahoo...)
+ * and returns samples timed in seconds from the first record.
+ * Records without power are skipped.
  */
 export async function parseFit(buffer: Buffer | ArrayBuffer): Promise<Sample[]> {
   return (await parseFitDetailed(buffer)).samples;
 }
 
-/** Comme parseFit, mais renvoie aussi l'heure absolue de la premiere mesure (ms depuis 1970). */
+/** Like parseFit, but also returns the absolute time of the first record (Unix epoch ms). */
 export function parseFitDetailed(
   buffer: Buffer | ArrayBuffer,
 ): Promise<{ startMs: number | undefined; samples: Sample[] }> {
@@ -40,7 +40,7 @@ export function parseFitDetailed(
   });
 }
 
-/** Exporte pour les tests : convertit les enregistrements bruts en mesures. */
+/** Exported for tests: converts raw records into samples. */
 export function recordsToSamples(records: readonly RawRecord[]): Sample[] {
   const withTime = records.filter(
     (r): r is RawRecord & { timestamp: Date | string } => r.timestamp !== undefined,

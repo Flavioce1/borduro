@@ -24,8 +24,8 @@ mac:
         - arm64
         - x64
   extendInfo:
-    NSBluetoothAlwaysUsageDescription: Borduro lit tes capteurs de puissance, cardio et cadence en lecture seule pendant tes courses.
-    NSMicrophoneUsageDescription: Borduro enregistre ta question uniquement lorsque tu actives le bouton micro, puis la transcrit localement.
+    NSBluetoothAlwaysUsageDescription: Borduro reads your power, heart rate and cadence sensors, read-only, during your races.
+    NSMicrophoneUsageDescription: Borduro records your question only when you press the microphone button, then transcribes it locally.
 win:
   icon: build/icon.png
   target:

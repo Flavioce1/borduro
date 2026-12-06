@@ -21,8 +21,14 @@ All notable changes to this project are documented here. The format follows
 - Race clock aligned on the start of the game ride when joining a ride in progress.
 - Heart rate, cadence and speed always visible in the race window.
 
+### Changed
+
+- The app UI, the coach and the documentation are now in English: question parsing, spoken answers, the model
+  prompt, speech recognition (whisper.cpp with `-l en`) and the text-to-speech voice.
+
 ### Removed
 
+- French README (`README.fr.md`).
 - Stripe subscriptions and billing endpoints: Borduro is a non-commercial project. The server now uses access
   tokens from `server/.env` and an hourly quota.
 

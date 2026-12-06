@@ -1,19 +1,19 @@
 import type { CriticalPowerModel } from "./criticalPower";
 
 export interface AttackAssessment {
-  /** Puissance visee en watts. */
+  /** Target power in watts. */
   targetPower: number;
-  /** Duree maximale tenable a cette puissance avec la reserve actuelle (secondes). */
+  /** Longest time this power can be held with the current W′ balance (seconds). */
   maxSeconds: number;
-  /** Vrai si la reserve permet de tenir jusqu'a l'arrivee a cette puissance. */
+  /** True if the W′ balance lets you hold this power to the finish. */
   holdsToFinish: boolean;
-  /** Puissance maximale tenable jusqu'a l'arrivee, en watts. */
+  /** Highest power that can be held to the finish, in watts. */
   maxPowerToFinish: number;
 }
 
 /**
- * Repond de facon chiffree a "puis-je attaquer a X watts ?".
- * C'est le code qui calcule ; le modele de langage ne fait que formuler le resultat.
+ * Gives a numeric answer to "can I attack at X watts?".
+ * The code does the maths; the language model only phrases the result.
  */
 export function assessAttack(input: {
   model: CriticalPowerModel;
@@ -22,7 +22,7 @@ export function assessAttack(input: {
   remainingS: number;
 }): AttackAssessment {
   const { model, balanceJ, targetPower, remainingS } = input;
-  if (!(remainingS > 0)) throw new Error("Le temps restant doit etre positif.");
+  if (!(remainingS > 0)) throw new Error("Remaining time must be positive.");
 
   const usable = Math.max(balanceJ, 0);
   const over = targetPower - model.cp;

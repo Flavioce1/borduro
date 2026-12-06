@@ -3,11 +3,11 @@ import { fuseProgress, Odometer, parseLogPositions, type PositionPoint } from ".
 
 const NOW = new Date(2026, 11, 6, 10, 30, 0).getTime();
 const at = (h: number, m: number, s: number) => new Date(2026, 11, 6, h, m, s).getTime();
-/** Position en centimetres, deplacement le long de x. */
+/** Position in centimeters, moving along x. */
 const p = (atMs: number, xM: number): PositionPoint => ({ atMs, x: xM * 100, y: 0, z: 0 });
 
 describe("parseLogPositions", () => {
-  it("lit l'heure et la position des lignes FPS, ignore le reste", () => {
+  it("reads the time and position from FPS lines and ignores the rest", () => {
     const log = [
       "[10:26:10] [Route] Hit checkpoint 50 out of 285 on route: \"  Tair Dringfa Fechan\"",
       "[10:26:10] FPS 162.16, -301810, 26262, 196736",
@@ -20,36 +20,36 @@ describe("parseLogPositions", () => {
     ]);
   });
 
-  it("date de la veille une heure situee dans le futur (sortie commencee avant minuit)", () => {
+  it("dates a future time to the previous day (ride started before midnight)", () => {
     const [point] = parseLogPositions("[23:59:50] FPS 60.0, 0, 0, 0", new Date(2026, 11, 7, 0, 0, 10).getTime());
     expect(point?.atMs).toBe(new Date(2026, 11, 6, 23, 59, 50).getTime());
   });
 });
 
 describe("Odometer", () => {
-  it("additionne les segments en metres (positions en centimetres)", () => {
+  it("sums segments in metres (positions in centimeters)", () => {
     const odo = new Odometer([p(at(10, 0, 0), 0), p(at(10, 0, 8), 60), p(at(10, 0, 16), 130)]);
     expect(odo.last?.odoM).toBeCloseTo(130);
     expect(odo.distanceAt(at(10, 0, 4))).toBeCloseTo(30);
     expect(odo.speedKmh(30)).toBeCloseTo((130 / 16) * 3.6);
   });
 
-  it("ignore un saut impossible (arrivee dans le monde du jeu)", () => {
+  it("ignores an impossible jump (spawning into the game world)", () => {
     const odo = new Odometer([p(at(10, 0, 0), 0), p(at(10, 0, 10), 4000), p(at(10, 0, 18), 4060)]);
     expect(odo.last?.odoM).toBeCloseTo(60);
   });
 
-  it("complete un trou du journal avec la vitesse d'avant quand la corde est plus courte", () => {
+  it("fills a log gap with the previous speed when the chord is shorter", () => {
     const odo = new Odometer([
       p(at(10, 0, 0), 0),
       p(at(10, 0, 8), 80),
       p(at(10, 0, 16), 160), // 10 m/s
-      p(at(10, 1, 56), 600), // 100 s sans ligne, corde de 440 m seulement (virages)
+      p(at(10, 1, 56), 600), // 100 s without a line, chord of only 440 m (corners)
     ]);
     expect(odo.last?.odoM).toBeCloseTo(160 + 1000);
   });
 
-  it("ne connait pas la distance hors de la periode couverte", () => {
+  it("has no distance outside the covered period", () => {
     const odo = new Odometer([p(at(10, 0, 0), 0), p(at(10, 0, 8), 60)]);
     expect(odo.distanceAt(at(9, 59, 0))).toBeUndefined();
     expect(odo.distanceAt(at(10, 1, 0))).toBeUndefined();
@@ -66,17 +66,17 @@ describe("fuseProgress", () => {
     lastPowerW: 140,
   };
 
-  it("ajoute au fichier FIT le chemin parcouru depuis, d'apres le journal", () => {
+  it("adds the distance covered since the FIT file, according to the log", () => {
     const odo = new Odometer([p(at(10, 18, 41), 0), p(at(10, 18, 57), 160), p(at(10, 25, 0), 3790)]);
     const live = fuseProgress(fit, odo);
     expect(live?.distanceM).toBeCloseTo(4161 + 3790 - 80);
     expect(live?.lastSampleMs).toBe(at(10, 25, 0));
     expect(live?.rideStartMs).toBe(fit.rideStartMs);
-    // La puissance du fichier a l'age du fichier : elle n'est pas reprise.
+    // The file's power is as old as the file: it is not carried over.
     expect(live).not.toHaveProperty("lastPowerW");
   });
 
-  it("renonce si le journal ne couvre pas l'instant du fichier", () => {
+  it("gives up if the log does not cover the file's timestamp", () => {
     const odo = new Odometer([p(at(10, 20, 0), 0), p(at(10, 25, 0), 2500)]);
     expect(fuseProgress(fit, odo)).toBeUndefined();
   });

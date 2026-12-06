@@ -1,16 +1,16 @@
 /**
- * Lecture vocale locale des conseils du coach (Web Speech API, zero dependance).
- * Annule la phrase precedente si une nouvelle question arrive.
+ * Reads the coach's advice aloud locally (Web Speech API, no dependencies).
+ * Cancels the previous sentence when a new question comes in.
  */
 let cachedVoice: SpeechSynthesisVoice | undefined;
 
-function pickFrenchVoice(): SpeechSynthesisVoice | undefined {
+function pickEnglishVoice(): SpeechSynthesisVoice | undefined {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return undefined;
   if (cachedVoice) return cachedVoice;
   const voices = window.speechSynthesis.getVoices();
   cachedVoice =
-    voices.find((v) => v.lang.toLowerCase().startsWith("fr") && v.localService) ??
-    voices.find((v) => v.lang.toLowerCase().startsWith("fr"));
+    voices.find((v) => v.lang.toLowerCase().startsWith("en") && v.localService) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith("en"));
   return cachedVoice;
 }
 
@@ -21,13 +21,13 @@ export function speak(text: string): void {
   try {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "fr-FR";
+    utterance.lang = "en-US";
     utterance.rate = 1.05;
-    const voice = pickFrenchVoice();
+    const voice = pickEnglishVoice();
     if (voice) utterance.voice = voice;
     window.speechSynthesis.speak(utterance);
   } catch {
-    // La synthese vocale est optionnelle : ne jamais perturber l'ecran de course.
+    // Speech is optional: never disrupt the race screen.
   }
 }
 

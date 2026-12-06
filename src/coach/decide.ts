@@ -6,7 +6,7 @@ export interface RaceSituation {
   hr?: number;
   speedKmh: number;
   distanceRemainingM: number;
-  /** Reserve W' restante en joules (peut etre negative). */
+  /** Remaining W' balance in joules (can be negative). */
   balanceJ: number;
 }
 
@@ -15,28 +15,28 @@ export type Verdict = "go" | "partial" | "no";
 export interface CoachFacts {
   verdict: Verdict;
   targetPower: number;
-  /** Duree d'attaque conseillee en secondes (jusqu'a l'arrivee ou la duree demandee si verdict "go"). */
+  /** Recommended attack duration in seconds (to the finish, or the requested duration when the verdict is "go"). */
   attackSeconds: number;
-  /** Duree demandee dans la question ("pendant 2 min"), si precisee. */
+  /** Duration requested in the question ("for 2 min"), if given. */
   targetDurationS?: number;
   remainingS: number;
   balancePercent: number;
-  /** Puissance maximale tenable jusqu'a l'arrivee (ou sur la duree demandee si distance inconnue). */
+  /** Maximum power sustainable to the finish (or over the requested duration when the distance is unknown). */
   maxPowerToFinish: number;
-  /** Frequence cardiaque actuelle (bpm), si connue. */
+  /** Current heart rate (bpm), if known. */
   hr?: number;
-  /** Vrai si la reserve est negative : le profil sous-estime probablement l'athlete. */
+  /** True when the reserve is negative: the profile probably underestimates the rider. */
   profileLikelyLow: boolean;
 }
 
-/** En dessous de cette duree, une attaque ne vaut pas le coup. */
+/** Below this duration, an attack is not worth it. */
 const MIN_USEFUL_ATTACK_S = 30;
 
 /**
- * Decide chiffres a l'appui. Le code calcule tout ; le modele de langage ne fait que formuler.
+ * Decides from the numbers. The code computes everything; the language model only phrases it.
  */
 export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower: number): CoachFacts {
-  if (!(s.speedKmh > 0)) throw new Error("La vitesse doit etre positive pour estimer le temps restant.");
+  if (!(s.speedKmh > 0)) throw new Error("Speed must be positive to estimate the remaining time.");
   const remainingS = s.distanceRemainingM / (s.speedKmh / 3.6);
   const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS });
 
@@ -65,14 +65,14 @@ export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower:
   };
 }
 
-/** Decide pour une duree d'effort precise ("+80 W pendant 2 min ?"), meme sans distance restante. */
+/** Decides for a specific effort duration ("+80 W for 2 min?"), even without a remaining distance. */
 export function decideForDuration(
   model: CriticalPowerModel,
   input: { balanceJ: number; hr?: number; remainingS?: number },
   targetPower: number,
   durationS: number,
 ): CoachFacts {
-  if (!(durationS > 0)) throw new Error("La duree d'effort doit etre positive.");
+  if (!(durationS > 0)) throw new Error("Effort duration must be positive.");
   const a = assessAttack({ model, balanceJ: input.balanceJ, targetPower, remainingS: durationS });
   const minUseful = Math.min(MIN_USEFUL_ATTACK_S, Math.max(10, Math.floor(durationS / 2)));
 

@@ -10,17 +10,17 @@ export interface RiderRecentRide {
 }
 
 /**
- * Coureur proche lu en direct (en memoire uniquement, jamais enregistre sur disque).
- * gapS > 0 : coureur devant toi. gapS < 0 : coureur derriere toi.
+ * Nearby rider read live (kept in memory only, never written to disk).
+ * gapS > 0: rider ahead of you. gapS < 0: rider behind you.
  */
 export interface NearbyRider {
   id: string;
   firstName?: string;
   lastName?: string;
   name: string;
-  /** Code pays ISO alpha-2 (ex. "FR", "GB", "BE"). */
+  /** ISO alpha-2 country code (e.g. "FR", "GB", "BE"). */
   country?: string;
-  /** Drapeau emoji derive du code pays. */
+  /** Emoji flag derived from the country code. */
   flag?: string;
   team?: string;
   gapS: number;
@@ -37,18 +37,18 @@ export interface NearbyRider {
   category?: RiderCategory;
   racingScore?: number;
   ftpWkg?: number;
-  /** Meilleurs efforts observes sur la sortie en cours (Sauce stats.power.peaks). */
+  /** Best efforts seen during the current ride (Sauce stats.power.peaks). */
   peak5sW?: number;
   peak1mW?: number;
   peak5mW?: number;
   avgPowerW?: number;
   avgHr?: number;
-  /** Dernieres sorties connues si une source externe les fournit. */
+  /** Latest known rides, if an external source provides them. */
   recentRides?: RiderRecentRide[];
 }
 
 export interface RivalGroup {
-  /** Ecart moyen du groupe par rapport a toi, en secondes (> 0 devant). */
+  /** Average gap of the group to you, in seconds (> 0 ahead). */
   gapS: number;
   avgPowerW?: number;
   avgWkg?: number;
@@ -63,11 +63,11 @@ export interface SelfGameTelemetry {
   cadence?: number;
   speedKmh?: number;
   distanceM?: number;
-  /** Distance restante exacte de la course Zwift (m), si fournie par Sauce. */
+  /** Exact remaining distance of the Zwift race (m), if provided by Sauce. */
   remainingM?: number;
-  /** Distance totale de l'evenement Zwift (m), si connue. */
+  /** Total distance of the Zwift event (m), if known. */
   eventDistanceM?: number;
-  /** Nom de l'evenement ou du parcours, si disponible. */
+  /** Event or route name, if available. */
   eventName?: string;
 }
 
@@ -75,6 +75,6 @@ export interface RivalsSnapshot {
   updatedAtMs: number;
   source: "sauce" | "replay";
   nearby: NearbyRider[];
-  /** Donnees live du coureur suivi (watching: true) lorsqu'elles sont fournies par Sauce. */
+  /** Live data for the watched rider (watching: true) when Sauce provides it. */
   self?: SelfGameTelemetry;
 }

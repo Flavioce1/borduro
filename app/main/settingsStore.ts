@@ -10,7 +10,7 @@ export interface SecretCodec {
 
 const ENC_PREFIX = "enc:";
 
-/** Lit et ecrit les reglages dans un petit fichier JSON du dossier de l'application. */
+/** Reads and writes the settings in a small JSON file in the app's data folder. */
 export class SettingsStore {
   private current: Settings;
 
@@ -22,7 +22,7 @@ export class SettingsStore {
     try {
       raw = JSON.parse(fs.readFileSync(file, "utf8"));
     } catch {
-      raw = undefined; // premier lancement ou fichier abime : reglages par defaut
+      raw = undefined; // first launch or corrupted file: default settings
     }
     this.current = normalizeSettings(this.decodeToken(raw));
   }
@@ -66,7 +66,7 @@ export class SettingsStore {
       try {
         copy[key] = `${ENC_PREFIX}${this.secret.encrypt(copy[key])}`;
       } catch {
-        // Garde la valeur si le chiffrement echoue.
+        // Keep the plain value if encryption fails.
       }
     }
     return copy;

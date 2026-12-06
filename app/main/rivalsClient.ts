@@ -64,11 +64,11 @@ function parseSelfTelemetry(r: Record<string, unknown>): SelfGameTelemetry {
 }
 
 /**
- * Decode la reponse JSON de Sauce for Zwift (/api/nearby/v1).
- * Extrait toutes les donnees disponibles des coureurs proches (nom, prenom, drapeau, nationalite,
- * equipe, watts, W/kg, cardio, cadence, vitesse, draft, FTP, categorie, Racing Score, pics de session)
- * ainsi que la telemetrie du coureur suivi (`watching: true`).
- * Lecture seule en memoire uniquement.
+ * Decodes the JSON response from Sauce for Zwift (/api/nearby/v1).
+ * Extracts every available field for nearby riders (last name, first name, flag, nationality,
+ * team, watts, W/kg, heart rate, cadence, speed, draft, FTP, category, Racing Score, session peaks)
+ * plus the telemetry of the watched rider (`watching: true`).
+ * Read-only, in memory only.
  */
 export function parseSaucePayload(payload: unknown): { nearby: NearbyRider[]; self?: SelfGameTelemetry } {
   if (!Array.isArray(payload)) return { nearby: [] };
@@ -121,7 +121,7 @@ export function parseSaucePayload(payload: unknown): { nearby: NearbyRider[]; se
     const name =
       asString(athlete.sanitizedFullname) ??
       asString(athlete.fullName) ??
-      (fullFromParts || asString(r.name) || "Coureur");
+      (fullFromParts || asString(r.name) || "Rider");
     const country = countryAlpha2(
       (athlete.countryCode ?? athlete.country ?? r.countryCode ?? r.country) as number | string | undefined,
     );
@@ -177,23 +177,23 @@ export async function checkSauceServer(baseUrl: string): Promise<{ ok: boolean; 
   const clean = baseUrl.replace(/\/+$/, "");
   try {
     const res = await fetch(`${clean}/api/nearby/v1`, { signal: AbortSignal.timeout(2500) });
-    if (!res.ok) return { ok: false, message: `Sauce répond avec l'erreur ${res.status}.` };
+    if (!res.ok) return { ok: false, message: `Sauce returned error ${res.status}.` };
     const data: unknown = await res.json();
     const { nearby, self } = parseSaucePayload(data);
-    const distNote = self?.remainingM ? ` · ${(self.remainingM / 1000).toFixed(1).replace(".", ",")} km restants` : "";
+    const distNote = self?.remainingM ? ` · ${(self.remainingM / 1000).toFixed(1)} km to go` : "";
     return {
       ok: true,
       count: nearby.length,
-      message: `Sauce connecté (${nearby.length} coureur${nearby.length > 1 ? "s" : ""} proche${nearby.length > 1 ? "s" : ""}${distNote}).`,
+      message: `Sauce connected (${nearby.length} nearby rider${nearby.length === 1 ? "" : "s"}${distNote}).`,
     };
   } catch {
-    return { ok: false, message: "Sauce for Zwift injoignable sur cette adresse." };
+    return { ok: false, message: "Sauce for Zwift is unreachable at this address." };
   }
 }
 
 /**
- * Interroge Sauce for Zwift en lecture seule (toutes les 2 s si actif, 5 s sinon).
- * Aucun stockage disque : les donnees disparaissent des que la surveillance s'arrete.
+ * Polls Sauce for Zwift, read-only (every 2 s while connected, every 5 s otherwise).
+ * Nothing is stored on disk: the data is gone as soon as polling stops.
  */
 export function watchSauceRivals(
   baseUrl: string,
@@ -215,7 +215,7 @@ export function watchSauceRivals(
         onSnapshot({ updatedAtMs: Date.now(), source: "sauce", nearby, ...(self && { self }) });
       }
     } catch {
-      // Sauce absent ou redemarre : on reessaiera doucement sans bruit.
+      // Sauce is not running or is restarting: retry quietly at a slower pace.
     }
     if (!stopped) {
       timer = setTimeout(() => void poll(), connected ? intervalMs : Math.max(intervalMs, 5000));

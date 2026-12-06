@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BleDeviceChoice, CoachApi, GameProgressMessage } from "../shared/api";
 
-/** Abonne un rappel a un canal et renvoie de quoi se desabonner. */
+/** Subscribes a callback to a channel and returns an unsubscribe function. */
 function listen<T>(channel: string, callback: (value: T) => void): () => void {
   const handler = (_event: unknown, value: T) => callback(value);
   ipcRenderer.on(channel, handler);

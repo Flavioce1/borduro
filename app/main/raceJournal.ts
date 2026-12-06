@@ -65,7 +65,7 @@ export async function deleteRace(dir: string, date: string): Promise<boolean> {
         removed = true;
       }
     } catch {
-      // Ignore les fichiers illisibles.
+      // Skip unreadable files.
     }
   }
   return removed;

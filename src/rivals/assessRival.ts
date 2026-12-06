@@ -19,8 +19,8 @@ export interface RivalFacts {
 }
 
 /**
- * Evalue un rival a partir de ses watts live, son cardio et son profil public (si connu).
- * Aucun nom personnel n'est envoye au modele : on reste anonyme cote serveur.
+ * Assesses a rival from their live power, heart rate and public profile (if known).
+ * No personal name is sent to the model: the server only sees anonymous data.
  */
 export function assessRival(input: {
   rider: NearbyRider;
@@ -48,7 +48,7 @@ export function assessRival(input: {
       : undefined;
 
   return {
-    riderLabel: rider.gapS >= 0 ? "Coureur devant" : "Coureur derriere",
+    riderLabel: rider.gapS >= 0 ? "Rider ahead" : "Rider behind",
     gapS: Math.round(rider.gapS * 10) / 10,
     level,
     ...(rider.powerW !== undefined && { livePowerW: Math.round(rider.powerW) }),

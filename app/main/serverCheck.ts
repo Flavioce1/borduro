@@ -1,4 +1,4 @@
-/** Verifie que le serveur repond et reconnait le jeton d'acces. */
+/** Checks that the server responds and accepts the access token. */
 export async function checkServer(serverUrl: string, token: string): Promise<{ ok: boolean; message: string }> {
   try {
     const res = await fetch(`${serverUrl}/v1/me`, {
@@ -10,16 +10,16 @@ export async function checkServer(serverUrl: string, token: string): Promise<{ o
       try {
         const data = (await res.json()) as { remainingThisHour?: number; perHour?: number };
         if (typeof data.remainingThisHour === "number" && typeof data.perHour === "number") {
-          detail = ` (${data.remainingThisHour}/${data.perHour} questions restantes cette heure)`;
+          detail = ` (${data.remainingThisHour}/${data.perHour} questions left this hour)`;
         }
       } catch {
-        // Ancien serveur sans details
+        // Older server without details
       }
-      return { ok: true, message: `Serveur joignable, jeton reconnu${detail}.` };
+      return { ok: true, message: `Server reachable, token accepted${detail}.` };
     }
-    if (res.status === 401) return { ok: false, message: "Serveur joignable, mais jeton d'accès refusé." };
-    return { ok: false, message: `Le serveur répond avec l'erreur ${res.status}.` };
+    if (res.status === 401) return { ok: false, message: "Server reachable, but the access token was rejected." };
+    return { ok: false, message: `The server returned error ${res.status}.` };
   } catch {
-    return { ok: false, message: "Serveur injoignable. Est-il lancé (npm run server) ?" };
+    return { ok: false, message: "Server unreachable. Is it running (npm run server)?" };
   }
 }

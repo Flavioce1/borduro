@@ -2,8 +2,8 @@ import { LiveReadings, type Metric } from "../../../../src/sensors/liveReadings"
 import { connectSensor, type SensorHandle, type SensorKind } from "../ble/sensors";
 
 /**
- * Capteurs Bluetooth partages par tous les ecrans : connectes avant la course,
- * ils restent connectes pendant la course.
+ * Bluetooth sensors shared by every screen: connected before the race,
+ * they stay connected during it.
  */
 export const liveReadings = new LiveReadings();
 
@@ -20,19 +20,19 @@ export const sensorLog: string[] = [];
 
 const changed = () => stateListeners.forEach((cb) => cb());
 
-/** Previent quand l'etat d'un capteur change. */
+/** Notifies when a sensor's link state changes. */
 export function onLinksChange(cb: () => void): () => void {
   stateListeners.add(cb);
   return () => stateListeners.delete(cb);
 }
 
-/** Recoit chaque mesure avec son instant (secondes, horloge croissante). */
+/** Receives every reading with its timestamp (seconds, monotonic clock). */
 export function onValue(cb: ValueListener): () => void {
   valueListeners.add(cb);
   return () => valueListeners.delete(cb);
 }
 
-/** Raccourci : uniquement les mesures de puissance. */
+/** Shorthand: power readings only. */
 export function onPower(cb: (power: number, tS: number) => void): () => void {
   return onValue((metric, value, tS) => {
     if (metric === "power") cb(value, tS);
@@ -63,7 +63,7 @@ export async function connect(kind: SensorKind): Promise<void> {
     });
     links[kind] = { state: "connected", handle };
   } catch (e) {
-    sensorLog.unshift(`Connexion impossible : ${e instanceof Error ? e.message : String(e)}`);
+    sensorLog.unshift(`Could not connect: ${e instanceof Error ? e.message : String(e)}`);
     links[kind] = { state: "idle" };
   }
   changed();

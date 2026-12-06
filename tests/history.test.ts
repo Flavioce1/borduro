@@ -9,8 +9,8 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { force: true, recursive: true })));
 });
 
-describe("computeProfile (cache et tolerance FIT)", () => {
-  it("ignore un fichier FIT corrompu s'il y a d'autres sorties en cache et signale le nombre ignore", async () => {
+describe("computeProfile (cache and FIT error tolerance)", () => {
+  it("skips a corrupt FIT file when other rides are cached and reports how many were skipped", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-"));
     dirs.push(dir);
     const goodName = "2026-11-20-18-00-00.fit";
@@ -53,7 +53,7 @@ describe("computeProfile (cache et tolerance FIT)", () => {
     expect(res.model.cp).toBeGreaterThan(200);
   });
 
-  it("bascule sur tout l'historique si aucune sortie n'est dans les 90 derniers jours", async () => {
+  it("falls back to the full history when no ride falls within the last 90 days", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-old-"));
     dirs.push(dir);
     const oldName = "2025-01-10-18-00-00.fit";
@@ -89,7 +89,7 @@ describe("computeProfile (cache et tolerance FIT)", () => {
     expect(res.windowDays).toBe(90);
   });
 
-  it("importe des fichiers .fit externes (Garmin / Strava) et les fusionne au profil", async () => {
+  it("imports external .fit files (Garmin / Strava) and merges them into the profile", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-import-"));
     dirs.push(dir);
     const zwiftDir = path.join(dir, "zwift");

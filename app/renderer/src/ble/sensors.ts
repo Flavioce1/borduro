@@ -4,9 +4,9 @@ import { parseIndoorBikeData } from "../../../../src/sensors/indoorBike";
 import type { Metric } from "../../../../src/sensors/liveReadings";
 
 /**
- * Connexion aux capteurs par Web Bluetooth (standard du navigateur, inclus dans Electron).
- * Rien que des profils ouverts : Cycling Power, Fitness Machine (home-trainer), Heart Rate.
- * On ne fait que lire : aucune commande n'est envoyee, pour ne pas gener le jeu.
+ * Sensor connections over Web Bluetooth (a browser standard, built into Electron).
+ * Open profiles only: Cycling Power, Fitness Machine (smart trainer), Heart Rate.
+ * Read-only: no command is ever sent, so the game is never disturbed.
  */
 
 export type SensorKind = "power" | "hr";
@@ -34,11 +34,11 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
     filters: FILTERS[kind],
     optionalServices: ["cycling_power", "fitness_machine", "heart_rate"],
   });
-  const name = device.name ?? "Capteur sans nom";
+  const name = device.name ?? "Unnamed sensor";
   let wanted = true;
 
   const subscribe = async () => {
-    if (!device.gatt) throw new Error("Ce capteur n'accepte pas de connexion.");
+    if (!device.gatt) throw new Error("This sensor does not accept connections.");
     const server = await device.gatt.connect();
     if (kind === "hr") await subscribeHeartRate(server, events);
     else await subscribePower(server, events);
@@ -47,23 +47,23 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
 
   device.addEventListener("gattserverdisconnected", async () => {
     if (!wanted) return;
-    events.onLog(`${name} : connexion perdue`);
+    events.onLog(`${name}: connection lost`);
     events.onState("reconnecting");
     for (let i = 1; i <= RECONNECT_TRIES && wanted; i++) {
       await new Promise((r) => setTimeout(r, 1000 * i));
       try {
         await subscribe();
-        events.onLog(`${name} : reconnecte (essai ${i})`);
+        events.onLog(`${name}: reconnected (attempt ${i})`);
         return;
       } catch {
-        events.onLog(`${name} : essai de reconnexion ${i} echoue`);
+        events.onLog(`${name}: reconnection attempt ${i} failed`);
       }
     }
     events.onState("lost");
   });
 
   await subscribe();
-  events.onLog(`${name} : connecte`);
+  events.onLog(`${name}: connected`);
   return {
     name,
     disconnect: () => {
@@ -80,10 +80,10 @@ async function subscribeHeartRate(server: BluetoothRemoteGATTServer, events: Sen
     if (!ch.value) return;
     try {
       const m = parseHeartRate(ch.value);
-      if (m.contact === false) events.onLog("Ceinture cardio : mauvais contact avec la peau");
+      if (m.contact === false) events.onLog("Heart rate monitor: poor skin contact");
       events.onValue("hr", m.bpm);
     } catch (e) {
-      events.onLog(`Trame cardio illisible : ${String(e)}`);
+      events.onLog(`Unreadable heart rate data: ${String(e)}`);
     }
   });
   await ch.startNotifications();
@@ -94,7 +94,7 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: SensorE
   let powerFromCps = false;
   let cadenceFromCps = false;
 
-  // 1. Profil Cycling Power (capteur de puissance, et la plupart des home-trainers).
+  // 1. Cycling Power profile (power meters and most smart trainers).
   try {
     const service = await server.getPrimaryService("cycling_power");
     const ch = await service.getCharacteristic("cycling_power_measurement");
@@ -109,17 +109,17 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: SensorE
           if (rpm !== undefined) events.onValue("cadence", rpm);
         }
       } catch (e) {
-        events.onLog(`Trame puissance illisible : ${String(e)}`);
+        events.onLog(`Unreadable power data: ${String(e)}`);
       }
     });
     await ch.startNotifications();
     powerFromCps = true;
-    events.onLog("Profil Cycling Power actif");
+    events.onLog("Cycling Power profile active");
   } catch {
-    events.onLog("Pas de profil Cycling Power sur ce capteur");
+    events.onLog("No Cycling Power profile on this sensor");
   }
 
-  // 2. Profil Fitness Machine (home-trainer) : complete la cadence, ou la puissance si besoin.
+  // 2. Fitness Machine profile (smart trainer): fills in cadence, or power if needed.
   try {
     const service = await server.getPrimaryService("fitness_machine");
     const ch = await service.getCharacteristic("indoor_bike_data");
@@ -130,12 +130,12 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: SensorE
         if (!powerFromCps && d.power !== undefined) events.onValue("power", d.power);
         if (!cadenceFromCps && d.cadence !== undefined) events.onValue("cadence", d.cadence);
       } catch (e) {
-        events.onLog(`Trame home-trainer illisible : ${String(e)}`);
+        events.onLog(`Unreadable trainer data: ${String(e)}`);
       }
     });
     await ch.startNotifications();
-    events.onLog("Profil Fitness Machine actif");
+    events.onLog("Fitness Machine profile active");
   } catch {
-    if (!powerFromCps) throw new Error("Ce capteur n'envoie ni Cycling Power ni Fitness Machine.");
+    if (!powerFromCps) throw new Error("This sensor sends neither Cycling Power nor Fitness Machine data.");
   }
 }

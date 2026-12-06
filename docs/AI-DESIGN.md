@@ -62,12 +62,12 @@ classifier becomes worth it when the vocabulary grows (more languages, free-form
 The model receives a short list of facts, for example:
 
 ```text
-Question : puis-je attaquer a 280 W pendant 2 min ?
-Verdict calcule : partial (go = tenable, partial = tenable un temps limite, no = non)
-Duree d'attaque conseillee : 1 min 12 s
-Temps restant estime : 6 min 40 s
-Reserve d'energie : 41 %
-Puissance maximale tenable jusqu'a l'arrivee : 231 W
+Question: can I attack at 280 W for 2 min?
+Computed verdict: partial (go = sustainable, partial = sustainable for a limited time, no = no)
+Recommended attack duration: 1 min 12 s
+Estimated time left: 6 min 40 s
+Energy reserve: 41 %
+Maximum power sustainable to the finish: 231 W
 ```
 
 and a system prompt that tells it to cite only those numbers and to compute nothing. Before calling the model,
@@ -85,7 +85,7 @@ simulated model, the full round trip took 0.3 s.
 
 - **No output check yet.** Nothing verifies automatically that the numbers in the model's answer match the
   facts. The prompt and the facts-only input reduce the risk; they do not remove it.
-- **French only** for question parsing and answers.
+- **English only** for question parsing and answers.
 - **Distance remaining** depends on the game. Its in-progress activity file is exact but written only about
   every 10 minutes; between writes, the distance advances with the positions in the game log (every ~8 s),
   measured within 0.1–0.2 km of the game on 6 December 2026. If the game stops logging positions, the display
@@ -97,7 +97,7 @@ simulated model, the full round trip took 0.3 s.
 
 1. **Decision accuracy.** A set of race situations with expected verdicts, checked against the engine in unit tests.
 2. **Faithfulness.** For each model, the share of answers whose numbers all appear in the facts (exact match after
-   normalisation), with the deterministic answer as fallback when the check fails.
+   normalization), with the deterministic answer as fallback when the check fails.
 3. **Latency.** Time to first token and total time, measured from the race window.
 4. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
    these ratings for analysis.

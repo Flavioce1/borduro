@@ -9,8 +9,8 @@ import type { ProfileMessage, StravaStatusMessage } from "../../../shared/api";
 import { Metric, PageHeading, StravaMark } from "../components/Shell";
 import { fmtDuration, fmtInt } from "../format";
 
-const energy = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const wkgFormat = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const energy = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const wkgFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function Profile({
   profile,
@@ -32,22 +32,22 @@ export function Profile({
     try {
       const { imported } = await window.coach.importFitFiles();
       if (imported > 0) {
-        setImportNotice(`${imported} fichier${imported > 1 ? "s" : ""} .fit importé${imported > 1 ? "s" : ""}.`);
+        setImportNotice(`${imported} .fit file${imported > 1 ? "s" : ""} imported.`);
         onProfileReload?.();
       }
     } catch {
-      setImportNotice("Impossible d’importer ces fichiers .fit.");
+      setImportNotice("Could not import these .fit files.");
     }
   };
 
   return (
     <>
       <PageHeading
-        title="Profil de puissance"
+        title="Power profile"
         actions={
           <>
-            <Button type="button" variant="outline" onClick={() => void importFits()}>Importer .fit (Garmin / Strava)</Button>
-            <Button type="button" variant="outline" onClick={onSettings}>Modifier le profil</Button>
+            <Button type="button" variant="outline" onClick={() => void importFits()}>Import .fit (Garmin / Strava)</Button>
+            <Button type="button" variant="outline" onClick={onSettings}>Edit profile</Button>
           </>
         }
       >
@@ -61,7 +61,7 @@ export function Profile({
               <p className="text-sm text-muted-foreground"><ProfileOrigin profile={profile} /></p>
               <Separator />
               <div className="grid gap-3">
-                <h2 className="section-title">Meilleurs efforts</h2>
+                <h2 className="section-title">Best efforts</h2>
                 <PowerCurveChart curve={profile.curve} cp={profile.model.cp} />
                 <PowerTable curve={profile.curve} weightKg={weightKg} />
               </div>
@@ -72,10 +72,10 @@ export function Profile({
           {strava?.ok && (
             <section aria-labelledby="strava-recent" className="grid gap-2">
               <h2 className="section-title flex items-center gap-1.5" id="strava-recent">
-                <StravaMark size={15} />Activité récente (7 j)
+                <StravaMark size={15} />Recent activity (7 days)
               </h2>
               <p className="text-sm text-muted-foreground">
-                {strava.weekKm.toFixed(1).replace(".", ",")} km · {strava.weekHours.toFixed(1).replace(".", ",")} h
+                {strava.weekKm.toFixed(1)} km · {strava.weekHours.toFixed(1)} h
               </p>
               {strava.rides.length > 0 && (
                 <ul className="grid gap-1.5 text-sm">
@@ -83,7 +83,7 @@ export function Profile({
                     <li key={`${ride.date}-${idx}`} className="flex items-baseline justify-between gap-2 border-b border-border pb-1.5 last:border-b-0">
                       <span className="truncate">{ride.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {ride.distanceKm.toFixed(1).replace(".", ",")} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
+                        {ride.distanceKm.toFixed(1)} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
                       </span>
                     </li>
                   ))}
@@ -93,14 +93,14 @@ export function Profile({
             </section>
           )}
           <div>
-            <h2 className="section-title mb-3">Repères du coach</h2>
+            <h2 className="section-title mb-3">Key terms</h2>
             <dl className="definition-list text-sm">
-              <dt>Puissance critique</dt>
-              <dd>Au-dessus de cette puissance, tu puises dans ta réserve.</dd>
-              <dt>Réserve W′</dt>
-              <dd>L’énergie estimée que tu peux dépenser au-dessus de ta puissance critique.</dd>
-              <dt>Marge de sécurité</dt>
-              <dd>La réduction appliquée à tes meilleurs efforts pour calculer ces valeurs.</dd>
+              <dt>Critical power</dt>
+              <dd>Above this power, you draw on your reserve.</dd>
+              <dt>W′ reserve</dt>
+              <dd>The estimated energy you can spend above your critical power.</dd>
+              <dt>Safety margin</dt>
+              <dd>The reduction applied to your best efforts to compute these values.</dd>
             </dl>
           </div>
         </aside>
@@ -113,7 +113,7 @@ export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: Pro
   return (
     <Card className="gap-3 rounded-lg py-4 shadow-none">
       <CardHeader className="px-4">
-        <CardTitle role="heading" aria-level={2}>Profil de puissance</CardTitle>
+        <CardTitle role="heading" aria-level={2}>Power profile</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-2 px-4">
         {profile?.ok ? (
@@ -124,7 +124,7 @@ export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: Pro
         ) : <ProfileStatus profile={profile} />}
       </CardContent>
       <CardFooter className="px-4">
-        <Button type="button" variant="outline" size="sm" onClick={onProfile}>Voir mon profil</Button>
+        <Button type="button" variant="outline" size="sm" onClick={onProfile}>View profile</Button>
       </CardFooter>
     </Card>
   );
@@ -133,7 +133,7 @@ export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: Pro
 type LoadedProfile = Extract<ProfileMessage, { ok: true }>;
 
 function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
-  if (!profile) return <p className="text-sm text-muted-foreground" role="status">Lecture de tes sorties Zwift…</p>;
+  if (!profile) return <p className="text-sm text-muted-foreground" role="status">Reading your Zwift rides…</p>;
   if (profile.ok) return null;
   return (
     <Alert variant="destructive" className="break-all">
@@ -144,11 +144,11 @@ function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
 
 function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightKg?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-2" aria-label="Valeurs du profil">
-      <Metric label="Puissance critique" value={fmtInt(profile.model.cp)} unit="W">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-2" aria-label="Profile values">
+      <Metric label="Critical power" value={fmtInt(profile.model.cp)} unit="W">
         {weightKg && <p className="text-xs text-muted-foreground">{wkgFormat.format(profile.model.cp / weightKg)} W/kg</p>}
       </Metric>
-      <Metric label="Réserve W′" value={energy.format(profile.model.wPrime / 1000)} unit="kJ" />
+      <Metric label="W′ reserve" value={energy.format(profile.model.wPrime / 1000)} unit="kJ" />
     </div>
   );
 }
@@ -156,17 +156,17 @@ function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightK
 function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
   const count = profile.rides;
   const period = profile.windowDays > 0 && !profile.usedAllHistory
-    ? `${profile.windowDays} derniers jours`
+    ? `last ${profile.windowDays} days`
     : profile.usedAllHistory
-      ? "tout l’historique (peu de sorties récentes)"
-      : "tout l’historique";
+      ? "all time, few recent rides"
+      : "all time";
   const imported = profile.importedRides > 0
-    ? ` dont ${profile.importedRides} importée${profile.importedRides === 1 ? "" : "s"}`
+    ? `, ${profile.importedRides} imported`
     : "";
   const skipped = profile.skipped > 0
-    ? ` · ${profile.skipped} fichier${profile.skipped === 1 ? "" : "s"} ignoré${profile.skipped === 1 ? "" : "s"}`
+    ? ` · ${profile.skipped} file${profile.skipped === 1 ? "" : "s"} skipped`
     : "";
-  return <>{fmtInt(count)} sortie{count === 1 ? "" : "s"}{imported} ({period}) · Marge de {Math.round((1 - profile.safety) * 100)} %{skipped}</>;
+  return <>{fmtInt(count)} ride{count === 1 ? "" : "s"}{imported} ({period}) · {Math.round((1 - profile.safety) * 100)}% margin{skipped}</>;
 }
 
 function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: number }) {
@@ -195,7 +195,7 @@ function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: num
       viewBox={`0 0 ${width} ${height}`}
       className="h-28 w-full overflow-visible"
       role="img"
-      aria-label={`Courbe de puissance, puissance critique à ${fmtInt(cp)} watts`}
+      aria-label={`Power curve, critical power at ${fmtInt(cp)} watts`}
     >
       <path d={area} fill="var(--secondary)" />
       <line x1={padX} y1={cpY} x2={width - padX} y2={cpY} stroke="var(--gold)" strokeDasharray="4 4" strokeWidth="1.25" />
@@ -215,11 +215,11 @@ function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: num
 function PowerTable({ curve, weightKg }: { curve: LoadedProfile["curve"]; weightKg?: number }) {
   const maxWatts = Math.max(1, ...curve.map((point) => point.watts));
   return (
-    <Table aria-label="Meilleurs efforts par durée">
+    <Table aria-label="Best efforts by duration">
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Durée</TableHead>
-          <TableHead scope="col"><span className="sr-only">Puissance relative au meilleur effort</span></TableHead>
+          <TableHead scope="col">Duration</TableHead>
+          <TableHead scope="col"><span className="sr-only">Power relative to the best effort</span></TableHead>
           <TableHead scope="col" className="text-right">Watts</TableHead>
           {weightKg && <TableHead scope="col" className="text-right">W/kg</TableHead>}
         </TableRow>

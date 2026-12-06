@@ -7,7 +7,7 @@ let received = "";
 const llm: Llm = {
   async complete({ user }) {
     received = user;
-    return " Oui, vas-y. ";
+    return " Yes, go. ";
   },
 };
 const server = createCoachServer({ llm, tokens: new Set(["abc"]), perHour: 2 });
@@ -23,40 +23,40 @@ const facts = { balancePercent: 64, cp: 185, profileLikelyLow: false, avg30s: 24
 const post = (body: unknown, token = "abc") =>
   fetch(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 
-describe("serveur coach", () => {
-  it("refuse un jeton inconnu", async () => {
-    expect((await post({ kind: "status", facts }, "pirate")).status).toBe(401);
+describe("coach server", () => {
+  it("rejects an unknown token", async () => {
+    expect((await post({ kind: "status", facts }, "intruder")).status).toBe(401);
   });
 
-  it("reformule des faits valides, sans transmettre les champs en trop", async () => {
+  it("phrases valid facts without forwarding extra fields", async () => {
     const res = await post({ kind: "status", facts: { ...facts, watts: [1, 2, 3] } });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { text: string }).text).toBe("Oui, vas-y.");
-    expect(received).toContain("Reserve d'energie : 64 %");
+    expect(((await res.json()) as { text: string }).text).toBe("Yes, go.");
+    expect(received).toContain("Energy reserve: 64%");
     expect(received).not.toContain("1,2,3");
   });
 
-  it("verifie un jeton sans poser de question", async () => {
+  it("checks a token without asking a question", async () => {
     const me = (token: string) => fetch(url.replace("/v1/phrase", "/v1/me"), { headers: { authorization: `Bearer ${token}` } });
     expect((await me("abc")).status).toBe(200);
-    expect((await me("pirate")).status).toBe(401);
+    expect((await me("intruder")).status).toBe(401);
   });
 
-  it("refuse une requete invalide", async () => {
-    expect((await post({ kind: "status", facts: { cp: "beaucoup" } })).status).toBe(400);
+  it("rejects an invalid request", async () => {
+    expect((await post({ kind: "status", facts: { cp: "a lot" } })).status).toBe(400);
   });
 
-  it("limite le nombre de questions", async () => {
-    // 2 par heure : ce jeton a deja pose 2 questions dans les tests precedents.
+  it("limits the number of questions", async () => {
+    // 2 per hour: this token already asked 2 questions in the previous tests.
     expect((await post({ kind: "status", facts })).status).toBe(429);
   });
 
-  it("refuse un corps trop volumineux en octets UTF-8", async () => {
+  it("rejects a body that is too large in UTF-8 bytes", async () => {
     const bigServer = createCoachServer({ llm, tokens: new Set(["big"]), perHour: 10 });
     await new Promise<void>((r) => bigServer.listen(0, "127.0.0.1", r));
     const bigUrl = `http://127.0.0.1:${(bigServer.address() as AddressInfo).port}/v1/phrase`;
     try {
-      // 2500 caracteres multi-octets = > 5000 octets (> 4096) mais < 4096 en .length
+      // 2500 multi-byte characters = > 5000 bytes (> 4096) but < 4096 in .length
       const res = await fetch(bigUrl, {
         method: "POST",
         headers: { authorization: "Bearer big" },

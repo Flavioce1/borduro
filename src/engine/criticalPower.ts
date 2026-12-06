@@ -1,10 +1,10 @@
 import type { AthleteProfile } from "../types";
 
 /**
- * Modele de puissance critique a deux parametres.
- * - cp : puissance critique en watts (ce que tu peux tenir tres longtemps)
- * - wPrime : reserve d'energie au-dessus de cp, en joules
- * Relation : puissance = cp + wPrime / duree
+ * Two-parameter critical power model.
+ * - cp: critical power in watts (what you can sustain for a very long time)
+ * - wPrime: W′, the finite work capacity above cp, in joules
+ * Relation: power = cp + wPrime / duration
  */
 export interface CriticalPowerModel {
   cp: number;
@@ -14,30 +14,30 @@ export interface CriticalPowerModel {
 const T_SHORT = 300; // 5 minutes
 const T_LONG = 1200; // 20 minutes
 
-/** Estime cp et wPrime a partir des meilleurs efforts 5 min et 20 min. */
+/** Fits cp and wPrime from the best 5-min and 20-min efforts. */
 export function fitCriticalPower(profile: AthleteProfile): CriticalPowerModel {
   const { best5min, best20min } = profile;
   if (!(best20min > 0) || !(best5min > best20min)) {
     throw new Error(
-      "Profil invalide : il faut best5min > best20min > 0 pour estimer la puissance critique.",
+      "Invalid profile: critical power needs best5min > best20min > 0.",
     );
   }
   const wPrime = (best5min - best20min) / (1 / T_SHORT - 1 / T_LONG);
   const cp = best20min - wPrime / T_LONG;
   if (!(cp > 0) || !(wPrime > 0)) {
-    throw new Error("Profil incoherent : le modele donne une valeur negative.");
+    throw new Error("Inconsistent profile: the model yields a negative value.");
   }
   return { cp, wPrime };
 }
 
-/** Duree (secondes) pendant laquelle on tient une puissance depuis une reserve pleine. */
+/** Time to exhaustion (seconds) at a given power, starting with a full W′. */
 export function timeToExhaustion(model: CriticalPowerModel, power: number): number {
   if (power <= model.cp) return Number.POSITIVE_INFINITY;
   return model.wPrime / (power - model.cp);
 }
 
-/** Puissance moyenne qu'on peut tenir pendant une duree donnee depuis une reserve pleine. */
+/** Mean power that can be sustained for a given duration, starting with a full W′. */
 export function sustainablePower(model: CriticalPowerModel, durationS: number): number {
-  if (!(durationS > 0)) throw new Error("La duree doit etre positive.");
+  if (!(durationS > 0)) throw new Error("Duration must be positive.");
   return model.cp + model.wPrime / durationS;
 }

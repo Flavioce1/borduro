@@ -5,10 +5,10 @@ import { Separator } from "@/components/ui/separator";
 import type { ThemeMode } from "../../../shared/settings";
 
 const pages = [
-  ["before", "Départ"],
-  ["profile", "Profil"],
-  ["journal", "Journal"],
-  ["settings", "Réglages"],
+  ["before", "Start"],
+  ["profile", "Profile"],
+  ["journal", "History"],
+  ["settings", "Settings"],
 ] as const;
 
 export type Page = (typeof pages)[number][0];
@@ -35,7 +35,7 @@ export function BrandMark({ size = 24, dark = false }: { size?: number; dark?: b
   );
 }
 
-/** Logo Zwift fidele (squircle orange #FC6719, fond transparent, Z epais a bouts arrondis). */
+/** Faithful Zwift logo (orange #FC6719 squircle, transparent background, thick Z with rounded ends). */
 export function ZwiftMark({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className="inline-block shrink-0 align-[-2px]">
@@ -59,9 +59,9 @@ export function StravaMark({ size = 16 }: { size?: number }) {
 
 const nextTheme: Record<ThemeMode, ThemeMode> = { system: "light", light: "dark", dark: "system" };
 const themeLabel: Record<ThemeMode, string> = {
-  system: "Thème : Système (cliquer pour passer en clair)",
-  light: "Thème : Clair (cliquer pour passer en sombre)",
-  dark: "Thème : Sombre (cliquer pour suivre le système)",
+  system: "Theme: system (click for light)",
+  light: "Theme: light (click for dark)",
+  dark: "Theme: dark (click to follow the system)",
 };
 
 export function Shell({
@@ -89,7 +89,7 @@ export function Shell({
           </span>
           <div className="flex items-stretch gap-1">
             {onNavigate && (
-              <nav className="app-nav" aria-label="Navigation principale">
+              <nav className="app-nav" aria-label="Main navigation">
                 {pages.map(([id, label]) => (
                   <Button
                     key={id}

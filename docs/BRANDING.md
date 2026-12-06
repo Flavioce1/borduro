@@ -1,26 +1,26 @@
-# Identité de marque — Borduro
+# Brand identity — Borduro
 
-## Nom retenu : **Borduro**
+## Chosen name: **Borduro**
 
-- **Sens :** inspiré de *la bordure*, la manœuvre tactique ultime en course cycliste (scinder le peloton, attaquer au bon moment, juger qui peut suivre).
-- **Indépendant :** aucune référence à une marque tierce.
-- **Court et international :** 7 lettres, prononçable en français comme en anglais.
+- **Meaning:** inspired by *la bordure*, French for the echelon, the ultimate tactical move in road racing (splitting the bunch in a crosswind, attacking at the right moment, judging who can follow).
+- **Independent:** no reference to any third-party brand.
+- **Short and international:** 7 letters, easy to pronounce in English as well as in French.
 
-## Disponibilité vérifiée (RDAP — 1er décembre 2026)
+## Availability check (RDAP — December 1, 2026)
 
-| Domaine | Statut RDAP |
+| Domain | RDAP status |
 | --- | --- |
-| `borduro.com` | Disponible (`HTTP 404`) |
-| `borduro.app` | Disponible (`HTTP 404`) |
-| `borduro.fr` | Disponible (`HTTP 404`) |
+| `borduro.com` | Available (`HTTP 404`) |
+| `borduro.app` | Available (`HTTP 404`) |
+| `borduro.fr` | Available (`HTTP 404`) |
 
-Aucun logiciel, app cycliste ou marque tech active trouvée sous le nom **Borduro**.
-*(Avant dépôt commercial, effectuer la recherche officielle sur [data.inpi.fr](https://data.inpi.fr) et [euipo.europa.eu](https://www.euipo.europa.eu) en classes 9 et 42.)*
+No software, cycling app or active tech brand was found under the name **Borduro**.
+*(Before any commercial filing, run the official searches on [data.inpi.fr](https://data.inpi.fr) (French trademark office) and [euipo.europa.eu](https://www.euipo.europa.eu) in classes 9 and 42.)*
 
-## Logo et palette (Forest Glow)
+## Logo and palette (Forest Glow)
 
-- **Emblème (`build/icon.svg` / `build/icon.png`) :** trois lames diagonales en formation d’éventail (*bordure*) sur fond squircle vert forêt :
-  1. Peloton arrière (`#4E7A4A`, opacité 52 %)
-  2. Relais / contre (`#4E7A4A` → `#659860`)
-  3. Attaque en tête (`#D9A652` + pointe `#EEF1D6`)
-- **Identifiant applicatif :** `com.borduro.app` ([electron-builder.yml](../electron-builder.yml)).
+- **Emblem (`build/icon.svg` / `build/icon.png`):** three diagonal blades in a fan formation (an echelon, *bordure*) on a forest-green squircle:
+  1. Rear bunch (`#4E7A4A`, 52% opacity)
+  2. Relay / counter-attack (`#4E7A4A` → `#659860`)
+  3. Attack at the front (`#D9A652` + `#EEF1D6` tip)
+- **Application ID:** `com.borduro.app` ([electron-builder.yml](../electron-builder.yml)).

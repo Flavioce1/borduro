@@ -6,7 +6,7 @@ import { parseFit } from "../../src/history/fit";
 import { profileFromCurve } from "../../src/profile";
 import type { Sample } from "../../src/types";
 
-/** Dossier ou Zwift range les sorties (meme chemin relatif sur Mac et Windows). */
+/** Folder where Zwift stores rides (same relative path on Mac and Windows). */
 export const activitiesDir = (documents: string) => path.join(documents, "Zwift", "Activities");
 
 export interface RideInfo {
@@ -16,7 +16,7 @@ export interface RideInfo {
   mtimeMs: number;
 }
 
-/** Sorties terminees : on ignore le fichier en cours et les fichiers vides (moins de 10 Ko). */
+/** Finished rides: skips the in-progress file and empty files (under 10 KB). */
 export function listRides(dir: string): RideInfo[] {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -41,23 +41,23 @@ export interface ProfileResult {
   model: CriticalPowerModel;
   safety: number;
   rides: number;
-  /** Nombre de sorties importees (Garmin / Strava .fit) incluses dans le dossier supplementaire. */
+  /** Number of imported rides (Garmin / Strava .fit) taken from the extra folders. */
   importedRides: number;
-  /** Nombre de fichiers FIT illisibles ignores. */
+  /** Number of unreadable FIT files skipped. */
   skipped: number;
-  /** Fenetre demandee en jours (0 = tout l'historique). */
+  /** Requested window in days (0 = full history). */
   windowDays: number;
-  /** Vrai si le calcul a du basculer sur tout l'historique faute de donnees recentes. */
+  /** True if the computation had to fall back to the full history for lack of recent data. */
   usedAllHistory: boolean;
 }
 
 export interface ComputeProfileOptions {
   safety?: number;
-  /** 0 = tout l'historique ; sinon sorties des N derniers jours. */
+  /** 0 = full history; otherwise rides from the last N days. */
   windowDays?: number;
-  /** Dossiers supplementaires (ex. fichiers .fit importes depuis Garmin / Strava). */
+  /** Extra folders (e.g. .fit files imported from Garmin / Strava). */
   extraDirs?: string[];
-  /** Fichier JSON de cache des courbes par sortie (evite de relire tous les FIT a chaque lancement). */
+  /** JSON cache of per-ride curves (avoids re-reading every FIT file on each launch). */
   cacheFile?: string;
   nowMs?: number;
 }
@@ -86,11 +86,11 @@ async function writeCache(cacheFile: string | undefined, cache: CurveCache): Pro
     await fs.promises.mkdir(path.dirname(cacheFile), { recursive: true });
     await fs.promises.writeFile(cacheFile, JSON.stringify(cache));
   } catch {
-    // Le cache est une optimisation : son echec ne doit jamais bloquer le profil.
+    // The cache is an optimization: a failure must never block the profile.
   }
 }
 
-/** Date de la sortie : tiree du nom Zwift (YYYY-MM-DD-HH-MM-SS) si present, sinon date fichier. */
+/** Ride date: taken from the Zwift file name (YYYY-MM-DD-HH-MM-SS) if present, otherwise the file date. */
 function rideTimestampMs(ride: RideInfo): number {
   const m = ride.file.match(/^(\d{4})-(\d{2})-(\d{2})(?:-(\d{2})-(\d{2})(?:-(\d{2}))?)?/);
   if (m) {
@@ -107,7 +107,7 @@ function rideTimestampMs(ride: RideInfo): number {
   return ride.mtimeMs;
 }
 
-/** Calcule le profil (records et puissance critique) a partir des sorties locales, avec cache et tolerance aux erreurs. */
+/** Computes the profile (best efforts and critical power) from local rides, with caching and error tolerance. */
 export async function computeProfile(
   dir: string,
   safetyOrOptions: number | ComputeProfileOptions = 0.95,
@@ -123,7 +123,7 @@ export async function computeProfile(
     listRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
   );
   const allEntries = [...primaryRides, ...extraRides];
-  if (allEntries.length === 0) throw new Error(`Aucune sortie trouvee dans ${dir}.`);
+  if (allEntries.length === 0) throw new Error(`No rides found in ${dir}.`);
 
   const cache = readCache(opts.cacheFile);
   let cacheDirty = false;
@@ -157,7 +157,7 @@ export async function computeProfile(
   }
 
   if (parsed.length === 0) {
-    throw new Error(`Aucune sortie exploitable dans ${dir} (${skipped} fichier${skipped > 1 ? "s" : ""} illisible${skipped > 1 ? "s" : ""}).`);
+    throw new Error(`No usable rides in ${dir} (${skipped} unreadable file${skipped > 1 ? "s" : ""}).`);
   }
 
   const buildFrom = (subset: { ride: RideInfo; imported: boolean; curve: PowerCurvePoint[] }[]) => {
@@ -175,7 +175,7 @@ export async function computeProfile(
         const result = buildFrom(recent);
         return { ...result, safety, skipped, windowDays, usedAllHistory: false };
       } catch {
-        // Pas assez d'efforts recents (ex. aucune sortie > 20 min) : on bascule sur tout l'historique.
+        // Not enough recent efforts (e.g. no ride over 20 min): fall back to the full history.
       }
     }
     const fallback = buildFrom(parsed);
@@ -186,7 +186,7 @@ export async function computeProfile(
   return { ...result, safety, skipped, windowDays: 0, usedAllHistory: false };
 }
 
-/** Copie des fichiers .fit externes (Garmin Connect, export Strava...) dans le dossier d'import local. */
+/** Copies external .fit files (Garmin Connect, Strava export...) into the local import folder. */
 export async function importFitFiles(filePaths: readonly string[], importDir: string): Promise<number> {
   await fs.promises.mkdir(importDir, { recursive: true });
   let count = 0;
@@ -198,14 +198,14 @@ export async function importFitFiles(filePaths: readonly string[], importDir: st
       await fs.promises.copyFile(src, dest);
       count += 1;
     } catch {
-      // Ignore les fichiers inaccessibles.
+      // Skip inaccessible files.
     }
   }
   return count;
 }
 
-/** Charge une sortie pour le mode rejeu. */
+/** Loads a ride for replay mode. */
 export async function loadRide(dir: string, file: string): Promise<Sample[]> {
-  // path.basename empeche de sortir du dossier Activities avec un nom de fichier piege.
+  // path.basename prevents escaping the Activities folder with a crafted file name.
   return parseFit(await fs.promises.readFile(path.join(dir, path.basename(file))));
 }

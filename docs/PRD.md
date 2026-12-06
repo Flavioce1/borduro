@@ -1,173 +1,173 @@
-# PRD : Coach de course Zwift en temps réel
+# PRD: real-time race coach for Zwift
 
 Nov 30, 2026 · @Flavien
 
-## Vision et problème
+## Vision and problem
 
-Un coach de course qui connaît ta course en direct et répond en moins de 4 secondes à la question « est-ce que je peux attaquer ? ».
+A race coach that knows the race as it unfolds and answers "can I attack?" in under 4 seconds.
 
-Aujourd'hui, un assistant IA branché sur Strava te coache avant et après l'effort. Pendant la course, il ne voit ni ta puissance, ni ta distance restante, ni les rivaux autour de toi.
+Today, an AI assistant connected to Strava can coach a rider before and after a session. During the race, it sees neither the rider's power, nor the distance left, nor the riders nearby.
 
-Le projet ajoute deux sources que le coach lit en continu : les données live de ta course et ton historique, calculé depuis tes fichiers d'activité Zwift. Les coureurs proches viennent dans une phase ultérieure. Réponses visées : « Oui, 100 W de plus pendant 5 minutes, pas davantage » ou « Non, reste à ton allure actuelle, tu vas te cramer ».
+The project adds two sources that the coach reads continuously: live race data and the rider's history, computed from their Zwift activity files. Nearby riders come in a later phase. Target answers: "Yes, 100 W more for 5 minutes, no longer" or "No, hold your current pace or you will blow up."
 
-## Utilisateurs et scénarios
+## Users and scenarios
 
-Le premier utilisateur est Flavien, qui court sur Zwift avec un Mac. Le produit vise ensuite les coureurs Zwift réguliers qui veulent un coach pendant les courses.
+The first user is Flavien, who races on Zwift with a Mac. The product then targets regular Zwift racers who want a coach during races.
 
-Scénarios de référence :
+Reference scenarios:
 
-1. **Attaquer ou non.** Tu demandes « je peux attaquer ? » à 5 km de l'arrivée. Le coach compare ta puissance disponible, ta fatigue et la distance restante.
-2. **Gérer son effort.** Tu demandes « comment je suis ? ». Le coach résume ta réserve d'énergie en une phrase.
-3. **Choisir un groupe.** Tu demandes « je reste ici ou je saute ? ». Le coach regarde l'écart et la puissance du groupe devant (phase 4).
-4. **Lire un rival.** Tu demandes « celui devant est-il fort ? ». Le coach utilise ses watts live et son niveau (phase ultérieure).
+1. **Attack or not.** The rider asks "can I attack?" 5 km from the finish. The coach compares available power, fatigue and distance left.
+2. **Manage the effort.** The rider asks "how am I doing?". The coach sums up the energy reserve in one sentence.
+3. **Choose a group.** The rider asks "should I stay or bridge?". The coach looks at the gap to the group ahead and its power (phase 4).
+4. **Read a rival.** The rider asks "is the rider ahead strong?". The coach uses that rider's live watts and level (later phase).
 
-## Périmètre du MVP (Mac)
+## MVP scope (Mac)
 
-Le MVP couvre un seul coureur, toi, sur Mac, avec une question vocale et une réponse courte. Les rivaux et Windows viennent après.
+The MVP covers a single rider on a Mac, with a spoken question and a short answer. Rivals and Windows come later.
 
-| Fonction | MVP | Plus tard |
+| Feature | MVP | Later |
 | --- | --- | --- |
-| Lecture de tes capteurs en Bluetooth (watts, bpm, cadence) | Oui |  |
-| Profil calculé depuis tes fichiers FIT (meilleurs efforts 5 s, 1 min, 5 min, 20 min, puissance critique) | Oui |  |
-| Question par bouton, réponse en texte court | Oui |  |
-| Réponse vocale dans les écouteurs | Oui, si le temps le permet |  |
-| Indicateurs calculés en code (réserve, puissance tenable) | Oui |  |
-| Données des rivaux proches en live (Sauce for Zwift) |  | Phase 4 |
-| Historique des rivaux (ZwiftPower, profils publics) |  | Phase 4 |
-| Version Windows |  | Phase 5 |
-| Ouverture à d'autres utilisateurs |  | Phase 6 |
+| Reading the rider's sensors over Bluetooth (watts, heart rate, cadence) | Yes |  |
+| Profile computed from FIT files (best 5 s, 1 min, 5 min, 20 min efforts, critical power) | Yes |  |
+| Question by button, short text answer | Yes |  |
+| Spoken answer in the earphones | Yes, if time allows |  |
+| Indicators computed in code (reserve, sustainable power) | Yes |  |
+| Live data on nearby rivals (Sauce for Zwift) |  | Phase 4 |
+| Rival history (ZwiftPower, public profiles) |  | Phase 4 |
+| Windows version |  | Phase 5 |
+| Opening to other users |  | Phase 6 |
 
 ## Architecture
 
-Un agent local tourne sur le Mac ou le PC de l'utilisateur. Seul l'appel au modèle passe par ton serveur. La chaîne va du capteur à l'oreille en sept étapes.
+A local agent runs on the user's Mac or PC. Only the model call goes through the operator's server. The chain from sensor to ear has seven steps.
 
-1. **Source live.** Tes capteurs (home-trainer, capteur de puissance, ceinture cardio) sont lus directement en Bluetooth : watts, bpm, cadence. Le lecteur est écrit par nous, sur les standards Bluetooth ouverts : aucun outil tiers n'est nécessaire pour ta propre course. Dans la phase 4, on songera a créer notre propre Sauce pour éviter la dépendance à un logiciel tier, pour lire les rivaux.
-2. **Profil depuis tes fichiers.** Le code lit les fichiers FIT que Zwift enregistre sur ton Mac et calcule tes meilleurs efforts, ta puissance critique et ta réserve d'énergie. Calculs vérifiés : mêmes valeurs que Strava (922 W sur 5 s, 264 W sur 5 min, 212 W sur 20 min). Aucun appel à l'API Strava. Mais l'utilisateur peut exporter ses données strava et/ou zwift pour apporter plus de contexte.
-3. **Calculs en code.** Un module transforme les données brutes en indicateurs simples : puissance moyenne sur 30 s et 5 min, réserve estimée au-dessus du seuil, distance restante.
-4. **Bouton.** Un raccourci clavier, ou une touche de Stream Deck, ou éventuellemnt une combinaison de touches des commande Zwift Play déclenche l'enregistrement de ta question.
-5. **Transcription.** whisper.cpp, livré avec l'application, transforme la voix en texte.
-6. **Modèle.** Haiku 5.5 reçoit uniquement des faits déjà calculés par le code (verdict, durée tenable, puissance maximale jusqu'à l'arrivée), puis répond en une ou deux phrases.
-7. **Voix.** Une synthèse vocale lit la réponse dans tes écouteurs.
+1. **Live source.** The rider's sensors (smart trainer, power meter, heart-rate strap) are read directly over Bluetooth: watts, heart rate, cadence. The reader is our own code, built on open Bluetooth standards: no third-party tool is needed for the rider's own race. In phase 4, we will consider building our own equivalent of Sauce to read rivals without depending on third-party software.
+2. **Profile from files.** The code reads the FIT files that Zwift saves on the Mac and computes best efforts, critical power and the energy reserve. The calculations are verified: they match Strava (922 W over 5 s, 264 W over 5 min, 212 W over 20 min). No Strava API call. Users can still export their Strava and/or Zwift data to provide more context.
+3. **Computation in code.** A module turns raw data into simple indicators: average power over 30 s and 5 min, estimated reserve above threshold, distance left.
+4. **Button.** A keyboard shortcut, a Stream Deck key, or possibly a button combination on the Zwift Play controllers starts recording the question.
+5. **Transcription.** whisper.cpp, shipped with the application, turns speech into text.
+6. **Model.** Haiku 5.5 receives only facts already computed by the code (verdict, sustainable duration, maximum power to the finish), then answers in one or two sentences.
+7. **Voice.** Text-to-speech reads the answer in the rider's earphones.
 
-Principe clé : le code calcule, le modèle formule. Un modèle de langage estime mal combien de temps tu tiens une puissance donnée, donc cette estimation vient d'une formule connue (puissance critique), pas du modèle.
+Key principle: the code computes, the model phrases. A language model is poor at estimating how long a rider can hold a given power, so that estimate comes from a known formula (critical power), not from the model.
 
-Précision sur Sauce for Zwift (utile à partir de la phase 4, pour les rivaux) : [il se connecte avec un second compte Zwift et se comporte comme un client du jeu](https://zwiftinsider.com/?p=97731). Il ne « capture » donc pas ton écran. Il faut ce second compte (un compte gratuit ou d'essai suffit, selon [Zwift Insider](https://zwiftinsider.com/sauce-for-zwift/)).
+A note on Sauce for Zwift (relevant from phase 4, for rivals): [it logs in with a second Zwift account and behaves like a game client](https://zwiftinsider.com/?p=97731). It does not "capture" the screen. It requires that second account (a free or trial account is enough, according to [Zwift Insider](https://zwiftinsider.com/sauce-for-zwift/)).
 
-## Technologie, installation et serveur
+## Technology, installation and server
 
-Règle de conception : aucun logiciel tiers entre toi et tes données, et chaque dépendance reste remplaçable derrière une interface à nous.
+Design rule: no third-party software between the rider and their data, and every dependency stays replaceable behind an interface we own.
 
-- **Agent local.** Une application de bureau (Mac et Windows) lit les capteurs et les fichiers FIT, calcule tout et transcrit la voix. Les données de l'utilisateur restent chez lui.
-- **Serveur minimal.** Il vérifie le jeton d'accès et transmet au modèle les seuls faits calculés (verdict, durées, puissances), jamais les fichiers.
-- **Emballage.** Application TypeScript (Electron ou Tauri) pour une installation en un clic. Lecture Bluetooth à valider en phase 0.
-- **Modèle.** Haiku 5.5 via ton serveur pour le MVP. L'interface du modèle est remplaçable : un petit modèle local pourra être testé ensuite.
-- **Limite assumée.** Si Zwift change son fonctionnement, l'accès aux données du jeu peut casser. Les capteurs Bluetooth, basés sur des standards, sont le moins exposés.
+- **Local agent.** A desktop application (Mac and Windows) reads the sensors and FIT files, computes everything and transcribes speech. User data stays on the user's machine.
+- **Minimal server.** It checks the access token and forwards only the computed facts (verdict, durations, power values) to the model, never the files.
+- **Packaging.** TypeScript application (Electron or Tauri) for one-click installation. Bluetooth reading to be validated in phase 0.
+- **Model.** Haiku 5.5 through the operator's server for the MVP. The model interface is swappable: a small local model can be tested later.
+- **Accepted limitation.** If Zwift changes how it works, access to game data may break. Bluetooth sensors, being standards-based, are the least exposed.
 
-* **Technologie.** TypeScript seul. La voix utilise whisper.cpp, livré avec l'application, donc rien à installer côté utilisateur.
-* **Code ouvert.** Projet non commercial, dépôt GitHub public sous licence MIT : chacun peut le reprendre et l'améliorer.
-* **Installation.** Niveau simple : capteurs en Bluetooth, aucun compte supplémentaire. Niveau avancé (phase 4) : Sauce for Zwift et un second compte Zwift pour lire les rivaux.
-* **Serveur.** La clé d'API reste sur ton serveur, jamais dans l'application : le serveur vérifie un jeton d'accès et un quota horaire avant chaque appel au modèle.
-* **Nom.** Pas de « Zwift » dans le nom du produit. Et surtout un nom qui fait parler et surtout NON utilisé ou pris donc disponible.
+* **Technology.** TypeScript only. Speech uses whisper.cpp, shipped with the application, so users have nothing to install.
+* **Open source.** Non-commercial project, public GitHub repository under the MIT license: anyone can reuse and improve it.
+* **Installation.** Basic level: Bluetooth sensors, no extra account. Advanced level (phase 4): Sauce for Zwift and a second Zwift account to read rivals.
+* **Server.** The API key stays on the operator's server, never in the application: the server checks an access token and an hourly quota before every model call.
+* **Name.** No "Zwift" in the product name. The name should be memorable and, above all, not already in use.
 
-## Données
+## Data
 
-Le coach s'appuie sur trois familles de données, toutes lues avant la réponse, jamais devinées.
+The coach relies on three families of data, all read before answering, never guessed.
 
-| Donnée | Source | Quand | Usage |
+| Data | Source | When | Use |
 | --- | --- | --- | --- |
-| Watts, bpm, cadence | Capteurs en Bluetooth | Live, chaque seconde | État actuel |
-| Profil de course : distance restante, pente à venir | Saisie au départ, à confirmer en phase 0 | Au départ | Décider du moment d'attaquer |
-| Meilleurs efforts 5 s, 1 min, 5 min, 20 min, puissance critique | Fichiers FIT de Zwift (dossier local) | Avant la course | Ce que tu peux tenir |
-| Puissance et cardio sur les sorties passées | Fichiers FIT de Zwift (dossier local) | Avant la course | Ta fatigue typique sur effort long |
-| Coureurs proches, leurs watts | Sauce for Zwift | Live, phase 4 | Lire les rivaux |
-| Niveau et résultats passés des rivaux | ZwiftPower, profils publics | Avant ou pendant, phase 4 | Anticiper leur force |
+| Watts, heart rate, cadence | Bluetooth sensors | Live, every second | Current state |
+| Race profile: distance left, upcoming gradient | Entered at the start, to be confirmed in phase 0 | At the start | Deciding when to attack |
+| Best 5 s, 1 min, 5 min, 20 min efforts, critical power | Zwift FIT files (local folder) | Before the race | What the rider can sustain |
+| Power and heart rate on past rides | Zwift FIT files (local folder) | Before the race | Typical fatigue on long efforts |
+| Nearby riders and their watts | Sauce for Zwift | Live, phase 4 | Reading rivals |
+| Rivals' level and past results | ZwiftPower, public profiles | Before or during, phase 4 | Anticipating their strength |
 
-**Indicateurs calculés en code :**
+**Indicators computed in code:**
 
-- Puissance moyenne sur 30 s et sur 5 min.
-- Puissance critique et réserve d'énergie au-dessus de ce seuil, estimées à partir de tes meilleurs efforts, lus dans tes fichiers FIT.
-- Durée tenable à une puissance cible : « 100 W de plus, tenable 5 minutes ».
-- Temps restant estimé à ton allure actuelle.
+- Average power over 30 s and over 5 min.
+- Critical power and the energy reserve above that threshold, estimated from the rider's best efforts in their FIT files.
+- Sustainable duration at a target power: "100 W more, sustainable for 5 minutes".
+- Estimated time left at the current pace.
 
-Chaque indicateur est vérifié pour cohérence avant d'être transmis au modèle : une valeur aberrante (un pic de capteur, une donnée manquante) est signalée, pas utilisée.
+Each indicator is checked for consistency before it is sent to the model: an outlier (a sensor spike, a missing value) is flagged, not used.
 
-## Voix et latence
+## Voice and latency
 
-L'objectif est une réponse en 4 secondes maximum après la fin de ta question. Les valeurs ci-dessous sont des cibles estimées, à mesurer sur ton Mac pendant le prototype.
+The goal is an answer at most 4 seconds after the end of the question. The values below are estimated targets, to be measured on the Mac during the prototype.
 
-| Étape | Cible (s) |
+| Step | Target (s) |
 | --- | --- |
-| Transcription Whisper en local | 0,5 à 1 |
-| Préparation du contexte en code | moins de 0,1 |
-| Réponse de Haiku 5.5, premier mot | 0,5 à 1 |
-| Synthèse vocale, premier son | 0,3 à 1 |
-| Total après la question | 1,5 à 3 |
+| Local Whisper transcription | 0.5 to 1 |
+| Context preparation in code | under 0.1 |
+| Haiku 5.5 answer, first word | 0.5 to 1 |
+| Speech synthesis, first sound | 0.3 to 1 |
+| Total after the question | 1.5 to 3 |
 
-**Choix de conception :**
+**Design choices:**
 
-- **Push-to-talk ou Push on parle puis on rePush pour couper l'enregistrement de la voix** : tu maintiens un bouton pendant que tu parles. Pas d'écoute permanente, donc pas de déclenchements par erreur pendant l'effort. ou **Push on parle puis on rePush pour couper l'enregistrement de la voix**
-- **Réponses courtes** : deux phrases maximum, la décision d'abord (« Oui, 100 W pendant 5 minutes »), la raison ensuite.
-- **Whisper plutôt que Wispr Flow** : Wispr Flow sert à dicter dans des champs de texte. Pour une chaîne automatique, Whisper en local est plus adapté et réutilise ton projet de dictée locale. À confirmer en testant.
-- **Plan B texte** : si la voix est trop lente, la réponse s'affiche sur un écran secondaire ou sur le téléphone.
+- **Push-to-talk or toggle**: the rider either holds a button while speaking, or presses it once to start recording and again to stop. No always-on listening, so no accidental triggers during the effort.
+- **Short answers**: two sentences at most, decision first ("Yes, 100 W for 5 minutes"), reason second.
+- **Whisper rather than Wispr Flow**: Wispr Flow is built for dictating into text fields. For an automated pipeline, local Whisper is a better fit and reuses an existing local dictation setup. To be confirmed by testing.
+- **Text fallback**: if speech is too slow, the answer is shown on a secondary screen or on the phone.
 
-## Exigences et critères de réussite
+## Requirements and success criteria
 
-Le MVP est réussi si tu l'utilises vraiment pendant une course et que ses conseils sont exploitables.
+The MVP succeeds if the rider actually uses it during a race and its advice is actionable.
 
-**Exigences fonctionnelles**
+**Functional requirements**
 
-- [ ] Lire en continu watts, bpm et cadence depuis tes capteurs en Bluetooth.
-- [ ] Calculer ton profil (meilleurs efforts, puissance critique) depuis tes fichiers FIT avant le départ.
-- [ ] Déclencher une question par raccourci clavier.
-- [ ] Transcrire la question en local.
-- [ ] Donner une réponse de deux phrases maximum, décision en premier.
-- [ ] Refuser de répondre, et le dire, si une donnée live manque ou paraît aberrante.
+- [ ] Continuously read watts, heart rate and cadence from the rider's Bluetooth sensors.
+- [ ] Compute the rider's profile (best efforts, critical power) from FIT files before the start.
+- [ ] Trigger a question with a keyboard shortcut.
+- [ ] Transcribe the question locally.
+- [ ] Give an answer of two sentences at most, decision first.
+- [ ] Refuse to answer, and say so, if a live value is missing or looks wrong.
 
-**Critères de réussite**
+**Success criteria**
 
-| Critère | Seuil |
+| Criterion | Threshold |
 | --- | --- |
-| Délai entre la fin de la question et la réponse | 4 s maximum |
-| Conseils jugés utiles sur 5 courses test | 4 sur 5 minimum |
-| Cas où le coach te fait cramer (avis a posteriori) | 0 sur 5 |
-| Plantages en pleine course | 0 |
+| Delay between the end of the question and the answer | 4 s maximum |
+| Advice rated useful over 5 test races | 4 out of 5 minimum |
+| Cases where the coach makes the rider blow up (rated afterwards) | 0 out of 5 |
+| Crashes mid-race | 0 |
 
-## Risques et plan B
+## Risks and fallbacks
 
-Pour le MVP, le risque principal est technique : lire tes capteurs en Bluetooth pendant que Zwift tourne, sans la distance restante du jeu. Sauce for Zwift, outil tiers que Zwift ne soutient pas officiellement, ne concerne que la phase 4.
+For the MVP, the main risk is technical: reading the sensors over Bluetooth while Zwift is running, without the game's distance left. Sauce for Zwift, a third-party tool that Zwift does not officially support, only matters from phase 4.
 
-| Risque | Gravité | Réponse |
+| Risk | Severity | Response |
 | --- | --- | --- |
-| Zwift ferme l'accès utilisé par Sauce. Des utilisateurs [anticipent ce scénario sur le forum Zwift](https://forums.zwift.com/t/are-data-overlays-like-sauce-for-zwift-cheating/590022?page=5). | Élevée | Le MVP n'en dépend pas : il lit tes capteurs directement en Bluetooth. |
-| Conditions d'utilisation de Zwift. [Des joueurs jugent ces outils contraires aux conditions](https://zwiftinsider.com/s4z-apple-tv), d'autres non. Je n'ai pas trouvé de position officielle de Zwift. | Moyenne | Usage personnel uniquement, lecture seule, aucun stockage des données des autres coureurs. À relire avant tout lancement public. |
-| Données des rivaux : [Zwift envoie jusqu'à 100 coureurs proches](https://forums.zwift.com/t/sauce-for-zwift/598301?page=7) au client, mais leur stockage soulève des questions de vie privée. | Moyenne | Pas d'historique conservé, lecture en direct seulement, données publiques pour le reste. |
-| Latence trop haute pendant une attaque | Moyenne | Réponses courtes, modèle rapide, option texte. Le coach sert à décider, pas à réagir en une seconde. |
-| Conseil erroné qui te fait cramer | Élevée | Calculs en code, vérification des données, message d'incertitude quand une valeur manque. |
-| Distraction en course | Faible | Pas de lecture d'écran requise, réponses vocales courtes. |
-| Les capteurs ne se lisent pas en parallèle de Zwift, ou ne donnent pas la distance restante du jeu | Élevée | À tester en phase 0 sur ton matériel. Solutions : distance saisie au départ, ou Sauce en option pour ta propre course. |
+| Zwift closes the access Sauce relies on. Some users [anticipate this on the Zwift forum](https://forums.zwift.com/t/are-data-overlays-like-sauce-for-zwift-cheating/590022?page=5). | High | The MVP does not depend on it: it reads the sensors directly over Bluetooth. |
+| Zwift terms of use. [Some players consider these tools contrary to the terms](https://zwiftinsider.com/s4z-apple-tv), others do not. No official Zwift position was found. | Medium | Personal use only, read-only, no storage of other riders' data. To be reviewed before any public launch. |
+| Rival data: [Zwift sends up to 100 nearby riders](https://forums.zwift.com/t/sauce-for-zwift/598301?page=7) to the client, but storing them raises privacy questions. | Medium | No history kept, live reading only, public data for the rest. |
+| Latency too high during an attack | Medium | Short answers, fast model, text option. The coach helps decide; it is not meant to react within one second. |
+| Wrong advice that makes the rider blow up | High | Computation in code, data checks, an explicit uncertainty message when a value is missing. |
+| Distraction during the race | Low | No screen reading required, short spoken answers. |
+| Sensors cannot be read alongside Zwift, or do not provide the game's distance left | High | To be tested in phase 0 on the actual hardware. Options: distance entered at the start, or Sauce as an option for the rider's own race. |
 
-**Plan B technique :** lire les paquets réseau de Zwift avec une bibliothèque de capture. Le projet [zwifty-packets](https://github.com/ruffk/zwifty-packets/blob/main/README.md) le fait en Python, et l'API de capture existe nativement sur macOS. C'est plus lourd à mettre en place, donc réservé au cas où Sauce ne fonctionne plus.
+**Technical fallback:** read Zwift's network packets with a capture library. The [zwifty-packets](https://github.com/ruffk/zwifty-packets/blob/main/README.md) project does this in Python, and the capture API is available natively on macOS. It is heavier to set up, so it is kept for the case where Sauce stops working.
 
-## Feuille de route
+## Roadmap
 
-Chaque phase a une condition de passage : on n'avance que si la précédente fonctionne en course réelle. Les durées sont à fixer avec toi.
+Each phase has an exit criterion: the project only moves on once the previous phase works in a real race. Timelines are not fixed yet.
 
-| Phase | Contenu | Condition de passage |
+| Phase | Content | Exit criterion |
 | --- | --- | --- |
-| 0. Préparation | Vérifier que tes capteurs se lisent en Bluetooth pendant que Zwift tourne, comment obtenir la distance restante, et si le Bluetooth se lit bien depuis une application de bureau (Electron ou Tauri) | Tes watts et ton bpm s'affichent en direct dans un terminal |
-| 1. MVP texte | Application TypeScript qui lit les capteurs, calcule ton profil depuis tes fichiers FIT, les indicateurs et la décision, puis répond à une question tapée | Une réponse correcte en moins de 3 s sur une sortie d'entraînement |
-| 2. Voix | Bouton, Whisper en local, synthèse vocale dans les écouteurs | Total sous 4 s sur 5 questions de suite |
-| 3. Course réelle | Test sur 5 courses, journal des conseils jugés utiles ou non | Critères de réussite atteints |
-| 4. Rivaux | Coureurs proches : lecture des paquets réseau de Zwift par notre propre code (faisabilité à valider, Sauce en dépannage), puis niveau via ZwiftPower | Le coach cite un rival pertinent dans une vraie course |
-| 5. Windows | Port du script et de l'installation | Même test que la phase 2 sur PC |
-| 6. Produit | Interface simple, installation en un clic, serveur à héberger soi-même, publication open source | Utilisateurs test hors de ton cercle |
+| 0. Preparation | Check that the sensors can be read over Bluetooth while Zwift is running, how to get the distance left, and whether Bluetooth works from a desktop application (Electron or Tauri) | Live watts and heart rate shown in a terminal |
+| 1. Text MVP | TypeScript application that reads the sensors, computes the profile from FIT files, the indicators and the decision, then answers a typed question | A correct answer in under 3 s on a training ride |
+| 2. Voice | Button, local Whisper, speech synthesis in the earphones | Total under 4 s on 5 consecutive questions |
+| 3. Real races | Test over 5 races, log of advice rated useful or not | Success criteria met |
+| 4. Rivals | Nearby riders: reading Zwift's network packets with our own code (feasibility to be validated, Sauce as a stopgap), then level from ZwiftPower | The coach mentions a relevant rival in a real race |
+| 5. Windows | Port of the code and the installer | Same test as phase 2 on a PC |
+| 6. Product | Simple interface, one-click installation, self-hosted server, open-source release | Test users outside the author's circle |
 
-**Mise en œuvre :** la phase 1 est en cours, en TypeScript seul (pas de Python dans le produit). Déjà fait : lecture des fichiers FIT, meilleurs efforts vérifiés contre Strava, puissance critique, réserve d'énergie, décision du coach (39 tests). Reste : lien avec les capteurs, voix, appel réel à Haiku. Chaque phase reste petite et testable seule.
+**Implementation status:** phase 1 is in progress, in TypeScript only (no Python in the product). Done: FIT file reading, best efforts verified against Strava, critical power, energy reserve, coach decision (39 tests). Remaining: sensor link, voice, real Haiku call. Each phase stays small and testable on its own.
 
-## Questions ouvertes
+## Open questions
 
-- [ ] Quel matériel te donne watts, bpm et cadence : home-trainer connecté, capteur de puissance, ceinture cardio ? Cela décide du plan B Bluetooth.
-- [ ] Tu as des écouteurs ou une enceinte pendant les courses, et un micro qui capte ta voix malgré l'effort ?
-- [ ] Pour la phase 4 (rivaux) : es-tu d'accord pour créer un second compte Zwift pour Sauce ?
-- [ ] Tu veux garder Haiku 5.5, ou comparer avec un autre modèle rapide pendant la phase 1 ?
-- [ ] Les capteurs ne donnent pas la distance restante du jeu : la saisir au départ te convient-il, ou veux-tu Sauce en option pour ta propre course ?
+- [ ] Which hardware provides watts, heart rate and cadence: smart trainer, power meter, heart-rate strap? This decides the Bluetooth fallback.
+- [ ] Are earphones or a speaker available during races, and a microphone that picks up the voice despite the effort?
+- [ ] For phase 4 (rivals): is creating a second Zwift account for Sauce acceptable?
+- [ ] Keep Haiku 5.5, or compare it with another fast model during phase 1?
+- [ ] The sensors do not provide the game's distance left: is entering it at the start acceptable, or should Sauce be offered as an option for the rider's own race?

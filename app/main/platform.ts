@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Helpers multiplateformes (macOS & Windows) :
- * chemins Zwift, niveau de fenetre flottante et gestion des espaces.
+ * Cross-platform helpers (macOS & Windows):
+ * Zwift paths, floating window level and Spaces handling.
  */
 export function defaultActivitiesDir(documentsDir: string, env: NodeJS.ProcessEnv = process.env): string {
   const primary = path.join(documentsDir, "Zwift", "Activities");
@@ -19,7 +19,7 @@ export function defaultActivitiesDir(documentsDir: string, env: NodeJS.ProcessEn
   return primary;
 }
 
-/** Niveau always-on-top recommande selon le systeme pour rester devant Zwift. */
+/** Recommended always-on-top level for each OS, to stay in front of Zwift. */
 export function alwaysOnTopLevel(): "floating" | "screen-saver" {
   return process.platform === "darwin" ? "floating" : "screen-saver";
 }

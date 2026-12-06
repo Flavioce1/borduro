@@ -1,33 +1,33 @@
 import type { Sample } from "../types";
 
 /**
- * Zwift ecrit pendant la sortie un fichier "inProgressActivity.fit" dans ton dossier Activities.
- * Ce module en tire la distance parcourue dans le jeu, sans logiciel tiers ni reseau.
- * Le fichier n'est pas reecrit a chaque seconde : on mesure son retard et on le compense.
+ * During a ride, Zwift writes an "inProgressActivity.fit" file to your Activities folder.
+ * This module reads the in-game distance from it, with no third-party software or network.
+ * The file is not rewritten every second: we measure how far behind it is and compensate.
  */
 
 export interface GameProgress {
-  /** Distance parcourue dans le jeu au moment de la derniere mesure du fichier, en metres. */
+  /** In-game distance at the file's last record, in metres. */
   distanceM: number;
-  /** Vitesse moyenne dans le jeu sur les 30 dernieres secondes, en km/h (sert a compenser le retard). */
+  /** Average in-game speed over the last 30 seconds, in km/h (used to compensate for file lag). */
   speedKmh: number;
-  /** Vitesse moyenne sur les 5 dernieres minutes, en km/h : plus stable, sert a estimer le temps restant. */
+  /** Average speed over the last 5 minutes, in km/h: steadier, used to estimate the time remaining. */
   trendSpeedKmh: number;
-  /** Heure absolue (ms) de la derniere mesure du fichier. */
+  /** Absolute time (ms) of the file's last record. */
   lastSampleMs: number;
-  /** Heure absolue (ms) du debut de la sortie Zwift (premiere mesure du fichier) : sert au chrono. */
+  /** Absolute time (ms) the Zwift ride started (the file's first record): drives the clock. */
   rideStartMs?: number;
-  /** Dernieres mesures lues dans le fichier (secours automatique si le capteur Bluetooth est absent). */
+  /** Latest readings from the file (automatic fallback when no Bluetooth sensor is connected). */
   lastPowerW?: number;
   lastHr?: number;
   lastCadence?: number;
 }
 
-/** Fenetres de lissage de la vitesse (une vitesse instantanee est trop bruitee). */
+/** Speed smoothing windows (instantaneous speed is too noisy). */
 const SPEED_WINDOW_S = 30;
 const TREND_WINDOW_S = 300;
 
-/** Vitesse moyenne (km/h) sur les `windowS` dernieres secondes d'une liste de mesures avec distance. */
+/** Average speed (km/h) over the last `windowS` seconds of a list of samples with distance. */
 export function averageSpeed(withDistance: readonly Sample[], windowS: number): number {
   const last = withDistance[withDistance.length - 1];
   if (!last || last.distanceM === undefined) return 0;
@@ -54,22 +54,22 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
   };
 }
 
-/** Au-dela de ce retard, le fichier ne suit plus la course : on ne l'utilise pas. */
+/** Beyond this lag, the file no longer tracks the race and is not used. */
 export const MAX_FILE_LAG_S = 90;
 
 export interface RemainingEstimate {
-  /** Distance restante estimee, en metres (jamais negative). */
+  /** Estimated remaining distance, in metres (never negative). */
   remainingM: number;
-  /** Retard du fichier par rapport a maintenant, en secondes. */
+  /** How far the file lags behind now, in seconds. */
   lagS: number;
 }
 
 /**
- * Distance restante jusqu'a l'arrivee.
- * - raceDistanceM : distance de la course saisie au depart.
- * - startDistanceM : distance lue dans le fichier quand le depart a ete donne.
- * Le retard du fichier est compense par la vitesse moyenne recente.
- * Renvoie undefined si le fichier est trop en retard pour etre fiable.
+ * Remaining distance to the finish.
+ * - raceDistanceM: race distance entered at the start.
+ * - startDistanceM: distance read from the file when the race started.
+ * File lag is compensated using the recent average speed.
+ * Returns undefined if the file lags too far behind to be reliable.
  */
 export function estimateRemaining(
   raceDistanceM: number,
@@ -77,7 +77,7 @@ export function estimateRemaining(
   progress: GameProgress,
   nowMs: number,
 ): RemainingEstimate | undefined {
-  if (!(raceDistanceM > 0)) throw new Error("La distance de course doit etre positive.");
+  if (!(raceDistanceM > 0)) throw new Error("Race distance must be positive.");
   const lagS = Math.max(0, (nowMs - progress.lastSampleMs) / 1000);
   if (lagS > MAX_FILE_LAG_S) return undefined;
   const covered = progress.distanceM - startDistanceM + (progress.speedKmh / 3.6) * lagS;

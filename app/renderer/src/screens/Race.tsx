@@ -21,9 +21,9 @@ import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
 import { speak, stopSpeech } from "../race/speech";
 import { shortcutLabel } from "../shortcuts";
 
-export const verdictWords = { go: "Oui", partial: "Partiel", no: "Non" };
+export const verdictWords = { go: "Yes", partial: "Partly", no: "No" };
 const FRESH_MS = 60_000;
-const wkgFmt = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const wkgFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function Race({
   engine,
@@ -71,11 +71,11 @@ export function Race({
         void engine.ask(result.text, { transcribeMs: result.ms });
       } else {
         setVoiceState("idle");
-        setVoiceNotice(result.error ?? "Transcription impossible.");
+        setVoiceNotice(result.error ?? "Could not transcribe.");
       }
     } catch {
       setVoiceState("idle");
-      setVoiceNotice("Impossible de transcrire l’enregistrement.");
+      setVoiceNotice("Could not transcribe the recording.");
     }
   }, [engine]);
 
@@ -94,7 +94,7 @@ export function Race({
       recordLimitTimer.current = setTimeout(() => void stopAndTranscribe(), MAX_RECORDING_MS);
     } catch (e) {
       setVoiceState("idle");
-      setVoiceNotice(e instanceof Error ? e.message : "Micro indisponible.");
+      setVoiceNotice(e instanceof Error ? e.message : "Microphone unavailable.");
     }
   }, [voiceState, stopAndTranscribe]);
 
@@ -144,9 +144,9 @@ export function Race({
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
   const reserve = engine.session.balancePercent;
-  const title = !last ? "Coach prêt" : last.refused ? "Données insuffisantes" : last.verdict ? verdictWords[last.verdict] : "Analyse";
+  const title = !last ? "Coach ready" : last.refused ? "Not enough data" : last.verdict ? verdictWords[last.verdict] : "Analysis";
   const text = last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
-  const responseTime = last?.ms !== undefined && !last.refused ? (last.ms / 1000).toFixed(1).replace(".", ",") : undefined;
+  const responseTime = last?.ms !== undefined && !last.refused ? (last.ms / 1000).toFixed(1) : undefined;
   const replay = engine.source.kind === "replay";
   const groupAhead = engine.groupAheadSummary();
   const riders = engine.nearbyRiders();
@@ -202,7 +202,7 @@ export function Race({
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => engine.togglePause()}
-                  aria-label={engine.paused ? "Reprendre le rejeu" : "Mettre le rejeu en pause"}
+                  aria-label={engine.paused ? "Resume replay" : "Pause replay"}
                 >
                   {engine.paused ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
                 </Button>
@@ -212,7 +212,7 @@ export function Race({
                 variant={expanded ? "secondary" : "ghost"}
                 size="xs"
                 aria-pressed={expanded}
-                aria-label={expanded ? "Masquer les tableaux Peloton et Mes données" : "Afficher les tableaux Peloton et Mes données"}
+                aria-label={expanded ? "Hide the Nearby riders and My data tables" : "Show the Nearby riders and My data tables"}
                 onClick={toggleExpanded}
               >
                 <Users className="size-3.5" aria-hidden />
@@ -223,7 +223,7 @@ export function Race({
                 variant="ghost"
                 size="icon-xs"
                 aria-pressed={voiceEnabled}
-                aria-label={voiceEnabled ? "Couper la voix du coach" : "Activer la voix du coach"}
+                aria-label={voiceEnabled ? "Mute the coach" : "Unmute the coach"}
                 onClick={onToggleVoice}
               >
                 {voiceEnabled ? <Volume2 className="size-3.5" aria-hidden /> : <VolumeX className="size-3.5 text-muted-foreground" aria-hidden />}
@@ -233,7 +233,7 @@ export function Race({
                 variant="ghost"
                 size="icon-xs"
                 aria-pressed={raceDark}
-                aria-label={raceDark ? "Passer en thème clair" : "Passer en thème sombre"}
+                aria-label={raceDark ? "Switch to light theme" : "Switch to dark theme"}
                 onClick={onToggleDark}
               >
                 {raceDark ? <Sun className="size-3.5" aria-hidden /> : <Moon className="size-3.5" aria-hidden />}
@@ -241,9 +241,9 @@ export function Race({
             </div>
           </div>
           <div className="flex items-end justify-between gap-2">
-            <Metric label="Distance restante" value={progress ? fmtKm(progress.remainingM) : "—"} unit="km" />
+            <Metric label="Remaining" value={progress ? fmtKm(progress.remainingM) : "—"} unit="km" />
             <div className="text-right">
-              <Metric label="Chrono" value={fmtClock(engine.elapsedS())} />
+              <Metric label="Time" value={fmtClock(engine.elapsedS())} />
             </div>
           </div>
         </header>
@@ -251,46 +251,46 @@ export function Race({
 
         <Alert
           role="region"
-          aria-label="Conseil du coach"
+          aria-label="Coach advice"
           data-verdict={fresh ? last?.verdict : undefined}
           className="coach-stage flex flex-1 flex-col justify-center gap-2 rounded-none border-0 bg-[var(--verdict-bg,var(--background))] px-4 py-4"
         >
           <div aria-live="polite">
             <h1 className={last?.verdict ? "coach-verdict" : "coach-title"}>{title}</h1>
-            <p className="mt-1 text-base/5 wrap-anywhere">{text ?? "Pose une question pendant la course."}</p>
+            <p className="mt-1 text-base/5 wrap-anywhere">{text ?? "Ask a question during the race."}</p>
           </div>
           {voiceState !== "idle" ? (
             <p className="flex items-center gap-1.5 text-xs font-medium text-foreground" role="status">
               <Spinner />
-              {voiceState === "recording" ? `Écoute en cours… (${shortcutLabel("V")} pour envoyer)` : "Transcription locale…"}
+              {voiceState === "recording" ? `Listening… (${shortcutLabel("V")} to send)` : "Transcribing locally…"}
             </p>
           ) : voiceNotice ? (
             <p className="text-xs text-muted-foreground" role="status">{voiceNotice}</p>
           ) : last && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               {pending && <Spinner />}
-              {!fresh ? "Conseil ancien · actualise-le"
-                : pending ? "Le coach formule…"
-                : ageMs < 5000 ? "À l’instant" : `Il y a ${fmtDuration(ageMs / 1000)}`}
+              {!fresh ? "Old advice · ask again"
+                : pending ? "Coach is answering…"
+                : ageMs < 5000 ? "Just now" : `${fmtDuration(ageMs / 1000)} ago`}
             </p>
           )}
         </Alert>
         <Separator />
 
-        <section className="grid grid-cols-2 gap-3 px-4 py-3" aria-label="Mesures principales">
-          <Metric label="Réserve W′" value={fmtInt(reserve)} unit="%">
+        <section className="grid grid-cols-2 gap-3 px-4 py-3" aria-label="Key measures">
+          <Metric label="W′ reserve" value={fmtInt(reserve)} unit="%">
             <Progress className="mt-1 h-1.5 bg-[var(--reserve-bg)] [&>[data-slot=progress-indicator]]:bg-[var(--gold)] [&>[data-slot=progress-indicator]]:transition-none" value={clampPercent(reserve)} aria-hidden />
-            {reserve < 0 && <p className="text-xs text-muted-foreground">Au-delà de ton profil</p>}
+            {reserve < 0 && <p className="text-xs text-muted-foreground">Beyond your profile</p>}
           </Metric>
-          <Metric label="Puissance · 30 s" value={avg30 === undefined ? "—" : fmtInt(avg30)} unit="W">
-            <p className="text-xs text-muted-foreground">{power.status === "ok" ? `${fmtInt(power.value ?? 0)} W maintenant` : readingText(power)}</p>
+          <Metric label="Power · 30 s" value={avg30 === undefined ? "—" : fmtInt(avg30)} unit="W">
+            <p className="text-xs text-muted-foreground">{power.status === "ok" ? `${fmtInt(power.value ?? 0)} W now` : readingText(power)}</p>
           </Metric>
         </section>
-        <section className="grid grid-cols-3 gap-2 border-t px-4 py-2" aria-label="Mesures en direct">
-          <LiveValue label="Cardio" reading={hr} unit="bpm" />
-          <LiveValue label="Cadence" reading={cadence} unit="tr/min" />
+        <section className="grid grid-cols-3 gap-2 border-t px-4 py-2" aria-label="Live measures">
+          <LiveValue label="Heart rate" reading={hr} unit="bpm" />
+          <LiveValue label="Cadence" reading={cadence} unit="rpm" />
           <div className="min-w-0">
-            <p className="text-xs leading-tight text-muted-foreground">Vitesse</p>
+            <p className="text-xs leading-tight text-muted-foreground">Speed</p>
             <p className="text-lg font-semibold tabular-nums">
               {speed === undefined ? "—" : fmtInt(speed)}<span className="ml-1 text-xs font-medium text-muted-foreground">km/h</span>
             </p>
@@ -300,7 +300,7 @@ export function Race({
         {typing ? (
           <div className="grid gap-1.5 px-3 pb-3">
             <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
-              <FieldLabel className="sr-only" htmlFor="question">Ta question</FieldLabel>
+              <FieldLabel className="sr-only" htmlFor="question">Your question</FieldLabel>
               <InputGroup className="h-11">
                 <InputGroupInput
                   id="question"
@@ -308,39 +308,39 @@ export function Race({
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
                   onKeyDown={(event) => { if (event.key === "Escape") closeQuestion(); }}
-                  placeholder="+80 W pendant 2 min ?"
+                  placeholder="+80 W for 2 min?"
                   autoComplete="off"
                 />
                 <InputGroupAddon align="inline-end">
-                  <InputGroupButton type="submit" size="icon-sm" aria-label="Envoyer" disabled={!question.trim()}><Send aria-hidden /></InputGroupButton>
+                  <InputGroupButton type="submit" size="icon-sm" aria-label="Send" disabled={!question.trim()}><Send aria-hidden /></InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
-              <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Fermer la question" onClick={closeQuestion}><X aria-hidden /></Button>
+              <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Close question" onClick={closeQuestion}><X aria-hidden /></Button>
             </form>
             {engine.hasFreshRivals && (
               <div className="flex flex-wrap gap-1.5">
-                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask("je reste ici ou je saute ?"); }}>Je saute ?</Button>
-                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask("celui devant est-il fort ?"); }}>Celui devant ?</Button>
-                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask("quel est l'état de forme des autres autour de moi ?"); }}>Forme peloton</Button>
+                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask("stay here or bridge?"); }}>Bridge?</Button>
+                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask("is the rider ahead strong?"); }}>Rider ahead?</Button>
+                <Button type="button" variant="outline" size="xs" onClick={() => { closeQuestion(); void engine.ask("how strong are the riders around me?"); }}>Peloton form</Button>
               </div>
             )}
           </div>
         ) : (
           <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto_auto] items-stretch gap-1.5 px-3 pb-3">
-            <AskButton primary label="Attaquer ?" hint={shortcutLabel("A")} onClick={() => void engine.ask("je peux attaquer ?")} />
-            <AskButton label="Mon état ?" hint={shortcutLabel("E")} onClick={() => void engine.ask("comment je suis ?")} />
+            <AskButton primary label="Attack?" hint={shortcutLabel("A")} onClick={() => void engine.ask("can I attack?")} />
+            <AskButton label="Status?" hint={shortcutLabel("E")} onClick={() => void engine.ask("how am I doing?")} />
             <Button
               type="button"
               variant={voiceState === "recording" ? "destructive" : "outline"}
               className="h-full px-2.5"
               disabled={voiceState === "transcribing"}
               onClick={() => void toggleVoiceCapture()}
-              aria-label={voiceState === "recording" ? "Arrêter et envoyer la question vocale" : `Poser une question à la voix (${shortcutLabel("V")})`}
+              aria-label={voiceState === "recording" ? "Stop and send the voice question" : `Ask by voice (${shortcutLabel("V")})`}
               aria-pressed={voiceState === "recording"}
             >
               {voiceState === "recording" ? <Square className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
             </Button>
-            <Button ref={otherQuestion} type="button" variant="outline" className="h-full px-2.5" onClick={() => setTyping(true)} aria-label="Poser une autre question">Autre</Button>
+            <Button ref={otherQuestion} type="button" variant="outline" className="h-full px-2.5" onClick={() => setTyping(true)} aria-label="Ask another question">Other</Button>
           </div>
         )}
 
@@ -350,17 +350,17 @@ export function Race({
             <Collapsible>
               <CollapsibleTrigger asChild>
                 <Button type="button" variant="ghost" className="[&[data-state=open]>svg]:rotate-180">
-                  Détails<ChevronDown aria-hidden />
+                  Details<ChevronDown aria-hidden />
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-2.5 px-2 pt-1 pb-2">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt>Distance cible</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
-                  {groupAhead && <><dt>Groupe devant</dt><dd>{groupAhead}</dd></>}
+                  <dt>Target distance</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
+                  {groupAhead && <><dt>Group ahead</dt><dd>{groupAhead}</dd></>}
                   {!replay && progress && progress.lagS >= 20 && (
-                    <><dt>Retard Zwift</dt><dd>{fmtDuration(progress.lagS)}</dd></>
+                    <><dt>Zwift lag</dt><dd>{fmtDuration(progress.lagS)}</dd></>
                   )}
-                  {responseTime && <><dt>Réponse</dt><dd>{responseTime} s{last?.error ? " · calcul local" : ""}</dd></>}
+                  {responseTime && <><dt>Response</dt><dd>{responseTime} s{last?.error ? " · computed locally" : ""}</dd></>}
                 </dl>
                 {replay && !engine.replayDone && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -370,7 +370,7 @@ export function Race({
                       size="sm"
                       value={String(engine.replaySpeed)}
                       onValueChange={(value) => { if (value) engine.setReplaySpeed(Number(value)); }}
-                      aria-label="Vitesse du rejeu"
+                      aria-label="Replay speed"
                     >
                       {[1, 10, 60].map((rate) => (
                         <ToggleGroupItem key={rate} value={String(rate)}>×{rate}</ToggleGroupItem>
@@ -380,14 +380,14 @@ export function Race({
                 )}
                 {!replay && (
                   <form className="flex items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); applyRecalibration(); }}>
-                    <FieldLabel className="sr-only" htmlFor="recal-km">Recaler la distance restante (km)</FieldLabel>
+                    <FieldLabel className="sr-only" htmlFor="recal-km">Correct the remaining distance (km)</FieldLabel>
                     <InputGroup className="h-8 max-w-36">
                       <InputGroupInput
                         id="recal-km"
                         inputMode="decimal"
                         value={recalKm}
                         onChange={(event) => setRecalKm(event.target.value)}
-                        placeholder="Recaler (km)"
+                        placeholder="Remaining km"
                       />
                       <InputGroupAddon align="inline-end">
                         <InputGroupButton type="submit" size="xs" disabled={parsePositive(recalKm) === undefined}>OK</InputGroupButton>
@@ -396,32 +396,32 @@ export function Race({
                   </form>
                 )}
                 {shortcutWarning && (
-                  <p className="text-xs text-muted-foreground">Un raccourci global est déjà utilisé par une autre app.</p>
+                  <p className="text-xs text-muted-foreground">A global shortcut is already taken by another app.</p>
                 )}
               </CollapsibleContent>
             </Collapsible>
-            {engine.replayDone && <p className="px-2 text-xs text-muted-foreground" role="status">Rejeu terminé</p>}
+            {engine.replayDone && <p className="px-2 text-xs text-muted-foreground" role="status">Replay finished</p>}
           </div>
           {confirmEnd ? (
-            <Button type="button" variant="destructive" size="sm" className="mt-0.5" onClick={onFinish}>Confirmer</Button>
+            <Button type="button" variant="destructive" size="sm" className="mt-0.5" onClick={onFinish}>Confirm</Button>
           ) : (
-            <Button type="button" variant="ghost" onClick={() => setConfirmEnd(true)}>Terminer</Button>
+            <Button type="button" variant="ghost" onClick={() => setConfirmEnd(true)}>Finish</Button>
           )}
         </footer>
       </div>
 
       {expanded && (
-        <aside className="flex min-w-0 flex-col gap-4 border-t border-border p-4 md:border-t-0 md:border-l" aria-label="Tableaux de course">
+        <aside className="flex min-w-0 flex-col gap-4 border-t border-border p-4 md:border-t-0 md:border-l" aria-label="Race tables">
           <section aria-labelledby="my-live-table">
-            <h2 id="my-live-table" className="section-title mb-2">Mes données</h2>
-            <Table aria-label="Mes données en direct" className="text-xs">
+            <h2 id="my-live-table" className="section-title mb-2">My data</h2>
+            <Table aria-label="My live data" className="text-xs">
               <TableHeader>
                 <TableRow>
                   <TableHead>Watts</TableHead>
                   <TableHead>30 s / 5 min</TableHead>
-                  <TableHead>Cardio</TableHead>
+                  <TableHead>HR</TableHead>
                   <TableHead>Cadence</TableHead>
-                  <TableHead className="text-right">Vitesse</TableHead>
+                  <TableHead className="text-right">Speed</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -438,7 +438,7 @@ export function Race({
                     {avg30 !== undefined ? `${fmtInt(avg30)}` : "—"} / {avg5m !== undefined ? `${fmtInt(avg5m)} W` : "—"}
                   </TableCell>
                   <TableCell>{readingText(hr, "bpm")}</TableCell>
-                  <TableCell>{readingText(cadence, "tr/min")}</TableCell>
+                  <TableCell>{readingText(cadence, "rpm")}</TableCell>
                   <TableCell className="text-right">
                     {progress && progress.speedKmh > 0 ? `${wkgFmt.format(progress.speedKmh)} km/h` : "—"}
                   </TableCell>
@@ -452,7 +452,7 @@ export function Race({
           <section className="flex min-h-0 flex-1 flex-col gap-2" aria-labelledby="nearby-riders-table">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="nearby-riders-table" className="section-title">
-                Coureurs autour {riders.length > 0 ? `(${riders.length})` : ""}
+                Nearby riders {riders.length > 0 ? `(${riders.length})` : ""}
               </h2>
               <div className="flex flex-wrap items-center gap-1.5">
                 {riders.length > 0 && (
@@ -462,11 +462,11 @@ export function Race({
                     size="sm"
                     value={riderFilter}
                     onValueChange={(value) => { if (value === "all" || value === "ahead" || value === "group") setRiderFilter(value); }}
-                    aria-label="Filtrer les coureurs"
+                    aria-label="Filter riders"
                   >
-                    <ToggleGroupItem value="all" className="h-6 px-2 text-xs">Tous</ToggleGroupItem>
-                    <ToggleGroupItem value="ahead" className="h-6 px-2 text-xs">Devant</ToggleGroupItem>
-                    <ToggleGroupItem value="group" className="h-6 px-2 text-xs">Groupe</ToggleGroupItem>
+                    <ToggleGroupItem value="all" className="h-6 px-2 text-xs">All</ToggleGroupItem>
+                    <ToggleGroupItem value="ahead" className="h-6 px-2 text-xs">Ahead</ToggleGroupItem>
+                    <ToggleGroupItem value="group" className="h-6 px-2 text-xs">Group</ToggleGroupItem>
                   </ToggleGroup>
                 )}
                 <Button
@@ -474,26 +474,26 @@ export function Race({
                   variant="outline"
                   size="xs"
                   disabled={riders.length === 0}
-                  onClick={() => void engine.ask("quel est l'état de forme des autres autour de moi ?")}
+                  onClick={() => void engine.ask("how strong are the riders around me?")}
                 >
-                  Analyser le peloton
+                  Analyze peloton
                 </Button>
               </div>
             </div>
             {riders.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Aucun coureur détecté pour l’instant. Lance Sauce for Zwift pour afficher le tableau complet (nom, drapeau, watts, cardio, cadence, draft).
+                No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).
               </p>
             ) : (
               <div className="min-h-0 flex-1 overflow-auto">
-                <Table aria-label="Coureurs autour en direct" className="text-xs">
+                <Table aria-label="Nearby riders, live" className="text-xs">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-16">Écart</TableHead>
-                      <TableHead>Coureur</TableHead>
+                      <TableHead className="w-16">Gap</TableHead>
+                      <TableHead>Rider</TableHead>
                       <TableHead className="text-right">Watts / FTP</TableHead>
-                      <TableHead className="text-right">FC / Cad.</TableHead>
-                      <TableHead className="text-right">Vit. / Draft</TableHead>
+                      <TableHead className="text-right">HR / Cad.</TableHead>
+                      <TableHead className="text-right">Speed / Draft</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -502,7 +502,7 @@ export function Race({
                         key={rider.id}
                         rider={rider}
                         onInspect={() =>
-                          void engine.ask(`Quel est l'état de forme de ${rider.firstName ?? rider.name} ?`, {
+                          void engine.ask(`how strong is ${rider.firstName ?? rider.name}?`, {
                             targetRiderId: rider.id,
                           })
                         }
@@ -532,7 +532,7 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
             variant="link"
             className="h-auto p-0 text-left text-xs font-medium"
             onClick={onInspect}
-            title="Demander au coach l’état de forme de ce coureur"
+            title="Ask the coach how strong this rider is"
           >
             {rider.name}
           </Button>
@@ -582,15 +582,15 @@ function AskButton({ label, hint, onClick, primary = false }: { label: string; h
 }
 
 function withoutHeadline(text: string): string {
-  const index = text.indexOf(" : ");
-  return index >= 0 ? text.slice(index + 3) : text;
+  const index = text.indexOf(": ");
+  return index >= 0 ? text.slice(index + 2) : text;
 }
 
 function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
-/** Valeur compacte toujours visible (cardio, cadence) : la valeur, ou l'etat du capteur. */
+/** Compact, always visible value (heart rate, cadence): the reading, or the sensor state. */
 function LiveValue({ label, reading, unit }: { label: string; reading: Reading; unit: string }) {
   const ok = reading.status === "ok" && reading.value !== undefined;
   return (
@@ -606,7 +606,7 @@ function LiveValue({ label, reading, unit }: { label: string; reading: Reading; 
 
 function readingText(reading: Reading, unit = ""): string {
   if (reading.status === "ok" && reading.value !== undefined) return `${fmtInt(reading.value)} ${unit}`.trim();
-  if (reading.status === "missing") return "Aucune mesure";
-  if (reading.status === "stale") return "Signal perdu";
-  return "Valeur rejetée";
+  if (reading.status === "missing") return "No data";
+  if (reading.status === "stale") return "Signal lost";
+  return "Value rejected";
 }

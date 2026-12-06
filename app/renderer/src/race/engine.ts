@@ -13,45 +13,45 @@ import type { RaceJournal } from "../../../shared/api";
 import { liveReadings, onPower } from "./liveSensors";
 
 /**
- * Relie tout pendant une course : source de donnees (capteurs ou rejeu), reserve W',
- * distance restante, rivaux proches en memoire, questions et reponses (streaming inclus).
+ * Wires everything together during a race: data source (sensors or replay), W' balance,
+ * remaining distance, nearby rivals held in memory, questions and answers (including streaming).
  */
 
 /**
- * - sensors : course en direct. `fromRideStart` : on rejoint une sortie Zwift deja commencee, la distance
- *   cible et le chrono comptent depuis le debut de la sortie (et non depuis le clic).
- * - replay : rejeu d'un fichier FIT.
+ * - sensors: live race. `fromRideStart`: joining a Zwift ride already under way; the target distance
+ *   and the race clock count from the start of the ride (not from the click).
+ * - replay: replay of a FIT file.
  */
 export type RaceSource =
   | { kind: "sensors"; fromRideStart?: boolean }
   | { kind: "replay"; file: string; samples: Sample[]; speed: number };
 
 export interface Exchange {
-  /** Instant de la question en temps de course (s). */
+  /** When the question was asked, in race time (s). */
   at: number;
-  /** Heure reelle de la question (ms) : sert a dire si la reponse est encore d'actualite. */
+  /** Wall-clock time of the question (ms), used to tell whether the answer is still current. */
   atMs: number;
-  /** Avis de l'utilisateur apres la course. */
+  /** The rider's feedback after the race. */
   useful?: boolean;
   question: string;
-  /** Texte calcule par le code, affiche tout de suite. */
+  /** Text computed by the code, shown immediately. */
   quickText: string;
   verdict?: Verdict;
   refused?: boolean;
-  /** Phrase du coach (Haiku), mise a jour au fil du streaming puis figee. */
+  /** The coach's sentence (Haiku), updated while streaming, then final. */
   text?: string;
   error?: string;
-  /** Delai entre la question et la reponse finale, en millisecondes. */
+  /** Time from question to final answer, in milliseconds. */
   ms?: number;
-  /** Delai de transcription Whisper locale (si question vocale), en millisecondes. */
+  /** Local Whisper transcription time (voice questions only), in milliseconds. */
   transcribeMs?: number;
 }
 
 export interface Progress {
   remainingM: number;
-  /** Vitesse moyenne sur 5 min : sert a estimer le temps restant. */
+  /** Average speed over 5 min, used to estimate the time remaining. */
   speedKmh: number;
-  /** Retard de la source de distance, en secondes (fichier du jeu). */
+  /** Lag of the distance source, in seconds (game file). */
   lagS: number;
 }
 
@@ -84,11 +84,11 @@ export class RaceEngine {
     readonly raceDistanceM: number,
     readonly source: RaceSource,
     private readonly onChange: () => void,
-    /** Ecart pour "je peux attaquer ?" sans chiffre (reglage). */
+    /** Power increase used for "can I attack?" when no number is given (setting). */
     private readonly attackDeltaW?: number,
-    /** Poids de l'athlete (kg), pour comparer les W/kg des rivaux. */
+    /** Rider weight (kg), to compare W/kg with rivals. */
     private readonly weightKg?: number,
-    /** Volume des 7 derniers jours (Strava), en km, pour contextualiser la fatigue. */
+    /** Distance ridden over the last 7 days (Strava), in km, to put fatigue in context. */
     private readonly recentWeekKm?: number,
   ) {
     if (source.kind === "sensors" && source.fromRideStart) this.startDistanceM = 0;
@@ -108,7 +108,7 @@ export class RaceEngine {
     return this.rivalsSnapshot !== undefined && Date.now() - this.rivalsSnapshot.updatedAtMs < 15_000;
   }
 
-  /** Liste triee des coureurs autour (devant en haut, derriere en bas) si fraiche. */
+  /** Nearby riders sorted ahead first, behind last; empty when the data is stale. */
   nearbyRiders() {
     if (!this.rivalsSnapshot || Date.now() - this.rivalsSnapshot.updatedAtMs > 15_000) return [];
     return [...this.rivalsSnapshot.nearby].sort((a, b) => b.gapS - a.gapS);
@@ -118,16 +118,16 @@ export class RaceEngine {
     return this.weightKg;
   }
 
-  /** Libelle discret de la source active (Direct Zwift, Sauce, ou secours fichier jeu). */
+  /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). */
   sourceLabel(): string {
     if (this.source.kind === "replay") {
-      return `Rejeu ×${this.replaySpeed}${this.paused ? " · pause" : ""}`;
+      return `Replay ×${this.replaySpeed}${this.paused ? " · paused" : ""}`;
     }
     const now = Date.now();
-    if (now - this.lastBlePowerMs <= 5000) return "Direct Zwift";
-    if (now - this.lastSaucePowerMs <= 8000) return "Direct Zwift · Sauce";
-    if (this.game && now - this.game.lastSampleMs < 90_000) return "Direct Zwift · fichier";
-    return "Direct Zwift";
+    if (now - this.lastBlePowerMs <= 5000) return "Zwift live";
+    if (now - this.lastSaucePowerMs <= 8000) return "Zwift live · Sauce";
+    if (this.game && now - this.game.lastSampleMs < 90_000) return "Zwift live · file";
+    return "Zwift live";
   }
 
   groupAheadSummary(): string | undefined {
@@ -135,7 +135,7 @@ export class RaceEngine {
     const ahead = clusterRivals(this.rivalsSnapshot.nearby).groupAhead;
     if (!ahead) return undefined;
     const watts = ahead.avgPowerW !== undefined ? ` · ${Math.round(ahead.avgPowerW)} W` : "";
-    return `+${ahead.gapS.toFixed(1).replace(".", ",")} s (${ahead.size} cour.${watts})`;
+    return `+${ahead.gapS.toFixed(1)} s (${ahead.size} riders${watts})`;
   }
 
   togglePause(): void {
@@ -151,12 +151,12 @@ export class RaceEngine {
     this.onChange();
   }
 
-  /** Recale la distance restante en cours de route (utile si Zwift tarde a synchroniser le fichier). */
+  /** Resets the remaining distance mid-race (useful when Zwift is slow to sync its file). */
   calibrateRemainingKm(km: number): void {
     if (!(km > 0) || !Number.isFinite(km)) return;
     const remainingM = km * 1000;
     const fileLagS = this.game ? Math.max(0, (Date.now() - this.game.lastSampleMs) / 1000) : Infinity;
-    // Fichier Zwift trop vieux : s'y caler donnerait une distance inutilisable ("—"). On garde la saisie telle quelle.
+    // Zwift file too old: anchoring to it would give an unusable distance ("—"). Keep the typed value as is.
     if (this.source.kind === "sensors" && this.game && fileLagS <= MAX_FILE_LAG_S) {
       const lagS = fileLagS;
       const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
@@ -165,7 +165,7 @@ export class RaceEngine {
     } else {
       this.manualRemainingM = remainingM;
     }
-    this.notes.push(`Distance recalée à ${km} km.`);
+    this.notes.push(`Remaining distance set to ${km} km.`);
     this.onChange();
   }
 
@@ -209,7 +209,7 @@ export class RaceEngine {
   stop(): void {
     this.stops.forEach((s) => s());
     this.stops = [];
-    // Confidentialite : on efface immediatement les donnees rivaux de la memoire.
+    // Privacy: clear rival data from memory right away.
     this.rivalsSnapshot = undefined;
     this.pendingStreams.clear();
   }
@@ -219,11 +219,11 @@ export class RaceEngine {
     const self = snap.self;
     if (!self) return;
     const now = Date.now();
-    // Secours automatique : si aucun capteur Bluetooth n'envoie de puissance depuis 5 s, on lit Sauce.
+    // Automatic fallback: if no Bluetooth sensor has sent power for 5 s, read it from Sauce.
     if (now - this.lastBlePowerMs > 5000 && self.powerW !== undefined) {
       this.lastSaucePowerMs = now;
       this.readings.set("power", self.powerW, now);
-      // Meme horloge que les capteurs Bluetooth (liveSensors) : sinon la session jette leurs mesures.
+      // Same clock as the Bluetooth sensors (liveSensors); otherwise the session discards their readings.
       this.session.addPower(self.powerW, performance.now() / 1000);
       if (self.hr !== undefined) this.readings.set("hr", self.hr, now);
       if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
@@ -242,10 +242,10 @@ export class RaceEngine {
       } else {
         this.startDistanceM = currentM;
       }
-      this.notes.push("Départ calé sur le compteur Zwift.");
+      this.notes.push("Start aligned with the Zwift odometer.");
     }
     this.game = p;
-    // Secours ultime : si ni Bluetooth ni Sauce ne donnent de puissance, on lit la derniere mesure du fichier FIT en cours.
+    // Last resort: if neither Bluetooth nor Sauce provides power, read the latest value from the FIT file being recorded.
     if (lagS < 90 && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000 && p.lastPowerW !== undefined) {
       this.readings.set("power", p.lastPowerW, now);
       this.session.addPower(p.lastPowerW, performance.now() / 1000);
@@ -269,7 +269,7 @@ export class RaceEngine {
     this.replayLast = s;
   }
 
-  /** Distance restante et vitesse, ou undefined si on ne sait pas. */
+  /** Remaining distance and speed, or undefined when unknown. */
   progress(): Progress | undefined {
     if (this.source.kind === "replay") {
       const last = this.replayRecent[this.replayRecent.length - 1];
@@ -279,7 +279,7 @@ export class RaceEngine {
       return { remainingM: Math.max(0, this.raceDistanceM - covered), speedKmh, lagS: 0 };
     }
     const now = Date.now();
-    // Distance restante exacte de la course Zwift via Sauce (prioritaire si pas de recalage manuel)
+    // Exact remaining distance of the Zwift race from Sauce (takes priority unless manually reset)
     const self = this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
     if (self?.remainingM !== undefined && this.manualRemainingM === undefined) {
       const speedKmh = self.speedKmh ?? this.game?.trendSpeedKmh ?? 0;
@@ -295,25 +295,25 @@ export class RaceEngine {
     return undefined;
   }
 
-  /** Vitesse dans le jeu sur les 30 dernieres secondes (km/h), undefined si la source est trop ancienne. */
+  /** In-game speed over the last 30 seconds (km/h), undefined when the source is too old. */
   liveSpeedKmh(): number | undefined {
     if (this.source.kind === "replay") return this.replayRecent.length > 1 ? averageSpeed(this.replayRecent, 30) : undefined;
     if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
     return this.game.speedKmh;
   }
 
-  /** Temps de course ecoule, en secondes (temps du fichier en rejeu). */
+  /** Elapsed race time, in seconds (file time when replaying). */
   elapsedS(): number {
     if (this.source.kind === "replay") return this.replayLast?.t ?? 0;
     const rideStartMs = this.source.fromRideStart ? this.game?.rideStartMs : undefined;
     return (Date.now() - (rideStartMs ?? this.startedAt)) / 1000;
   }
 
-  /** Journal a enregistrer sur l'ordinateur (resume + questions, aucune serie de mesures). */
+  /** Journal saved on the computer (summary and questions, no time series of readings). */
   journal(): RaceJournal {
     return {
       date: new Date(this.startedAt).toISOString(),
-      source: this.source.kind === "replay" ? `rejeu ${this.source.file}` : "capteurs",
+      source: this.source.kind === "replay" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
       summary: roundSummary(this.session.summary()),
       ...(this.bonked !== undefined && { bonked: this.bonked }),
@@ -375,7 +375,7 @@ export class RaceEngine {
     try {
       const r = await window.coach.phrase(prepared.request, requestId);
       if (r.text) ex.text = r.text;
-      else ex.error = r.error ?? "Pas de réponse du serveur";
+      else ex.error = r.error ?? "No response from the server";
     } catch (e) {
       ex.error = e instanceof Error ? e.message : String(e);
     } finally {

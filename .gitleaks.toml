@@ -1,7 +1,7 @@
-# Valeurs factices volontaires (tests et exemples), pas des secrets.
+# Deliberate fake values (tests and examples), not secrets.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Jetons et secrets factices des tests et de server/.env.example"
-regexes = ['''jeton-de-dev''', '''whsec_(test_secret|coach_test)''', '''secret-jeton-42''', '''ancien-jeton''']
+description = "Fake tokens used by the tests and server/.env.example"
+regexes = ['''dev-token''', '''secret-token-42''', '''old-token''']

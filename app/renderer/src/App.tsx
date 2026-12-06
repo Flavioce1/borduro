@@ -58,7 +58,7 @@ export function App() {
     void window.coach.getProfile().then(
       (loaded) => { if (id === profileRequest.current) setProfile(loaded); },
       () => {
-        if (id === profileRequest.current) setProfile({ ok: false, error: "Impossible de calculer le profil." });
+        if (id === profileRequest.current) setProfile({ ok: false, error: "Could not compute the profile." });
       },
     );
   };
@@ -155,7 +155,7 @@ export function App() {
   };
 
   if (!settings) {
-    return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? "Impossible de charger les réglages." : "Chargement de Borduro…"}</p></Shell>;
+    return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? "Could not load settings." : "Loading Borduro…"}</p></Shell>;
   }
   if (screen === "setup") {
     return <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}><Setup settings={settings} onDone={(updated) => {
@@ -180,7 +180,7 @@ export function App() {
   const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
     <Shell page={page} onNavigate={setScreen} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
-      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>Impossible d’enregistrer le bilan dans le journal local.</AlertDescription></Alert>}
+      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>Could not save the race report to the local history.</AlertDescription></Alert>}
       <div hidden={screen !== "before"}>
         <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} onStart={start} onProfile={() => setScreen("profile")} />
       </div>

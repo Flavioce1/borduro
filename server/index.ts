@@ -3,20 +3,20 @@ import type { Llm } from "../src/coach/coach";
 import { AnthropicLlm } from "./anthropicLlm";
 import { createCoachServer } from "./app";
 
-// Les secrets sont dans server/.env (jamais commite). Voir server/.env.example.
+// Secrets live in server/.env (never committed). See server/.env.example.
 if (fs.existsSync("server/.env")) process.loadEnvFile("server/.env");
 
-// Option --fake : modele simule (aucun appel payant), pour tester l'application sans cle.
+// --fake: simulated model (no paid calls), to test the app without a key.
 const fake = process.argv.includes("--fake");
 const apiKey = process.env.ANTHROPIC_API_KEY;
 if (!apiKey && !fake) {
-  console.error("ANTHROPIC_API_KEY manquante : copie server/.env.example en server/.env et remplis-la.");
+  console.error("ANTHROPIC_API_KEY is missing: copy server/.env.example to server/.env and fill it in.");
   process.exit(1);
 }
 const tokens = new Set((process.env.COACH_TOKENS ?? "").split(",").map((t) => t.trim()).filter(Boolean));
-if (fake && tokens.size === 0) tokens.add("jeton-de-dev");
+if (fake && tokens.size === 0) tokens.add("dev-token");
 if (tokens.size === 0) {
-  console.error("COACH_TOKENS vide : ajoute au moins un jeton d'acces dans server/.env.");
+  console.error("COACH_TOKENS is empty: add at least one access token to server/.env.");
   process.exit(1);
 }
 const host = process.env.HOST ?? "127.0.0.1";
@@ -46,5 +46,5 @@ createCoachServer({
   perHour,
   log: (l) => console.log(new Date().toISOString(), l),
 }).listen(port, host, () =>
-  console.log(`Serveur coach sur http://${host}:${port} (modele ${fake ? "simule" : model})`),
+  console.log(`Coach server on http://${host}:${port} (model: ${fake ? "simulated" : model})`),
 );

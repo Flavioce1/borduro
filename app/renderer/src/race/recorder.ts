@@ -1,11 +1,11 @@
 /**
- * Enregistreur vocal local (Web Audio API -> WAV PCM 16 kHz mono, zero dependance).
- * Le micro n'est ouvert que pendant l'enregistrement actif puis coupe immediatement.
+ * Local voice recorder (Web Audio API -> 16 kHz mono PCM WAV, no dependencies).
+ * The microphone is open only while recording, then released immediately.
  */
 export const TARGET_SAMPLE_RATE = 16_000;
 export const MAX_RECORDING_MS = 12_000;
 
-/** Reechantillonne lineairement vers 16 kHz et encode en WAV PCM 16 bits mono. */
+/** Linearly resamples to 16 kHz and encodes as 16-bit mono PCM WAV. */
 export function encodeWav16k(samples: Float32Array, inputSampleRate: number): Uint8Array {
   const ratio = inputSampleRate / TARGET_SAMPLE_RATE;
   const outLength = Math.max(1, Math.round(samples.length / ratio));
@@ -62,7 +62,7 @@ export class VoiceRecorder {
   async start(): Promise<void> {
     if (this.active) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Micro indisponible sur cet appareil.");
+      throw new Error("Microphone unavailable on this device.");
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },

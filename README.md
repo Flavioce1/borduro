@@ -8,8 +8,6 @@
 **A real-time AI race coach for indoor cycling.** Ask *"can I attack?"* in the middle of an online race
 and get a spoken answer in one or two sentences, grounded in your live power, your fatigue and the distance left.
 
-*Version française : [README.fr.md](README.fr.md)*
-
 <p align="center">
   <img src="docs/images/prepare.jpg" alt="Race setup screen: sensors, detected Zwift route, target distance and power profile" width="62%">
   &nbsp;
@@ -66,7 +64,7 @@ flowchart LR
 6. **Swappable model.** The LLM sits behind a two-method interface (`complete`, `completeStream`), so the hosted
    model can be replaced by a fake for tests or by a small local model later.
 
-More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
+More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs/PRD.md](docs/PRD.md).
 
 ## Features
 
@@ -93,9 +91,25 @@ npm run dev                          # desktop app, in a second terminal
 To use a real model, copy `server/.env.example` to `server/.env`, set `ANTHROPIC_API_KEY`, then run `npm run server`.
 The API key lives on the server only and never ships with the desktop app.
 
-No sensors? Pick **Replay FIT** on the start screen and load any `.fit` activity.
+No sensors? Pick **FIT replay** on the start screen and load any `.fit` activity.
 
-Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`).
+Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
+details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Using the app
+
+1. On first launch, **First-time setup** detects your Zwift rides folder, your sensors and your coach server.
+2. On the start screen, pick **Zwift live** or **FIT replay**, enter the target distance and start.
+3. During the race (floating window, light or dark theme):
+   - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`);
+   - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);
+   - **Other**: a free question with a duration (*"+80 W for 2 min?"*) or about rivals (*"should I stay or bridge?"*,
+     *"is the rider ahead strong?"*);
+   - answers are read aloud (one click turns the voice off).
+4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
+   journal (tracking over 5 races, Markdown export).
+
+The app and the coach speak English: questions, answers, speech recognition and speech synthesis.
 
 ## Field testing
 
@@ -127,7 +141,7 @@ and the race clock matched it to the second.
 
 FIT files, raw power series and voice recordings never leave the rider's computer. Speech is transcribed
 locally and the audio file is deleted right away. The server receives aggregated facts only and stores no
-race history. See [docs/LEGAL.md](docs/LEGAL.md) (in French).
+race history. See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap
 

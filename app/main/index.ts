@@ -18,10 +18,10 @@ import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperMode
 import { watchZwiftLog } from "./zwiftLog";
 import { fuseProgress, Odometer } from "../../src/race/zwiftOdometer";
 
-// Outil de developpement : COACH_USER_DATA isole les reglages (tests automatises).
+// Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
-// Le projet s'appelait "coach-course" : on reprend son dossier (reglages, capteurs connus, journal des courses).
-// Les jetons chiffres par le trousseau de l'ancien nom ne sont plus lisibles : ils seront a ressaisir une fois.
+// The project used to be called "coach-course": take over its folder (settings, known sensors, race journal).
+// Tokens encrypted by the keychain under the old name can no longer be read: they must be entered again, once.
 else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
 
 const secretCodec: SecretCodec = {
@@ -36,7 +36,7 @@ const getSettingsStore = () => {
   return settingsStore;
 };
 
-/** Dossier des sorties : reglage de l'utilisateur, sinon Documents/Zwift/Activities (Mac & Windows). */
+/** Rides folder: the user's setting, otherwise Documents/Zwift/Activities (Mac & Windows). */
 const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
@@ -62,7 +62,7 @@ function startWatcher(win: BrowserWindow) {
   stopActivitiesWatcher?.();
   stopLogWatcher?.();
   const dir = ridesDir();
-  // Le fichier FIT donne la distance exacte toutes les ~10 min ; le journal donne la position toutes les ~8 s.
+  // The FIT file gives the exact distance every ~10 min; the log gives the position every ~8 s.
   let lastFit: GameProgressMessage | undefined;
   let odometer: Odometer | undefined;
   const sendGame = (m: GameProgressMessage) => {
@@ -109,14 +109,14 @@ function syncRivalsWatcher(win: BrowserWindow) {
 }
 
 let pendingBleChoice: ((deviceId: string) => void) | undefined;
-/** Type de capteur en cours de recherche (annonce par l'interface juste avant). */
+/** Sensor type being searched for (announced by the UI just before). */
 let expectedKind: "power" | "hr" | undefined;
 let lastDevices: { id: string; name: string }[] = [];
 
-/** Raccourcis clavier globaux : ils marchent meme quand Zwift a le clavier. */
+/** Global keyboard shortcuts: they work even when Zwift has keyboard focus. */
 const SHORTCUTS: Record<string, string> = {
-  "CommandOrControl+Shift+A": "je peux attaquer ?",
-  "CommandOrControl+Shift+E": "comment je suis ?",
+  "CommandOrControl+Shift+A": "can I attack?",
+  "CommandOrControl+Shift+E": "how am I doing?",
 };
 const VOICE_SHORTCUT = "CommandOrControl+Shift+V";
 
@@ -139,13 +139,13 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  // Web Bluetooth : Chrome affiche normalement sa propre liste de capteurs. Electron n'en a pas,
-  // donc on recoit la liste ici et on l'envoie a l'interface, qui l'affiche avec notre style.
+  // Web Bluetooth: Chrome normally shows its own sensor picker. Electron has none,
+  // so the list arrives here and is forwarded to the UI, which renders it in our style.
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
     pendingBleChoice = callback;
-    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || "Capteur sans nom" }));
-    // Capteur deja choisi une fois : on le reprend directement, sans afficher la liste.
+    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || "Unnamed sensor" }));
+    // Sensor already chosen once: reconnect to it directly, without showing the list.
     const known = expectedKind ? getSettingsStore().get().devices[expectedKind] : undefined;
     const match = known && lastDevices.find((d) => d.id === known.id || d.name === known.name);
     if (match) {
@@ -158,7 +158,7 @@ function createWindow(): BrowserWindow {
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadFile(path.join(import.meta.dirname, "../renderer/index.html"));
 
-  // Outil de developpement : COACH_SCREENSHOT=/chemin/image.png enregistre une capture puis quitte.
+  // Dev tool: COACH_SCREENSHOT=/path/image.png saves a screenshot, then quits.
   const shot = process.env.COACH_SCREENSHOT;
   if (shot) {
     win.webContents.once("did-finish-load", () => {
@@ -172,7 +172,7 @@ function createWindow(): BrowserWindow {
     });
   }
 
-  // On attend que l'interface soit chargee pour qu'elle recoive la premiere lecture du fichier et de Sauce.
+  // Wait for the UI to load so it receives the first read of the file and of Sauce.
   win.webContents.once("did-finish-load", () => {
     startWatcher(win);
     syncRivalsWatcher(win);
@@ -224,7 +224,7 @@ ipcMain.handle("profile:get", () => {
 });
 ipcMain.handle("rides:list", () => listRides(ridesDir()).map(({ file, sizeKb }) => ({ file, sizeKb })));
 ipcMain.handle("rides:load", (_event, file: string) => loadRide(ridesDir(), file));
-// On reverifie la requete ici aussi : seuls des faits valides sortent de l'ordinateur.
+// Validate the request here too: only valid facts leave the computer.
 ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   return phrase(
@@ -271,9 +271,9 @@ ipcMain.handle("folder:choose", async (event) => {
 ipcMain.handle("fits:import", async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
-    title: "Importer des sorties .fit (Garmin, Strava…)",
+    title: "Import .fit rides (Garmin, Strava…)",
     properties: ["openFile" as const, "multiSelections" as const],
-    filters: [{ name: "Fichiers FIT", extensions: ["fit"] }],
+    filters: [{ name: "FIT files", extensions: ["fit"] }],
   };
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   if (r.canceled || r.filePaths.length === 0) return { imported: 0 };
@@ -294,7 +294,7 @@ ipcMain.handle("race:delete", (_event, date: string) => deleteRace(raceDir(), da
 ipcMain.handle("journal:export", async (event, markdown: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
-    title: "Exporter le journal de course",
+    title: "Export race journal",
     defaultPath: path.join(app.getPath("documents"), "borduro-journal.md"),
     filters: [{ name: "Markdown", extensions: ["md"] }],
   };
@@ -398,6 +398,6 @@ function migrateLegacyUserData(legacyDir: string, userDataDir: string): void {
       fs.renameSync(legacyDir, userDataDir);
     }
   } catch {
-    // Migration best effort : sans elle, l'application repart avec des reglages neufs.
+    // Best-effort migration: without it, the app starts with fresh settings.
   }
 }

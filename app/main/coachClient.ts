@@ -1,13 +1,13 @@
 import type { CoachRequest } from "../../src/coach/request";
 
 /**
- * Envoie les faits au serveur et recoit la phrase du coach (streaming SSE ou JSON).
- * L'application ne connait que l'adresse du serveur et le jeton d'acces : jamais la cle du modele.
+ * Sends the facts to the server and receives the coach's phrasing (SSE streaming or JSON).
+ * The app only knows the server address and the access token, never the model key.
  */
 export interface PhraseResult {
   text?: string;
   error?: string;
-  /** Duree totale de l'aller-retour, en millisecondes. */
+  /** Total round-trip time, in milliseconds. */
   ms: number;
 }
 
@@ -64,7 +64,7 @@ export async function phrase(
                 streamError = payload.error;
               }
             } catch {
-              // Ignore bloc mal forme
+              // Skip malformed block
             }
           }
         }
@@ -73,19 +73,19 @@ export async function phrase(
       }
       const text = (finalText ?? accumulated).trim();
       if (text) return { text, ms: Date.now() - started };
-      return { error: streamError ?? "Réponse vide du serveur", ms: Date.now() - started };
+      return { error: streamError ?? "Empty response from server", ms: Date.now() - started };
     }
 
     let body: { text?: string; error?: string } = {};
     try {
       body = (await res.json()) as { text?: string; error?: string };
     } catch {
-      // Un proxy ou pare-feu peut renvoyer du HTML (ex. 502/504) au lieu de JSON.
+      // A proxy or firewall may return HTML (e.g. 502/504) instead of JSON.
     }
-    if (!res.ok || !body.text) return { error: body.error ?? `Erreur ${res.status}`, ms: Date.now() - started };
+    if (!res.ok || !body.text) return { error: body.error ?? `Error ${res.status}`, ms: Date.now() - started };
     return { text: body.text, ms: Date.now() - started };
   } catch (e) {
     const timeout = e instanceof Error && e.name === "TimeoutError";
-    return { error: timeout ? "Serveur trop lent" : "Serveur injoignable", ms: Date.now() - started };
+    return { error: timeout ? "Server too slow" : "Server unreachable", ms: Date.now() - started };
   }
 }

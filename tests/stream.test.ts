@@ -4,17 +4,17 @@ import { phrase } from "../app/main/coachClient";
 import type { Llm } from "../src/coach/coach";
 import { createCoachServer } from "../server/app";
 
-describe("streaming SSE", () => {
-  it("diffuse la reponse en streaming SSE au client", async () => {
+describe("SSE streaming", () => {
+  it("streams the reply to the client over SSE", async () => {
     const llm: Llm = {
       async complete() {
-        return "Non utilise";
+        return "Unused";
       },
       async completeStream(_input, onDelta) {
-        onDelta("Oui, ");
-        onDelta("vas-y ");
-        onDelta("fort.");
-        return "Oui, vas-y fort.";
+        onDelta("Yes, ");
+        onDelta("go ");
+        onDelta("hard.");
+        return "Yes, go hard.";
       },
     };
     const server = createCoachServer({ llm, tokens: new Set(["stream-tok"]) });
@@ -28,8 +28,8 @@ describe("streaming SSE", () => {
         { serverUrl: url, token: "stream-tok" },
         (partial) => partials.push(partial),
       );
-      expect(res.text).toBe("Oui, vas-y fort.");
-      expect(partials).toEqual(["Oui, ", "Oui, vas-y ", "Oui, vas-y fort."]);
+      expect(res.text).toBe("Yes, go hard.");
+      expect(partials).toEqual(["Yes, ", "Yes, go ", "Yes, go hard."]);
     } finally {
       await new Promise<void>((r) => server.close(() => r()));
     }

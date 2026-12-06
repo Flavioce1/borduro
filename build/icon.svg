@@ -18,17 +18,17 @@
   <rect x="64" y="64" width="896" height="896" rx="224" fill="url(#bg)"/>
   <rect x="76" y="76" width="872" height="872" rx="212" fill="none" stroke="#4E7A4A" stroke-opacity="0.32" stroke-width="6"/>
 
-  <!-- La Bordure : 3 lames en éventail (échelon cycliste) qui prennent l'avantage vers l'avant -->
-  <!-- Lame arrière (peloton) -->
+  <!-- The echelon ("la bordure"): three fanned blades breaking away to the front -->
+  <!-- Rear blade (the bunch) -->
   <path d="M 218 712 L 502 712 L 560 618 L 276 618 Z" fill="#4E7A4A" fill-opacity="0.52"/>
 
-  <!-- Lame intermédiaire (contre / relais) -->
+  <!-- Middle blade (counter-attack / paceline) -->
   <path d="M 294 554 L 642 554 L 700 460 L 352 460 Z" fill="url(#leaf)"/>
 
-  <!-- Lame de tête (attaque / bordure qui casse) -->
+  <!-- Lead blade (the attack that splits the echelon) -->
   <path d="M 382 396 L 748 396 L 818 286 L 452 286 Z" fill="url(#gold)"/>
 
-  <!-- Pointe d'échappée (crème lumineux) -->
+  <!-- Breakaway tip (light cream) -->
   <path d="M 692 286 L 818 286 L 748 396 L 622 396 Z" fill="#EEF1D6" fill-opacity="0.22"/>
   <circle cx="774" cy="341" r="24" fill="#EEF1D6"/>
 </svg>

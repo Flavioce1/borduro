@@ -1,4 +1,4 @@
-# Jamais de secrets ni de donnees locales dans une image
+# Never put secrets or local data in an image
 **/.env
 **/.env.*
 !**/.env.example

@@ -10,7 +10,7 @@ import { parseQuestion } from "./questions";
 import type { CoachRequest } from "./request";
 import { buildStatusFacts, type StatusFacts } from "./status";
 
-/** Ecart de puissance par defaut quand la question ne precise rien ("je peux attaquer ?"). */
+/** Default power increase when the question gives no number ("can I attack?"). */
 export const DEFAULT_ATTACK_DELTA_W = 100;
 const RIVALS_STALE_MS = 15_000;
 
@@ -21,17 +21,17 @@ export interface AnswerContext {
   balanceJ: number;
   avg30s?: number;
   avg5min?: number;
-  /** Poids de l'athlete (kg), utile pour comparer les W/kg d'un rival. */
+  /** Rider weight (kg), used to compare against a rival's W/kg. */
   weightKg?: number;
-  /** Volume cumule sur les 7 derniers jours (ex. Strava), en km. */
+  /** Total distance over the last 7 days (e.g. Strava), in km. */
   recentWeekKm?: number;
-  /** Ecart pour "je peux attaquer ?" sans chiffre (reglage). Par defaut DEFAULT_ATTACK_DELTA_W. */
+  /** Increase for "can I attack?" without a number (setting). Defaults to DEFAULT_ATTACK_DELTA_W. */
   defaultDeltaW?: number;
-  /** Progression de course connue (fichier du jeu ou rejeu). */
+  /** Known race progress (game data or replay). */
   progress?: { remainingM: number; speedKmh: number };
-  /** Coureurs proches lus en direct (Sauce ou rejeu), en memoire uniquement. */
+  /** Nearby riders read live (Sauce or replay), kept in memory only. */
   rivals?: RivalsSnapshot;
-  /** Identifiant d'un coureur cible (ex. clic sur une ligne du tableau Peloton). */
+  /** ID of a selected rider (e.g. a click on a row of the Peloton table). */
   targetRiderId?: string;
   nowMs?: number;
 }
@@ -49,17 +49,17 @@ const fmtDuration = (s: number) => {
 };
 
 /**
- * Prepare la reponse : comprend la question, verifie les donnees, calcule les faits.
- * Renvoie soit un refus explique, soit une requete pour le modele + un texte immediat
- * (affiche tout de suite, et garde si le serveur ne repond pas).
+ * Prepares the answer: parses the question, checks the data, computes the facts.
+ * Returns either a refusal with its reason, or a request for the model plus an immediate text
+ * (shown right away, and kept if the server does not respond).
  */
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   const q = parseQuestion(question);
   if (q.intent === "unknown") {
-    return { kind: "refuse", text: "Je réponds à « je peux attaquer ? », « comment je suis ? », « je saute ? » et « celui devant est-il fort ? »." };
+    return { kind: "refuse", text: "I can answer “can I attack?”, “how am I doing?”, “should I bridge?” and “how strong is the rider ahead?”." };
   }
   if (ctx.power.status !== "ok" || ctx.power.value === undefined) {
-    return { kind: "refuse", text: `Pas de réponse : puissance ${describe(ctx.power)}.` };
+    return { kind: "refuse", text: `No answer: ${describe(ctx.power)}.` };
   }
 
   const hrValue = ctx.hr?.status === "ok" ? ctx.hr.value : undefined;
@@ -76,11 +76,11 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   if (q.intent === "bridge" || q.intent === "rival" || q.intent === "peloton") {
     const now = ctx.nowMs ?? Date.now();
     if (!ctx.rivals || now - ctx.rivals.updatedAtMs > RIVALS_STALE_MS) {
-      return { kind: "refuse", text: "Pas de réponse : données des rivaux indisponibles. Lance Sauce for Zwift et active-le dans les réglages." };
+      return { kind: "refuse", text: "No answer: rider data unavailable. Start Sauce for Zwift and enable it in Settings." };
     }
     if (q.intent === "peloton") {
       if (ctx.rivals.nearby.length === 0) {
-        return { kind: "refuse", text: "Aucun autre coureur détecté autour de toi pour le moment." };
+        return { kind: "refuse", text: "No other riders detected around you yet." };
       }
       const facts = assessPelotonForm({
         nearby: ctx.rivals.nearby,
@@ -94,7 +94,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     if (q.intent === "bridge") {
       const ahead = clustered.groupAhead;
       if (!ahead) {
-        return { kind: "refuse", text: "Aucun groupe devant détecté pour le moment : tu es déjà devant ou dans le groupe." };
+        return { kind: "refuse", text: "No group detected ahead yet: you're already at the front or in the group." };
       }
       const facts = assessBridge({
         model: ctx.model,
@@ -110,13 +110,13 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
       });
       return { kind: "ready", request: { kind: "bridge", facts }, quickText: bridgeText(facts) };
     }
-    const qLower = question.toLocaleLowerCase("fr");
+    const qLower = question.toLocaleLowerCase("en");
     const target =
       (ctx.targetRiderId ? ctx.rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
-      ctx.rivals.nearby.find((r) => (r.firstName && qLower.includes(r.firstName.toLocaleLowerCase("fr"))) || qLower.includes(r.name.toLocaleLowerCase("fr"))) ??
+      ctx.rivals.nearby.find((r) => (r.firstName && qLower.includes(r.firstName.toLocaleLowerCase("en"))) || qLower.includes(r.name.toLocaleLowerCase("en"))) ??
       clustered.closestAhead;
     if (!target) {
-      return { kind: "refuse", text: "Aucun coureur détecté juste devant toi." };
+      return { kind: "refuse", text: "No rider detected just ahead of you." };
     }
     const facts = assessRival({ rider: target, myCpW: ctx.model.cp, myWeightKg: ctx.weightKg });
     return { kind: "ready", request: { kind: "rival", facts }, quickText: rivalText(facts) };
@@ -138,10 +138,10 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   }
 
   if (remainingM === undefined || remainingM <= 0) {
-    return { kind: "refuse", text: "Pas de réponse : distance restante inconnue. Dis par exemple « il reste 5 km »." };
+    return { kind: "refuse", text: "No answer: remaining distance unknown. Say, for example, “5 km to go”." };
   }
   if (speedKmh === undefined || !(speedKmh > 0)) {
-    return { kind: "refuse", text: "Pas de réponse : vitesse dans le jeu inconnue." };
+    return { kind: "refuse", text: "No answer: in-game speed unknown." };
   }
   const facts = decide(
     ctx.model,
@@ -154,50 +154,50 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
 }
 
 function describe(r: Reading): string {
-  if (r.status === "missing") return "aucune mesure";
-  if (r.status === "stale") return `perdue depuis ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
-  return `aberrante (${Math.round(r.lastRaw ?? 0)} W)`;
+  if (r.status === "missing") return "no power reading";
+  if (r.status === "stale") return `power lost for ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
+  return `implausible power (${Math.round(r.lastRaw ?? 0)} W)`;
 }
 
-/** Texte immediat, ecrit par le code, decision en premier. */
+/** Immediate text, written by the code, decision first. */
 export function attackText(f: CoachFacts): string {
   if (f.verdict === "go") {
-    if (f.targetDurationS !== undefined) return `Oui : ${f.targetPower} W tenables pendant ${fmtDuration(f.targetDurationS)}.`;
-    return `Oui : ${f.targetPower} W tenables jusqu'à l'arrivée.`;
+    if (f.targetDurationS !== undefined) return `Yes: you can hold ${f.targetPower} W for ${fmtDuration(f.targetDurationS)}.`;
+    return `Yes: you can hold ${f.targetPower} W to the finish.`;
   }
   if (f.verdict === "partial") {
-    return `Partiel : ${f.targetPower} W pendant ${fmtDuration(f.attackSeconds)} maximum.`;
+    return `Partly: ${f.targetPower} W for ${fmtDuration(f.attackSeconds)} at most.`;
   }
   if (f.targetDurationS !== undefined) {
-    return `Non : trop juste pour ${f.targetPower} W sur ${fmtDuration(f.targetDurationS)} (max ${f.maxPowerToFinish} W).`;
+    return `No: ${f.targetPower} W for ${fmtDuration(f.targetDurationS)} is too much (max ${f.maxPowerToFinish} W).`;
   }
-  return `Non : reste sous ${f.maxPowerToFinish} W jusqu'à l'arrivée.`;
+  return `No: stay under ${f.maxPowerToFinish} W to the finish.`;
 }
 
 export function statusText(f: StatusFacts): string {
-  const finish = f.maxPowerToFinish !== undefined ? ` ${f.maxPowerToFinish} W max jusqu'à l'arrivée.` : "";
-  return `Réserve ${f.balancePercent} %.${finish}`;
+  const finish = f.maxPowerToFinish !== undefined ? ` ${f.maxPowerToFinish} W max to the finish.` : "";
+  return `Reserve ${f.balancePercent}%.${finish}`;
 }
 
 export function bridgeText(f: BridgeFacts): string {
   if (f.verdict === "bridge") {
-    return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (+${f.gapS} s), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
+    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (+${f.gapS} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
   }
   if (f.verdict === "wait") {
-    return `Partiel : le pont (+${f.gapS} s) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
+    return `Partly: bridging (+${f.gapS} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
-  return `Non : reste dans ton groupe, boucher +${f.gapS} s à ${f.bridgePowerW} W viderait ta réserve.`;
+  return `No: stay in your group, closing +${f.gapS} s at ${f.bridgePowerW} W would empty your reserve.`;
 }
 
 export function rivalText(f: RivalFacts): string {
   const levelText =
-    f.level === "stronger" ? "Plus fort que ton seuil"
-    : f.level === "weaker" ? "À ta portée"
-    : f.level === "similar" ? "Niveau proche du tien"
-    : "Niveau incertain";
+    f.level === "stronger" ? "Stronger than your threshold"
+    : f.level === "weaker" ? "Within your reach"
+    : f.level === "similar" ? "Close to your level"
+    : "Level unclear";
   const details = [
     f.livePowerW !== undefined ? `${f.livePowerW} W` : undefined,
-    f.liveWkg !== undefined ? `${f.liveWkg.toFixed(1).replace(".", ",")} W/kg` : undefined,
+    f.liveWkg !== undefined ? `${f.liveWkg.toFixed(1)} W/kg` : undefined,
     f.liveHr !== undefined ? `${f.liveHr} bpm` : undefined,
     f.category ? `cat. ${f.category}` : undefined,
   ].filter(Boolean);
@@ -206,11 +206,11 @@ export function rivalText(f: RivalFacts): string {
 }
 
 export function pelotonText(f: PelotonFormFacts): string {
-  const parts = [`${f.nearbyCount} coureur${f.nearbyCount > 1 ? "s" : ""} autour`];
-  if (f.avgGroupPowerW !== undefined) parts.push(`allure ${f.avgGroupPowerW} W`);
+  const parts = [`${f.nearbyCount} rider${f.nearbyCount > 1 ? "s" : ""} around`];
+  if (f.avgGroupPowerW !== undefined) parts.push(`pace ${f.avgGroupPowerW} W`);
   if (f.strongestWkg !== undefined) {
-    parts.push(`plus fort à ${f.strongestWkg.toFixed(1).replace(".", ",")} W/kg${f.strongestCategory ? ` (${f.strongestCategory})` : ""}`);
+    parts.push(`strongest at ${f.strongestWkg.toFixed(1)} W/kg${f.strongestCategory ? ` (${f.strongestCategory})` : ""}`);
   }
-  if (f.fatiguedCount > 0) parts.push(`${f.fatiguedCount} dans le rouge`);
+  if (f.fatiguedCount > 0) parts.push(`${f.fatiguedCount} in the red`);
   return `${parts.join(" · ")}.`;
 }

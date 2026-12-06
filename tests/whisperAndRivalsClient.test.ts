@@ -6,13 +6,13 @@ import { fetchStravaRecent } from "../app/main/stravaClient";
 import { cleanWhisperOutput } from "../app/main/whisper";
 import { encodeWav16k } from "../app/renderer/src/race/recorder";
 
-describe("voix locale (encodeWav16k + whisper)", () => {
-  it("encode un signal audio en WAV PCM 16 kHz mono valide", () => {
-    const input = new Float32Array(4800); // 100 ms a 48 kHz
+describe("local voice (encodeWav16k + whisper)", () => {
+  it("encodes an audio signal as valid 16 kHz mono PCM WAV", () => {
+    const input = new Float32Array(4800); // 100 ms at 48 kHz
     for (let i = 0; i < input.length; i++) input[i] = Math.sin((2 * Math.PI * 440 * i) / 48000) * 0.5;
     const wav = encodeWav16k(input, 48_000);
 
-    // En-tete RIFF/WAVE + 1600 echantillons * 2 octets = 44 + 3200 = 3244 octets
+    // RIFF/WAVE header + 1600 samples * 2 bytes = 44 + 3200 = 3244 bytes
     expect(wav.byteLength).toBe(44 + 1600 * 2);
     expect(String.fromCharCode(wav[0]!, wav[1]!, wav[2]!, wav[3]!)).toBe("RIFF");
     expect(String.fromCharCode(wav[8]!, wav[9]!, wav[10]!, wav[11]!)).toBe("WAVE");
@@ -22,14 +22,14 @@ describe("voix locale (encodeWav16k + whisper)", () => {
     expect(view.getUint16(34, true)).toBe(16); // 16 bits
   });
 
-  it("nettoie les balises temporelles et silences de whisper.cpp", () => {
-    expect(cleanWhisperOutput(" [00:00:00.000 --> 00:00:02.000]  Je peux attaquer ? [BLANK_AUDIO] ")).toBe("Je peux attaquer ?");
-    expect(cleanWhisperOutput("(bruit de fond)   ")).toBe("");
+  it("strips whisper.cpp timestamps and silence markers", () => {
+    expect(cleanWhisperOutput(" [00:00:00.000 --> 00:00:02.000]  Can I attack? [BLANK_AUDIO] ")).toBe("Can I attack?");
+    expect(cleanWhisperOutput("(background noise)   ")).toBe("");
   });
 });
 
 describe("Sauce for Zwift (phase 4)", () => {
-  it("decode /api/nearby/v1 en normalisant les ecarts et en excluant le coureur suivi", () => {
+  it("decodes /api/nearby/v1, normalizing gaps and excluding the watched rider", () => {
     const riders = parseSauceNearby([
       { athleteId: 10, watching: true, gap: 0, state: { power: 250, speed: 40 } },
       {
@@ -44,7 +44,7 @@ describe("Sauce for Zwift (phase 4)", () => {
         watching: false,
         gap: 3.1,
         state: { power: 220, speed: 39.5 },
-        athlete: { fullName: "Derriere", weight: 75, zpCategory: "B" },
+        athlete: { fullName: "Chaser", weight: 75, zpCategory: "B" },
       },
     ]);
 
@@ -68,7 +68,7 @@ describe("Sauce for Zwift (phase 4)", () => {
     expect(riders[1]?.gapS).toBe(-3.1);
   });
 
-  it("recupere la course en cours et la distance restante sur l'entree watching:true", () => {
+  it("reads the current event and remaining distance from the watching:true entry", () => {
     const { self, nearby } = parseSaucePayload([
       {
         athleteId: 10,
@@ -95,7 +95,7 @@ describe("Sauce for Zwift (phase 4)", () => {
     });
   });
 
-  it("lit un serveur Sauce local via checkSauceServer et watchSauceRivals", async () => {
+  it("reads a local Sauce server through checkSauceServer and watchSauceRivals", async () => {
     const server = http.createServer((req, res) => {
       if (req.url === "/api/nearby/v1") {
         res.writeHead(200, { "content-type": "application/json" });
@@ -125,8 +125,8 @@ describe("Sauce for Zwift (phase 4)", () => {
   });
 });
 
-describe("Strava (lecture dernieres sorties)", () => {
-  it("recupere les dernieres sorties et le volume sur 7 jours", async () => {
+describe("Strava (latest rides)", () => {
+  it("fetches the latest rides and the 7-day volume", async () => {
     const server = http.createServer((req, res) => {
       if (req.headers.authorization !== "Bearer strava-ok") {
         res.writeHead(401);
@@ -141,7 +141,7 @@ describe("Strava (lecture dernieres sorties)", () => {
       res.end(
         JSON.stringify([
           {
-            name: "Course Watopia",
+            name: "Watopia Race",
             distance: 25_000,
             moving_time: 2400,
             average_watts: 245,

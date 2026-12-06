@@ -1,7 +1,7 @@
 /**
- * Rassemble les dernieres valeurs des capteurs et dit si chacune est utilisable.
- * Regle du projet : une valeur aberrante ou trop ancienne est signalee, jamais inventee
- * ni remplacee par une estimation.
+ * Holds the latest sensor values and says whether each one is usable.
+ * Project rule: an implausible or stale value is flagged, never made up
+ * or replaced with an estimate.
  */
 
 export type Metric = "power" | "hr" | "cadence";
@@ -10,15 +10,15 @@ export type ReadingStatus = "ok" | "missing" | "stale" | "aberrant";
 
 export interface Reading {
   status: ReadingStatus;
-  /** Valeur utilisable, uniquement si status === "ok". */
+  /** Usable value, only when status === "ok". */
   value?: number;
-  /** Derniere valeur recue, meme rejetee (pour l'afficher dans un message d'erreur). */
+  /** Last value received, even if rejected (to show in an error message). */
   lastRaw?: number;
-  /** Age de la derniere mesure, en millisecondes. */
+  /** Age of the last reading, in milliseconds. */
   ageMs?: number;
 }
 
-/** Bornes physiologiques et delai maximal sans nouvelle mesure. */
+/** Physiological bounds and the longest allowed time without a new reading. */
 export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number }> = {
   power: { min: 0, max: 2500, staleMs: 3000 },
   hr: { min: 30, max: 230, staleMs: 5000 },

@@ -1,14 +1,14 @@
-node_modules/
+node_modules
 dist/
 out/
 release/
 *.log
 .DS_Store
 
-# Secrets : jamais dans le depot
+# Secrets: never in the repository
 .env
 .env.*
 !.env.example
 
-# Donnees personnelles : jamais dans le depot
+# Personal data: never in the repository
 *.fit

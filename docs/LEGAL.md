@@ -1,34 +1,34 @@
-# Cadre légal et confidentialité — Borduro
+# Legal framework and privacy — Borduro
 
-Ce document pose les principes de protection des données et les limites d’usage de Borduro, projet open source non commercial.
+This document sets out the data protection principles and the usage limits of Borduro, a non-commercial open-source project.
 
-## 1. Architecture « données locales d’abord » (RGPD)
+## 1. "Local data first" architecture (GDPR)
 
-- **Sur l’ordinateur de l’utilisateur uniquement :**
-  - Fichiers d’activités `.fit` (lecture seule).
-  - Séries brutes de puissance, fréquence cardiaque, cadence.
-  - Enregistrements vocaux (transcrits localement via `whisper.cpp`, puis supprimés immédiatement du dossier temporaire).
-  - Journal des courses (`userData/courses/`) et réglages (jeton chiffré au repos via le trousseau système `safeStorage`).
-- **Sur notre serveur minimal (`server/`) :**
-  - Reçoit uniquement des **faits agrégés déjà calculés** (ex. verdict, watts cibles, pourcentage de réserve, temps restant), filtrés champ par champ par `validateCoachRequest`.
-  - Ne stocke ni historique de course, ni profils FIT, ni données audio, ni noms de coureurs tiers.
-  - Ne conserve que le compteur de questions par jeton d’accès, en mémoire, pour le quota horaire.
+- **On the user's computer only:**
+  - `.fit` activity files (read-only).
+  - Raw power, heart rate and cadence series.
+  - Voice recordings (transcribed locally with `whisper.cpp`, then deleted from the temporary folder immediately).
+  - Race journal (`userData/courses/`) and settings (access token encrypted at rest with the system keychain through `safeStorage`).
+- **On our minimal server (`server/`):**
+  - Receives only **aggregated facts that are already computed** (e.g. verdict, target watts, reserve percentage, time left), filtered field by field by `validateCoachRequest`.
+  - Stores no race history, no FIT profiles, no audio data and no names of other riders.
+  - Keeps only the question count per access token, in memory, for the hourly quota.
 
-## 2. Capteurs, jeu et rivaux (lecture seule)
+## 2. Sensors, game and rivals (read-only)
 
-- **Capteurs Bluetooth :** profils standards ouverts (Cycling Power 0x1818, Fitness Machine 0x1826, Heart Rate 0x180D) en **lecture seule** (aucune commande de résistance envoyée).
-- **Rivaux (Phase 4, facultatif) :**
-  - Fonctionnalité désactivée par défaut.
-  - Lecture en direct uniquement, **strictement en mémoire vive** pendant la course, effacée à l’arrêt.
-  - Aucun nom personnel de rival n’est envoyé au serveur ou au modèle de langage (`riderLabel: "Coureur devant"`).
-  - Avant d’utiliser la lecture des rivaux, vérifier la conformité avec les conditions d’utilisation en vigueur de la plateforme de cyclisme virtuel utilisée.
+- **Bluetooth sensors:** open standard profiles (Cycling Power 0x1818, Fitness Machine 0x1826, Heart Rate 0x180D), **read-only** (no resistance command is ever sent).
+- **Rivals (phase 4, optional):**
+  - Feature disabled by default.
+  - Live reading only, kept **strictly in memory** during the race and cleared when it stops.
+  - No rival's personal name is sent to the server or to the language model (`riderLabel: "Rider ahead"`).
+  - Before using rival reading, check compliance with the current terms of use of the virtual cycling platform in use.
 
-## 3. Avertissement sportif et santé
+## 3. Sports and health disclaimer
 
-Borduro fournit des estimations mathématiques (puissance critique, modèle W′ de Skiba) à titre indicatif pour l’aide à la gestion d’effort. L’application ne constitue ni un dispositif médical ni un suivi cardiologique. L’utilisateur reste seul responsable de son intensité d’effort et de sa sécurité physique.
+Borduro provides mathematical estimates (critical power, Skiba's W′ model) for guidance only, to help manage effort. The application is neither a medical device nor a cardiac monitoring tool. Users remain solely responsible for the intensity of their effort and for their physical safety.
 
-## 4. Si tu diffuses une version de Borduro
+## 4. If you distribute a version of Borduro
 
-- Ne mets jamais de clé d’API dans l’application : elle reste dans `server/.env`, sur le serveur.
-- Si ton serveur est accessible à d’autres personnes, publie qui l’héberge et comment te contacter, et ne journalise que des faits agrégés.
-- N’utilise pas de marque tierce dans le nom d’une version dérivée (voir [BRANDING.md](./BRANDING.md)).
+- Never put an API key in the application: it stays in `server/.env`, on the server.
+- If your server is reachable by other people, publish who hosts it and how to contact you, and log only aggregated facts.
+- Do not use a third-party brand in the name of a derived version (see [BRANDING.md](./BRANDING.md)).

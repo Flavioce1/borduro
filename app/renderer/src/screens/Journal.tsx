@@ -5,7 +5,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/em
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { RaceJournal } from "../../../shared/api";
+import { isReplaySource, type RaceJournal } from "../../../shared/api";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtInt, fmtKm } from "../format";
 import { RaceReport, raceDate, raceLabel } from "./After";
@@ -13,18 +13,18 @@ import { RaceReport, raceDate, raceLabel } from "./After";
 type Filter = "all" | "live" | "replay";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
-  const lines = ["# Journal Borduro", ""];
+  const lines = ["# Borduro race history", ""];
   for (const r of races) {
     lines.push(`## ${raceDate(r)} — ${raceLabel(r)}`);
     lines.push(
-      `- Durée : ${fmtClock(r.summary.durationS)} · Puissance moy. : ${r.summary.avgPower ?? "—"} W · Réserve min. : ${r.summary.minBalancePercent} %${
-        r.bonked !== undefined ? ` · Crame : ${r.bonked ? "Oui" : "Non"}` : ""
+      `- Duration: ${fmtClock(r.summary.durationS)} · Avg power: ${r.summary.avgPower ?? "—"} W · Min reserve: ${r.summary.minBalancePercent}%${
+        r.bonked !== undefined ? ` · Bonked: ${r.bonked ? "Yes" : "No"}` : ""
       }`,
     );
     for (const ex of r.exchanges) {
       const verdict = ex.verdict ? ` [${ex.verdict}]` : "";
-      const avis = ex.useful === undefined ? "" : ex.useful ? " (utile)" : " (pas utile)";
-      lines.push(`  - ${fmtClock(ex.atS)}${verdict} « ${ex.question} » → ${ex.text ?? ex.quickText}${avis}`);
+      const feedback = ex.useful === undefined ? "" : ex.useful ? " (useful)" : " (not useful)";
+      lines.push(`  - ${fmtClock(ex.atS)}${verdict} “${ex.question}” → ${ex.text ?? ex.quickText}${feedback}`);
     }
     lines.push("");
   }
@@ -66,7 +66,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
     setRaces((items) => items?.map((item) => (item.date === updated.date ? updated : item)));
     setActionError("");
     void window.coach.saveRace(updated).catch(() => {
-      setActionError("Impossible d’enregistrer les modifications.");
+      setActionError("Could not save the changes.");
     });
   };
 
@@ -93,7 +93,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       setConfirmDelete(false);
       setActionError("");
     } catch {
-      setActionError("Impossible de supprimer cette course.");
+      setActionError("Could not delete this race.");
     }
   };
 
@@ -102,9 +102,9 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
     setExportMessage("");
     try {
       const saved = await window.coach.exportJournal(formatJournalMarkdown(races));
-      if (saved) setExportMessage("Journal exporté.");
+      if (saved) setExportMessage("History exported.");
     } catch {
-      setExportMessage("Impossible d’exporter le journal.");
+      setExportMessage("Could not export the history.");
     }
   };
 
@@ -115,14 +115,14 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
           setSelectedDate(undefined);
           setConfirmDelete(false);
           setActionError("");
-        }}>← Retour au journal</Button>
+        }}>← Back to history</Button>
         <PageHeading
           title={raceDate(selected)}
           actions={
             confirmDelete ? (
-              <Button type="button" variant="destructive" size="sm" onClick={() => void removeSelected()}>Confirmer la suppression</Button>
+              <Button type="button" variant="destructive" size="sm" onClick={() => void removeSelected()}>Confirm delete</Button>
             ) : (
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>Supprimer</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>Delete</Button>
             )
           }
         >
@@ -134,16 +134,16 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
     );
   }
 
-  const hasLive = !!races?.some((r) => !r.source.startsWith("rejeu"));
-  const hasReplay = !!races?.some((r) => r.source.startsWith("rejeu"));
+  const hasLive = !!races?.some((r) => !isReplaySource(r.source));
+  const hasReplay = !!races?.some((r) => isReplaySource(r.source));
   const showFilters = hasLive && hasReplay;
   const visible = races?.filter((r) => {
-    if (filter === "live") return !r.source.startsWith("rejeu");
-    if (filter === "replay") return r.source.startsWith("rejeu");
+    if (filter === "live") return !isReplaySource(r.source);
+    if (filter === "replay") return isReplaySource(r.source);
     return true;
   });
 
-  // Bilan des criteres Phase 3 (sur les courses visibles)
+  // Phase 3 criteria summary (over the visible races)
   const evaluated = visible ?? [];
   const allAnswered = evaluated.flatMap((r) => r.exchanges.filter((e) => !e.refused));
   const judged = allAnswered.filter((e) => e.useful !== undefined);
@@ -154,7 +154,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
   return (
     <>
       <PageHeading
-        title="Journal de course"
+        title="Race history"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {showFilters && (
@@ -164,15 +164,15 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
                 size="sm"
                 value={filter}
                 onValueChange={(value) => { if (value === "all" || value === "live" || value === "replay") setFilter(value); }}
-                aria-label="Filtrer par mode"
+                aria-label="Filter by mode"
               >
-                <ToggleGroupItem value="all">Toutes</ToggleGroupItem>
-                <ToggleGroupItem value="live">Direct Zwift</ToggleGroupItem>
-                <ToggleGroupItem value="replay">Rejeu FIT</ToggleGroupItem>
+                <ToggleGroupItem value="all">All</ToggleGroupItem>
+                <ToggleGroupItem value="live">Zwift live</ToggleGroupItem>
+                <ToggleGroupItem value="replay">FIT replay</ToggleGroupItem>
               </ToggleGroup>
             )}
             {!!races?.length && (
-              <Button type="button" variant="outline" size="sm" onClick={() => void exportAll()}>Exporter</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void exportAll()}>Export</Button>
             )}
           </div>
         }
@@ -182,38 +182,38 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       {error && (
         <Alert variant="destructive">
           <AlertDescription className="gap-2">
-            <p>Impossible d’ouvrir le journal local.</p>
+            <p>Could not open the local history.</p>
             <Button type="button" variant="outline" size="sm" onClick={() => {
               setError(false);
               setRetry((attempt) => attempt + 1);
-            }}>Réessayer</Button>
+            }}>Retry</Button>
           </AlertDescription>
         </Alert>
       )}
-      {!error && !races && <p className="text-sm text-muted-foreground" role="status">Lecture du journal…</p>}
+      {!error && !races && <p className="text-sm text-muted-foreground" role="status">Loading history…</p>}
       {races?.length === 0 && (
         <Empty className="items-start gap-3 p-0 md:p-0">
-          <EmptyHeader className="items-start"><EmptyTitle>Aucune course enregistrée</EmptyTitle></EmptyHeader>
+          <EmptyHeader className="items-start"><EmptyTitle>No races saved yet</EmptyTitle></EmptyHeader>
           <EmptyContent className="w-auto items-start">
-            <Button type="button" variant="outline" onClick={onNew}>Préparer une course</Button>
+            <Button type="button" variant="outline" onClick={onNew}>Prepare a race</Button>
           </EmptyContent>
         </Empty>
       )}
       {!!visible?.length && (
         <div className="grid gap-5">
-          <section aria-label="Bilan de validation" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Metric label="Courses" value={`${visible.length}`} unit="/ 5" />
-            <Metric label="Conseils utiles" value={judged.length ? `${Math.round((usefulCount / judged.length) * 100)}` : "—"} unit={judged.length ? "%" : undefined} />
-            <Metric label="Délai max" value={slowestMs === undefined ? "—" : (slowestMs / 1000).toFixed(1).replace(".", ",")} unit={slowestMs === undefined ? undefined : "s"} />
-            <Metric label="Crames" value={`${bonkedCount}`} />
+          <section aria-label="Validation summary" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Metric label="Races" value={`${visible.length}`} unit="/ 5" />
+            <Metric label="Useful tips" value={judged.length ? `${Math.round((usefulCount / judged.length) * 100)}` : "—"} unit={judged.length ? "%" : undefined} />
+            <Metric label="Slowest answer" value={slowestMs === undefined ? "—" : (slowestMs / 1000).toFixed(1)} unit={slowestMs === undefined ? undefined : "s"} />
+            <Metric label="Bonked" value={`${bonkedCount}`} />
           </section>
           <Separator />
-          <Table aria-label="Courses enregistrées" className="table-fixed">
+          <Table aria-label="Saved races" className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Course</TableHead>
-                <TableHead scope="col" className="w-16 text-right sm:w-24">Durée</TableHead>
-                <TableHead scope="col" className="w-20 text-right sm:w-36">Moy. (W)</TableHead>
+                <TableHead scope="col">Race</TableHead>
+                <TableHead scope="col" className="w-16 text-right sm:w-24">Duration</TableHead>
+                <TableHead scope="col" className="w-20 text-right sm:w-36">Avg (W)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -225,8 +225,8 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
                     </Button>
                     <p className="text-xs text-muted-foreground sm:text-sm">
                       {raceLabel(race)}
-                      {race.exchanges.length > 0 ? ` · ${race.exchanges.length} conseil${race.exchanges.length > 1 ? "s" : ""}` : ""}
-                      {race.bonked === false ? " · OK" : race.bonked === true ? " · Cramé" : ""}
+                      {race.exchanges.length > 0 ? ` · ${race.exchanges.length} tip${race.exchanges.length > 1 ? "s" : ""}` : ""}
+                      {race.bonked === false ? " · OK" : race.bonked === true ? " · Bonked" : ""}
                     </p>
                   </TableCell>
                   <TableCell className="text-right">{fmtClock(race.summary.durationS)}</TableCell>
@@ -241,5 +241,5 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
   );
 }
 
-// Garde fmtKm importe si besoin dans les evolutions futures
+// Keeps fmtKm imported for future changes
 void fmtKm;

@@ -1,6 +1,6 @@
 /**
- * Convertit un code pays ISO 3166-1 (numerique utilise par Zwift/Sauce, ex. 250, ou alpha-2 "FR")
- * en code ISO alpha-2 + drapeau emoji.
+ * Converts an ISO 3166-1 country code (numeric as used by Zwift/Sauce, e.g. 250, or alpha-2 "FR")
+ * to an ISO alpha-2 code and an emoji flag.
  */
 const NUMERIC_TO_ALPHA2: Record<number, string> = {
   36: "AU",

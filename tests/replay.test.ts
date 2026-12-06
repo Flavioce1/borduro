@@ -7,7 +7,7 @@ import type { Sample } from "../src/types";
 function makeRace(): Sample[] {
   const samples: Sample[] = [];
   for (let t = 0; t < 300; t++) {
-    // 120 s tranquilles, puis 100 s a 360 W, puis 80 s tranquilles
+    // 120 s easy, then 100 s at 360 W, then 80 s easy
     const power = t < 120 ? 220 : t < 220 ? 360 : 200;
     samples.push({ t, power, hr: 150 + Math.floor(t / 10) });
   }
@@ -15,7 +15,7 @@ function makeRace(): Sample[] {
 }
 
 describe("ReplaySource", () => {
-  it("emet toutes les mesures dans l'ordre", async () => {
+  it("emits every sample in order", async () => {
     const race = makeRace();
     const received: Sample[] = [];
     await new ReplaySource(race, Number.POSITIVE_INFINITY).start((s) => received.push(s));
@@ -24,7 +24,7 @@ describe("ReplaySource", () => {
     expect(received.at(-1)?.t).toBe(299);
   });
 
-  it("s'arrete quand on appelle stop", async () => {
+  it("stops when stop is called", async () => {
     const received: Sample[] = [];
     const source = new ReplaySource(makeRace(), Number.POSITIVE_INFINITY);
     await source.start((s) => {
@@ -34,11 +34,11 @@ describe("ReplaySource", () => {
     expect(received).toHaveLength(10);
   });
 
-  it("refuse une vitesse invalide", () => {
+  it("rejects an invalid speed", () => {
     expect(() => new ReplaySource([], 0)).toThrow();
   });
 
-  it("supporte la pause, la reprise et le changement de vitesse", async () => {
+  it("supports pause, resume and speed changes", async () => {
     const samples: Sample[] = [
       { t: 0, power: 200 },
       { t: 0.02, power: 220 },
@@ -61,8 +61,8 @@ describe("ReplaySource", () => {
   });
 });
 
-describe("replay + W' balance (integration)", () => {
-  it("la reserve baisse pendant l'effort a 360 W puis remonte", async () => {
+describe("replay + W′ balance (integration)", () => {
+  it("W′ balance drops during the 360 W effort, then recovers", async () => {
     const model = fitCriticalPower({ best5min: 330, best20min: 280 });
     const tracker = new WBalanceTracker(model);
     const balances: number[] = [];

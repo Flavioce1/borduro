@@ -1,9 +1,9 @@
 import type { Sample } from "../types";
 
 /**
- * Convertit des mesures horodatees en une puissance par seconde (grille reguliere de 1 s).
- * Les secondes sans mesure (pauses, coupures) comptent pour 0 W : c'est prudent,
- * une pause au milieu d'un effort fait baisser sa moyenne au lieu de la gonfler.
+ * Resamples timestamped samples to one power value per second (regular 1 s grid).
+ * Seconds without a sample (pauses, dropouts) count as 0 W. This is the conservative choice:
+ * a pause in the middle of an effort lowers its average instead of inflating it.
  */
 export function toPerSecondPower(samples: readonly Sample[]): number[] {
   if (samples.length === 0) return [];
@@ -19,12 +19,12 @@ export function toPerSecondPower(samples: readonly Sample[]): number[] {
 }
 
 /**
- * Meilleure puissance moyenne sur une fenetre de `windowS` secondes.
- * Renvoie undefined si l'activite est plus courte que la fenetre.
+ * Mean maximal power over a `windowS`-second window.
+ * Returns undefined if the activity is shorter than the window.
  */
 export function bestAverage(powerPerSecond: readonly number[], windowS: number): number | undefined {
   if (!Number.isInteger(windowS) || windowS <= 0) {
-    throw new Error("La fenetre doit etre un nombre entier de secondes positif.");
+    throw new Error("The window must be a positive whole number of seconds.");
   }
   const n = powerPerSecond.length;
   if (n < windowS) return undefined;
@@ -44,7 +44,7 @@ export interface PowerCurvePoint {
   watts: number;
 }
 
-/** Courbe de puissance : meilleure moyenne pour chaque duree demandee (celles possibles seulement). */
+/** Power curve: mean maximal power for each requested duration (only those the data covers). */
 export function powerCurve(
   powerPerSecond: readonly number[],
   windows: readonly number[] = [5, 60, 300, 1200],
@@ -57,7 +57,7 @@ export function powerCurve(
   return points;
 }
 
-/** Fusionne plusieurs courbes en gardant le meilleur de chaque duree. */
+/** Merges several curves, keeping the best value for each duration. */
 export function mergeCurves(curves: readonly (readonly PowerCurvePoint[])[]): PowerCurvePoint[] {
   const best = new Map<number, number>();
   for (const curve of curves) {

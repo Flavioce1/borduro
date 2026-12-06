@@ -1,19 +1,19 @@
 import type { GameProgress } from "./gameProgress";
 
 /**
- * Compteur de distance en direct a partir de Documents/Zwift/Logs/Log.txt.
+ * Live odometer built from Documents/Zwift/Logs/Log.txt.
  *
- * Zwift n'ecrit son fichier de sortie (inProgressActivity.fit) qu'environ toutes les 10 minutes,
- * mais il note dans Log.txt, toutes les 8 secondes environ, une ligne
- * "[HH:MM:SS] FPS <images/s>, <x>, <y>, <z>" avec la position du coureur en centimetres.
- * La somme des segments entre deux positions suit la distance du fichier FIT a 1-3 % pres
- * (mesure du 6 decembre 2026). On s'en sert entre deux ecritures du fichier, qui reste la reference.
+ * Zwift only writes its ride file (inProgressActivity.fit) about every 10 minutes,
+ * but roughly every 8 seconds it logs a line to Log.txt,
+ * "[HH:MM:SS] FPS <frames/s>, <x>, <y>, <z>", with the rider's position in centimeters.
+ * Summing the segments between positions tracks the FIT file distance to within 1-3%
+ * (measured on 6 December 2026). It fills the gaps between file writes; the file remains the reference.
  */
 
 export interface PositionPoint {
-  /** Heure absolue de la ligne (ms). */
+  /** Absolute time of the line (ms). */
   atMs: number;
-  /** Position dans le monde du jeu, en centimetres. */
+  /** Position in the game world, in centimeters. */
   x: number;
   y: number;
   z: number;
@@ -23,8 +23,8 @@ const FPS_LINE = /^\[(\d{2}):(\d{2}):(\d{2})\] FPS [\d.]+, (-?\d+), (-?\d+), (-?
 const DAY_MS = 86_400_000;
 
 /**
- * Lit les positions du journal. Les lignes n'ont que l'heure : on les date du jour de `nowMs`,
- * et une heure situee dans le futur appartient a la veille (sortie commencee avant minuit).
+ * Reads positions from the log. Lines carry only the time of day: they are dated on the day of `nowMs`,
+ * and a time in the future belongs to the previous day (ride started before midnight).
  */
 export function parseLogPositions(content: string, nowMs: number): PositionPoint[] {
   const today = new Date(nowMs);
@@ -38,16 +38,16 @@ export function parseLogPositions(content: string, nowMs: number): PositionPoint
   return points;
 }
 
-/** Au-dela de cette vitesse entre deux positions, c'est un saut (arrivee dans le monde, changement de parcours). */
+/** Above this speed between two positions, it is a jump (spawning into the world, route change). */
 const TELEPORT_MS = 30; // 108 km/h
-/** Entre deux lignes plus espacees, la corde coupe les virages : on complete avec la vitesse d'avant. */
+/** For lines further apart than this, the chord cuts corners: we top up using the previous speed. */
 const MAX_REGULAR_GAP_S = 20;
 const SPEED_WINDOW_S = 30;
 const TREND_WINDOW_S = 300;
 
 interface OdoPoint {
   atMs: number;
-  /** Distance cumulee depuis la premiere position, en metres. */
+  /** Cumulative distance since the first position, in metres. */
   odoM: number;
 }
 
@@ -65,7 +65,7 @@ export class Odometer {
           odoM += dtS > MAX_REGULAR_GAP_S ? Math.max(chordM, (this.speedKmh(SPEED_WINDOW_S) / 3.6) * dtS) : chordM;
         }
       } else if (previous) {
-        continue; // meme seconde ou heure qui recule : on garde la premiere ligne
+        continue; // same second or clock going backwards: keep the first line
       }
       this.points.push({ atMs: p.atMs, odoM });
       previous = p;
@@ -76,7 +76,7 @@ export class Odometer {
     return this.points[this.points.length - 1];
   }
 
-  /** Distance cumulee a l'instant `atMs` (interpolation lineaire), undefined hors de la periode couverte. */
+  /** Cumulative distance at `atMs` (linear interpolation), undefined outside the covered period. */
   distanceAt(atMs: number): number | undefined {
     const first = this.points[0];
     const last = this.last;
@@ -88,7 +88,7 @@ export class Odometer {
     return a.odoM + ((b.odoM - a.odoM) * (atMs - a.atMs)) / (b.atMs - a.atMs);
   }
 
-  /** Vitesse moyenne (km/h) sur les `windowS` dernieres secondes couvertes. */
+  /** Average speed (km/h) over the last `windowS` seconds covered. */
   speedKmh(windowS: number): number {
     const last = this.last;
     if (!last) return 0;
@@ -99,9 +99,9 @@ export class Odometer {
 }
 
 /**
- * Distance de jeu en direct : la derniere valeur exacte du fichier FIT, plus le chemin parcouru
- * depuis d'apres les positions du journal. undefined si le journal ne couvre pas l'instant du fichier.
- * Les mesures de puissance, cardio et cadence du fichier ne sont pas reprises : elles ont l'age du fichier.
+ * Live in-game distance: the last exact value from the FIT file, plus the distance covered
+ * since then according to the log positions. undefined if the log does not cover the file's timestamp.
+ * The file's power, heart rate and cadence readings are not carried over: they are as old as the file.
  */
 export function fuseProgress(fit: GameProgress, odometer: Odometer): GameProgress | undefined {
   const last = odometer.last;

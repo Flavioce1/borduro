@@ -13,7 +13,7 @@ let phraseRequests = 0;
 const server = http.createServer(async (req, res) => {
   if (req.headers.authorization !== "Bearer ui-test") {
     res.writeHead(401);
-    res.end(JSON.stringify({ error: "Jeton inconnu" }));
+    res.end(JSON.stringify({ error: "Unknown token" }));
     return;
   }
   if (req.method === "POST") {
@@ -24,11 +24,11 @@ const server = http.createServer(async (req, res) => {
     phraseRequests++;
     if ((req.headers.accept || "").includes("text/event-stream")) {
       res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
-      res.write(`event: delta\ndata: ${JSON.stringify({ delta: "Réponse " })}\n\n`);
+      res.write(`event: delta\ndata: ${JSON.stringify({ delta: "Simulated reply " })}\n\n`);
       await pause(80);
-      res.write(`event: delta\ndata: ${JSON.stringify({ delta: "simulée en streaming." })}\n\n`);
+      res.write(`event: delta\ndata: ${JSON.stringify({ delta: "via streaming." })}\n\n`);
       await pause(80);
-      res.write(`event: done\ndata: ${JSON.stringify({ text: "Réponse simulée pour le test de l’interface.", modelMs: 160 })}\n\n`);
+      res.write(`event: done\ndata: ${JSON.stringify({ text: "Simulated reply for the UI test.", modelMs: 160 })}\n\n`);
       res.end();
       return;
     }
@@ -39,7 +39,7 @@ const server = http.createServer(async (req, res) => {
   res.end(
     JSON.stringify(
       req.method === "POST"
-        ? { text: "Réponse simulée pour le test de l’interface." }
+        ? { text: "Simulated reply for the UI test." }
         : { ok: true, plan: "pro", status: "active", perHour: 120, remainingThisHour: 118 },
     ),
   );
@@ -50,7 +50,7 @@ async function until(test, context) {
     if (await test()) return;
     await pause(50);
   }
-  throw new Error("État attendu absent : " + context);
+  throw new Error("Expected state not reached: " + context);
 }
 
 async function run() {
@@ -69,15 +69,15 @@ async function run() {
     }));
     await fs.writeFile(path.join(userData, "courses", "old.json"), JSON.stringify({
       date: stamp,
-      source: "capteurs",
+      source: "sensors",
       raceDistanceM: 23500,
       summary: { durationS: 3170, avgPower: 218, minBalancePercent: 31, gapS: 0 },
-      exchanges: [{ atS: 1301, question: "Mon état ?", quickText: "Conseil déjà enregistré.", useful: true }],
+      exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Advice already saved.", useful: true }],
     }));
     await fs.writeFile(path.join(userData, "courses", "damaged.json"), "{");
 
     await import(pathToFileURL(path.resolve("out/main/index.js")).href);
-    await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "fenêtre Electron");
+    await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "Electron window");
     const win = BrowserWindow.getAllWindows()[0];
     win.webContents.setBackgroundThrottling(false);
     const evaluate = (source) => win.webContents.executeJavaScript(source, true);
@@ -91,142 +91,142 @@ async function run() {
       })()`);
     };
     const waitText = (content) =>
-      until(() => evaluate(`document.body.innerText.toLocaleLowerCase("fr").includes(${JSON.stringify(content.toLocaleLowerCase("fr"))})`), content);
+      until(() => evaluate(`document.body.innerText.toLocaleLowerCase("en").includes(${JSON.stringify(content.toLocaleLowerCase("en"))})`), content);
     const checkFit = async (label, checkHeight = false) => {
       const size = await evaluate(`({ width: innerWidth, height: innerHeight, room: document.documentElement.scrollWidth, content: document.documentElement.scrollHeight })`);
-      assert.ok(size.room <= size.width, `${label} déborde horizontalement: ${JSON.stringify(size)}`);
-      if (checkHeight) assert.ok(size.content <= size.height + 2, `${label} déborde verticalement: ${JSON.stringify(size)}`);
+      assert.ok(size.room <= size.width, `${label} overflows horizontally: ${JSON.stringify(size)}`);
+      if (checkHeight) assert.ok(size.content <= size.height + 2, `${label} overflows vertically: ${JSON.stringify(size)}`);
     };
 
     // 1. Setup
-    await waitText("Première installation");
-    await until(() => evaluate('/[0-9]+ sorties? FIT/.test(document.querySelector("main [role=status]")?.textContent ?? "")'), "dossier FIT");
-    assert.ok(await button("Calculer mon profil"));
-    await waitText("Puissance critique");
-    await checkFit("départ", true);
+    await waitText("First-time setup");
+    await until(() => evaluate('/[0-9]+ FIT rides?/.test(document.querySelector("main [role=status]")?.textContent ?? "")'), "FIT folder");
+    assert.ok(await button("Build my profile"));
+    await waitText("Critical power");
+    await checkFit("start", true);
 
-    // 2. Profil + SVG power curve
-    assert.ok(await button("Voir mon profil"));
-    await waitText("Meilleurs efforts");
-    assert.ok(await evaluate('!!document.querySelector("main svg[role=img]")'), "courbe de puissance SVG");
-    await checkFit("profil");
+    // 2. Profile + SVG power curve
+    assert.ok(await button("View profile"));
+    await waitText("Best efforts");
+    assert.ok(await evaluate('!!document.querySelector("main svg[role=img]")'), "SVG power curve");
+    await checkFit("profile");
 
-    // 3. Réglages : thème Système/Clair/Sombre + poids + voix + Whisper + Rivaux + Strava + test serveur
-    assert.ok(await button("Réglages"));
-    await waitText("Apparence et course");
-    await waitText("Dictée vocale");
-    await waitText("Rivaux en direct");
+    // 3. Settings: System/Light/Dark theme + weight + voice + Whisper + rivals + Strava + server test
+    assert.ok(await button("Settings"));
+    await waitText("Appearance and racing");
+    await waitText("Voice input");
+    await waitText("Live rivals");
     await waitText("Strava");
-    assert.ok(await button("Sombre"));
-    await until(() => evaluate('document.documentElement.dataset.theme === "dark"'), "thème global sombre");
-    assert.ok(await button("Clair"));
-    await until(() => evaluate('!document.documentElement.dataset.theme'), "thème global clair");
+    assert.ok(await button("Dark"));
+    await until(() => evaluate('document.documentElement.dataset.theme === "dark"'), "global dark theme");
+    assert.ok(await button("Light"));
+    await until(() => evaluate('!document.documentElement.dataset.theme'), "global light theme");
     await evaluate(`{
       const w = document.querySelector("#weight");
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(w, "72");
       w.dispatchEvent(new Event("input", { bubbles: true }));
     }`);
-    assert.ok(await button("Enregistrer et tester"));
-    await until(() => evaluate('!!document.querySelector("main .ui-spn")'), "spinner AffectUI pendant le test du serveur");
-    await waitText("jeton reconnu");
+    assert.ok(await button("Save and test"));
+    await until(() => evaluate('!!document.querySelector("main .ui-spn")'), "AffectUI spinner during the server test");
+    await waitText("token accepted");
     await waitText("118/120");
 
-    // Vérifie les W/kg dans le profil
-    assert.ok(await button("Profil"));
+    // Check W/kg in the profile
+    assert.ok(await button("Profile"));
     await waitText("W/kg");
 
-    // 4. Rejeu FIT + mode sombre + pause + question avec durée + confirmation Terminer
-    assert.ok(await button("Départ"));
+    // 4. FIT replay + dark mode + pause + question with a duration + Finish confirmation
+    assert.ok(await button("Start"));
     await evaluate('document.querySelector("[data-slot=tabs-trigger]").focus()');
     await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
-    await until(() => evaluate('document.activeElement?.textContent.includes("Rejeu FIT")'), "navigation clavier du sélecteur de mode");
+    await until(() => evaluate('document.activeElement?.textContent.includes("FIT replay")'), "keyboard navigation in the mode picker");
     win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Return" });
     win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Return" });
-    await until(() => evaluate('document.activeElement?.getAttribute("aria-selected") === "true"'), "activation clavier du rejeu");
-    await until(() => evaluate('document.querySelector("#replay-ride")?.options.length > 1'), "sorties pour le rejeu");
+    await until(() => evaluate('document.activeElement?.getAttribute("aria-selected") === "true"'), "keyboard activation of replay");
+    await until(() => evaluate('document.querySelector("#replay-ride")?.options.length > 1'), "rides for replay");
     await evaluate(`{
       const picker = document.querySelector("#replay-ride");
       picker.selectedIndex = 1;
       picker.dispatchEvent(new Event("change", { bubbles: true }));
     }`);
-    await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "rejeu prêt");
+    await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "replay ready");
     assert.ok(await button("×60"));
-    assert.ok(await button("Lancer le rejeu"));
-    await waitText("Rejeu ×60");
-    await until(() => win.getBounds().width === 352, "fenêtre flottante");
+    assert.ok(await button("Start the replay"));
+    await waitText("Replay ×60");
+    await until(() => win.getBounds().width === 352, "floating window");
     assert.ok(win.isAlwaysOnTop());
-    await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "distance restante");
+    await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "remaining distance");
 
-    // Bascule thème sombre, panneau Peloton + Mes données, et pause
-    assert.ok(await button("Passer en thème sombre"));
-    await until(() => evaluate('document.querySelector("[data-theme=dark]") !== null'), "thème sombre actif");
-    assert.ok(await button("Afficher les tableaux Peloton"));
-    await waitText("Mes données");
-    await waitText("Coureurs autour");
+    // Dark theme toggle, Peloton + My data panel, and pause
+    assert.ok(await button("Switch to dark theme"));
+    await until(() => evaluate('document.querySelector("[data-theme=dark]") !== null'), "dark theme active");
+    assert.ok(await button("Show the Nearby riders"));
+    await waitText("My data");
+    await waitText("Nearby riders");
     await waitText("Lucas Moreau");
-    assert.ok(await button("Analyser le peloton"));
-    await until(() => phraseRequests === 1, "analyse IA du peloton envoyée");
-    assert.ok(await button("Masquer les tableaux Peloton"));
-    await until(() => win.getBounds().width === 352, "fenêtre repliée");
+    assert.ok(await button("Analyze peloton"));
+    await until(() => phraseRequests === 1, "peloton analysis sent");
+    assert.ok(await button("Hide the Nearby riders"));
+    await until(() => win.getBounds().width === 352, "window collapsed");
 
-    assert.ok(await button("Mettre le rejeu en pause"));
+    assert.ok(await button("Pause replay"));
     await waitText("pause");
-    assert.ok(await button("Reprendre le rejeu"));
+    assert.ok(await button("Resume replay"));
 
-    // Question attaque + question libre avec durée + rivaux (Phase 4) + bouton micro (Phase 2)
-    assert.ok(await evaluate('!!document.querySelector("button[aria-label*=voix]")'), "bouton micro présent");
-    assert.ok(await button("Attaquer ?"));
-    await waitText("Réponse simulée");
+    // Attack question + free question with a duration + rivals (Phase 4) + mic button (Phase 2)
+    assert.ok(await evaluate('!!document.querySelector("button[aria-label*=voice]")'), "mic button present");
+    assert.ok(await button("Attack?"));
+    await waitText("Simulated reply");
     assert.ok(await evaluate('["go", "partial", "no"].includes(document.querySelector(".coach-stage").dataset.verdict)'));
-    await checkFit("course", true);
+    await checkFit("race", true);
 
-    assert.ok(await button("Autre"));
-    await until(() => evaluate('document.activeElement?.id === "question"'), "focus sur la question");
-    await waitText("Je saute ?");
-    assert.ok(await button("Je saute ?"));
-    await until(() => phraseRequests === 3, "question bridge (rivaux) envoyée");
+    assert.ok(await button("Other"));
+    await until(() => evaluate('document.activeElement?.id === "question"'), "focus on the question");
+    await waitText("Bridge?");
+    assert.ok(await button("Bridge?"));
+    await until(() => phraseRequests === 3, "bridge question (rivals) sent");
 
-    assert.ok(await button("Autre"));
-    await until(() => evaluate('document.activeElement?.id === "question"'), "focus sur la question 2");
+    assert.ok(await button("Other"));
+    await until(() => evaluate('document.activeElement?.id === "question"'), "focus on the question (2)");
     await evaluate(`{
       const input = document.querySelector("#question");
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "+80 W pendant 2 min ?");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "+80 W for 2 min?");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }`);
-    await until(() => button("Envoyer"), "question avec durée");
+    await until(() => button("Send"), "question with a duration");
 
-    // Terminer nécessite une confirmation
-    assert.ok(await button("Terminer"));
-    await waitText("Confirmer");
-    assert.ok(await button("Confirmer"));
-    await waitText("Bilan de course");
-    await waitText("Le coach t’a-t-il fait cramer ?");
-    assert.ok(await button("Non"));
-    assert.ok(await button("Utile"));
-    await waitText("jugé utile");
-    await until(() => phraseRequests === 4, "quatre reformulations (peloton + attaque + rivaux + durée)");
-    await until(() => win.getBounds().width === 1060, "taille restaurée");
+    // Finishing requires a confirmation
+    assert.ok(await button("Finish"));
+    await waitText("Confirm");
+    assert.ok(await button("Confirm"));
+    await waitText("Race review");
+    await waitText("Did the coach make you blow up?");
+    assert.ok(await button("No"));
+    assert.ok(await button("Useful"));
+    await waitText("rated useful");
+    await until(() => phraseRequests === 4, "four phrasings (peloton + attack + rivals + duration)");
+    await until(() => win.getBounds().width === 1060, "size restored");
     assert.ok(!win.isAlwaysOnTop());
 
-    // 5. Journal : bilan 5 courses, export, filtre Direct / Rejeu, suppression avec confirmation
-    assert.ok(await button("Ouvrir le journal"));
-    await waitText("Exporter");
-    await waitText("Crames");
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "deux courses");
-    await waitText("Direct Zwift");
-    await waitText("Rejeu FIT");
-    assert.ok(await button("Rejeu FIT"));
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "filtre rejeu");
-    assert.ok(await button("Toutes"));
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "toutes les courses");
+    // 5. Journal: 5-race summary, export, Live / Replay filter, deletion with confirmation
+    assert.ok(await button("Open history"));
+    await waitText("Export");
+    await waitText("Bonked");
+    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "two races");
+    await waitText("Zwift live");
+    await waitText("FIT replay");
+    assert.ok(await button("FIT replay"));
+    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "replay filter");
+    assert.ok(await button("All"));
+    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "all races");
 
-    // Ouvre la course rejouée, supprime-la avec confirmation
+    // Open the replayed race and delete it, with confirmation
     await evaluate('document.querySelector("main table tbody button").click()');
-    await waitText("Supprimer");
-    assert.ok(await button("Supprimer"));
-    await waitText("Confirmer la suppression");
-    assert.ok(await button("Confirmer la suppression"));
-    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "course supprimée");
+    await waitText("Delete");
+    assert.ok(await button("Delete"));
+    await waitText("Confirm delete");
+    assert.ok(await button("Confirm delete"));
+    await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "race deleted");
 
     // 6. Responsive check (800 -> 300 px)
     for (const width of [800, 620, 390, 300]) {
@@ -239,28 +239,28 @@ async function run() {
         deviceScaleFactor: 0,
         scale: 1,
       });
-      await until(() => evaluate(`innerWidth === ${width}`), "largeur " + width);
-      for (const page of ["Départ", "Profil", "Journal", "Réglages"]) {
+      await until(() => evaluate(`innerWidth === ${width}`), "width " + width);
+      for (const page of ["Start", "Profile", "History", "Settings"]) {
         assert.ok(await button(page));
         await checkFit(`${page} ${width} px`);
       }
     }
 
-    // 7. Erreur et retry du journal
+    // 7. Journal error and retry
     let rejectJournal = true;
     ipcMain.removeHandler("race:list");
     ipcMain.handle("race:list", async () => {
       await pause(150);
-      if (rejectJournal) throw new Error("Indisponibilité simulée");
+      if (rejectJournal) throw new Error("Simulated outage");
       return [];
     });
-    assert.ok(await button("Journal"));
-    await waitText("Impossible d’ouvrir le journal");
+    assert.ok(await button("History"));
+    await waitText("Could not open the local history");
     rejectJournal = false;
-    assert.ok(await button("Réessayer"));
-    await waitText("Aucune course enregistrée");
+    assert.ok(await button("Retry"));
+    await waitText("No races saved yet");
 
-    console.log("E2E Electron (6 phases) vérifié : profil SVG/W/kg, streaming SSE, micro/Whisper, rivaux, suivi 5 courses, thème sombre, responsive 300–1060 px.");
+    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, 5-race tracking, dark theme, responsive 300–1060 px.");
   } finally {
     server.close();
     await fs.rm(userData, { force: true, recursive: true }).catch(() => undefined);

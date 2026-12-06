@@ -205,7 +205,7 @@ const css = /* css */ `
   height: 100%;
 }
 
-/* Count: round, at least as wide as it is high, the number centred */
+/* Count: round, at least as wide as it is high, the number centered */
 .ui-bdg[data-count] {
   justify-content: center;
   min-width: var(--h);

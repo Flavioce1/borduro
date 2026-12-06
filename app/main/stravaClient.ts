@@ -10,9 +10,9 @@ export interface StravaSummary {
 }
 
 /**
- * Connecteur officiel Strava API v3 (lecture seule sur le compte autorise de l'utilisateur).
- * Note : l'API Strava n'autorise que la lecture des sorties du compte authentifie, jamais
- * l'historique prive des autres coureurs.
+ * Official Strava API v3 connector (read-only, on the user's authorized account).
+ * Note: the Strava API only allows reading the authenticated account's activities, never
+ * other riders' private history.
  */
 export async function fetchStravaRecent(
   accessToken: string,
@@ -20,7 +20,7 @@ export async function fetchStravaRecent(
 ): Promise<StravaSummary> {
   const clean = accessToken.trim();
   if (!clean) {
-    return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Renseigne un jeton d’accès Strava." };
+    return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Enter a Strava access token." };
   }
   const headers = { authorization: `Bearer ${clean}` };
   try {
@@ -30,10 +30,10 @@ export async function fetchStravaRecent(
     ]);
 
     if (athleteRes.status === 401 || actRes.status === 401) {
-      return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Jeton Strava expiré ou refusé (401)." };
+      return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Strava token expired or rejected (401)." };
     }
     if (!actRes.ok) {
-      return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: `Strava répond avec l’erreur ${actRes.status}.` };
+      return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: `Strava returned error ${actRes.status}.` };
     }
 
     const athlete = athleteRes.ok ? ((await athleteRes.json()) as { firstname?: string; lastname?: string }) : undefined;
@@ -60,7 +60,7 @@ export async function fetchStravaRecent(
         }
         return {
           date: dateStr,
-          name: typeof a.name === "string" ? a.name : "Sortie",
+          name: typeof a.name === "string" ? a.name : "Ride",
           distanceKm: Math.round((distM / 1000) * 10) / 10,
           ...(typeof a.average_watts === "number" && Number.isFinite(a.average_watts) && {
             avgPowerW: Math.round(a.average_watts),
@@ -80,9 +80,9 @@ export async function fetchStravaRecent(
       rides,
       weekKm,
       weekHours,
-      message: `Strava connecté${athleteName ? ` (${athleteName})` : ""} · ${rides.length} sorties récentes (${weekKm} km sur 7 j).`,
+      message: `Strava connected${athleteName ? ` (${athleteName})` : ""} · ${rides.length} recent ride${rides.length === 1 ? "" : "s"} (${weekKm} km in 7 days).`,
     };
   } catch {
-    return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Strava injoignable." };
+    return { ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Strava unreachable." };
   }
 }

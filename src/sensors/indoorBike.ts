@@ -1,39 +1,39 @@
 /**
- * Lecture du profil Bluetooth standard "Fitness Machine" (service 0x1826), utilise par les home-trainers.
- * Caracteristique "Indoor Bike Data" (0x2AD2). Sert surtout a obtenir la cadence
- * quand le profil Cycling Power du home-trainer n'envoie pas les tours de pedalier.
- * On ne fait que lire : aucune commande n'est envoyee au home-trainer.
+ * Parser for the standard Bluetooth "Fitness Machine" profile (service 0x1826), used by smart trainers.
+ * "Indoor Bike Data" characteristic (0x2AD2). Mainly used to get cadence
+ * when the trainer's Cycling Power profile does not send crank revolutions.
+ * Read-only: no command is ever sent to the trainer.
  */
 
 export interface IndoorBikeData {
-  /** Vitesse calculee par le home-trainer (pas celle du jeu). */
+  /** Speed computed by the trainer (not the in-game speed). */
   speedKmh?: number;
   cadence?: number;
   power?: number;
   hr?: number;
 }
 
-// Taille en octets de chaque champ optionnel, dans l'ordre de la specification.
-// Le bit 0 est inverse : 0 signifie "vitesse instantanee presente".
+// Size in bytes of each optional field, in specification order.
+// Bit 0 is inverted: 0 means "instantaneous speed present".
 const FIELDS: { bit: number; size: number; key?: keyof IndoorBikeData }[] = [
-  { bit: 1, size: 2 }, // vitesse moyenne
+  { bit: 1, size: 2 }, // average speed
   { bit: 2, size: 2, key: "cadence" },
-  { bit: 3, size: 2 }, // cadence moyenne
-  { bit: 4, size: 3 }, // distance totale
-  { bit: 5, size: 2 }, // niveau de resistance
+  { bit: 3, size: 2 }, // average cadence
+  { bit: 4, size: 3 }, // total distance
+  { bit: 5, size: 2 }, // resistance level
   { bit: 6, size: 2, key: "power" },
-  { bit: 7, size: 2 }, // puissance moyenne
-  { bit: 8, size: 5 }, // energie depensee
+  { bit: 7, size: 2 }, // average power
+  { bit: 8, size: 5 }, // expended energy
   { bit: 9, size: 1, key: "hr" },
 ];
 
 export function parseIndoorBikeData(view: DataView): IndoorBikeData {
-  if (view.byteLength < 2) throw new Error("Trame Indoor Bike Data trop courte.");
+  if (view.byteLength < 2) throw new Error("Indoor Bike Data frame too short.");
   const flags = view.getUint16(0, true);
   const out: IndoorBikeData = {};
   let offset = 2;
   const need = (size: number) => {
-    if (view.byteLength < offset + size) throw new Error("Trame Indoor Bike Data tronquee.");
+    if (view.byteLength < offset + size) throw new Error("Indoor Bike Data frame truncated.");
   };
 
   if ((flags & 1) === 0) {

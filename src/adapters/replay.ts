@@ -1,11 +1,11 @@
 import type { DataSource, Sample } from "../types";
 
 /**
- * Rejoue une liste de mesures enregistrees, comme si elles arrivaient en direct.
- * Permet de developper et tester sans lancer Zwift.
+ * Replays a list of recorded samples as if they were arriving live.
+ * Lets you develop and test without launching Zwift.
  *
- * speed = 1 : temps reel. speed = 10 : dix fois plus vite.
- * speed = Infinity : aucune attente (ideal pour les tests).
+ * speed = 1: real time. speed = 10: ten times faster.
+ * speed = Infinity: no waiting (ideal for tests).
  */
 export class ReplaySource implements DataSource {
   private stopped = false;
@@ -17,7 +17,7 @@ export class ReplaySource implements DataSource {
     private readonly samples: readonly Sample[],
     speed = 1,
   ) {
-    if (!(speed > 0)) throw new Error("speed doit etre positif.");
+    if (!(speed > 0)) throw new Error("speed must be positive.");
     this.speed = speed;
   }
 
@@ -41,7 +41,7 @@ export class ReplaySource implements DataSource {
   }
 
   setSpeed(speed: number): void {
-    if (!(speed > 0)) throw new Error("speed doit etre positif.");
+    if (!(speed > 0)) throw new Error("speed must be positive.");
     this.speed = speed;
     this.wake?.();
     this.wake = undefined;

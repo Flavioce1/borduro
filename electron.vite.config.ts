@@ -3,8 +3,8 @@ import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Trois parties : "main" (Node, fenetres et fichiers), "preload" (pont securise),
-// "renderer" (l'interface React). Le moteur de calcul (src/) est partage.
+// Three parts: "main" (Node, windows and files), "preload" (secure bridge),
+// "renderer" (the React UI). The computation engine (src/) is shared.
 export default defineConfig({
   main: {
     build: {
@@ -15,7 +15,7 @@ export default defineConfig({
     build: {
       rolldownOptions: {
         input: { index: resolve("app/preload/index.ts") },
-        // Format CommonJS : obligatoire pour un preload en mode "sandbox" (plus sur).
+        // CommonJS format: required for a preload in "sandbox" mode (safer).
         output: { format: "cjs", entryFileNames: "[name].cjs" },
       },
     },

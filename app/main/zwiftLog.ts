@@ -3,22 +3,22 @@ import path from "node:path";
 import { parseLogPositions, type PositionPoint } from "../../src/race/zwiftOdometer";
 
 export interface ZwiftLogRoute {
-  /** Distance totale du parcours (parcours + lead-in), en metres. */
+  /** Total route distance (route + lead-in), in meters. */
   totalDistanceM: number;
-  /** Distance du parcours hors lead-in, en metres. */
+  /** Route distance excluding the lead-in, in meters. */
   routeDistanceM: number;
-  /** Distance du lead-in, en metres. */
+  /** Lead-in distance, in meters. */
   leadinM: number;
-  /** Denivele positif estime, en metres. */
+  /** Estimated elevation gain, in meters. */
   ascentM: number;
-  /** Horodatage de derniere modification du fichier Log.txt (ms). */
+  /** Last modification time of Log.txt (ms). */
   logMtimeMs: number;
 }
 
 const ROUTE_STATS_RE =
   /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin\s+and\s+([\d.]+)cm\s+ascent/g;
 
-/** Parse la derniere ligne "Route stats" d'un fichier Log.txt de Zwift. */
+/** Parses the last "Route stats" line of a Zwift Log.txt file. */
 export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLogRoute | undefined {
   let last: RegExpExecArray | null = null;
   let match: RegExpExecArray | null;
@@ -42,14 +42,14 @@ export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLo
   };
 }
 
-/** Chemin standard de Log.txt a partir du dossier Activities (Documents/Zwift/Logs/Log.txt). */
+/** Standard Log.txt path, derived from the Activities folder (Documents/Zwift/Logs/Log.txt). */
 export function zwiftLogPath(activitiesDir: string): string {
   return path.join(path.dirname(activitiesDir), "Logs", "Log.txt");
 }
 
 /**
- * Lit en lecture seule la distance du parcours en cours dans Documents/Zwift/Logs/Log.txt.
- * Ignore le fichier s'il n'a pas ete modifie recemment (> 2 h).
+ * Reads the current route distance from Documents/Zwift/Logs/Log.txt (read-only).
+ * Ignores the file if it has not been modified recently (> 2 h).
  */
 export function watchZwiftLog(
   activitiesDir: string,

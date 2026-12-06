@@ -5,8 +5,8 @@ import { progressFromSamples } from "../../src/race/gameProgress";
 import type { GameProgressMessage } from "../shared/api";
 
 /**
- * Surveille le fichier "inProgressActivity.fit" que Zwift ecrit pendant la sortie.
- * Lecture seule : on ne modifie jamais le fichier. Meme chemin sur Mac et Windows (Documents/Zwift/Activities).
+ * Watches the "inProgressActivity.fit" file that Zwift writes during the ride.
+ * Read-only: the file is never modified. Same path on Mac and Windows (Documents/Zwift/Activities).
  */
 export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessage) => void): () => void {
   const file = path.join(activitiesDir, "inProgressActivity.fit");
@@ -31,7 +31,7 @@ export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessa
       send({ progress, fileMtimeMs: mtimeMs, writeIntervalS });
     } catch (e) {
       if (!stopped) {
-        // Fichier en cours d'ecriture par Zwift : on le signale, on reessaiera a la prochaine ecriture.
+        // Zwift is still writing the file: report it and retry on the next write.
         send({ progress: undefined, fileMtimeMs: mtimeMs, writeIntervalS, error: String(e) });
       }
     } finally {
@@ -44,7 +44,7 @@ export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessa
     }
   };
 
-  // watchFile verifie la date du fichier chaque seconde : simple et identique sur Mac et Windows.
+  // watchFile checks the file's timestamp every second: simple, and identical on Mac and Windows.
   const onChange = (curr: fs.Stats) => {
     if (!stopped && curr.mtimeMs > 0 && curr.mtimeMs !== previousMtimeMs) void read(curr.mtimeMs);
   };
@@ -57,8 +57,8 @@ export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessa
 }
 
 /**
- * Surveille l'apparition de nouvelles sorties .fit terminees dans Activities,
- * afin de recalculer automatiquement le profil sans redemarrer l'application.
+ * Watches Activities for newly finished .fit rides,
+ * so the profile is recomputed automatically without restarting the app.
  */
 export function watchActivitiesDir(activitiesDir: string, onNewRide: () => void): () => void {
   if (!fs.existsSync(activitiesDir)) return () => undefined;

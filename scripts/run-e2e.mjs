@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
-/** Lance la verification E2E Electron de facon identique sur macOS, Windows et Linux. */
+/** Runs the Electron E2E check the same way on macOS, Windows and Linux. */
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 

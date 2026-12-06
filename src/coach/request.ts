@@ -6,8 +6,8 @@ import type { CoachFacts, Verdict } from "./decide";
 import type { StatusFacts } from "./status";
 
 /**
- * Ce que l'application envoie au serveur : uniquement des faits calcules.
- * Jamais de fichier FIT, jamais de serie de watts, jamais de noms personnels de rivaux.
+ * What the app sends to the server: computed facts only.
+ * Never a FIT file, never a power series, never a rival's personal name.
  */
 export type CoachRequest =
   | { kind: "attack"; facts: CoachFacts }
@@ -24,7 +24,7 @@ const CATEGORIES: readonly RiderCategory[] = ["A+", "A", "B", "C", "D"];
 function num(o: Record<string, unknown>, key: string, min: number, max: number): number {
   const v = o[key];
   if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) {
-    throw new Error(`Champ invalide : ${key}`);
+    throw new Error(`Invalid field: ${key}`);
   }
   return v;
 }
@@ -34,23 +34,23 @@ function optNum(o: Record<string, unknown>, key: string, min: number, max: numbe
 }
 
 function bool(o: Record<string, unknown>, key: string): boolean {
-  if (typeof o[key] !== "boolean") throw new Error(`Champ invalide : ${key}`);
+  if (typeof o[key] !== "boolean") throw new Error(`Invalid field: ${key}`);
   return o[key] as boolean;
 }
 
 /**
- * Verifie une requete recue (cote serveur) et la reconstruit champ par champ :
- * tout champ inconnu est ignore, toute valeur hors bornes est refusee.
+ * Validates a received request (server side) and rebuilds it field by field:
+ * unknown fields are dropped, out-of-range values are rejected.
  */
 export function validateCoachRequest(input: unknown): CoachRequest {
-  if (typeof input !== "object" || input === null) throw new Error("Requete invalide.");
+  if (typeof input !== "object" || input === null) throw new Error("Invalid request.");
   const { kind, facts } = input as { kind?: unknown; facts?: unknown };
-  if (typeof facts !== "object" || facts === null) throw new Error("Faits manquants.");
+  if (typeof facts !== "object" || facts === null) throw new Error("Missing facts.");
   const f = facts as Record<string, unknown>;
   const DAY = 86_400;
 
   if (kind === "attack") {
-    if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Champ invalide : verdict");
+    if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
     const targetDurationS = optNum(f, "targetDurationS", 1, DAY);
     const hr = optNum(f, "hr", 30, 250);
     return {
@@ -86,7 +86,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     return { kind, facts: s };
   }
   if (kind === "bridge") {
-    if (!BRIDGE_VERDICTS.includes(f.verdict as BridgeVerdict)) throw new Error("Champ invalide : verdict");
+    if (!BRIDGE_VERDICTS.includes(f.verdict as BridgeVerdict)) throw new Error("Invalid field: verdict");
     const groupAheadPowerW = optNum(f, "groupAheadPowerW", 0, 3000);
     const remainingS = optNum(f, "remainingS", 0, DAY);
     const hr = optNum(f, "hr", 30, 250);
@@ -108,7 +108,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     };
   }
   if (kind === "rival") {
-    if (!RIVAL_LEVELS.includes(f.level as RivalLevel)) throw new Error("Champ invalide : level");
+    if (!RIVAL_LEVELS.includes(f.level as RivalLevel)) throw new Error("Invalid field: level");
     const category = CATEGORIES.includes(f.category as RiderCategory) ? (f.category as RiderCategory) : undefined;
     const livePowerW = optNum(f, "livePowerW", 0, 3000);
     const liveWkg = optNum(f, "liveWkg", 0, 25);
@@ -122,7 +122,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     return {
       kind,
       facts: {
-        riderLabel: gapS >= 0 ? "Coureur devant" : "Coureur derriere",
+        riderLabel: gapS >= 0 ? "Rider ahead" : "Rider behind",
         gapS,
         level: f.level as RivalLevel,
         ...(livePowerW !== undefined && { livePowerW }),
@@ -170,5 +170,5 @@ export function validateCoachRequest(input: unknown): CoachRequest {
       },
     };
   }
-  throw new Error("Type de question inconnu.");
+  throw new Error("Unknown question type.");
 }

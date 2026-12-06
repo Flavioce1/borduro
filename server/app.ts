@@ -4,15 +4,15 @@ import { buildMessage, SYSTEM_PROMPT } from "../src/coach/prompt";
 import { validateCoachRequest } from "../src/coach/request";
 
 /**
- * Serveur minimal : verifie le jeton d'acces, verifie que la requete ne contient que des faits
- * calcules, puis demande au modele de les formuler (JSON ou streaming SSE).
- * Aucun fichier FIT ni serie de watts ne transite ici. La cle du modele ne quitte jamais ce serveur.
+ * Minimal server: checks the access token, checks that the request contains only computed
+ * facts, then asks the model to phrase them (JSON or SSE streaming).
+ * No FIT file or power series ever passes through here. The model key never leaves this server.
  */
 export interface ServerOptions {
   llm: Llm;
-  /** Jetons d'acces acceptes (COACH_TOKENS) : ils protegent la cle du modele et le quota. */
+  /** Accepted access tokens (COACH_TOKENS): they protect the model key and the quota. */
   tokens: ReadonlySet<string>;
-  /** Nombre maximal de questions par heure et par jeton. */
+  /** Maximum number of questions per hour, per token. */
   perHour?: number;
   log?: (line: string) => void;
 }
@@ -61,34 +61,34 @@ export function createCoachServer({
     const token = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
     const known = token !== "" && tokens.has(token);
 
-    // Verification du jeton, utilisee par l'ecran d'installation et les reglages.
+    // Token check, used by the setup screen and the settings.
     if (req.method === "GET" && req.url === "/v1/me") {
-      if (!known) return send(401, { error: "Jeton non reconnu." });
+      if (!known) return send(401, { error: "Token not recognized." });
       const now = Date.now();
       pruneUsage(now);
       const used = (usage.get(token) ?? []).length;
       return send(200, { ok: true, perHour, remainingThisHour: Math.max(0, perHour - used) });
     }
 
-    if (req.method !== "POST" || req.url !== "/v1/phrase") return send(404, { error: "Introuvable." });
-    if (!known) return send(401, { error: "Jeton non reconnu." });
+    if (req.method !== "POST" || req.url !== "/v1/phrase") return send(404, { error: "Not found." });
+    if (!known) return send(401, { error: "Token not recognized." });
 
     const now = Date.now();
     pruneUsage(now);
     const recent = usage.get(token) ?? [];
-    if (recent.length >= perHour) return send(429, { error: "Trop de questions cette heure-ci." });
+    if (recent.length >= perHour) return send(429, { error: "Too many questions this hour." });
     recent.push(now);
     usage.set(token, recent);
 
     const rawBuf = await readBody(req, MAX_BODY_BYTES);
-    if (!rawBuf) return send(413, { error: "Requete trop grosse." });
+    if (!rawBuf) return send(413, { error: "Request too large." });
     const raw = rawBuf.toString("utf8");
 
     let request;
     try {
       request = validateCoachRequest(JSON.parse(raw));
     } catch (e) {
-      return send(400, { error: e instanceof Error ? e.message : "Requete invalide." });
+      return send(400, { error: e instanceof Error ? e.message : "Invalid request." });
     }
 
     const wantsStream = (req.headers.accept ?? "").includes("text/event-stream") && typeof llm.completeStream === "function";
@@ -111,8 +111,8 @@ export function createCoachServer({
         res.write(`event: done\ndata: ${JSON.stringify({ text, modelMs: ms })}\n\n`);
         res.end();
       } catch (e) {
-        log(`erreur modele stream : ${String(e)}`);
-        res.write(`event: error\ndata: ${JSON.stringify({ error: "Le modele n'a pas repondu." })}\n\n`);
+        log(`model error (stream): ${String(e)}`);
+        res.write(`event: error\ndata: ${JSON.stringify({ error: "The model did not respond." })}\n\n`);
         res.end();
       }
       return;
@@ -124,8 +124,8 @@ export function createCoachServer({
       log(`${request.kind} ${ms} ms`);
       return send(200, { text, modelMs: ms });
     } catch (e) {
-      log(`erreur modele : ${String(e)}`);
-      return send(502, { error: "Le modele n'a pas repondu." });
+      log(`model error: ${String(e)}`);
+      return send(502, { error: "The model did not respond." });
     }
   });
 }

@@ -19,8 +19,8 @@ const nearby: NearbyRider[] = [
   { id: "5", name: "Emma", gapS: -6.0, powerW: 230, wkg: 3.2, speedKmh: 39, category: "C" },
 ];
 
-describe("rivaux et groupes (phase 4)", () => {
-  it("regroupe correctement mon peloton, le groupe devant et le groupe derriere", () => {
+describe("rivals and groups (phase 4)", () => {
+  it("clusters my group, the group ahead and the group behind correctly", () => {
     const c = clusterRivals(nearby);
     expect(c.currentGroup?.size).toBe(1);
     expect(c.groupAhead?.size).toBe(2);
@@ -30,7 +30,7 @@ describe("rivaux et groupes (phase 4)", () => {
     expect(c.closestAhead?.id).toBe("1");
   });
 
-  it("decide de sauter ou rester selon la reserve W'", () => {
+  it("decides to bridge or stay based on the W' reserve", () => {
     const model = { cp: 260, wPrime: 22000 };
     const fresh = assessBridge({
       model,
@@ -60,16 +60,16 @@ describe("rivaux et groupes (phase 4)", () => {
     expect(tired.verdict).toBe("stay");
   });
 
-  it("evalue le niveau d'un rival devant sans exposer son nom personnel", () => {
+  it("assesses the level of a rival ahead without exposing their personal name", () => {
     const facts = assessRival({ rider: nearby[0]!, myCpW: 250, myWeightKg: 70 });
     expect(facts.level).toBe("stronger");
-    expect(facts.riderLabel).toBe("Coureur devant");
+    expect(facts.riderLabel).toBe("Rider ahead");
     expect(facts.category).toBe("A");
   });
 
-  it("comprend les questions bridge et rival et valide les faits", () => {
-    expect(parseQuestion("je reste ici ou je saute ?").intent).toBe("bridge");
-    expect(parseQuestion("celui devant est-il fort ?").intent).toBe("rival");
+  it("understands bridge and rival questions and validates the facts", () => {
+    expect(parseQuestion("stay here or jump across?").intent).toBe("bridge");
+    expect(parseQuestion("is the rider ahead strong?").intent).toBe("rival");
 
     const now = Date.now();
     const ctx = {
@@ -83,21 +83,22 @@ describe("rivaux et groupes (phase 4)", () => {
       nowMs: now,
     };
 
-    const bridge = prepareAnswer("je reste ici ou je saute ?", ctx);
+    const bridge = prepareAnswer("stay here or jump across?", ctx);
     expect(bridge.kind).toBe("ready");
     if (bridge.kind !== "ready") throw new Error();
     const cleanBridge = validateCoachRequest(JSON.parse(JSON.stringify(bridge.request)));
-    expect(buildMessage(cleanBridge)).toContain("Ecart avec le groupe devant");
+    expect(buildMessage(cleanBridge)).toContain("Gap to the group ahead");
 
-    const rival = prepareAnswer("celui devant est-il fort ?", ctx);
+    const rival = prepareAnswer("is the rider ahead strong?", ctx);
     expect(rival.kind).toBe("ready");
     if (rival.kind !== "ready") throw new Error();
     const cleanRival = validateCoachRequest(JSON.parse(JSON.stringify(rival.request)));
-    expect(buildMessage(cleanRival)).toContain("Categorie publique : A");
+    expect(buildMessage(cleanRival)).toContain("Public category: A");
     expect(buildMessage(cleanRival)).not.toContain("Alice");
+    expect(rival.quickText).toBe("Stronger than your threshold (+4 s · 300 W, 4.5 W/kg, cat. A).");
   });
 
-  it("refuse si les donnees rivaux sont absentes ou perimees", () => {
+  it("refuses when rival data is missing or stale", () => {
     const ctx = {
       model: { cp: 260, wPrime: 22000 },
       power: { status: "ok" as const, value: 245 },
@@ -105,10 +106,10 @@ describe("rivaux et groupes (phase 4)", () => {
       nowMs: 100_000,
       rivals: { updatedAtMs: 50_000, source: "sauce" as const, nearby },
     };
-    expect(prepareAnswer("je reste ici ou je saute ?", ctx).kind).toBe("refuse");
+    expect(prepareAnswer("stay here or jump across?", ctx).kind).toBe("refuse");
   });
 
-  it("simule un peloton coherent en mode rejeu", () => {
+  it("simulates a consistent peloton in replay mode", () => {
     const snap = simulateReplayRivals({ t: 120, power: 240, speedKmh: 40 }, 1000);
     expect(snap.source).toBe("replay");
     expect(clusterRivals(snap.nearby).groupAhead?.size).toBe(2);
@@ -116,22 +117,22 @@ describe("rivaux et groupes (phase 4)", () => {
     expect(snap.nearby[0]?.firstName).toBe("Lucas");
   });
 
-  it("convertit les codes pays Zwift en code ISO et drapeau", () => {
+  it("converts Zwift country codes to ISO codes and flags", () => {
     expect(countryAlpha2(250)).toBe("FR");
     expect(countryFlag("FR")).toBe("🇫🇷");
     expect(countryAlpha2(826)).toBe("GB");
     expect(countryFlag(countryAlpha2(528))).toBe("🇳🇱");
   });
 
-  it("analyse l'etat de forme global du peloton autour sans exposer de noms", () => {
+  it("analyzes the overall form of the surrounding riders without exposing names", () => {
     const snap = simulateReplayRivals({ t: 120, power: 240, speedKmh: 40 }, 1000);
-    expect(parseQuestion("quel est l'état de forme des autres autour de moi ?").intent).toBe("peloton");
+    expect(parseQuestion("what shape are the others around me in?").intent).toBe("peloton");
 
     const facts = assessPelotonForm({ nearby: snap.nearby, myCpW: 250, myWeightKg: 70, balancePercent: 78 });
     expect(facts.nearbyCount).toBe(5);
     expect(facts.fatiguedCount).toBeGreaterThanOrEqual(2);
 
-    const prepared = prepareAnswer("quel est l'état de forme des autres autour de moi ?", {
+    const prepared = prepareAnswer("what shape are the others around me in?", {
       model: { cp: 250, wPrime: 20000 },
       power: { status: "ok", value: 240 },
       balanceJ: 15600,
@@ -143,7 +144,7 @@ describe("rivaux et groupes (phase 4)", () => {
     if (prepared.kind !== "ready") throw new Error();
     const clean = validateCoachRequest(JSON.parse(JSON.stringify(prepared.request)));
     const msg = buildMessage(clean);
-    expect(msg).toContain("Coureurs proches : 5");
+    expect(msg).toContain("Nearby riders: 5");
     expect(msg).not.toContain("Lucas");
   });
 });

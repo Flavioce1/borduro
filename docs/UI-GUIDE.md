@@ -1,35 +1,35 @@
-# Guide UI/UX : éviter le design générique d'IA
+# UI/UX guide: avoiding generic AI-generated design
 
-## Principe
-Décider avant de dessiner : le contenu réel de chaque écran, une seule priorité par écran, l'échelle typographique, le système d'espacement et de rayons. Ensuite seulement, générer l'interface.
+## Principle
+Decide before drawing: the real content of each screen, one priority per screen, the type scale, the spacing and radius system. Only then generate the interface.
 
-## Bibliothèques recommandées
-Une seule interface web en TypeScript, empaquetée dans Electron (Mac et Windows identiques).
-- Composants sans style imposé (accessibles, on garde la main sur le look) : Radix Primitives, React Aria (Adobe), Base UI, Ark UI, Headless UI.
-- shadcn/ui : composants copiés dans le dépôt (donc modifiables), construits sur Radix ou Base UI avec Tailwind. À utiliser comme base de code, pas comme look final : les réglages par défaut sont le style que tout le monde reconnaît.
-- Choix de départ proposé : React + Vite + Tailwind + Radix Primitives, avec nos propres tokens.
+## Recommended libraries
+A single web interface in TypeScript, packaged in Electron (identical on Mac and Windows).
+- Unstyled components (accessible, while keeping full control of the look): Radix Primitives, React Aria (Adobe), Base UI, Ark UI, Headless UI.
+- shadcn/ui: components copied into the repository (so they can be edited), built on Radix or Base UI with Tailwind. Use it as a code base, not as the final look: its defaults are the style everyone recognizes.
+- Proposed starting stack: React + Vite + Tailwind + Radix Primitives, with our own tokens.
 
-## Signes de "AI slop" à bannir
-- Violet ou indigo par défaut, dégradés violet vers bleu.
-- Inter comme police d'affichage, ou toute police choisie sans raison.
-- Cartes arrondies partout (rounded-2xl), ombres douces, bordures fines identiques.
-- Grosses icônes dans un rond au-dessus de chaque titre.
-- Mode sombre avec néons et lueurs comme béquille.
-- Style éditorial crème et serif en pilote automatique.
-- Textes génériques : "John Doe", "Lorem ipsum", "Boostez votre performance".
-- Trois colonnes de fonctionnalités avec une icône chacune.
+## Signs of "AI slop" to ban
+- Default violet or indigo, violet-to-blue gradients.
+- Inter as a display font, or any font chosen without a reason.
+- Rounded cards everywhere (rounded-2xl), soft shadows, identical thin borders.
+- Large icons in a circle above every heading.
+- Dark mode with neon and glows as a crutch.
+- Cream editorial style with serifs on autopilot.
+- Generic copy: "John Doe", "Lorem ipsum", "Boost your performance".
+- Three feature columns with one icon each.
 
-## Ce qu'on fait à la place
-- Une direction visuelle assumée, liée à l'usage : lecture en un coup d’œil, en plein effort, dans une petite fenêtre.
-- Écran "en course" : un chiffre dominant (verdict), un second niveau (réserve W', puissance), le reste caché. Gros contrastes, zéro décoration.
-- Vraies données et vrais textes en français dans toutes les maquettes (ex. "Attaque possible 160 s à 300 W", pas de texte factice).
-- Une police choisie pour ses chiffres (chiffres tabulaires, lisibles à distance), pas un défaut.
-- Couleur de signal réservée au sens : vert tenable, ambre partiel, rouge non. Rien d'autre n'utilise ces couleurs.
-- Accessibilité : contraste fort, cibles larges, navigation clavier, pas d'information portée par la couleur seule.
-- Windows compatible : pas de contrôles natifs macOS.
+## What we do instead
+- A deliberate visual direction tied to the use case: read at a glance, under full effort, in a small window.
+- "In race" screen: one dominant figure (the verdict), a second level (W′ reserve, power), everything else hidden. Strong contrast, zero decoration.
+- Real data and real copy in every mockup (e.g. "Attack possible: 160 s at 300 W"), no placeholder text.
+- A font chosen for its figures (tabular numerals, legible from a distance), not a default.
+- Signal colors reserved for meaning: green sustainable, amber partial, red no. Nothing else uses these colors.
+- Accessibility: strong contrast, large targets, keyboard navigation, no information carried by color alone.
+- Windows compatible: no native macOS controls.
 
-## Honnêteté sur les maquettes actuelles (docs/mockups)
-Elles servent à valider la structure des écrans. Elles utilisent Inter, un thème sombre standard (fond #0F1115, accent bleu #5B9DFF) et des panneaux génériques : ce sont des défauts à remplacer. L’application utilise le thème clair décrit dans [le design system](DESIGN-SYSTEM.md).
+## A note on the current mockups (docs/mockups)
+They are used to validate the screen structure. They use Inter, a standard dark theme (background #0F1115, blue accent #5B9DFF) and generic panels: these are defaults to replace. The application uses the light theme described in [the design system](DESIGN-SYSTEM.md).
 
 ## Sources
 - https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list

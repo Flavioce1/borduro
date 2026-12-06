@@ -18,8 +18,8 @@ export interface BridgeFacts {
 }
 
 /**
- * Evalue "je reste ici ou je saute ?" de facon chiffree et deterministe.
- * Estime la puissance et la duree pour boucher l'ecart sans se cramer avant d'arriver dans les roues.
+ * Answers "should I stay here or bridge?" with numbers, deterministically.
+ * Estimates the power and duration needed to close the gap without blowing up before reaching the wheels.
  */
 export function assessBridge(input: {
   model: CriticalPowerModel;
@@ -34,14 +34,14 @@ export function assessBridge(input: {
   hr?: number;
 }): BridgeFacts {
   const { model, balanceJ, currentPowerW, gapS, groupSize, groupAheadPowerW, remainingS, hr } = input;
-  if (!(gapS > 0)) throw new Error("L'ecart avec le groupe devant doit etre positif.");
+  if (!(gapS > 0)) throw new Error("The gap to the group ahead must be positive.");
 
   const baseSpeedKmh = Math.max(20, input.groupAheadSpeedKmh ?? input.speedKmh ?? 38);
-  // Pour combler l'ecart seul, il faut rouler ~3 a 5 km/h plus vite que le groupe devant.
+  // To close the gap alone, you need to ride ~3 to 5 km/h faster than the group ahead.
   const closingDeltaKmh = Math.min(5.5, Math.max(3, gapS * 0.4));
   const bridgeSeconds = Math.max(10, Math.round((gapS * baseSpeedKmh) / closingDeltaKmh));
 
-  // Puissance de pont : allure du groupe devant (ou allure actuelle) + surcout aero pour combler l'ecart.
+  // Bridging power: pace of the group ahead (or current pace) + aero surcharge to close the gap.
   const referencePower = Math.max(currentPowerW, groupAheadPowerW ?? currentPowerW);
   const aeroSurgeW = Math.round(closingDeltaKmh * 18 + 20);
   const bridgePowerW = Math.round(referencePower + aeroSurgeW);

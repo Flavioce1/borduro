@@ -1,30 +1,30 @@
 /**
- * Lecture du profil Bluetooth standard "Cycling Power" (service 0x1818).
- * Caracteristique "Cycling Power Measurement" (0x2A63) : puissance + tours de pedalier.
- * Specification : Bluetooth SIG, Cycling Power Service 1.1.
+ * Parser for the standard Bluetooth "Cycling Power" profile (service 0x1818).
+ * "Cycling Power Measurement" characteristic (0x2A63): power + crank revolutions.
+ * Specification: Bluetooth SIG, Cycling Power Service 1.1.
  */
 
 export interface CrankData {
-  /** Nombre cumule de tours de pedalier (compteur 16 bits, repasse a 0 apres 65535). */
+  /** Cumulative crank revolutions (16-bit counter, wraps to 0 after 65535). */
   revolutions: number;
-  /** Instant du dernier tour, en 1/1024 s (compteur 16 bits, repasse a 0). */
+  /** Time of the last crank event, in 1/1024 s (16-bit counter, wraps to 0). */
   eventTime1024: number;
 }
 
 export interface CyclingPowerMeasurement {
-  /** Puissance instantanee en watts. */
+  /** Instantaneous power in watts. */
   power: number;
   crank?: CrankData;
 }
 
-// Bits du champ "flags" qui annoncent les champs optionnels places avant les donnees pedalier.
-const PEDAL_BALANCE = 1 << 0; // 1 octet
-const ACCUMULATED_TORQUE = 1 << 2; // 2 octets
-const WHEEL_DATA = 1 << 4; // 4 + 2 octets
-const CRANK_DATA = 1 << 5; // 2 + 2 octets
+// Bits of the "flags" field that announce the optional fields placed before the crank data.
+const PEDAL_BALANCE = 1 << 0; // 1 byte
+const ACCUMULATED_TORQUE = 1 << 2; // 2 bytes
+const WHEEL_DATA = 1 << 4; // 4 + 2 bytes
+const CRANK_DATA = 1 << 5; // 2 + 2 bytes
 
 export function parseCyclingPower(view: DataView): CyclingPowerMeasurement {
-  if (view.byteLength < 4) throw new Error("Trame Cycling Power trop courte.");
+  if (view.byteLength < 4) throw new Error("Cycling Power frame too short.");
   const flags = view.getUint16(0, true);
   const power = view.getInt16(2, true);
   let offset = 4;
@@ -34,7 +34,7 @@ export function parseCyclingPower(view: DataView): CyclingPowerMeasurement {
 
   const result: CyclingPowerMeasurement = { power };
   if (flags & CRANK_DATA) {
-    if (view.byteLength < offset + 4) throw new Error("Trame Cycling Power tronquee (pedalier).");
+    if (view.byteLength < offset + 4) throw new Error("Cycling Power frame truncated (crank data).");
     result.crank = {
       revolutions: view.getUint16(offset, true),
       eventTime1024: view.getUint16(offset + 2, true),
@@ -44,18 +44,18 @@ export function parseCyclingPower(view: DataView): CyclingPowerMeasurement {
 }
 
 /**
- * Calcule la cadence a partir des compteurs de tours de pedalier.
- * Le capteur n'envoie pas la cadence directement : on divise les tours par le temps ecoule.
+ * Derives cadence from the crank revolution counters.
+ * The sensor does not send cadence directly: we divide revolutions by elapsed time.
  */
 export class CadenceFromCrank {
   private previous: CrankData | undefined;
   private lastChangeMs: number | undefined;
   private cadence: number | undefined;
 
-  /** Au-dela de ce delai sans nouveau tour de pedalier, on considere que tu ne pedales plus. */
+  /** With no new crank revolution for longer than this, you are considered to have stopped pedaling. */
   constructor(private readonly stopAfterMs = 3000) {}
 
-  /** Renvoie la cadence en tr/min (undefined tant qu'on n'a pas deux mesures). */
+  /** Returns cadence in rpm (undefined until two measurements have arrived). */
   update(crank: CrankData, nowMs: number): number | undefined {
     const prev = this.previous;
     this.previous = crank;

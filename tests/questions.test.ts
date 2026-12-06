@@ -5,108 +5,181 @@ import { validateCoachRequest } from "../src/coach/request";
 import { buildMessage } from "../src/coach/prompt";
 
 describe("parseQuestion", () => {
-  it("comprend les questions d'attaque", () => {
-    expect(parseQuestion("je peux attaquer ?")).toEqual({ intent: "attack" });
-    expect(parseQuestion("Je peux partir à 350 W ?")).toEqual({ intent: "attack", targetPower: 350 });
-    expect(parseQuestion("+80 W pendant 2 min ?")).toEqual({ intent: "attack", deltaPower: 80, durationS: 120 });
-    expect(parseQuestion("320 W sur 1 min 30")).toEqual({ intent: "attack", targetPower: 320, durationS: 90 });
-    expect(parseQuestion("+60 W pendant 45 s")).toEqual({ intent: "attack", deltaPower: 60, durationS: 45 });
-    expect(parseQuestion("100 watts de plus, il reste 4,5 km")).toEqual({
+  it("understands attack questions", () => {
+    expect(parseQuestion("can I attack?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("Should I go now?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("can I go?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("time to sprint?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("how long can I hold this?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("can I make it to the line?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("is it time to go?")).toEqual({ intent: "attack" });
+    expect(parseQuestion("Can I go at 350 W?")).toEqual({ intent: "attack", targetPower: 350 });
+    expect(parseQuestion("can I hold 350 W for 2 min?")).toEqual({ intent: "attack", targetPower: 350, durationS: 120 });
+    expect(parseQuestion("+80 W for 2 min?")).toEqual({ intent: "attack", deltaPower: 80, durationS: 120 });
+    expect(parseQuestion("320 W for 1 min 30")).toEqual({ intent: "attack", targetPower: 320, durationS: 90 });
+    expect(parseQuestion("+60 W for 45 s")).toEqual({ intent: "attack", deltaPower: 60, durationS: 45 });
+    expect(parseQuestion("100 watts more, 4.5 km to go")).toEqual({
       intent: "attack",
       deltaPower: 100,
       remainingKm: 4.5,
     });
   });
-  it("comprend les questions d'etat", () => {
-    expect(parseQuestion("comment je suis ?").intent).toBe("status");
-    expect(parseQuestion("il me reste quelle réserve").intent).toBe("status");
+
+  it("reads a power increase in several forms", () => {
+    expect(parseQuestion("+80 W")).toEqual({ intent: "attack", deltaPower: 80 });
+    expect(parseQuestion("+80 watts?")).toEqual({ intent: "attack", deltaPower: 80 });
+    expect(parseQuestion("80 W more?")).toEqual({ intent: "attack", deltaPower: 80 });
+    expect(parseQuestion("another 50 W for a bit?")).toEqual({ intent: "attack", deltaPower: 50 });
+    expect(parseQuestion("an extra 40 watts")).toEqual({ intent: "attack", deltaPower: 40 });
   });
-  it("ne devine pas une question inconnue", () => {
-    expect(parseQuestion("quelle heure est-il").intent).toBe("unknown");
+
+  it("reads durations in several forms", () => {
+    expect(parseQuestion("400 W for 90 s").durationS).toBe(90);
+    expect(parseQuestion("400 W for 90 sec").durationS).toBe(90);
+    expect(parseQuestion("400 W for 90 seconds").durationS).toBe(90);
+    expect(parseQuestion("400 W for 2 minutes").durationS).toBe(120);
+    expect(parseQuestion("400 W for 1.5 min").durationS).toBe(90);
+    expect(parseQuestion("400 W for 2 min 30").durationS).toBe(150);
+    expect(parseQuestion("400 W for 2 minutes and 30 seconds").durationS).toBe(150);
+    expect(parseQuestion("400 W for 2:30").durationS).toBe(150);
+  });
+
+  it("does not read a distance or power as seconds after minutes", () => {
+    expect(parseQuestion("350 W for 2 min 5 km to go")).toEqual({
+      intent: "attack",
+      targetPower: 350,
+      durationS: 120,
+      remainingKm: 5,
+    });
+    expect(parseQuestion("sprint with 500 m to go")).toEqual({ intent: "attack" });
+  });
+
+  it("reads the remaining distance without taking it as an intent", () => {
+    expect(parseQuestion("5 km to go")).toEqual({ intent: "unknown", remainingKm: 5 });
+    expect(parseQuestion("can I attack, 3 kilometers left?")).toEqual({ intent: "attack", remainingKm: 3 });
+    expect(parseQuestion("10k to go, how am I doing?")).toEqual({ intent: "status", remainingKm: 10 });
+  });
+
+  it("understands status questions", () => {
+    expect(parseQuestion("how am I doing?").intent).toBe("status");
+    expect(parseQuestion("how much left in the tank?").intent).toBe("status");
+    expect(parseQuestion("what's my reserve").intent).toBe("status");
+    expect(parseQuestion("How’s my W' balance?").intent).toBe("status");
+    expect(parseQuestion("how am I doing with 5 km to go?").intent).toBe("status");
+    expect(parseQuestion("can you tell me how I'm doing?").intent).toBe("status");
+  });
+
+  it("understands bridge, rival and peloton questions", () => {
+    expect(parseQuestion("should I bridge to the group ahead?").intent).toBe("bridge");
+    expect(parseQuestion("stay here or jump across?").intent).toBe("bridge");
+    expect(parseQuestion("can I close the gap?").intent).toBe("bridge");
+    expect(parseQuestion("should I go across?").intent).toBe("bridge");
+    expect(parseQuestion("how strong is the rider ahead?").intent).toBe("rival");
+    expect(parseQuestion("who's in front?").intent).toBe("rival");
+    expect(parseQuestion("is the guy in front stronger than me?").intent).toBe("rival");
+    expect(parseQuestion("who is cracking?").intent).toBe("peloton");
+    expect(parseQuestion("who's the strongest around me?").intent).toBe("peloton");
+    expect(parseQuestion("how are the others doing?").intent).toBe("peloton");
+  });
+
+  it("does not guess an unknown question", () => {
+    expect(parseQuestion("what time is it").intent).toBe("unknown");
+    expect(parseQuestion("can you hear me?").intent).toBe("unknown");
+    expect(parseQuestion("is it going to rain?").intent).toBe("unknown");
+    expect(parseQuestion("let's go").intent).toBe("unknown");
+    expect(parseQuestion("3.5 W/kg for 5 minutes?")).toEqual({ intent: "unknown", durationS: 300 });
   });
 });
 
 const model = { cp: 200, wPrime: 20000 };
 const ok = { status: "ok" as const, value: 210 };
-// 36 km/h = 10 m/s ; 8000 m = 800 s
+// 36 km/h = 10 m/s; 8000 m = 800 s
 const ctx = { model, power: ok, balanceJ: 16000, avg30s: 200, progress: { remainingM: 8000, speedKmh: 36 } };
 
 describe("prepareAnswer", () => {
-  it("attaque par defaut a +100 W sur la moyenne 30 s : 300 W pendant 160 s", () => {
-    const r = prepareAnswer("je peux attaquer ?", ctx);
+  it("attacks at +100 W over the 30 s average by default: 300 W for 160 s", () => {
+    const r = prepareAnswer("can I attack?", ctx);
     expect(r.kind).toBe("ready");
     if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();
     expect(r.request.facts.targetPower).toBe(300);
     expect(r.request.facts.verdict).toBe("partial");
     expect(r.request.facts.attackSeconds).toBe(160);
-    expect(r.quickText).toBe("Partiel : 300 W pendant 2 min 40 s maximum.");
+    expect(r.quickText).toBe("Partly: 300 W for 2 min 40 s at most.");
   });
 
-  it("respecte l'ecart regle par l'utilisateur", () => {
-    const r = prepareAnswer("je peux attaquer ?", { ...ctx, defaultDeltaW: 50 });
+  it("uses the increase set by the user", () => {
+    const r = prepareAnswer("can I attack?", { ...ctx, defaultDeltaW: 50 });
     if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();
     expect(r.request.facts.targetPower).toBe(250);
   });
 
-  it("utilise la distance donnee dans la question", () => {
-    const r = prepareAnswer("je peux attaquer à 300 W, il reste 1 km", ctx);
+  it("uses the distance given in the question", () => {
+    const r = prepareAnswer("can I attack at 300 W, 1 km to go", ctx);
     if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();
-    // 1000 m a 10 m/s = 100 s ; 16000 J / 100 W = 160 s >= 100 s : tenable
+    // 1000 m at 10 m/s = 100 s; 16000 J / 100 W = 160 s >= 100 s: sustainable
     expect(r.request.facts.verdict).toBe("go");
-    expect(r.quickText).toBe("Oui : 300 W tenables jusqu'à l'arrivée.");
+    expect(r.quickText).toBe("Yes: you can hold 300 W to the finish.");
   });
 
-  it("refuse si la puissance est perdue", () => {
-    const r = prepareAnswer("je peux attaquer ?", { ...ctx, power: { status: "stale", ageMs: 6000, lastRaw: 250 } });
-    expect(r).toEqual({ kind: "refuse", text: "Pas de réponse : puissance perdue depuis 6 s." });
+  it("refuses when the power signal is lost", () => {
+    const r = prepareAnswer("can I attack?", { ...ctx, power: { status: "stale", ageMs: 6000, lastRaw: 250 } });
+    expect(r).toEqual({ kind: "refuse", text: "No answer: power lost for 6 s." });
   });
 
-  it("refuse une attaque sans distance restante", () => {
-    const r = prepareAnswer("je peux attaquer ?", { ...ctx, progress: undefined });
+  it("refuses an attack without a remaining distance", () => {
+    const r = prepareAnswer("can I attack?", { ...ctx, progress: undefined });
     expect(r.kind).toBe("refuse");
   });
 
-  it("repond a l'etat meme sans distance", () => {
-    const r = prepareAnswer("comment je suis ?", { ...ctx, progress: undefined });
-    if (r.kind !== "ready" || r.request.kind !== "status") throw new Error();
-    expect(r.request.facts).toEqual({ balancePercent: 80, cp: 200, avg30s: 200, profileLikelyLow: false });
-    expect(r.quickText).toBe("Réserve 80 %.");
+  it("refuses an unknown question with examples that it understands", () => {
+    const r = prepareAnswer("what time is it?", ctx);
+    if (r.kind !== "refuse") throw new Error();
+    const examples = [...r.text.matchAll(/“([^”]+)”/g)].map((m) => m[1]!);
+    expect(examples.length).toBe(4);
+    expect(examples.map((e) => parseQuestion(e).intent)).toEqual(["attack", "status", "bridge", "rival"]);
   });
 
-  it("evalue une attaque sur une duree precise meme sans distance restante", () => {
-    // +80 W sur 200 W = 280 W -> 80 W au-dessus de CP -> 16000 / 80 = 200 s >= 120 s : go
-    const r = prepareAnswer("+80 W pendant 2 min ?", { ...ctx, progress: undefined });
+  it("answers status even without a distance", () => {
+    const r = prepareAnswer("how am I doing?", { ...ctx, progress: undefined });
+    if (r.kind !== "ready" || r.request.kind !== "status") throw new Error();
+    expect(r.request.facts).toEqual({ balancePercent: 80, cp: 200, avg30s: 200, profileLikelyLow: false });
+    expect(r.quickText).toBe("Reserve 80%.");
+  });
+
+  it("assesses an attack over a set duration even without a remaining distance", () => {
+    // +80 W on 200 W = 280 W -> 80 W above CP -> 16000 / 80 = 200 s >= 120 s: go
+    const r = prepareAnswer("+80 W for 2 min?", { ...ctx, progress: undefined });
     if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error();
     expect(r.request.facts.verdict).toBe("go");
     expect(r.request.facts.targetDurationS).toBe(120);
-    expect(r.quickText).toBe("Oui : 280 W tenables pendant 2 min.");
-    expect(buildMessage(r.request)).toContain("pendant 2 min 0 s");
+    expect(r.quickText).toBe("Yes: you can hold 280 W for 2 min.");
+    expect(buildMessage(r.request)).toContain("for 2 min 0 s");
   });
 
-  it("transmet la frequence cardiaque valide et la charge 7 j Strava dans les faits", () => {
-    const r = prepareAnswer("comment je suis ?", { ...ctx, hr: { status: "ok", value: 174.4 }, recentWeekKm: 185.4 });
+  it("passes a valid heart rate and the Strava 7-day volume in the facts", () => {
+    const r = prepareAnswer("how am I doing?", { ...ctx, hr: { status: "ok", value: 174.4 }, recentWeekKm: 185.4 });
     if (r.kind !== "ready" || r.request.kind !== "status") throw new Error();
     expect(r.request.facts.hr).toBe(174);
     expect(r.request.facts.recentWeekKm).toBe(185);
     const msg = buildMessage(validateCoachRequest(JSON.parse(JSON.stringify(r.request))));
-    expect(msg).toContain("Frequence cardiaque : 174 bpm");
-    expect(msg).toContain("Volume des 7 derniers jours (Strava) : 185 km");
+    expect(msg).toContain("Heart rate: 174 bpm");
+    expect(msg).toContain("Volume over the last 7 days (Strava): 185 km");
   });
 });
 
 describe("validateCoachRequest", () => {
-  it("ne garde que les faits connus (aucune donnee brute ne passe)", () => {
-    const r = prepareAnswer("comment je suis ?", ctx);
+  it("keeps only known facts (no raw data gets through)", () => {
+    const r = prepareAnswer("how am I doing?", ctx);
     if (r.kind !== "ready") throw new Error();
     const sneaky = { ...r.request, facts: { ...r.request.facts, watts: [200, 300] }, fit: "..." };
     const clean = validateCoachRequest(JSON.parse(JSON.stringify(sneaky)));
     expect(clean).toEqual(r.request);
-    expect(buildMessage(clean)).toContain("Reserve d'energie : 80 %");
+    expect(buildMessage(clean)).toContain("Energy reserve: 80%");
   });
 
-  it("refuse une valeur hors bornes ou un type inconnu", () => {
+  it("rejects an out-of-range value or an unknown type", () => {
     expect(() => validateCoachRequest({ kind: "status", facts: { balancePercent: 50, cp: 99999, profileLikelyLow: false } })).toThrow();
-    expect(() => validateCoachRequest({ kind: "autre", facts: {} })).toThrow();
-    expect(() => validateCoachRequest("texte")).toThrow();
+    expect(() => validateCoachRequest({ kind: "other", facts: {} })).toThrow();
+    expect(() => validateCoachRequest("text")).toThrow();
   });
 });

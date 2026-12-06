@@ -60,7 +60,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const save = async (testServer: boolean) => {
     if (!valid || busy) return;
     setBusy(true);
-    setMessage(testServer ? "Test du serveur…" : "Enregistrement…");
+    setMessage(testServer ? "Testing the server…" : "Saving…");
     try {
       const updated = await window.coach.setSettings({
         activitiesDir: dir,
@@ -81,33 +81,33 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
       setServerUrl(updated.serverUrl);
       setSauceUrl(updated.sauceUrl);
       onSaved(updated);
-      setMessage(testServer ? (await window.coach.checkServer()).message : "Réglages enregistrés.");
+      setMessage(testServer ? (await window.coach.checkServer()).message : "Settings saved.");
     } catch {
-      setMessage(testServer ? "Impossible de tester le serveur." : "Impossible d’enregistrer les réglages.");
+      setMessage(testServer ? "Could not test the server." : "Could not save settings.");
     } finally {
       setBusy(false);
     }
   };
 
   const testSauce = async () => {
-    setSauceMessage("Test de Sauce…");
+    setSauceMessage("Testing Sauce…");
     try {
       const updated = await window.coach.setSettings({ rivalsEnabled, sauceUrl });
       onSaved(updated);
       setSauceMessage((await window.coach.checkSauce()).message);
     } catch {
-      setSauceMessage("Impossible de tester Sauce for Zwift.");
+      setSauceMessage("Could not test Sauce for Zwift.");
     }
   };
 
   const testStrava = async () => {
-    setStravaStatus({ ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Connexion à Strava…" });
+    setStravaStatus({ ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Connecting to Strava…" });
     try {
       const updated = await window.coach.setSettings({ stravaToken });
       onSaved(updated);
       setStravaStatus(await window.coach.checkStrava());
     } catch {
-      setStravaStatus({ ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Impossible de joindre Strava." });
+      setStravaStatus({ ok: false, rides: [], weekKm: 0, weekHours: 0, message: "Could not reach Strava." });
     }
   };
 
@@ -118,7 +118,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
       if (res.ok) {
         setWhisper(await window.coach.whisperStatus());
       } else {
-        setWhisper((cur) => ({ ready: false, binaryPath: cur?.binaryPath, message: res.error ?? "Téléchargement échoué." }));
+        setWhisper((cur) => ({ ready: false, binaryPath: cur?.binaryPath, message: res.error ?? "Download failed." }));
       }
     } finally {
       setDownloading(undefined);
@@ -130,7 +130,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
       const folder = await window.coach.chooseFolder();
       if (folder) setDir(folder);
     } catch {
-      setMessage("Impossible d’ouvrir le sélecteur de dossier.");
+      setMessage("Could not open the folder picker.");
     }
   };
 
@@ -138,42 +138,42 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     try {
       const { imported } = await window.coach.importFitFiles();
       if (imported > 0) {
-        setMessage(`${imported} fichier${imported > 1 ? "s" : ""} .fit importé${imported > 1 ? "s" : ""} dans ton profil.`);
+        setMessage(`${imported} .fit file${imported > 1 ? "s" : ""} imported into your profile.`);
         onProfileReload?.();
       }
     } catch {
-      setMessage("Impossible d’importer les fichiers .fit.");
+      setMessage("Could not import the .fit files.");
     }
   };
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void save(false); }}>
-      <PageHeading title="Réglages" actions={
-        <Button type="submit" className="min-h-11" disabled={!valid || busy}>Enregistrer</Button>
+      <PageHeading title="Settings" actions={
+        <Button type="submit" className="min-h-11" disabled={!valid || busy}>Save</Button>
       }>
         {message && <p role="status" className="flex items-center gap-2">{busy && <Spinner />}{message}</p>}
       </PageHeading>
       <div className="workspace-grid">
         <div className="grid gap-6">
           <section aria-labelledby="profile-settings">
-            <h2 className="section-title mb-4" id="profile-settings">Profil et effort</h2>
+            <h2 className="section-title mb-4" id="profile-settings">Profile and effort</h2>
             <FieldGroup className="gap-4">
               <Field orientation="horizontal" className="items-center gap-2">
                 <FieldContent className="min-w-0">
-                  <FieldTitle className="flex items-center gap-1.5"><ZwiftMark size={14} />Dossier des sorties</FieldTitle>
+                  <FieldTitle className="flex items-center gap-1.5"><ZwiftMark size={14} />Rides folder</FieldTitle>
                   <FieldDescription className="wrap-anywhere">{dir || "Documents/Zwift/Activities"}</FieldDescription>
                 </FieldContent>
-                <Button type="button" variant="outline" onClick={() => void choose()}>Choisir</Button>
+                <Button type="button" variant="outline" onClick={() => void choose()}>Choose</Button>
               </Field>
               <Field orientation="horizontal" className="items-center gap-2">
                 <FieldContent className="min-w-0">
-                  <FieldTitle>Autres sorties (.fit Garmin / Strava)</FieldTitle>
-                  <FieldDescription>Ajoute des fichiers .fit exportés pour enrichir ta courbe de puissance.</FieldDescription>
+                  <FieldTitle>Other rides (Garmin / Strava .fit)</FieldTitle>
+                  <FieldDescription>Add exported .fit files to fill out your power curve.</FieldDescription>
                 </FieldContent>
-                <Button type="button" variant="outline" onClick={() => void importFits()}>Importer</Button>
+                <Button type="button" variant="outline" onClick={() => void importFits()}>Import</Button>
               </Field>
               <Field className="gap-2">
-                <FieldTitle id="profile-window-label">Période du profil</FieldTitle>
+                <FieldTitle id="profile-window-label">Profile period</FieldTitle>
                 <ToggleGroup
                   variant="outline"
                   type="single"
@@ -182,69 +182,69 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   aria-labelledby="profile-window-label"
                   className="w-fit"
                 >
-                  <ToggleGroupItem value="90">90 jours</ToggleGroupItem>
-                  <ToggleGroupItem value="0">Tout l’historique</ToggleGroupItem>
+                  <ToggleGroupItem value="90">90 days</ToggleGroupItem>
+                  <ToggleGroupItem value="0">All time</ToggleGroupItem>
                 </ToggleGroup>
-                <FieldDescription>Les 90 derniers jours reflètent mieux ta forme actuelle.</FieldDescription>
+                <FieldDescription>The last 90 days better reflect your current form.</FieldDescription>
               </Field>
               <Field data-invalid={invalidWeight} className="gap-2">
-                <FieldLabel htmlFor="weight">Poids (facultatif)</FieldLabel>
+                <FieldLabel htmlFor="weight">Weight (optional)</FieldLabel>
                 <InputGroup className="max-w-28">
                   <InputGroupInput id="weight" inputMode="decimal" placeholder="70" aria-describedby={invalidWeight ? "weight-error" : "weight-help"} aria-invalid={invalidWeight} value={weightText} onChange={(event) => setWeightText(event.target.value)} />
                   <InputGroupAddon align="inline-end"><InputGroupText>kg</InputGroupText></InputGroupAddon>
                 </InputGroup>
-                {invalidWeight ? <FieldError id="weight-error">Saisis un poids entre 30 et 200 kg.</FieldError>
-                  : <FieldDescription id="weight-help">Affiche tes W/kg dans ton profil et face aux rivaux.</FieldDescription>}
+                {invalidWeight ? <FieldError id="weight-error">Enter a weight between 30 and 200 kg.</FieldError>
+                  : <FieldDescription id="weight-help">Shows your W/kg in your profile and next to your rivals.</FieldDescription>}
               </Field>
               <Field data-invalid={invalidMargin} className="gap-2">
-                <FieldLabel htmlFor="margin">Marge de sécurité</FieldLabel>
+                <FieldLabel htmlFor="margin">Safety margin</FieldLabel>
                 <InputGroup className="max-w-28">
                   <InputGroupInput id="margin" inputMode="decimal" aria-describedby={invalidMargin ? "margin-error" : "margin-help"} aria-invalid={invalidMargin} value={marginText} onChange={(event) => setMarginText(event.target.value)} />
                   <InputGroupAddon align="inline-end"><InputGroupText>%</InputGroupText></InputGroupAddon>
                 </InputGroup>
-                {invalidMargin ? <FieldError id="margin-error">Saisis une marge entre 0 et 20 %.</FieldError>
-                  : <FieldDescription id="margin-help">Réduction appliquée à tes records (0 à 20 %).</FieldDescription>}
+                {invalidMargin ? <FieldError id="margin-error">Enter a margin between 0 and 20%.</FieldError>
+                  : <FieldDescription id="margin-help">Reduction applied to your personal bests (0 to 20%).</FieldDescription>}
               </Field>
               <Field data-invalid={invalidDelta} className="gap-2">
-                <FieldLabel htmlFor="attack">Relance par défaut</FieldLabel>
+                <FieldLabel htmlFor="attack">Default attack</FieldLabel>
                 <InputGroup className="max-w-28">
                   <InputGroupInput id="attack" inputMode="decimal" aria-describedby={invalidDelta ? "attack-error" : "attack-help"} aria-invalid={invalidDelta} value={deltaText} onChange={(event) => setDeltaText(event.target.value)} />
                   <InputGroupAddon align="inline-end"><InputGroupText>W</InputGroupText></InputGroupAddon>
                 </InputGroup>
-                {invalidDelta ? <FieldError id="attack-error">Saisis une relance entre 10 et 500 W.</FieldError>
-                  : <FieldDescription id="attack-help">Watts ajoutés à ta moyenne sur 30 s pour une attaque sans puissance précisée.</FieldDescription>}
+                {invalidDelta ? <FieldError id="attack-error">Enter an attack between 10 and 500 W.</FieldError>
+                  : <FieldDescription id="attack-help">Watts added to your 30 s average for an attack with no power given.</FieldDescription>}
               </Field>
             </FieldGroup>
           </section>
           <Separator />
           <section aria-labelledby="sensor-settings">
-            <h2 className="section-title mb-4" id="sensor-settings">Capteurs mémorisés</h2>
+            <h2 className="section-title mb-4" id="sensor-settings">Saved sensors</h2>
             <FieldGroup className="gap-3">
               {(["power", "hr"] as const).map((kind) => (
                 <Field key={kind} orientation="horizontal">
                   <FieldContent className="min-w-0">
-                    <FieldTitle>{kind === "power" ? "Capteur de puissance" : "Ceinture cardio"}</FieldTitle>
-                    <FieldDescription className="wrap-anywhere">{devices[kind]?.name ?? "Aucun appareil"}</FieldDescription>
+                    <FieldTitle>{kind === "power" ? "Power meter" : "Heart rate monitor"}</FieldTitle>
+                    <FieldDescription className="wrap-anywhere">{devices[kind]?.name ?? "No device"}</FieldDescription>
                   </FieldContent>
                   {devices[kind] && (
                     <Button type="button" variant="outline" size="sm" onClick={() => {
                       window.coach.forgetBle(kind);
                       setDevices((current) => ({ ...current, [kind]: undefined }));
-                    }}>Oublier</Button>
+                    }}>Forget</Button>
                   )}
                 </Field>
               ))}
             </FieldGroup>
-            <Button type="button" variant="outline" className="mt-4" onClick={onDiagnostic}>Diagnostic des capteurs</Button>
+            <Button type="button" variant="outline" className="mt-4" onClick={onDiagnostic}>Sensor diagnostics</Button>
           </section>
         </div>
 
         <div className="grid gap-6">
           <section aria-labelledby="race-settings">
-            <h2 className="section-title mb-4" id="race-settings">Apparence et course</h2>
+            <h2 className="section-title mb-4" id="race-settings">Appearance and racing</h2>
             <FieldGroup className="gap-4">
               <Field className="gap-2">
-                <FieldTitle id="theme-mode-label">Thème de l’application</FieldTitle>
+                <FieldTitle id="theme-mode-label">App theme</FieldTitle>
                 <ToggleGroup
                   variant="outline"
                   type="single"
@@ -258,41 +258,41 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   aria-labelledby="theme-mode-label"
                   className="w-fit"
                 >
-                  <ToggleGroupItem value="system">Système</ToggleGroupItem>
-                  <ToggleGroupItem value="light">Clair</ToggleGroupItem>
-                  <ToggleGroupItem value="dark">Sombre</ToggleGroupItem>
+                  <ToggleGroupItem value="system">System</ToggleGroupItem>
+                  <ToggleGroupItem value="light">Light</ToggleGroupItem>
+                  <ToggleGroupItem value="dark">Dark</ToggleGroupItem>
                 </ToggleGroup>
               </Field>
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
-                  <FieldLabel htmlFor="voice-enabled">Voix du coach</FieldLabel>
-                  <FieldDescription>Lit les conseils à voix haute dans tes écouteurs.</FieldDescription>
+                  <FieldLabel htmlFor="voice-enabled">Coach voice</FieldLabel>
+                  <FieldDescription>Reads advice aloud in your headphones.</FieldDescription>
                 </FieldContent>
                 <Switch id="voice-enabled" checked={voiceEnabled} onCheckedChange={setVoiceEnabled} />
               </Field>
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
-                  <FieldLabel htmlFor="race-dark">Forcer le thème sombre en course</FieldLabel>
-                  <FieldDescription>Utile si l’application est en mode clair mais que tu veux la fenêtre de course sombre.</FieldDescription>
+                  <FieldLabel htmlFor="race-dark">Force dark theme during races</FieldLabel>
+                  <FieldDescription>Useful when the app is in light mode but you want a dark race window.</FieldDescription>
                 </FieldContent>
                 <Switch id="race-dark" checked={raceDark} onCheckedChange={setRaceDark} />
               </Field>
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
-                  <FieldLabel htmlFor="auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />Démarrage auto sur sortie Zwift</FieldLabel>
-                  <FieldDescription>Ouvre la fenêtre de course dès qu’une sortie Zwift est détectée.</FieldDescription>
+                  <FieldLabel htmlFor="auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />Auto-start on a Zwift ride</FieldLabel>
+                  <FieldDescription>Opens the race window as soon as a Zwift ride is detected.</FieldDescription>
                 </FieldContent>
                 <Switch id="auto-start" checked={autoStartRace} onCheckedChange={setAutoStartRace} />
               </Field>
               {whisper && (
                 <div className="grid gap-2 pt-1">
-                  <p className="text-sm font-medium">Dictée vocale (Whisper local)</p>
+                  <p className="text-sm font-medium">Voice input (local Whisper)</p>
                   <p className="text-xs text-muted-foreground" role="status">{whisper.message}</p>
                   {downloading !== undefined ? (
-                    <Progress className="h-1.5" value={downloading} aria-label="Téléchargement du modèle vocal" />
+                    <Progress className="h-1.5" value={downloading} aria-label="Downloading the speech model" />
                   ) : !whisper.modelPath && (
                     <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void downloadModel()}>
-                      Télécharger le modèle vocal (75 Mo)
+                      Download speech model (75 MB)
                     </Button>
                   )}
                 </div>
@@ -301,35 +301,35 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           </section>
           <Separator />
           <section aria-labelledby="rivals-settings">
-            <h2 className="section-title mb-4 flex items-center gap-1.5" id="rivals-settings"><ZwiftMark />Rivaux en direct (Sauce for Zwift)</h2>
+            <h2 className="section-title mb-4 flex items-center gap-1.5" id="rivals-settings"><ZwiftMark />Live rivals (Sauce for Zwift)</h2>
             <FieldGroup className="gap-4">
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
-                  <FieldLabel htmlFor="rivals-enabled">Lire les coureurs autour</FieldLabel>
-                  <FieldDescription>Récupère nom, drapeau, watts et cardio via Sauce for Zwift (en mémoire uniquement).</FieldDescription>
+                  <FieldLabel htmlFor="rivals-enabled">Read nearby riders</FieldLabel>
+                  <FieldDescription>Gets name, flag, watts and heart rate from Sauce for Zwift (kept in memory only).</FieldDescription>
                 </FieldContent>
                 <Switch id="rivals-enabled" checked={rivalsEnabled} onCheckedChange={setRivalsEnabled} />
               </Field>
               {rivalsEnabled && (
                 <>
                   <Field className="gap-2">
-                    <FieldLabel htmlFor="sauce-url">Adresse Sauce for Zwift</FieldLabel>
+                    <FieldLabel htmlFor="sauce-url">Sauce for Zwift URL</FieldLabel>
                     <div className="flex gap-2">
                       <Input id="sauce-url" value={sauceUrl} onChange={(event) => setSauceUrl(event.target.value)} />
-                      <Button type="button" variant="outline" onClick={() => void testSauce()}>Tester</Button>
+                      <Button type="button" variant="outline" onClick={() => void testSauce()}>Test</Button>
                     </div>
                     {sauceMessage && <FieldDescription role="status">{sauceMessage}</FieldDescription>}
                   </Field>
                   <Collapsible>
                     <CollapsibleTrigger asChild>
                       <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180">
-                        Comment configurer en 3 étapes<ChevronDown aria-hidden />
+                        How to set it up in 3 steps<ChevronDown aria-hidden />
                       </Button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="mt-1 grid gap-1 text-xs text-muted-foreground">
-                      <p>1. Crée un 2ᵉ compte Zwift gratuit (ex. tonmail+obs@gmail.com, sans abonnement).</p>
-                      <p>2. Connecte Sauce for Zwift avec ce compte pour observer ta course.</p>
-                      <p>3. Borduro se connecte automatiquement dès que Sauce tourne sur cet ordinateur.</p>
+                      <p>1. Create a second, free Zwift account (e.g. youremail+obs@gmail.com, no subscription).</p>
+                      <p>2. Sign in to Sauce for Zwift with that account to watch your race.</p>
+                      <p>3. Borduro connects automatically as soon as Sauce is running on this computer.</p>
                     </CollapsibleContent>
                   </Collapsible>
                 </>
@@ -338,34 +338,34 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           </section>
           <Separator />
           <section aria-labelledby="strava-settings">
-            <h2 className="section-title mb-4 flex items-center gap-1.5" id="strava-settings"><StravaMark />Strava (facultatif)</h2>
+            <h2 className="section-title mb-4 flex items-center gap-1.5" id="strava-settings"><StravaMark />Strava (optional)</h2>
             <FieldGroup className="gap-3">
               <Field className="gap-2">
-                <FieldLabel htmlFor="strava-token">Jeton d’accès Strava</FieldLabel>
+                <FieldLabel htmlFor="strava-token">Strava access token</FieldLabel>
                 <div className="flex gap-2">
                   <Input id="strava-token" type="password" autoComplete="off" placeholder="OAuth access token" value={stravaToken} onChange={(event) => setStravaToken(event.target.value)} />
-                  <Button type="button" variant="outline" onClick={() => void testStrava()}>Tester</Button>
+                  <Button type="button" variant="outline" onClick={() => void testStrava()}>Test</Button>
                 </div>
-                <FieldDescription>Lit tes propres dernières sorties Strava (l’API Strava ne donne pas accès aux sorties des autres coureurs).</FieldDescription>
+                <FieldDescription>Reads your own recent Strava rides (the Strava API gives no access to other riders’ rides).</FieldDescription>
               </Field>
               {stravaStatus && <p className="text-xs text-muted-foreground" role="status">{stravaStatus.message}</p>}
             </FieldGroup>
           </section>
           <Separator />
           <section aria-labelledby="server-settings">
-            <h2 className="section-title mb-4" id="server-settings">Serveur du coach</h2>
+            <h2 className="section-title mb-4" id="server-settings">Coach server</h2>
             <FieldGroup className="gap-4">
               <Field className="gap-2">
-                <FieldLabel htmlFor="server-url">Adresse du serveur</FieldLabel>
+                <FieldLabel htmlFor="server-url">Server URL</FieldLabel>
                 <Input id="server-url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} />
               </Field>
               <Field className="gap-2">
-                <FieldLabel htmlFor="server-token">Jeton d’accès</FieldLabel>
+                <FieldLabel htmlFor="server-token">Access token</FieldLabel>
                 <Input id="server-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
               </Field>
             </FieldGroup>
-            <Button type="button" variant="outline" className="mt-4" onClick={() => void save(true)} disabled={!valid || busy}>Enregistrer et tester</Button>
-            <p className="mt-3 text-xs text-muted-foreground">Tes sorties FIT, tes watts bruts et tes enregistrements vocaux restent sur cet ordinateur.</p>
+            <Button type="button" variant="outline" className="mt-4" onClick={() => void save(true)} disabled={!valid || busy}>Save and test</Button>
+            <p className="mt-3 text-xs text-muted-foreground">Your FIT rides, raw power data and voice recordings stay on this computer.</p>
           </section>
         </div>
       </div>

@@ -19,8 +19,8 @@ export interface PelotonFormFacts {
 }
 
 /**
- * Evalue l'etat de forme global des coureurs autour de toi (calcul pur en code).
- * Aucun nom personnel n'est transmis au serveur : uniquement des indicateurs sportifs agreges.
+ * Assesses the overall form of the riders around you (pure computation in code).
+ * No personal name is sent to the server: only aggregated performance indicators.
  */
 export function assessPelotonForm(input: {
   nearby: readonly NearbyRider[];
@@ -44,7 +44,7 @@ export function assessPelotonForm(input: {
       ? Math.round((strongest.powerW / strongest.ftpW) * 100)
       : undefined;
 
-  // Indice simple de fatigue : cardio tres haut (> 175 bpm) ou effort > 105 % FTP
+  // Simple fatigue indicator: very high heart rate (> 175 bpm) or effort >= 108% FTP
   const fatiguedCount = nearby.filter((r) => {
     const highHr = r.hr !== undefined && r.hr >= 176;
     const overFtp = r.powerW !== undefined && r.ftpW !== undefined && r.ftpW > 0 && r.powerW / r.ftpW >= 1.08;

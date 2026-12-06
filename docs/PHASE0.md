@@ -1,54 +1,54 @@
-# Phase 0 : banc d'essai capteurs
+# Phase 0: sensor test bench
 
-But : vérifier les risques techniques du PRD avant de construire le coach.
-Lancer : `npm run dev` **depuis l'app Terminal de macOS** (voir « Permission Bluetooth »).
+Goal: check the technical risks listed in the PRD before building the coach.
+Run: `npm run dev` **from the macOS Terminal app** (see "Bluetooth permission").
 
-## Ce que le banc d'essai fait
-- Lit puissance, cadence et cardio par Web Bluetooth, sur les profils standards
-  Cycling Power (0x1818), Fitness Machine (0x1826, home-trainer, lecture seule) et Heart Rate (0x180D).
-- Affiche pour chaque valeur le nombre de mesures par seconde, et « perdu depuis X s » ou
-  « valeur rejetée » au lieu d'inventer un chiffre.
-- Reconnexion automatique (5 essais) et journal horodaté des coupures.
-- Saisie de la distance de course, bouton « Départ donné », distance restante.
-- Suit le fichier `Documents/Zwift/Activities/inProgressActivity.fit` que Zwift écrit pendant
-  la sortie : distance et vitesse **du jeu**, sans logiciel tiers ni réseau.
-- Bouton « Toujours visible » pour garder la fenêtre au-dessus de Zwift.
+## What the test bench does
+- Reads power, cadence and heart rate over Web Bluetooth, using the standard profiles
+  Cycling Power (0x1818), Fitness Machine (0x1826, smart trainer, read-only) and Heart Rate (0x180D).
+- Shows the number of samples per second for each value, and "lost for X s" or
+  "value rejected" instead of making up a number.
+- Reconnects automatically (5 attempts) and keeps a timestamped log of drop-outs.
+- Race distance input, a "Start" button, and the distance left.
+- Follows the `Documents/Zwift/Activities/inProgressActivity.fit` file that Zwift writes during
+  the ride: distance and speed **from the game**, with no third-party software or network access.
+- "Always on top" toggle to keep the window above Zwift.
 
-## Protocole de test (20 minutes)
-1. Zwift fermé. `npm run dev`, « Connecter » le home-trainer, puis la ceinture. Noter les mesures/s.
-2. Lancer Zwift, appairer les mêmes capteurs dans Zwift (en Bluetooth).
-   Regarder si le banc d'essai garde ses valeurs ou affiche « perdu ».
-3. Si un capteur est perdu : le noter, puis essayer l'ordre inverse (Zwift d'abord, banc ensuite).
-4. Rouler 10 minutes. Comparer les watts du banc et ceux affichés par Zwift.
-5. Saisir une distance (ex. 20 km), cliquer « Départ donné » au début, puis noter l'intervalle
-   d'écriture affiché (« écrit toutes les X s ») et l'écart avec la distance de Zwift.
-6. Zwift en plein écran puis en fenêtre : la fenêtre « Toujours visible » reste-t-elle devant ?
+## Test protocol (20 minutes)
+1. Zwift closed. Run `npm run dev`, "Connect" the smart trainer, then the heart-rate strap. Note the samples per second.
+2. Launch Zwift and pair the same sensors in Zwift (over Bluetooth).
+   Check whether the test bench keeps its values or shows "lost".
+3. If a sensor is lost: note it, then try the reverse order (Zwift first, test bench second).
+4. Ride for 10 minutes. Compare the watts on the test bench with those shown by Zwift.
+5. Enter a distance (e.g. 20 km), click "Start" at the beginning, then note the write interval
+   shown ("written every X s") and the difference from Zwift's distance.
+6. Zwift in full screen, then windowed: does the "Always on top" window stay in front?
 
-## Permission Bluetooth (macOS)
-Au premier « Connecter », macOS demande l'accès au Bluetooth. Si la fenêtre se fige :
-Réglages Système > Confidentialité et sécurité > Bluetooth, autoriser « Electron »
-(ou le Terminal qui a lancé `npm run dev`), puis relancer.
+## Bluetooth permission (macOS)
+On the first "Connect", macOS asks for Bluetooth access. If the window freezes:
+System Settings > Privacy & Security > Bluetooth, allow "Electron"
+(or the Terminal that launched `npm run dev`), then restart.
 
-## Matériel
-Zwift Ride avec home-trainer Wahoo KICKR CORE 2, ceinture cardio Bluetooth.
+## Hardware
+Zwift Ride with a Wahoo KICKR CORE 2 smart trainer, Bluetooth heart-rate strap.
 
-## Résultats
-| Vérification | Résultat |
+## Results
+| Check | Result |
 | --- | --- |
-| Interface Electron + Vite + React, polices locales | OK (capture vérifiée) |
-| Bluetooth disponible dans Electron (`getAvailability`) | OK : `true` sur ce Mac |
-| Recherche de capteurs (`requestDevice`) | OK après autorisation Bluetooth de macOS (le blocage venait de la demande de permission) |
-| Ceinture cardio lue en même temps par Zwift et par l'application | OK (test de Flavien, 30/11) |
-| Home-trainer KICKR CORE 2 (Zwift Ride) lu en même temps que Zwift | OK (sortie du 06/12) : 1 mesure/s, watts identiques à ceux de Zwift (129 W / 129 W) |
-| Lecture du fichier `inProgressActivity.fit` depuis Electron | OK : lu et décodé (sortie du 26/11 : 32,2 km) |
-| Fréquence d'écriture de ce fichier pendant une sortie | Mesurée le 06/12 : environ toutes les 10 min (écritures à 10:08:48 puis 10:18:49, soit 601 s). Retard de la dernière mesure au moment de l'écriture : 0,3 s. Trop rare pour suivre la distance en direct : complété par les positions de `Logs/Log.txt` (toutes les ~8 s, en cm), qui suivent la distance du fichier à 1–3 % près. Écart avec Zwift en course : 0,1 à 0,2 km, chrono identique |
-| Lecture des capteurs en même temps que Zwift | OK avec KICKR CORE + ceinture TRACKR HR (06/12), Zwift appairé en Bluetooth sur les mêmes capteurs |
-| Fenêtre au-dessus de Zwift en plein écran | À tester |
+| Electron + Vite + React interface, local fonts | OK (screenshot checked) |
+| Bluetooth available in Electron (`getAvailability`) | OK: `true` on this Mac |
+| Sensor scan (`requestDevice`) | OK after granting macOS Bluetooth permission (the block came from the permission prompt) |
+| Heart-rate strap read by Zwift and the application at the same time | OK (tested by Flavien, Nov 30) |
+| KICKR CORE 2 smart trainer (Zwift Ride) read alongside Zwift | OK (ride of Dec 6): 1 sample/s, same watts as Zwift (129 W / 129 W) |
+| Reading `inProgressActivity.fit` from Electron | OK: read and decoded (ride of Nov 26: 32.2 km) |
+| Write frequency of this file during a ride | Measured on Dec 6: about every 10 min (writes at 10:08:48 then 10:18:49, i.e. 601 s). Lag of the last sample at write time: 0.3 s. Too infrequent to track distance live, so it is complemented by the positions in `Logs/Log.txt` (every ~8 s, in cm), which track the file's distance within 1–3%. Difference from Zwift during a race: 0.1 to 0.2 km, identical race clock |
+| Reading the sensors alongside Zwift | OK with KICKR CORE + TRACKR HR strap (Dec 6), Zwift paired over Bluetooth to the same sensors |
+| Window above Zwift in full screen | To be tested |
 
-## Plan B si Web Bluetooth échoue sous Electron
-1. **Bluetooth côté Node** (`@stoprocent/noble`, CoreBluetooth sur Mac, WinRT sur Windows) :
-   même standards, mêmes décodeurs (`src/sensors`), seul le transport change.
-2. **ANT+ avec une clé USB** (environ 25 €) : ANT+ diffuse à tous les récepteurs, donc
-   aucun conflit possible avec Zwift. Bibliothèque TypeScript `incyclist-ant-plus`.
-3. **Fichier de Zwift seul** : `inProgressActivity.fit` contient aussi puissance, cardio et cadence,
-   avec le retard de son intervalle d'écriture. Suffisant pour la réserve W', pas pour du direct.
+## Fallback if Web Bluetooth fails under Electron
+1. **Bluetooth on the Node side** (`@stoprocent/noble`, CoreBluetooth on Mac, WinRT on Windows):
+   same standards, same decoders (`src/sensors`), only the transport changes.
+2. **ANT+ with a USB stick** (about €25): ANT+ broadcasts to every receiver, so
+   there can be no conflict with Zwift. TypeScript library `incyclist-ant-plus`.
+3. **Zwift's file only**: `inProgressActivity.fit` also contains power, heart rate and cadence,
+   delayed by its write interval. Enough for the W′ reserve, not for live use.

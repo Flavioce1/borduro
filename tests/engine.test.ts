@@ -10,20 +10,20 @@ import { assessAttack } from "../src/engine/assessAttack";
 const profile = { best5min: 330, best20min: 280 };
 
 describe("fitCriticalPower", () => {
-  it("retrouve cp et wPrime sur un cas calculable a la main", () => {
-    // wPrime = (330 - 280) / (1/300 - 1/1200) = 20000 J ; cp = 280 - 20000/1200
+  it("recovers cp and wPrime on a case worked out by hand", () => {
+    // wPrime = (330 - 280) / (1/300 - 1/1200) = 20000 J; cp = 280 - 20000/1200
     const model = fitCriticalPower(profile);
     expect(model.wPrime).toBeCloseTo(20000, 0);
     expect(model.cp).toBeCloseTo(263.333, 2);
   });
 
-  it("reproduit les deux efforts qui ont servi a l'estimer", () => {
+  it("reproduces the two efforts it was fitted from", () => {
     const model = fitCriticalPower(profile);
     expect(sustainablePower(model, 300)).toBeCloseTo(330, 3);
     expect(sustainablePower(model, 1200)).toBeCloseTo(280, 3);
   });
 
-  it("refuse un profil incoherent", () => {
+  it("rejects an inconsistent profile", () => {
     expect(() => fitCriticalPower({ best5min: 250, best20min: 280 })).toThrow();
     expect(() => fitCriticalPower({ best5min: 330, best20min: 0 })).toThrow();
   });
@@ -32,11 +32,11 @@ describe("fitCriticalPower", () => {
 describe("timeToExhaustion", () => {
   const model = fitCriticalPower(profile);
 
-  it("donne 200 s a cp + 100 W", () => {
+  it("gives 200 s at cp + 100 W", () => {
     expect(timeToExhaustion(model, model.cp + 100)).toBeCloseTo(200, 3);
   });
 
-  it("est infini a ou sous cp", () => {
+  it("is infinite at or below cp", () => {
     expect(timeToExhaustion(model, model.cp)).toBe(Number.POSITIVE_INFINITY);
     expect(timeToExhaustion(model, 100)).toBe(Number.POSITIVE_INFINITY);
   });
@@ -45,26 +45,26 @@ describe("timeToExhaustion", () => {
 describe("WBalanceTracker", () => {
   const model = fitCriticalPower(profile);
 
-  it("reste pleine a cp", () => {
+  it("stays full at cp", () => {
     const tracker = new WBalanceTracker(model);
     for (let i = 0; i < 300; i++) tracker.update(model.cp, 1);
     expect(tracker.remaining).toBeCloseTo(model.wPrime, 3);
   });
 
-  it("se vide de moitie apres 100 s a cp + 100 W", () => {
+  it("is half depleted after 100 s at cp + 100 W", () => {
     const tracker = new WBalanceTracker(model);
     for (let i = 0; i < 100; i++) tracker.update(model.cp + 100, 1);
     expect(tracker.remaining).toBeCloseTo(10000, 3);
     expect(tracker.percent).toBeCloseTo(50, 3);
   });
 
-  it("devient nulle apres 200 s a cp + 100 W", () => {
+  it("reaches zero after 200 s at cp + 100 W", () => {
     const tracker = new WBalanceTracker(model);
     for (let i = 0; i < 200; i++) tracker.update(model.cp + 100, 1);
     expect(tracker.remaining).toBeCloseTo(0, 3);
   });
 
-  it("se recharge sous cp, sans depasser wPrime", () => {
+  it("recovers below cp without exceeding wPrime", () => {
     const tracker = new WBalanceTracker(model);
     for (let i = 0; i < 100; i++) tracker.update(model.cp + 100, 1);
     const afterEffort = tracker.remaining;
@@ -73,7 +73,7 @@ describe("WBalanceTracker", () => {
     expect(tracker.remaining).toBeLessThanOrEqual(model.wPrime);
   });
 
-  it("ignore un pas de temps nul ou negatif", () => {
+  it("ignores a zero or negative time step", () => {
     const tracker = new WBalanceTracker(model);
     tracker.update(model.cp + 200, 0);
     tracker.update(model.cp + 200, -5);
@@ -84,7 +84,7 @@ describe("WBalanceTracker", () => {
 describe("assessAttack", () => {
   const model = fitCriticalPower(profile);
 
-  it("tient 100 s a cp + 100 W avec 10 000 J de reserve", () => {
+  it("holds 100 s at cp + 100 W with 10,000 J of W′ left", () => {
     const result = assessAttack({
       model,
       balanceJ: 10000,
@@ -95,7 +95,7 @@ describe("assessAttack", () => {
     expect(result.holdsToFinish).toBe(true);
   });
 
-  it("ne tient pas jusqu'a l'arrivee si il reste trop longtemps", () => {
+  it("does not hold to the finish when too much time remains", () => {
     const result = assessAttack({
       model,
       balanceJ: 10000,
@@ -106,7 +106,7 @@ describe("assessAttack", () => {
     expect(result.maxPowerToFinish).toBeCloseTo(model.cp + 10000 / 150, 3);
   });
 
-  it("traite une reserve negative comme vide", () => {
+  it("treats a negative W′ balance as empty", () => {
     const result = assessAttack({
       model,
       balanceJ: -500,
@@ -117,7 +117,7 @@ describe("assessAttack", () => {
     expect(result.holdsToFinish).toBe(false);
   });
 
-  it("n'est pas limitee a une puissance sous cp", () => {
+  it("has no time limit below cp", () => {
     const result = assessAttack({
       model,
       balanceJ: 0,
@@ -128,7 +128,7 @@ describe("assessAttack", () => {
     expect(result.holdsToFinish).toBe(true);
   });
 
-  it("refuse un temps restant nul", () => {
+  it("rejects a zero remaining time", () => {
     expect(() =>
       assessAttack({ model, balanceJ: 1000, targetPower: 300, remainingS: 0 }),
     ).toThrow();

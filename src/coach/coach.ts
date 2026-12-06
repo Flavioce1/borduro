@@ -2,7 +2,7 @@ import type { CriticalPowerModel } from "../engine/criticalPower";
 import { decide, type CoachFacts, type RaceSituation } from "./decide";
 import { SYSTEM_PROMPT, buildUserMessage } from "./prompt";
 
-/** Interface minimale d'un modele de langage : facile a simuler dans les tests. */
+/** Minimal language model interface: easy to fake in tests. */
 export interface Llm {
   complete(input: { system: string; user: string }): Promise<string>;
   completeStream?(input: { system: string; user: string }, onDelta: (chunk: string) => void): Promise<string>;

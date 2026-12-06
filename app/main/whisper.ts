@@ -9,8 +9,8 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 
 /**
- * Transcription vocale locale via whisper.cpp (aucun audio n'est envoye sur Internet).
- * Interface remplacable : on peut substituer un autre moteur local sans toucher au reste de l'app.
+ * Local speech recognition with whisper.cpp (no audio is sent over the Internet).
+ * Swappable interface: another local engine can replace it without touching the rest of the app.
  */
 export interface TranscribeResult {
   ok: boolean;
@@ -107,29 +107,29 @@ export function getWhisperStatus(config: WhisperConfig): WhisperStatus {
   const binaryPath = findWhisperBinary(config);
   const modelPath = findWhisperModel(config);
   if (binaryPath && modelPath) {
-    return { ready: true, binaryPath, modelPath, message: "Whisper local prêt (100 % hors ligne)." };
+    return { ready: true, binaryPath, modelPath, message: "Local Whisper ready (100% offline)." };
   }
   if (!binaryPath && !modelPath) {
     return {
       ready: false,
-      message: "Whisper local non configuré : installe whisper-cpp (brew install whisper-cpp) puis télécharge un modèle.",
+      message: "Local Whisper not set up: install whisper-cpp (brew install whisper-cpp), then download a model.",
     };
   }
   if (!binaryPath) {
     return {
       ready: false,
       modelPath,
-      message: "Modèle présent, binaire whisper-cli introuvable (installe whisper-cpp ou indique son chemin).",
+      message: "Model found, but the whisper-cli binary is missing (install whisper-cpp or set its path).",
     };
   }
   return {
     ready: false,
     binaryPath,
-    message: "whisper-cli trouvé, télécharge un modèle vocal (tiny ~75 Mo) pour activer la dictée locale.",
+    message: "whisper-cli found. Download a speech model (tiny, ~75 MB) to enable local dictation.",
   };
 }
 
-/** Nettoie la sortie texte brute de whisper.cpp (balises temporelles, marqueurs de silence). */
+/** Cleans up raw whisper.cpp text output (timestamps, silence markers). */
 export function cleanWhisperOutput(raw: string): string {
   return raw
     .replace(/\[[^\]]*\]/g, " ")
@@ -141,7 +141,7 @@ export function cleanWhisperOutput(raw: string): string {
 export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Promise<TranscribeResult> {
   const started = Date.now();
   if (wav.byteLength < 100) {
-    return { ok: false, error: "Enregistrement trop court.", ms: Date.now() - started };
+    return { ok: false, error: "Recording too short.", ms: Date.now() - started };
   }
   const status = getWhisperStatus(config);
   if (!status.ready || !status.binaryPath || !status.modelPath) {
@@ -153,21 +153,21 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
     await fsp.writeFile(tmpFile, wav);
     const { stdout } = await execFileAsync(
       status.binaryPath,
-      ["-m", status.modelPath, "-l", "fr", "-nt", "-np", "-f", tmpFile],
+      ["-m", status.modelPath, "-l", "en", "-nt", "-np", "-f", tmpFile],
       { timeout: 10_000, windowsHide: true, maxBuffer: 512 * 1024 },
     );
     const text = cleanWhisperOutput(stdout);
-    if (!text) return { ok: false, error: "Aucune parole détectée.", ms: Date.now() - started };
+    if (!text) return { ok: false, error: "No speech detected.", ms: Date.now() - started };
     return { ok: true, text, ms: Date.now() - started };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    return { ok: false, error: `Échec Whisper : ${message}`, ms: Date.now() - started };
+    return { ok: false, error: `Whisper failed: ${message}`, ms: Date.now() - started };
   } finally {
     await fsp.rm(tmpFile, { force: true }).catch(() => undefined);
   }
 }
 
-/** Telecharge un modele GGML officiel dans userData/models de maniere atomique. */
+/** Downloads an official GGML model into userData/models, atomically. */
 export async function downloadWhisperModel(
   userDataDir: string,
   preset: WhisperModelPreset = "tiny",
@@ -181,7 +181,7 @@ export async function downloadWhisperModel(
   try {
     await fsp.mkdir(modelsDir, { recursive: true });
     const res = await fetch(url, { redirect: "follow" });
-    if (!res.ok || !res.body) return { ok: false, error: `Téléchargement refusé (${res.status}).` };
+    if (!res.ok || !res.body) return { ok: false, error: `Download refused (${res.status}).` };
 
     const total = Number(res.headers.get("content-length") ?? 0);
     let received = 0;

@@ -2,10 +2,10 @@ import type { CriticalPowerModel } from "../engine/criticalPower";
 import { WBalanceTracker } from "../engine/wBalance";
 
 /**
- * Suit une course en direct : reserve W', moyennes de puissance, trous de donnees.
- * Chaque mesure de puissance compte pour le temps ecoule depuis la precedente.
- * Au-dela de MAX_STEP_S sans mesure, on ne devine pas ce qui s'est passe :
- * le trou est compte a part et la reserve n'est pas modifiee pendant ce temps.
+ * Tracks a live race: W′ balance, power averages, data gaps.
+ * Each power sample covers the time elapsed since the previous one.
+ * After more than MAX_STEP_S without a sample, we do not guess what happened:
+ * the gap is counted separately and W′ balance is left unchanged over it.
  */
 export const MAX_STEP_S = 3;
 
@@ -23,7 +23,7 @@ export class RaceSession {
   private minBalance: number;
   private totalJ = 0;
   private ridingS = 0;
-  /** Secondes sans mesure de puissance (capteur coupe). */
+  /** Seconds without a power sample (sensor dropout). */
   gapS = 0;
 
   constructor(readonly model: CriticalPowerModel) {
@@ -31,7 +31,7 @@ export class RaceSession {
     this.minBalance = model.wPrime;
   }
 
-  /** Ajoute une mesure de puissance a l'instant tS (secondes, horloge croissante). */
+  /** Adds a power sample at time tS (seconds, monotonic clock). */
   addPower(power: number, tS: number): void {
     if (this.startT === undefined) this.startT = tS;
     const previous = this.lastT;
@@ -46,15 +46,15 @@ export class RaceSession {
     this.tracker.update(power, dt);
     this.minBalance = Math.min(this.minBalance, this.tracker.remaining);
     this.points.push({ t: tS, power, dt });
-    // On garde 10 minutes d'historique : assez pour la moyenne 5 min.
+    // Keep 10 minutes of history: enough for the 5-min average.
     while (this.points.length > 0 && (this.points[0] as Point).t < tS - 600) this.points.shift();
     this.totalJ += power * dt;
     this.ridingS += dt;
   }
 
   /**
-   * Puissance moyenne sur les `windowS` dernieres secondes.
-   * undefined si moins de 80 % de la fenetre est couverte par des mesures : on n'invente pas.
+   * Average power over the last `windowS` seconds.
+   * undefined if samples cover less than 80% of the window: we do not make it up.
    */
   average(windowS: number): number | undefined {
     if (this.lastT === undefined) return undefined;
@@ -79,7 +79,7 @@ export class RaceSession {
     return this.tracker.percent;
   }
 
-  /** Resume pour l'ecran "apres la course". */
+  /** Summary for the post-race screen. */
   summary(): { durationS: number; avgPower: number | undefined; minBalancePercent: number; gapS: number } {
     const durationS = this.startT === undefined || this.lastT === undefined ? 0 : this.lastT - this.startT;
     return {

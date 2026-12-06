@@ -25,11 +25,11 @@ export interface ClusteredRivals {
   currentGroup?: RivalGroup;
   groupAhead?: RivalGroup;
   groupBehind?: RivalGroup;
-  /** Coureur le plus proche devant toi (hors de ta roue, > 0.5 s). */
+  /** Closest rider ahead of you (off your wheel, > 0.5 s). */
   closestAhead?: NearbyRider;
 }
 
-/** Regroupe les coureurs proches en pelotons coherents (mon groupe, groupe devant, groupe derriere). */
+/** Clusters nearby riders into coherent groups (my group, group ahead, group behind). */
 export function clusterRivals(nearby: readonly NearbyRider[]): ClusteredRivals {
   const valid = nearby.filter((r) => Number.isFinite(r.gapS));
   const myGroupRiders = valid.filter((r) => Math.abs(r.gapS) <= IN_MY_GROUP_S);

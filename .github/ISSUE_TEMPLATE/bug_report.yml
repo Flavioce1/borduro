@@ -14,7 +14,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Start a race in Direct mode
+        1. Start a live race
         2. Ask "can I attack?"
         3. ...
     validations:

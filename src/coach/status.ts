@@ -1,19 +1,19 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 
-/** Faits pour "comment je suis ?". Tout est calcule par le code. */
+/** Facts for "how am I doing?". Everything is computed by the code. */
 export interface StatusFacts {
   balancePercent: number;
-  /** Puissance moyenne 30 s et 5 min (absente si pas assez de mesures). */
+  /** 30 s and 5 min average power (absent when there are not enough readings). */
   avg30s?: number;
   avg5min?: number;
-  /** Frequence cardiaque actuelle (bpm), si disponible. */
+  /** Current heart rate (bpm), if available. */
   hr?: number;
-  /** Puissance critique du profil. */
+  /** Critical power from the profile. */
   cp: number;
-  /** Puissance maximale tenable jusqu'a l'arrivee (absente si la distance restante est inconnue). */
+  /** Maximum power sustainable to the finish (absent when the remaining distance is unknown). */
   maxPowerToFinish?: number;
   remainingS?: number;
-  /** Volume recent sur 7 jours (ex. via Strava), en km, si connu. */
+  /** Recent 7-day volume (e.g. from Strava), in km, if known. */
   recentWeekKm?: number;
   profileLikelyLow: boolean;
 }

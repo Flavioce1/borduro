@@ -1,8 +1,8 @@
 import type { Llm } from "../src/coach/coach";
 
 /**
- * Appel a Haiku (normal ou streaming SSE). Ce fichier ne vit que sur le serveur :
- * la cle API n'est jamais dans l'application.
+ * Calls Haiku (plain or SSE streaming). This file only lives on the server:
+ * the API key is never in the app.
  */
 export class AnthropicLlm implements Llm {
   constructor(
@@ -27,7 +27,7 @@ export class AnthropicLlm implements Llm {
         messages: [{ role: "user", content: user }],
       }),
     });
-    if (!res.ok) throw new Error(`Erreur du modele ${res.status}`);
+    if (!res.ok) throw new Error(`Model error ${res.status}`);
     const data = (await res.json()) as { content?: { type: string; text?: string }[] };
     return data.content?.find((c) => c.type === "text")?.text ?? "";
   }
@@ -52,7 +52,7 @@ export class AnthropicLlm implements Llm {
         messages: [{ role: "user", content: user }],
       }),
     });
-    if (!res.ok || !res.body) throw new Error(`Erreur du modele ${res.status}`);
+    if (!res.ok || !res.body) throw new Error(`Model error ${res.status}`);
 
     const decoder = new TextDecoder();
     let buffer = "";
@@ -86,7 +86,7 @@ export class AnthropicLlm implements Llm {
               onDelta(event.delta.text);
             }
           } catch {
-            // Ignore les blocs SSE non JSON.
+            // Skip non-JSON SSE blocks.
           }
         }
       }

@@ -1,45 +1,45 @@
 /**
- * Reglages de l'application, enregistres sur l'ordinateur de l'utilisateur.
- * Le jeton d'acces autorise l'application aupres du serveur ; ce n'est PAS la cle du modele (qui reste sur le serveur).
+ * App settings, stored on the user's computer.
+ * The access token authorizes the app with the server; it is NOT the model key (which stays on the server).
  */
 export type ThemeMode = "system" | "light" | "dark";
 
 export interface Settings {
-  /** Dossier des sorties Zwift (vide = dossier par defaut Documents/Zwift/Activities). */
+  /** Zwift rides folder (empty = default folder Documents/Zwift/Activities). */
   activitiesDir: string;
-  /** Marge de securite appliquee aux records : 0.95 = 5 % sous tes meilleurs chiffres. */
+  /** Safety margin applied to best efforts: 0.95 = 5% below your best numbers. */
   safety: number;
-  /** Fenetre de calcul du profil en jours (90 par defaut ; 0 = tout l'historique). */
+  /** Profile window in days (90 by default; 0 = full history). */
   profileDays: number;
-  /** Poids de l'athlete en kg (optionnel, sert uniquement a afficher les W/kg dans le profil). */
+  /** Rider weight in kg (optional, only used to show W/kg in the profile). */
   weightKg?: number;
-  /** Ecart de puissance pour "je peux attaquer ?" sans chiffre, en watts. */
+  /** Power delta for "can I attack?" without a number, in watts. */
   attackDeltaW: number;
-  /** Theme global de l'application : systeme, clair ou sombre. */
+  /** App-wide theme: system, light or dark. */
   theme: ThemeMode;
-  /** Lit les conseils du coach a voix haute pendant la course. */
+  /** Reads the coach's advice aloud during the race. */
   voiceEnabled: boolean;
-  /** Active le theme sombre sur la fenetre flottante pendant la course. */
+  /** Uses the dark theme for the floating window during the race. */
   raceDark: boolean;
-  /** Chemin optionnel du binaire whisper-cli (vide = detection automatique). */
+  /** Optional path to the whisper-cli binary (empty = auto-detect). */
   whisperBinaryPath: string;
-  /** Chemin optionnel du modele GGML Whisper (vide = detection automatique). */
+  /** Optional path to the Whisper GGML model (empty = auto-detect). */
   whisperModelPath: string;
-  /** Active la lecture en direct des rivaux proches (Phase 4, Sauce for Zwift). */
+  /** Enables live reading of nearby rivals (Phase 4, Sauce for Zwift). */
   rivalsEnabled: boolean;
-  /** Adresse locale de Sauce for Zwift. */
+  /** Local address of Sauce for Zwift. */
   sauceUrl: string;
-  /** Ouvre automatiquement la fenetre de course des qu'une sortie Zwift active est detectee. */
+  /** Opens the race window automatically as soon as an active Zwift ride is detected. */
   autoStartRace: boolean;
-  /** Jeton OAuth Strava (chiffre au repos) pour lire tes dernieres sorties Strava. */
+  /** Strava OAuth token (encrypted at rest) used to read your latest Strava rides. */
   stravaToken: string;
   serverUrl: string;
   token: string;
-  /** Vrai une fois la premiere installation terminee. */
+  /** True once first-time setup is complete. */
   setupDone: boolean;
-  /** Capteurs deja choisis : reconnectes sans repasser par la liste. */
+  /** Sensors already chosen: reconnected without going through the list again. */
   devices: Partial<Record<"power" | "hr", RememberedDevice>>;
-  /** Dernieres distances de course saisies (km), la plus recente en premier. */
+  /** Latest race distances entered (km), most recent first. */
   recentKm: number[];
 }
 
@@ -63,7 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoStartRace: false,
   stravaToken: "",
   serverUrl: "http://127.0.0.1:8787",
-  token: "jeton-de-dev",
+  token: "dev-token",
   setupDone: false,
   devices: {},
   recentKm: [],
@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const MAX_RECENT = 4;
 
-/** Ajoute une distance en tete de liste, sans doublon, 4 au maximum. */
+/** Puts a distance at the top of the list, without duplicates, 4 at most. */
 export function pushRecentKm(list: readonly number[], km: number): number[] {
   const rounded = Math.round(km * 10) / 10;
   return [rounded, ...list.filter((k) => k !== rounded)].slice(0, MAX_RECENT);
@@ -83,7 +83,7 @@ function readDevice(v: unknown): RememberedDevice | undefined {
   return typeof id === "string" && id && typeof name === "string" ? { id, name } : undefined;
 }
 
-/** Bornes des reglages chiffres (une valeur hors bornes est ramenee a la valeur par defaut). */
+/** Bounds for numeric settings (an out-of-range value is reset to the default). */
 export const LIMITS = {
   safety: { min: 0.8, max: 1 },
   attackDeltaW: { min: 10, max: 500 },
@@ -96,7 +96,7 @@ const THEME_MODES: readonly ThemeMode[] = ["system", "light", "dark"];
 const inRange = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
-/** Relit un fichier de reglages (peut-etre ancien ou abime) et renvoie des reglages surs. */
+/** Reads a settings file (possibly old or corrupted) and returns safe settings. */
 export function normalizeSettings(raw: unknown): Settings {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const str = (k: keyof Settings, d: string) => (typeof r[k] === "string" ? (r[k] as string).trim() : d);
@@ -127,7 +127,8 @@ export function normalizeSettings(raw: unknown): Settings {
     autoStartRace: typeof r.autoStartRace === "boolean" ? r.autoStartRace : DEFAULT_SETTINGS.autoStartRace,
     stravaToken: str("stravaToken", DEFAULT_SETTINGS.stravaToken),
     serverUrl: /^https?:\/\/[^\s]+$/.test(url) ? url.replace(/\/+$/, "") : DEFAULT_SETTINGS.serverUrl,
-    token: str("token", DEFAULT_SETTINGS.token),
+    // "jeton-de-dev" was the fake server's token before the English rename.
+    token: str("token", DEFAULT_SETTINGS.token).replace(/^jeton-de-dev$/, DEFAULT_SETTINGS.token),
     setupDone: r.setupDone === true,
     devices: devicesFrom(r.devices),
     recentKm: Array.isArray(r.recentKm)

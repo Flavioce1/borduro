@@ -1,34 +1,34 @@
-/** Une mesure a un instant donne de la course. */
+/** A single reading at one point in the race. */
 export interface Sample {
-  /** Secondes ecoulees depuis le depart de la course. */
+  /** Seconds elapsed since the start of the race. */
   t: number;
-  /** Puissance en watts. */
+  /** Power in watts. */
   power: number;
-  /** Frequence cardiaque en bpm. */
+  /** Heart rate in bpm. */
   hr?: number;
-  /** Cadence en tours par minute. */
+  /** Cadence in rpm. */
   cadence?: number;
-  /** Vitesse en km/h. */
+  /** Speed in km/h. */
   speedKmh?: number;
-  /** Distance parcourue en metres. */
+  /** Distance covered in metres. */
   distanceM?: number;
 }
 
-/** Ce qu'on sait de l'athlete avant la course (calcule depuis les fichiers FIT locaux). */
+/** What we know about the athlete before the race (computed from local FIT files). */
 export interface AthleteProfile {
-  /** Meilleure puissance moyenne sur 5 minutes, en watts. */
+  /** Best 5-minute mean maximal power, in watts. */
   best5min: number;
-  /** Meilleure puissance moyenne sur 20 minutes, en watts. */
+  /** Best 20-minute mean maximal power, in watts. */
   best20min: number;
 }
 
 /**
- * Une source de donnees (replay, Sauce, Bluetooth...).
- * Le reste de l'application ne connait que cette interface :
- * changer de source ne change pas le moteur.
+ * A data source (replay, Sauce, Bluetooth...).
+ * The rest of the app only knows this interface:
+ * switching sources does not change the engine.
  */
 export interface DataSource {
-  /** Demarre l'emission des mesures. Se termine quand la source est finie ou arretee. */
+  /** Starts emitting samples. Resolves when the source runs out or is stopped. */
   start(onSample: (sample: Sample) => void): Promise<void>;
   stop(): void;
 }

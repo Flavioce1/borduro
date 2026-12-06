@@ -1,12 +1,12 @@
 import type { CriticalPowerModel } from "./criticalPower";
 
 /**
- * Suit la reserve d'energie restante (W' balance), en joules.
- * Au-dessus de cp la reserve se vide ; en dessous, elle se recharge.
- * La recharge suit le modele differentiel de Skiba (estimation, pas une mesure).
+ * Tracks the remaining W′ balance, in joules.
+ * Above cp, W′ is depleted; below cp, it recovers.
+ * Recovery follows Skiba's differential model (an estimate, not a measurement).
  *
- * La valeur peut devenir negative : cela signifie que le modele sous-estime
- * tes capacites (ou que ton profil est ancien). Le coach doit alors l'indiquer.
+ * The value can go negative: this means the model underestimates
+ * your capacity (or your profile is out of date). The coach must then say so.
  */
 export class WBalanceTracker {
   private balance: number;
@@ -15,7 +15,7 @@ export class WBalanceTracker {
     this.balance = model.wPrime;
   }
 
-  /** Met a jour la reserve pour une mesure de `power` watts tenue pendant `dtS` secondes. */
+  /** Updates the balance for `power` watts held for `dtS` seconds. */
   update(power: number, dtS: number): number {
     if (!(dtS > 0)) return this.balance;
     const { cp, wPrime } = this.model;
@@ -30,12 +30,12 @@ export class WBalanceTracker {
     return this.balance;
   }
 
-  /** Reserve restante en joules. */
+  /** Remaining W′ in joules. */
   get remaining(): number {
     return this.balance;
   }
 
-  /** Reserve restante en pourcentage de wPrime (peut etre negatif). */
+  /** Remaining W′ as a percentage of wPrime (can be negative). */
   get percent(): number {
     return (this.balance / this.model.wPrime) * 100;
   }

@@ -3,14 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { deleteRace, listRaces, saveRace } from "../app/main/raceJournal";
-import type { RaceJournal } from "../app/shared/api";
+import { isReplaySource, type RaceJournal } from "../app/shared/api";
 
 const race: RaceJournal = {
   date: "2026-11-30T12:00:00.000Z",
-  source: "capteurs",
+  source: "sensors",
   raceDistanceM: 32000,
   summary: { durationS: 3000, avgPower: 200, minBalancePercent: 18, gapS: 0 },
-  exchanges: [{ atS: 1000, question: "Attaquer ?", quickText: "Partiel : 300 W pendant 2 min", verdict: "partial" }],
+  exchanges: [{ atS: 1000, question: "Attack?", quickText: "Partly: 300 W for 2 min", verdict: "partial" }],
 };
 
 let dir: string;
@@ -23,22 +23,22 @@ afterEach(async () => {
   await fs.rm(dir, { force: true, recursive: true });
 });
 
-describe("journal local", () => {
-  it("affiche un journal vide à la première utilisation", async () => {
+describe("local journal", () => {
+  it("returns an empty journal on first use", async () => {
     await expect(listRaces(path.join(dir, "courses"))).resolves.toEqual([]);
   });
 
-  it("relit l’ancien format, ignore les fichiers illisibles et trie les courses", async () => {
+  it("reads the old format, skips unreadable files and sorts races", async () => {
     const earlier = { ...race, date: "2026-11-29T11:00:00.000Z", exchanges: [] };
-    await fs.writeFile(path.join(dir, "ancien.json"), JSON.stringify(earlier));
-    await fs.writeFile(path.join(dir, "illisible.json"), "{");
-    await fs.writeFile(path.join(dir, "incomplet.json"), JSON.stringify({ date: race.date }));
+    await fs.writeFile(path.join(dir, "old.json"), JSON.stringify(earlier));
+    await fs.writeFile(path.join(dir, "unreadable.json"), "{");
+    await fs.writeFile(path.join(dir, "incomplete.json"), JSON.stringify({ date: race.date }));
     await saveRace(dir, race);
 
     await expect(listRaces(dir)).resolves.toEqual([race, earlier]);
   });
 
-  it("relit le dernier avis après deux enregistrements rapprochés", async () => {
+  it("reads back the latest feedback after two saves in quick succession", async () => {
     const exchange = race.exchanges[0]!;
     const first = { ...race, exchanges: [{ ...exchange, useful: true }] };
     const second = { ...race, exchanges: [{ ...exchange, useful: false }] };
@@ -53,12 +53,21 @@ describe("journal local", () => {
     expect(await fs.readdir(dir)).toEqual([path.basename(secondFile)]);
   });
 
-  it("supprime une course choisie sans toucher aux autres", async () => {
+  it("deletes the chosen race without touching the others", async () => {
     const other = { ...race, date: "2026-11-28T10:00:00.000Z", exchanges: [] };
     await saveRace(dir, race);
     await saveRace(dir, other);
 
     await expect(deleteRace(dir, race.date)).resolves.toBe(true);
     await expect(listRaces(dir)).resolves.toEqual([other]);
+  });
+});
+
+describe("isReplaySource", () => {
+  it("recognizes replays, including journals saved by the French build", () => {
+    expect(isReplaySource("replay ride.fit")).toBe(true);
+    expect(isReplaySource("rejeu ride.fit")).toBe(true);
+    expect(isReplaySource("sensors")).toBe(false);
+    expect(isReplaySource("capteurs")).toBe(false);
   });
 });

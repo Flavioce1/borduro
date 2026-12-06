@@ -3,8 +3,8 @@ import { countryFlag } from "./country";
 import type { NearbyRider, RivalsSnapshot } from "./types";
 
 /**
- * Genere un peloton virtuel realiste pendant un Rejeu FIT afin de tester
- * le tableau des coureurs autour et les analyses IA de forme sans lancer Zwift.
+ * Generates a realistic virtual peloton during a FIT replay, to test the nearby
+ * riders table and the form analysis without launching Zwift.
  */
 export function simulateReplayRivals(sample: Sample, nowMs: number): RivalsSnapshot {
   const basePower = Math.max(150, Math.round(sample.power));

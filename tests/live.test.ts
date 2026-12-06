@@ -4,37 +4,37 @@ import { RaceSession } from "../src/live/session";
 const model = { cp: 200, wPrime: 20000 };
 
 describe("RaceSession", () => {
-  it("vide la reserve au-dessus de la CP (300 W pendant 100 s = 10 000 J)", () => {
+  it("depletes W′ above CP (300 W for 100 s = 10,000 J)", () => {
     const s = new RaceSession(model);
     for (let t = 0; t <= 100; t++) s.addPower(300, t);
     expect(s.balanceJ).toBeCloseTo(10000);
     expect(s.balancePercent).toBeCloseTo(50);
   });
 
-  it("calcule la moyenne 30 s ponderee par le temps", () => {
+  it("computes a time-weighted 30 s average", () => {
     const s = new RaceSession(model);
     for (let t = 0; t <= 60; t++) s.addPower(t <= 30 ? 100 : 400, t);
     expect(s.average(30)).toBeCloseTo(400);
     expect(s.average(60)).toBeCloseTo(250);
   });
 
-  it("n'invente pas une moyenne sans assez de mesures", () => {
+  it("does not make up an average without enough samples", () => {
     const s = new RaceSession(model);
     for (let t = 0; t <= 10; t++) s.addPower(250, t);
     expect(s.average(30)).toBeUndefined();
   });
 
-  it("compte un trou de capteur sans toucher la reserve", () => {
+  it("counts a sensor gap without touching W′ balance", () => {
     const s = new RaceSession(model);
     s.addPower(300, 0);
     s.addPower(300, 1);
     const before = s.balanceJ;
-    s.addPower(300, 21); // 20 s sans mesure
+    s.addPower(300, 21); // 20 s without a sample
     expect(s.gapS).toBe(20);
     expect(s.balanceJ).toBe(before);
   });
 
-  it("resume la course", () => {
+  it("summarizes the race", () => {
     const s = new RaceSession(model);
     for (let t = 0; t <= 100; t++) s.addPower(300, t);
     const r = s.summary();

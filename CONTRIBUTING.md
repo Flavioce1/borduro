@@ -19,7 +19,7 @@ npm run dev           # desktop app
 ```
 
 Node.js 22 or later is required. No API key is needed for development: the simulated model streams answers built
-from the facts. Use **Replay FIT** on the start screen if you have no sensors.
+from the facts. Use **FIT replay** on the start screen if you have no sensors.
 
 ## Project principles
 
@@ -38,7 +38,7 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 
 - TypeScript in strict mode; `npm run typecheck` must pass.
 - Small, focused modules. Comments explain *why*, not *what*.
-- The user interface and coach answers are in French. Follow [docs/UI-GUIDE.md](docs/UI-GUIDE.md) and
+- The user interface, the coach (questions and answers) and the documentation are in English. Follow [docs/UI-GUIDE.md](docs/UI-GUIDE.md) and
   [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 
 ## Pull requests

@@ -6,7 +6,7 @@ import type { PowerCurvePoint } from "../src/engine/powerCurve";
 
 const dir = process.argv[2];
 if (!dir) {
-  console.error("Usage : tsx scripts/best-efforts.ts <dossier Activities>");
+  console.error("Usage: tsx scripts/best-efforts.ts <Activities folder>");
   process.exit(1);
 }
 
@@ -27,8 +27,8 @@ for (const file of files) {
     const p = curve.find((c) => c.windowS === w);
     return `${label(w)}: ${p ? Math.round(p.watts) : "-"} W`;
   });
-  console.log(`${file}  duree ${Math.round(perSecond.length / 60)} min  |  ${cells.join("  ")}`);
+  console.log(`${file}  duration ${Math.round(perSecond.length / 60)} min  |  ${cells.join("  ")}`);
 }
 
-console.log("\nMeilleurs efforts toutes sorties confondues :");
-for (const p of mergeCurves(curves)) console.log(`  ${label(p.windowS)} : ${Math.round(p.watts)} W`);
+console.log("\nBest efforts across all rides:");
+for (const p of mergeCurves(curves)) console.log(`  ${label(p.windowS)}: ${Math.round(p.watts)} W`);
