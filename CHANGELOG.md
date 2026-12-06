@@ -43,6 +43,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- Secrets are encrypted with Electron's asynchronous keychain API, which replaces the deprecated synchronous one;
+  existing values still decrypt, plain-text or rotated ones are encrypted again at launch.
 - `.dockerignore` keeps `server/.env` and local data out of Docker images; `.gitignore` excludes `.fit` files.
 
 ### Fixed

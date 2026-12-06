@@ -13,36 +13,96 @@ afterEach(async () => {
 });
 
 const codec: SecretCodec = {
-  isAvailable: () => true,
-  encrypt: (plain) => Buffer.from(plain, "utf8").toString("base64"),
-  decrypt: (encoded) => Buffer.from(encoded, "base64").toString("utf8"),
+  isAvailable: async () => true,
+  encrypt: async (plain) => Buffer.from(plain, "utf8").toString("base64"),
+  decrypt: async (encoded) => ({ text: Buffer.from(encoded, "base64").toString("utf8"), reseal: false }),
 };
+
+async function tempFile() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-settings-"));
+  dirs.push(dir);
+  return path.join(dir, "settings.json");
+}
 
 describe("SettingsStore (token encryption)", () => {
   it("encrypts the token on disk and reads it back in plain text", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-settings-"));
-    dirs.push(dir);
-    const file = path.join(dir, "settings.json");
+    const file = await tempFile();
 
-    const store = new SettingsStore(file, codec);
+    const store = await SettingsStore.load(file, codec);
     store.update({ token: "secret-token-42" });
+    expect(store.get().token).toBe("secret-token-42");
+    await store.flush();
 
     const onDisk = await fs.readFile(file, "utf8");
     expect(onDisk).not.toContain("secret-token-42");
     expect(onDisk).toContain('"enc:');
 
-    const reloaded = new SettingsStore(file, codec);
+    const reloaded = await SettingsStore.load(file, codec);
     expect(reloaded.get().token).toBe("secret-token-42");
   });
 
-  it("reads an old file with a plain-text token without loss", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-settings-"));
-    dirs.push(dir);
-    const file = path.join(dir, "settings.json");
+  it("reads an old file with a plain-text token without loss, then encrypts it", async () => {
+    const file = await tempFile();
     await fs.writeFile(file, JSON.stringify({ token: "old-token" }));
 
-    const store = new SettingsStore(file, codec);
+    const store = await SettingsStore.load(file, codec);
     expect(store.get().token).toBe("old-token");
+    await store.flush();
+    expect(await fs.readFile(file, "utf8")).not.toContain("old-token");
+    expect((await SettingsStore.load(file, codec)).get().token).toBe("old-token");
+  });
+
+  it("encrypts again a token whose keychain key was rotated", async () => {
+    const file = await tempFile();
+    const first = await SettingsStore.load(file, codec);
+    first.update({ token: "t0k3n" });
+    await first.flush();
+    const before = await fs.readFile(file, "utf8");
+
+    let encryptions = 0;
+    const rotated: SecretCodec = {
+      ...codec,
+      encrypt: async (plain) => {
+        encryptions++;
+        return codec.encrypt(plain);
+      },
+      decrypt: async (encoded) => ({ ...(await codec.decrypt(encoded)), reseal: true }),
+    };
+    const store = await SettingsStore.load(file, rotated);
+    await store.flush();
+    expect(store.get().token).toBe("t0k3n");
+    expect(encryptions).toBe(1);
+    expect(await fs.readFile(file, "utf8")).toBe(before);
+  });
+
+  it("keeps the latest value on disk after a burst of updates", async () => {
+    const file = await tempFile();
+    const slow: SecretCodec = {
+      ...codec,
+      encrypt: async (plain) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return codec.encrypt(plain);
+      },
+    };
+    const store = await SettingsStore.load(file, slow);
+    for (let i = 0; i < 20; i++) store.update({ token: `token-${i}`, weightKg: 60 + i });
+    expect(store.saving).toBe(true);
+    await store.flush();
+    expect(store.saving).toBe(false);
+    const reloaded = await SettingsStore.load(file, slow);
+    expect(reloaded.get()).toMatchObject({ token: "token-19", weightKg: 79 });
+  });
+
+  it("keeps a secret in plain text when no keychain is available, and drops an unreadable one", async () => {
+    const file = await tempFile();
+    const none: SecretCodec = { ...codec, isAvailable: async () => false };
+    const store = await SettingsStore.load(file, none);
+    store.update({ token: "plain" });
+    await store.flush();
+    expect(await fs.readFile(file, "utf8")).toContain('"plain"');
+
+    await fs.writeFile(file, JSON.stringify({ token: "enc:Zm9v" }));
+    expect((await SettingsStore.load(file, none)).get().token).toBe("");
   });
 });
 
