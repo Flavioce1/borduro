@@ -14,6 +14,7 @@ import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { SensorPanel } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
+import { aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { fmtDecimal, parsePositive } from "../format";
@@ -28,7 +29,7 @@ const stepTitle = (step: StepId): string =>
     profile: t("Your profile"),
     strava: t("Strava"),
     sensors: t("Sensors"),
-    coach: t("Coach server"),
+    coach: t("Coach AI"),
     voice: t("Voice"),
     race: t("During the race"),
     summary: t("Summary"),
@@ -330,52 +331,28 @@ function SensorsStep() {
 }
 
 function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok: boolean) => void }) {
-  const [serverUrl, setServerUrl] = useState(settings.serverUrl);
-  const [token, setToken] = useState(settings.token);
-  const [message, setMessage] = useState("");
-  const [testing, setTesting] = useState(false);
+  const [ai, setAi] = useState(() => aiFieldsOf(settings));
 
   useEffect(() => {
     onSaver(async () => {
-      await save({ serverUrl, token });
+      await save(ai);
       return true;
     });
   });
 
   const test = async () => {
-    setTesting(true);
-    setMessage(t("Testing the server…"));
     try {
-      const updated = await save({ serverUrl, token });
-      setServerUrl(updated.serverUrl);
-      const result = await window.coach.checkServer();
-      setMessage(result.message);
+      setAi(aiFieldsOf(await save(ai)));
+      const result = await window.coach.checkCoach();
       onTested(result.ok);
-    } catch {
-      setMessage(t("Could not test the server."));
+      return result;
+    } catch (error) {
       onTested(false);
-    } finally {
-      setTesting(false);
+      throw error;
     }
   };
 
-  return (
-    <FieldGroup className="gap-4">
-      <Hint>{t("The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.")}</Hint>
-      <Field className="gap-2">
-        <FieldLabel htmlFor="setup-server-url">{t("Server URL")}</FieldLabel>
-        <Input id="setup-server-url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} />
-      </Field>
-      <Field className="gap-2">
-        <FieldLabel htmlFor="setup-token">{t("Access token")}</FieldLabel>
-        <Input id="setup-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
-      </Field>
-      <div>
-        <Button type="button" variant="outline" onClick={() => void test()} disabled={testing}>{testing && <Spinner />}{t("Test server")}</Button>
-      </div>
-      {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
-    </FieldGroup>
-  );
+  return <CoachAiPanel idPrefix="setup-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
 }
 
 function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper?: WhisperStatusMessage; onWhisper: (w: WhisperStatusMessage) => void }) {
@@ -521,7 +498,10 @@ function SummaryStep({
     { step: "sensors", value: sensors || t("Not connected"), ok: sensors.length > 0 },
     {
       step: "coach",
-      value: serverOk === true ? t("Server reachable") : serverOk === false ? t("Server not reachable") : t("Not tested"),
+      value:
+        settings.aiMode === "server"
+          ? serverOk === true ? t("Server reachable") : serverOk === false ? t("Server not reachable") : t("Not tested")
+          : serverOk === true ? t("Your model answers") : serverOk === false ? t("Your model did not answer") : t("Not tested"),
       ok: serverOk === true,
     },
     {

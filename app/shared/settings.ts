@@ -1,10 +1,24 @@
 /**
  * App settings, stored on the user's computer.
- * The access token authorizes the app with the server; it is NOT the model key (which stays on the server).
+ * The access token authorizes the app with the Borduro server; it is NOT the model key (which stays on the server).
+ * A rider can instead bring their own AI: a model provider's API key, or a model running on this computer.
  */
 import { isLanguage, type Language } from "./i18n";
 
 export type ThemeMode = "system" | "light" | "dark";
+
+/**
+ * Who phrases the coach's answer:
+ * - `server`: the Borduro coach server (it holds the model key);
+ * - `anthropic`: Claude, with the rider's own Anthropic API key;
+ * - `openai`: any OpenAI-compatible API (OpenAI, Mistral, Groq, OpenRouter…) with the rider's own key;
+ * - `local`: a model running on this computer (Ollama, LM Studio, llama.cpp server), nothing leaves it.
+ */
+export type AiMode = "server" | "anthropic" | "openai" | "local";
+export const AI_MODES: readonly AiMode[] = ["server", "anthropic", "openai", "local"];
+
+/** Shown instead of a saved API key: the keys never go back to the interface. */
+export const SAVED_KEY_MASK = "••••••••";
 
 export interface Settings {
   /** Language of the interface, the coach (questions and answers) and the voice. */
@@ -37,8 +51,21 @@ export interface Settings {
   sauceUrl: string;
   /** Opens the race window automatically as soon as an active Zwift ride is detected. */
   autoStartRace: boolean;
+  /** Who phrases the coach's answer (see AiMode). */
+  aiMode: AiMode;
   serverUrl: string;
   token: string;
+  /** Anthropic API key (encrypted at rest, never sent back to the interface). */
+  anthropicKey: string;
+  anthropicModel: string;
+  /** Base URL of the OpenAI-compatible API, up to /v1. */
+  openaiBaseUrl: string;
+  /** Key of the OpenAI-compatible API (encrypted at rest, never sent back to the interface). */
+  openaiKey: string;
+  openaiModel: string;
+  /** Base URL of the local model server, up to /v1 (Ollama by default). */
+  localBaseUrl: string;
+  localModel: string;
   /** True once first-time setup is complete. */
   setupDone: boolean;
   /** Sensors already chosen: reconnected without going through the list again. */
@@ -67,8 +94,16 @@ export const DEFAULT_SETTINGS: Settings = {
   rivalsEnabled: true,
   sauceUrl: "http://127.0.0.1:1080",
   autoStartRace: false,
+  aiMode: "server",
   serverUrl: "http://127.0.0.1:8787",
   token: "dev-token",
+  anthropicKey: "",
+  anthropicModel: "claude-haiku-4-5",
+  openaiBaseUrl: "https://api.openai.com/v1",
+  openaiKey: "",
+  openaiModel: "",
+  localBaseUrl: "http://127.0.0.1:11434/v1",
+  localModel: "",
   setupDone: false,
   devices: {},
   recentKm: [],
@@ -111,6 +146,12 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
   const str = (k: keyof Settings, d: string) => (typeof r[k] === "string" ? (r[k] as string).trim() : d);
   const url = str("serverUrl", DEFAULT_SETTINGS.serverUrl);
   const sauce = str("sauceUrl", DEFAULT_SETTINGS.sauceUrl);
+  const baseUrl = (k: "openaiBaseUrl" | "localBaseUrl") => {
+    const v = str(k, DEFAULT_SETTINGS[k]);
+    return /^https?:\/\/[^\s]+$/.test(v) ? v.replace(/\/+$/, "") : DEFAULT_SETTINGS[k];
+  };
+  const secret = (k: "anthropicKey" | "openaiKey") => str(k, "").replace(/\s+/g, "").slice(0, 400);
+  const model = (k: "anthropicModel" | "openaiModel" | "localModel") => str(k, DEFAULT_SETTINGS[k]).slice(0, 200);
   const weightKg = inRange(r.weightKg, LIMITS.weightKg.min, LIMITS.weightKg.max)
     ? Math.round(r.weightKg * 10) / 10
     : undefined;
@@ -137,15 +178,40 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     rivalsEnabled: typeof r.rivalsEnabled === "boolean" ? r.rivalsEnabled : DEFAULT_SETTINGS.rivalsEnabled,
     sauceUrl: /^https?:\/\/[^\s]+$/.test(sauce) ? sauce.replace(/\/+$/, "") : DEFAULT_SETTINGS.sauceUrl,
     autoStartRace: typeof r.autoStartRace === "boolean" ? r.autoStartRace : DEFAULT_SETTINGS.autoStartRace,
+    aiMode: AI_MODES.includes(r.aiMode as AiMode) ? (r.aiMode as AiMode) : DEFAULT_SETTINGS.aiMode,
     serverUrl: /^https?:\/\/[^\s]+$/.test(url) ? url.replace(/\/+$/, "") : DEFAULT_SETTINGS.serverUrl,
     // "jeton-de-dev" was the fake server's token before the English rename.
     token: str("token", DEFAULT_SETTINGS.token).replace(/^jeton-de-dev$/, DEFAULT_SETTINGS.token),
+    anthropicKey: secret("anthropicKey"),
+    anthropicModel: model("anthropicModel") || DEFAULT_SETTINGS.anthropicModel,
+    openaiBaseUrl: baseUrl("openaiBaseUrl"),
+    openaiKey: secret("openaiKey"),
+    openaiModel: model("openaiModel"),
+    localBaseUrl: baseUrl("localBaseUrl"),
+    localModel: model("localModel"),
     setupDone: r.setupDone === true,
     devices: devicesFrom(r.devices),
     recentKm: Array.isArray(r.recentKm)
       ? r.recentKm.filter((k): k is number => inRange(k, 0.1, 500)).slice(0, MAX_RECENT)
       : [],
   };
+}
+
+/** Settings as the interface sees them: a saved API key is replaced by a mask. */
+export function withMaskedKeys(s: Settings): Settings {
+  return {
+    ...s,
+    anthropicKey: s.anthropicKey ? SAVED_KEY_MASK : "",
+    openaiKey: s.openaiKey ? SAVED_KEY_MASK : "",
+  };
+}
+
+/** Drops the masks the interface sends back unchanged, so that saving the form keeps the saved keys. */
+export function withoutKeyMasks(patch: Partial<Settings>): Partial<Settings> {
+  const out = { ...patch };
+  if (out.anthropicKey === SAVED_KEY_MASK) delete out.anthropicKey;
+  if (out.openaiKey === SAVED_KEY_MASK) delete out.openaiKey;
+  return out;
 }
 
 function devicesFrom(raw: unknown): Settings["devices"] {

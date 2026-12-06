@@ -54,7 +54,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Could not check the rides folder.": "Impossible de vérifier le dossier des sorties.",
   "Could not change the rides folder.": "Impossible de changer le dossier des sorties.",
   "Testing the server…": "Test du serveur…",
-  "Could not test the server.": "Impossible de tester le serveur.",
   "Could not finish setup.": "Impossible de terminer l’installation.",
   "First-time setup": "Première installation",
   "Zwift rides": "Sorties Zwift",
@@ -64,7 +63,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Choose folder": "Choisir un dossier",
   "Build my profile": "Calculer mon profil",
   "Access token": "Jeton d’accès",
-  "Test server": "Tester le serveur",
   "{n} FIT ride": "{n} sortie FIT",
   "{n} FIT rides": "{n} sorties FIT",
 
@@ -129,7 +127,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "2. Sign in to Sauce for Zwift with that account to watch your race.": "2. Connecte Sauce for Zwift avec ce compte pour observer ta course.",
   "3. Borduro connects automatically as soon as Sauce is running on this computer.": "3. Borduro se connecte automatiquement dès que Sauce tourne sur cet ordinateur.",
   "Strava (optional)": "Strava (facultatif)",
-  "Coach server": "Serveur du coach",
   "Server URL": "Adresse du serveur",
   "Save and test": "Enregistrer et tester",
   "Your FIT rides, raw power data and voice recordings stay on this computer.": "Tes sorties FIT, tes watts bruts et tes enregistrements vocaux restent sur cet ordinateur.",
