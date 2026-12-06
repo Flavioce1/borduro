@@ -1,4 +1,6 @@
 import type { Reading } from "../sensors/liveReadings";
+import type { AheadFeatureFacts } from "./ahead";
+import type { FinishBasis } from "./decide";
 import type { RiderFacts } from "./rider";
 
 /**
@@ -24,6 +26,12 @@ export interface LiveFacts {
   /** Race only: distance and estimated time to the finish. */
   remainingKm?: number;
   remainingS?: number;
+  /** How remainingS was estimated: ridden on the known profile ("course") or distance ÷ recent speed ("speed"). */
+  finishBasis?: FinishBasis;
+  /** The next climb on a known route (before the finish in a race): km to its start (0 on it), its length and grade. */
+  climbInKm?: number;
+  climbKm?: number;
+  climbPct?: number;
   /** Gradient of the last 200 m ridden, from the game's activity file (up to a minute old). */
   gradePct?: number;
   lost?: Signal[];
@@ -117,6 +125,8 @@ export function buildLiveFacts(input: {
   doneM?: number;
   remainingM?: number;
   remainingS?: number;
+  finishBasis?: FinishBasis;
+  climb?: AheadFeatureFacts;
   gradePct?: number;
 }): LiveFacts {
   const facts: LiveFacts = { balancePercent: Math.round(input.balancePercent) };
@@ -150,7 +160,15 @@ export function buildLiveFacts(input: {
   set("elapsedS", input.elapsedS);
   if (input.doneM !== undefined && input.doneM >= 0) set("doneKm", input.doneM / 1000, 1);
   if (input.remainingM !== undefined && input.remainingM >= 0) set("remainingKm", input.remainingM / 1000, 1);
-  if (input.remainingS !== undefined && input.remainingS > 0) set("remainingS", input.remainingS);
+  if (input.remainingS !== undefined && input.remainingS > 0) {
+    set("remainingS", input.remainingS);
+    if (input.finishBasis) facts.finishBasis = input.finishBasis;
+  }
+  if (input.climb) {
+    set("climbInKm", input.climb.inKm, 1);
+    set("climbKm", input.climb.lengthKm, 1);
+    set("climbPct", input.climb.gradePct, 1);
+  }
   set("gradePct", input.gradePct, 1);
   if (lost.length > 0) facts.lost = lost;
   return facts;

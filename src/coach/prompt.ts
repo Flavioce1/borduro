@@ -1,7 +1,8 @@
 import type { BridgeFacts } from "../rivals/assessBridge";
 import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import type { RivalFacts } from "../rivals/assessRival";
-import type { CoachFacts } from "./decide";
+import type { AheadFacts } from "./ahead";
+import type { CoachFacts, FinishBasis } from "./decide";
 import type { FreeFacts } from "./free";
 import type { HoldFacts } from "./hold";
 import type { Language } from "./language";
@@ -37,6 +38,7 @@ export function systemPrompt(language: Language = "en"): string {
     "The facts also describe the rider (best efforts, recent training, usual heart rate) and the ride right now. Use at most one of these, the one that changes the advice: a comparison with their best efforts, their freshness, or their heart rate against what is usual for them.",
     "A CAUTION line overrides everything: tell the rider in your own words to ease off, first, and never encourage a harder effort. A lost signal is unknown: never give a number for it.",
     "In a ride there is no finish line: talk about time and intensity, not the finish.",
+    "Times ahead are estimates: say about. Mention the road ahead only if it changes the advice.",
     "For a free question, answer from the facts only; if they do not cover it, say so in a few words; if it is not about the ride (weather, news, anything else), say you only coach the ride and never make up an answer.",
     "Never say verdict, partial, CP, W prime or zone numbers alone; call W prime the reserve and name zones by their name.",
     "Do not repeat the question, do not greet, do not hedge, and do not start every answer the same way.",
@@ -52,6 +54,9 @@ const fmtDuration = (s: number) => {
   return m > 0 ? `${m} min ${r} s` : `${r} s`;
 };
 
+const BASIS: Record<FinishBasis, string> = { course: "ridden on the known course profile", speed: "at the current speed" };
+const timeLeft = (s: number, basis: FinishBasis | undefined) => `about ${fmtDuration(s)}${basis ? ` (${BASIS[basis]})` : ""}`;
+
 /** User message sent to the model: the facts in plain text, nothing else. */
 export function buildUserMessage(f: CoachFacts): string {
   const question =
@@ -62,7 +67,7 @@ export function buildUserMessage(f: CoachFacts): string {
     question,
     `Computed verdict: ${f.verdict} (go = sustainable, partial = sustainable for a limited time, no = not sustainable)`,
     `Recommended attack duration: ${f.verdict === "no" ? "none" : fmtDuration(f.attackSeconds)}`,
-    `Estimated time remaining: ${fmtDuration(f.remainingS)}`,
+    `Estimated time remaining: ${timeLeft(f.remainingS, f.finishBasis)}`,
     `Energy reserve: ${Math.round(f.balancePercent)}%`,
     `Maximum power sustainable to the finish: ${f.maxPowerToFinish} W`,
   ];
@@ -184,6 +189,19 @@ export function buildZoneMessage(f: ZoneFacts): string {
     if (f.verdict) lines.push(`Computed verdict: ${f.verdict} (go = in that zone, partial = one zone off, no = further off)`);
   }
   lines.push("Zones are Coggan's, relative to critical power.");
+  return lines.join("\n");
+}
+
+/** Message for "what's ahead?": the climbs and descents found on the known profile, nothing else. */
+export function buildAheadMessage(f: AheadFacts): string {
+  const lines = ["Question: what's ahead on the road?"];
+  lines.push(`Profile read over the next ${f.withinKm} km${f.finishInKm !== undefined ? `, finish in ${f.finishInKm} km` : ""} (from the rider's earlier rides on this route).`);
+  if (f.features.length === 0) lines.push("No climb or descent steeper than 2% and longer than 300 m.");
+  for (const c of f.features) {
+    const time = c.estS !== undefined ? `, about ${fmtDuration(c.estS)} at ${f.powerW} W` : "";
+    const where = c.inKm === 0 ? "already on it" : `in ${c.inKm} km`;
+    lines.push(`${c.kind === "climb" ? "Climb" : "Descent"} ${where}: ${c.lengthKm} km at ${Math.abs(c.gradePct)}%${time}`);
+  }
   return lines.join("\n");
 }
 
@@ -313,9 +331,13 @@ export function buildContext(r: CoachRequest): string[] {
       live.elapsedS !== undefined && `${fmtDuration(live.elapsedS)} ridden`,
       live.doneKm !== undefined && `${live.doneKm} km done`,
       mode === "race" && live.remainingKm !== undefined && `${live.remainingKm} km to go`,
-      mode === "race" && live.remainingS !== undefined && `about ${fmtDuration(live.remainingS)} to go`,
+      mode === "race" && live.remainingS !== undefined && `${timeLeft(live.remainingS, live.finishBasis)} to go`,
     ].filter(Boolean);
     if (ride.length > 0) lines.push(`Ride: ${ride.join(", ")}.`);
+    if (live.climbInKm !== undefined && live.climbKm !== undefined && live.climbPct !== undefined && r.kind !== "ahead") {
+      const where = live.climbInKm === 0 ? "on it now" : `in ${live.climbInKm} km`;
+      lines.push(`Next climb${mode === "race" ? " before the finish" : ""}: ${where}, ${live.climbKm} km at ${live.climbPct}%.`);
+    }
     if (live.lost?.length) {
       const names = { power: "power", hr: "heart rate", cadence: "cadence" } as const;
       lines.push(`Lost signals (unknown, do not guess): ${live.lost.map((s) => names[s]).join(", ")}.`);
@@ -349,6 +371,8 @@ function questionMessage(r: CoachRequest): string {
       return buildZoneMessage(r.facts);
     case "free":
       return buildFreeMessage(r.facts);
+    case "ahead":
+      return buildAheadMessage(r.facts);
   }
 }
 

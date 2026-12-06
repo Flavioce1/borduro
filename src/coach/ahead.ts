@@ -1,0 +1,82 @@
+import { featuresAhead, type FeatureAhead } from "../race/ahead";
+import type { CourseProfile } from "../race/course";
+import type { RoadModel } from "../race/timeToFinish";
+
+/**
+ * "What's ahead?": the climbs and descents of the road ahead, from the course profile, and the next climb for the
+ * context of every other question. The code reads the profile; the model only says what matters.
+ */
+
+/** What the app knows of the course while riding it. */
+export interface CourseContext {
+  profile: CourseProfile;
+  /** Road model for times on the course; absent without the rider's weight or before the ride is calibrated. */
+  road?: RoadModel;
+  /** The rider's position in ride metres (the distance in the game's activity file, lead-in included). */
+  positionM: number;
+}
+
+/** How far ahead the coach looks in a ride, or in a race whose finish is further. */
+export const AHEAD_M = 10_000;
+/** At most this many climbs and descents are sent. */
+export const MAX_FEATURES = 3;
+
+export interface AheadFeatureFacts {
+  kind: "climb" | "descent";
+  /** Distance to its start (0 when the rider is on it), its length, both in km, and its average grade in percent. */
+  inKm: number;
+  lengthKm: number;
+  gradePct: number;
+  /** Seconds to ride it at the current effort, when the ride is calibrated. */
+  estS?: number;
+}
+
+export interface AheadFacts {
+  /** How far ahead the profile was read, km: to the finish, AHEAD_M, or where the known road ends. */
+  withinKm: number;
+  features: AheadFeatureFacts[];
+  /** Race: distance to the finish, when it lies within withinKm. */
+  finishInKm?: number;
+  /** Power the times are estimated at (the current effort), W. */
+  powerW?: number;
+}
+
+/** Usable for advice: a profile whose passes agree. */
+export const trusted = (c: CourseContext | undefined): c is CourseContext => c !== undefined && c.profile.confidence !== "low";
+
+const km1 = (m: number) => Math.round(m / 100) / 10;
+
+function toFacts(f: FeatureAhead): AheadFeatureFacts {
+  return {
+    kind: f.kind,
+    inKm: km1(f.inM),
+    lengthKm: Math.max(0.1, km1(f.lengthM)),
+    gradePct: Math.round(f.gradePct * 10) / 10,
+    ...(f.estS !== undefined && { estS: Math.round(f.estS) }),
+  };
+}
+
+/** Facts for "what's ahead?", or undefined when nothing ahead is known. */
+export function buildAheadFacts(c: CourseContext, options: { finishM?: number; powerW?: number }): AheadFacts | undefined {
+  const { features, knownToM } = featuresAhead(c.profile, c.positionM, AHEAD_M, {
+    ...(options.finishM !== undefined && { untilM: options.finishM }),
+    ...(options.powerW !== undefined && c.road && { powerW: options.powerW, road: c.road }),
+  });
+  const withinM = knownToM - c.positionM;
+  if (withinM < 200) return undefined;
+  const finishInM = options.finishM !== undefined ? options.finishM - c.positionM : undefined;
+  const withEstimates = features.some((f) => f.estS !== undefined);
+  return {
+    withinKm: km1(withinM),
+    features: features.slice(0, MAX_FEATURES).map(toFacts),
+    ...(finishInM !== undefined && finishInM >= 0 && finishInM <= withinM + 1 && { finishInKm: km1(finishInM) }),
+    ...(withEstimates && options.powerW !== undefined && { powerW: Math.round(options.powerW) }),
+  };
+}
+
+/** The next climb within AHEAD_M (or before the finish), for the context of any question. */
+export function nextClimb(c: CourseContext, finishM?: number): AheadFeatureFacts | undefined {
+  const { features } = featuresAhead(c.profile, c.positionM, AHEAD_M, finishM !== undefined ? { untilM: finishM } : {});
+  const climb = features.find((f) => f.kind === "climb");
+  return climb && toFacts(climb);
+}
