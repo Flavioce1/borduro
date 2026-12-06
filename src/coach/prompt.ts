@@ -296,7 +296,7 @@ export function buildContext(r: CoachRequest): string[] {
     const trend =
       live.balanceTrend === undefined || Math.abs(live.balanceTrend) < 1
         ? ""
-        : `, ${live.balanceTrend < 0 ? "falling" : "refilling"} ${Math.abs(live.balanceTrend)} points a minute`;
+        : `, ${live.balanceTrend < 0 ? "falling" : "refilling"} ${Math.abs(live.balanceTrend)} point${Math.abs(live.balanceTrend) === 1 ? "" : "s"} a minute`;
     now.push(`reserve ${live.balancePercent}%${trend}`);
     lines.push(`Now: ${now.join("; ")}.`);
     if (live.hr !== undefined) {
