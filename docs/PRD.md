@@ -64,7 +64,7 @@ Règle de conception : aucun logiciel tiers entre toi et tes données, et chaque
 - **Limite assumée.** Si Zwift change son fonctionnement, l'accès aux données du jeu peut casser. Les capteurs Bluetooth, basés sur des standards, sont le moins exposés.
 
 * **Technologie.** TypeScript seul. La voix utilise whisper.cpp, livré avec l'application, donc rien à installer côté utilisateur.
-* **Code privé.** Dépôt GitHub privé, licence propriétaire, pas d'open source.
+* **Code ouvert.** Dépôt GitHub public sous licence AGPL-3.0 : une version modifiée exploitée en ligne doit publier son code.
 * **Installation.** Niveau simple : capteurs en Bluetooth, aucun compte supplémentaire. Niveau avancé (phase 4) : Sauce for Zwift et un second compte Zwift pour lire les rivaux.
 * **Abonnement.** Il couvre les appels au modèle. La clé d'API reste sur ton serveur, jamais dans l'application : le serveur vérifie l'abonnement (connexion, Stripe, limites d'usage) avant chaque appel.
 * **Nom.** Pas de « Zwift » dans le nom du produit. Et surtout un nom qui fait parler et surtout NON utilisé ou pris donc disponible.

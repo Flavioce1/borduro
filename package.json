@@ -55,7 +55,7 @@
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.7.2"
   },
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents": false

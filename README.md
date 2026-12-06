@@ -46,4 +46,9 @@ Spécification : [docs/PRD.md](docs/PRD.md) · Design system : [docs/DESIGN-SYST
 
 ## Licence
 
-Logiciel propriétaire, tous droits réservés. Voir [LICENSE](LICENSE).
+Copyright (c) 2026 Flavien Hue.
+
+Logiciel libre sous licence [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
+Tu peux l'utiliser, le modifier et le redistribuer. Si tu fais tourner une version modifiée
+(application ou serveur) pour d'autres personnes, y compris via le réseau, tu dois publier son code source
+sous la même licence.
