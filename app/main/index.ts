@@ -18,7 +18,7 @@ import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperMode
 import { watchZwiftLog } from "./zwiftLog";
 import { LiveDistance } from "../../src/race/liveDistance";
 import { migrateLegacyUserData } from "./userDataMigration";
-import { languageFromLocale, setLanguage } from "../shared/i18n";
+import { languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
@@ -56,6 +56,7 @@ const whisperConfig = () => {
     modelPath: s.whisperModelPath || undefined,
     userDataDir: app.getPath("userData"),
     resourcesDir: process.resourcesPath,
+    language: s.language,
   };
 };
 
@@ -132,10 +133,10 @@ let pendingBleChoice: ((deviceId: string) => void) | undefined;
 let expectedKind: "power" | "hr" | undefined;
 let lastDevices: { id: string; name: string }[] = [];
 
-/** Global keyboard shortcuts: they work even when Zwift has keyboard focus. */
-const SHORTCUTS: Record<string, string> = {
-  "CommandOrControl+Shift+A": "can I attack?",
-  "CommandOrControl+Shift+E": "how am I doing?",
+/** Global keyboard shortcuts: they work even when Zwift has keyboard focus. The question follows the app language. */
+const SHORTCUTS: Record<string, () => string> = {
+  "CommandOrControl+Shift+A": () => t("can I attack?"),
+  "CommandOrControl+Shift+E": () => t("how am I doing?"),
 };
 const VOICE_SHORTCUT = "CommandOrControl+Shift+V";
 
@@ -163,7 +164,7 @@ function createWindow(): BrowserWindow {
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
     pendingBleChoice = callback;
-    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || "Unnamed sensor" }));
+    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || t("Unnamed sensor") }));
     // Sensor already chosen once: reconnect to it directly, without showing the list.
     const known = expectedKind ? getSettingsStore().get().devices[expectedKind] : undefined;
     const match = known && lastDevices.find((d) => d.id === known.id || d.name === known.name);
@@ -292,9 +293,9 @@ ipcMain.handle("folder:choose", async (event) => {
 ipcMain.handle("fits:import", async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
-    title: "Import .fit rides (Garmin, Strava…)",
+    title: t("Import .fit rides (Garmin, Strava…)"),
     properties: ["openFile" as const, "multiSelections" as const],
-    filters: [{ name: "FIT files", extensions: ["fit"] }],
+    filters: [{ name: t("FIT files"), extensions: ["fit"] }],
   };
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   if (r.canceled || r.filePaths.length === 0) return { imported: 0 };
@@ -315,7 +316,7 @@ ipcMain.handle("race:delete", (_event, date: string) => deleteRace(raceDir(), da
 ipcMain.handle("journal:export", async (event, markdown: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
-    title: "Export race journal",
+    title: t("Export race journal"),
     defaultPath: path.join(app.getPath("documents"), "borduro-journal.md"),
     filters: [{ name: "Markdown", extensions: ["md"] }],
   };
@@ -348,7 +349,7 @@ ipcMain.on("window:mode", (event, mode: WindowMode) => {
   if (race) {
     const failed: string[] = [];
     for (const [accelerator, question] of Object.entries(SHORTCUTS)) {
-      const ok = globalShortcut.register(accelerator, () => win.webContents.send("shortcut:ask", question));
+      const ok = globalShortcut.register(accelerator, () => win.webContents.send("shortcut:ask", question()));
       if (!ok) failed.push(accelerator);
     }
     const voiceOk = globalShortcut.register(VOICE_SHORTCUT, () => win.webContents.send("shortcut:voice"));

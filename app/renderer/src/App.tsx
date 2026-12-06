@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { ProfileMessage, StravaStatusMessage } from "../../shared/api";
-import { setLanguage } from "../../shared/i18n";
+import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { RaceEngine, type RaceSource } from "./race/engine";
@@ -66,7 +66,7 @@ export function App() {
     void window.coach.getProfile().then(
       (loaded) => { if (id === profileRequest.current) setProfile(loaded); },
       () => {
-        if (id === profileRequest.current) setProfile({ ok: false, error: "Could not compute the profile." });
+        if (id === profileRequest.current) setProfile({ ok: false, error: t("Could not compute the profile.") });
       },
     );
   };
@@ -163,7 +163,7 @@ export function App() {
   };
 
   if (!settings) {
-    return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? "Could not load settings." : "Loading Borduro…"}</p></Shell>;
+    return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? t("Could not load settings.") : t("Loading Borduro…")}</p></Shell>;
   }
   if (screen === "setup") {
     return <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}><Setup settings={settings} onDone={(updated) => {
@@ -188,7 +188,7 @@ export function App() {
   const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
     <Shell page={page} onNavigate={setScreen} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
-      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>Could not save the race report to the local history.</AlertDescription></Alert>}
+      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>{t("Could not save the race report to the local history.")}</AlertDescription></Alert>}
       <div hidden={screen !== "before"}>
         <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} onStart={start} onProfile={() => setScreen("profile")} />
       </div>

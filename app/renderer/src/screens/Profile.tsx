@@ -6,11 +6,13 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProfileMessage, StravaStatusMessage } from "../../../shared/api";
+import { locale, t, tn } from "../../../shared/i18n";
 import { Metric, PageHeading, StravaMark } from "../components/Shell";
 import { fmtDuration, fmtInt } from "../format";
 
-const energy = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const wkgFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Fixed number of decimals, in the current language ("12.4" or "12,4"). */
+const fmtFixed = (n: number, digits: number) =>
+  n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export function Profile({
   profile,
@@ -32,22 +34,22 @@ export function Profile({
     try {
       const { imported } = await window.coach.importFitFiles();
       if (imported > 0) {
-        setImportNotice(`${imported} .fit file${imported > 1 ? "s" : ""} imported.`);
+        setImportNotice(tn(imported, "{n} .fit file imported.", "{n} .fit files imported."));
         onProfileReload?.();
       }
     } catch {
-      setImportNotice("Could not import these .fit files.");
+      setImportNotice(t("Could not import these .fit files."));
     }
   };
 
   return (
     <>
       <PageHeading
-        title="Power profile"
+        title={t("Power profile")}
         actions={
           <>
-            <Button type="button" variant="outline" onClick={() => void importFits()}>Import .fit (Garmin / Strava)</Button>
-            <Button type="button" variant="outline" onClick={onSettings}>Edit profile</Button>
+            <Button type="button" variant="outline" onClick={() => void importFits()}>{t("Import .fit (Garmin / Strava)")}</Button>
+            <Button type="button" variant="outline" onClick={onSettings}>{t("Edit profile")}</Button>
           </>
         }
       >
@@ -61,7 +63,7 @@ export function Profile({
               <p className="text-sm text-muted-foreground"><ProfileOrigin profile={profile} /></p>
               <Separator />
               <div className="grid gap-3">
-                <h2 className="section-title">Best efforts</h2>
+                <h2 className="section-title">{t("Best efforts")}</h2>
                 <PowerCurveChart curve={profile.curve} cp={profile.model.cp} />
                 <PowerTable curve={profile.curve} weightKg={weightKg} />
               </div>
@@ -72,10 +74,10 @@ export function Profile({
           {strava?.ok && (
             <section aria-labelledby="strava-recent" className="grid gap-2">
               <h2 className="section-title flex items-center gap-1.5" id="strava-recent">
-                <StravaMark size={15} />Recent activity (7 days)
+                <StravaMark size={15} />{t("Recent activity (7 days)")}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {strava.weekKm.toFixed(1)} km · {strava.weekHours.toFixed(1)} h
+                {fmtFixed(strava.weekKm, 1)} km · {fmtFixed(strava.weekHours, 1)} h
               </p>
               {strava.rides.length > 0 && (
                 <ul className="grid gap-1.5 text-sm">
@@ -83,7 +85,7 @@ export function Profile({
                     <li key={`${ride.date}-${idx}`} className="flex items-baseline justify-between gap-2 border-b border-border pb-1.5 last:border-b-0">
                       <span className="truncate">{ride.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {ride.distanceKm.toFixed(1)} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
+                        {fmtFixed(ride.distanceKm, 1)} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
                       </span>
                     </li>
                   ))}
@@ -93,14 +95,14 @@ export function Profile({
             </section>
           )}
           <div>
-            <h2 className="section-title mb-3">Key terms</h2>
+            <h2 className="section-title mb-3">{t("Key terms")}</h2>
             <dl className="definition-list text-sm">
-              <dt>Critical power</dt>
-              <dd>Above this power, you draw on your reserve.</dd>
-              <dt>W′ reserve</dt>
-              <dd>The estimated energy you can spend above your critical power.</dd>
-              <dt>Safety margin</dt>
-              <dd>The reduction applied to your best efforts to compute these values.</dd>
+              <dt>{t("Critical power")}</dt>
+              <dd>{t("Above this power, you draw on your reserve.")}</dd>
+              <dt>{t("W′ reserve")}</dt>
+              <dd>{t("The estimated energy you can spend above your critical power.")}</dd>
+              <dt>{t("Safety margin")}</dt>
+              <dd>{t("The reduction applied to your best efforts to compute these values.")}</dd>
             </dl>
           </div>
         </aside>
@@ -113,7 +115,7 @@ export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: Pro
   return (
     <Card className="gap-3 rounded-lg py-4 shadow-none">
       <CardHeader className="px-4">
-        <CardTitle role="heading" aria-level={2}>Power profile</CardTitle>
+        <CardTitle role="heading" aria-level={2}>{t("Power profile")}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-2 px-4">
         {profile?.ok ? (
@@ -124,7 +126,7 @@ export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: Pro
         ) : <ProfileStatus profile={profile} />}
       </CardContent>
       <CardFooter className="px-4">
-        <Button type="button" variant="outline" size="sm" onClick={onProfile}>View profile</Button>
+        <Button type="button" variant="outline" size="sm" onClick={onProfile}>{t("View profile")}</Button>
       </CardFooter>
     </Card>
   );
@@ -133,7 +135,7 @@ export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: Pro
 type LoadedProfile = Extract<ProfileMessage, { ok: true }>;
 
 function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
-  if (!profile) return <p className="text-sm text-muted-foreground" role="status">Reading your Zwift rides…</p>;
+  if (!profile) return <p className="text-sm text-muted-foreground" role="status">{t("Reading your Zwift rides…")}</p>;
   if (profile.ok) return null;
   return (
     <Alert variant="destructive" className="break-all">
@@ -144,11 +146,11 @@ function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
 
 function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightKg?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-2" aria-label="Profile values">
-      <Metric label="Critical power" value={fmtInt(profile.model.cp)} unit="W">
-        {weightKg && <p className="text-xs text-muted-foreground">{wkgFormat.format(profile.model.cp / weightKg)} W/kg</p>}
+    <div className="grid grid-cols-2 gap-x-4 gap-y-2" aria-label={t("Profile values")}>
+      <Metric label={t("Critical power")} value={fmtInt(profile.model.cp)} unit="W">
+        {weightKg && <p className="text-xs text-muted-foreground">{fmtFixed(profile.model.cp / weightKg, 2)} W/kg</p>}
       </Metric>
-      <Metric label="W′ reserve" value={energy.format(profile.model.wPrime / 1000)} unit="kJ" />
+      <Metric label={t("W′ reserve")} value={fmtFixed(profile.model.wPrime / 1000, 1)} unit="kJ" />
     </div>
   );
 }
@@ -156,17 +158,19 @@ function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightK
 function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
   const count = profile.rides;
   const period = profile.windowDays > 0 && !profile.usedAllHistory
-    ? `last ${profile.windowDays} days`
+    ? t("last {days} days", { days: profile.windowDays })
     : profile.usedAllHistory
-      ? "all time, few recent rides"
-      : "all time";
-  const imported = profile.importedRides > 0
-    ? `, ${profile.importedRides} imported`
-    : "";
+      ? t("all time, few recent rides")
+      : t("all time");
+  const rides = tn(count, "{n} ride", "{n} rides", { n: fmtInt(count) });
+  const ridesWithImports = profile.importedRides > 0
+    ? tn(profile.importedRides, "{rides}, {n} imported ride", "{rides}, {n} imported rides", { rides })
+    : rides;
+  const margin = t("{percent}% margin", { percent: Math.round((1 - profile.safety) * 100) });
   const skipped = profile.skipped > 0
-    ? ` · ${profile.skipped} file${profile.skipped === 1 ? "" : "s"} skipped`
+    ? ` · ${tn(profile.skipped, "{n} file skipped", "{n} files skipped")}`
     : "";
-  return <>{fmtInt(count)} ride{count === 1 ? "" : "s"}{imported} ({period}) · {Math.round((1 - profile.safety) * 100)}% margin{skipped}</>;
+  return <>{ridesWithImports} ({period}) · {margin}{skipped}</>;
 }
 
 function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: number }) {
@@ -195,7 +199,7 @@ function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: num
       viewBox={`0 0 ${width} ${height}`}
       className="h-28 w-full overflow-visible"
       role="img"
-      aria-label={`Power curve, critical power at ${fmtInt(cp)} watts`}
+      aria-label={t("Power curve, critical power at {watts} watts", { watts: fmtInt(cp) })}
     >
       <path d={area} fill="var(--secondary)" />
       <line x1={padX} y1={cpY} x2={width - padX} y2={cpY} stroke="var(--gold)" strokeDasharray="4 4" strokeWidth="1.25" />
@@ -215,11 +219,11 @@ function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: num
 function PowerTable({ curve, weightKg }: { curve: LoadedProfile["curve"]; weightKg?: number }) {
   const maxWatts = Math.max(1, ...curve.map((point) => point.watts));
   return (
-    <Table aria-label="Best efforts by duration">
+    <Table aria-label={t("Best efforts by duration")}>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Duration</TableHead>
-          <TableHead scope="col"><span className="sr-only">Power relative to the best effort</span></TableHead>
+          <TableHead scope="col">{t("Duration")}</TableHead>
+          <TableHead scope="col"><span className="sr-only">{t("Power relative to the best effort")}</span></TableHead>
           <TableHead scope="col" className="text-right">Watts</TableHead>
           {weightKg && <TableHead scope="col" className="text-right">W/kg</TableHead>}
         </TableRow>
@@ -232,7 +236,7 @@ function PowerTable({ curve, weightKg }: { curve: LoadedProfile["curve"]; weight
               <Progress className="h-1.5 [&>[data-slot=progress-indicator]]:bg-[var(--leaf)]" value={100 * watts / maxWatts} aria-hidden />
             </TableCell>
             <TableCell className="text-right font-semibold">{fmtInt(watts)}</TableCell>
-            {weightKg && <TableCell className="text-right text-muted-foreground">{wkgFormat.format(watts / weightKg)}</TableCell>}
+            {weightKg && <TableCell className="text-right text-muted-foreground">{fmtFixed(watts / weightKg, 2)}</TableCell>}
           </TableRow>
         ))}
       </TableBody>

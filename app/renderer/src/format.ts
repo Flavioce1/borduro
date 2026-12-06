@@ -17,6 +17,8 @@ const int = cached((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0 })
 export const fmtKm = (m: number) => km1().format(m / 1000);
 /** 1245.6 -> "1,246" (English) or "1 246" (French) */
 export const fmtInt = (n: number) => int().format(n);
+/** 3.25 -> "3.3" (English) or "3,3" (French) */
+export const fmtDecimal = (n: number) => km1().format(n);
 /** 8.2 -> "8 s"; 75 -> "1 min 15 s" */
 export function fmtDuration(s: number): string {
   const total = Math.round(s);
