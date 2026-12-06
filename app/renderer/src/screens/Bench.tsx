@@ -9,17 +9,21 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { estimateRemaining } from "../../../../src/race/gameProgress";
 import type { Metric as SensorMetric, Reading } from "../../../../src/sensors/liveReadings";
 import type { GameProgressMessage } from "../../../shared/api";
-import { locale, t } from "../../../shared/i18n";
+import { locale, t, tn } from "../../../shared/i18n";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { Metric, PageHeading, ZwiftMark } from "../components/Shell";
 import { clock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
-import { liveReadings, onValue, sensorLog } from "../race/liveSensors";
+import { liveReadings, onValue, sensorLog, trainerStatus, trainerStatusLink } from "../race/liveSensors";
+import { watchSensorsOnlyRide } from "../race/sensorsOnlyRide";
+import type { SensorsOnlyAdapter } from "../../../../src/game/sensorsOnly";
 
 /**
  * Phase 0: test bench. Checks three technical risks before building the coach:
  * 1. sensors can be read over Bluetooth from Electron;
  * 2. that connection coexists with Zwift;
  * 3. the remaining distance can be tracked (entered at the start + Zwift's ride file).
+ * It also shows the game-independent layer: the grade the trainer reports, if it does, and the speed
+ * and distance estimated from power (field test in docs/FIELD-TESTS.md).
  */
 
 type LogLine = { at: number; text: string };
@@ -131,6 +135,7 @@ export function Bench({ onBack }: { onBack: () => void }) {
             )}
           </section>
         </div>
+        <div className="grid min-w-0 gap-5">
         <section className="panel panel-pad grid min-w-0 justify-items-start gap-4" aria-labelledby="zwift-counter">
           <h2 className="section-title flex items-center gap-1.5" id="zwift-counter"><ZwiftMark />{t("Zwift odometer")}</h2>
           <Field className="max-w-40 gap-2">
@@ -158,6 +163,9 @@ export function Bench({ onBack }: { onBack: () => void }) {
                     })}${medianInterval !== undefined ? ` · ${t("written about every {interval}", { interval: fmtDuration(medianInterval) })}` : ""}`}
           </p>
         </section>
+        <TrainerGradePanel now={now} />
+        <EstimatedRidePanel now={now} game={progress && now - progress.lastSampleMs < 30_000 ? progress.speedKmh : undefined} />
+        </div>
       </div>
     </>
   );
@@ -177,5 +185,105 @@ function Figure(props: { label: string; unit: string; reading: Reading; rate: nu
     <Metric label={props.label} unit={props.unit} value={reading.value !== undefined ? fmtInt(reading.value) : "—"}>
       <p className="text-xs text-muted-foreground">{status}</p>
     </Metric>
+  );
+}
+
+/** Whether the trainer shares the grade the game sends it (Fitness Machine Status): the field test. */
+function TrainerGradePanel({ now }: { now: number }) {
+  const grade = trainerStatus.grade(now);
+  const sim = trainerStatus.lastSimulation?.simulation;
+  const last = trainerStatus.last;
+  const state =
+    trainerStatusLink === "idle"
+      ? t("Connect a smart trainer to listen for the grade it receives.")
+      : trainerStatusLink === "unavailable"
+        ? t("This trainer does not share its status (no Fitness Machine Status).")
+        : trainerStatus.notifications === 0
+          ? t("Listening. Nothing received yet: ride in the game to change the grade.")
+          : tn(trainerStatus.notifications, "{n} status notification, {grades} with a grade", "{n} status notifications, {grades} with a grade", {
+              grades: trainerStatus.simulations,
+            });
+  const gradeNote =
+    grade.status === "missing"
+      ? t("none received")
+      : grade.status === "aberrant"
+        ? t("value rejected: {value}", { value: fmtDecimal(grade.lastRaw) })
+        : grade.status === "stale"
+          ? t("lost for {duration}", { duration: fmtDuration(grade.ageMs / 1000) })
+          : t("{age} ago", { age: fmtDuration(grade.ageMs / 1000) });
+  return (
+    <section className="panel panel-pad grid min-w-0 gap-3" aria-labelledby="trainer-grade">
+      <h2 className="section-title" id="trainer-grade">{t("Trainer grade")}</h2>
+      <Metric label={t("Grade")} value={grade.status === "ok" || grade.status === "stale" ? fmtDecimal(grade.value) : "—"} unit="%">
+        <p className="text-xs text-muted-foreground">{gradeNote}</p>
+      </Metric>
+      <p className="text-sm text-muted-foreground">{state}</p>
+      {sim && (
+        <p className="text-xs text-muted-foreground">
+          {t("Last simulation: wind {wind} m/s · Crr {crr} · Cw {cw}", { wind: sim.windSpeedMs.toFixed(1), crr: sim.crr.toFixed(4), cw: sim.cw.toFixed(2) })}
+        </p>
+      )}
+      {last && (
+        <p className="text-xs text-muted-foreground">
+          {t("Last status: {status}, {age} ago", { status: `0x${last.status.opCode.toString(16).padStart(2, "0")} ${last.status.kind}`, age: fmtDuration((now - last.atMs) / 1000) })}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">{t("Not yet field-tested: a trainer may not share the grade while a game controls it.")}</p>
+    </section>
+  );
+}
+
+/** Speed and distance estimated from power alone, as a game without live data would need. */
+function EstimatedRidePanel({ now, game }: { now: number; game: number | undefined }) {
+  const [ride, setRide] = useState<SensorsOnlyAdapter | undefined>();
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void window.coach.getSettings().then((settings) => {
+      if (cancelled) return;
+      const watch = watchSensorsOnlyRide({ ...(settings.weightKg !== undefined && { riderKg: settings.weightKg }) });
+      stop = watch.stop;
+      setRide(watch.adapter);
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+  const progress = ride?.live(now).progress;
+  const detail = ride?.detail();
+  const ageS = progress ? (now - progress.atMs) / 1000 : undefined;
+  const note = !detail
+    ? ""
+    : detail.missing === "weight"
+      ? t("Set your weight in Settings to estimate speed and distance.")
+      : detail.missing === "power"
+        ? t("Waiting for power.")
+        : detail.gradeSource === "trainer"
+          ? t("On the trainer's grade.")
+          : t("On a flat road: the trainer reports no grade.");
+  return (
+    <section className="panel panel-pad grid min-w-0 justify-items-start gap-3" aria-labelledby="estimated-ride">
+      <h2 className="section-title" id="estimated-ride">{t("Estimated from power")}</h2>
+      <div className="figure-strip w-full">
+        <Metric label={t("Speed")} value={progress ? `≈ ${fmtDecimal(progress.value.speedKmh)}` : "—"} unit="km/h">
+          {game !== undefined && <p className="text-xs text-muted-foreground">{t("Zwift: {speed} km/h", { speed: fmtDecimal(game) })}</p>}
+        </Metric>
+        <Metric label={t("Distance")} value={progress ? `≈ ${fmtKm(progress.value.distanceM)}` : "—"} unit="km">
+          {ageS !== undefined && ageS > 3 && <p className="text-xs text-muted-foreground">{t("lost for {duration}", { duration: fmtDuration(ageS) })}</p>}
+        </Metric>
+      </div>
+      <p className="text-sm text-muted-foreground">{note}</p>
+      {detail && !detail.missing && (
+        <p className="text-xs text-muted-foreground">
+          {t("Estimate: {trainer} on the trainer's grade, {flat} on a flat road, {gap} without power", {
+            trainer: fmtDuration(detail.trainerGradeS),
+            flat: fmtDuration(detail.flatGradeS),
+            gap: fmtDuration(detail.gapS),
+          })}
+        </p>
+      )}
+      <Button type="button" variant="outline" size="sm" onClick={() => ride?.reset()} disabled={!progress}>{t("Reset the estimate")}</Button>
+    </section>
   );
 }
