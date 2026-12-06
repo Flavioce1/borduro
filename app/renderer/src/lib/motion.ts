@@ -4,9 +4,27 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
+interface ViewTransitionLike {
+  skipTransition?: () => void;
+  ready?: Promise<unknown>;
+  finished?: Promise<unknown>;
+  updateCallbackDone?: Promise<unknown>;
+}
+
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { skipTransition?: () => void };
+  startViewTransition?: (update: () => void) => ViewTransitionLike;
 };
+
+/**
+ * A transition that is skipped (by us after the timeout, or by the browser when the theme changes again
+ * before the fade ends) rejects its promises with an AbortError. The theme is applied either way, so the
+ * rejections are expected: handle them instead of leaving unhandled rejections in the console.
+ */
+function quiet(transition: ViewTransitionLike): void {
+  for (const promise of [transition.ready, transition.finished, transition.updateCallbackDone]) {
+    promise?.catch(() => undefined);
+  }
+}
 
 /**
  * Applies a change of the whole page (the theme) as a cross-fade when the browser can do it.
@@ -27,6 +45,7 @@ export function crossFade(apply: () => void): void {
   };
   try {
     const transition = doc.startViewTransition(once);
+    quiet(transition);
     setTimeout(() => {
       if (done) return;
       once();
