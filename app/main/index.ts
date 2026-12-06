@@ -57,7 +57,7 @@ const getSettingsStore = () => {
   return settingsStore;
 };
 
-/** Rides folder: the user's setting, otherwise Documents/Zwift/Activities (Mac & Windows). */
+/** Rides folder: the user's setting, otherwise Zwift's own folder (Documents, or %LOCALAPPDATA% on recent Windows installs). */
 const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
