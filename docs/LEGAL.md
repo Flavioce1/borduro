@@ -24,7 +24,7 @@ This document sets out the data protection principles and the usage limits of Bo
 
 ## 2. Sensors, game and rivals (read-only)
 
-- **Bluetooth sensors:** open standard profiles (Cycling Power 0x1818, Fitness Machine 0x1826, Heart Rate 0x180D), **read-only** (no resistance command is ever sent).
+- **Bluetooth sensors:** open standard profiles (Cycling Power 0x1818, Fitness Machine 0x1826, Heart Rate 0x180D), **read-only** (no resistance command is ever sent). Borduro subscribes to the trainer's Fitness Machine Status notifications to read the grade the game sends it; it never writes the control point, so it never takes control of the trainer.
 - **Rivals (phase 4, optional):**
   - Feature disabled by default.
   - Live reading only, kept **strictly in memory** during the race and cleared when it stops.

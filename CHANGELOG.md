@@ -48,6 +48,16 @@ All notable changes to this project are documented here. The format follows
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 
+- Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
+  history), each with a quality (exact, estimated, none) and a typical lag. Zwift now sits behind it, with the same
+  behaviour.
+- Sensors-only layer for games that share nothing live, or no game: speed and distance estimated from power with a
+  road-cycling model, always labelled as an estimate, plus a calibration hook that fits drag and rolling resistance
+  to a game's real speed, and a benchmark (`scripts/virtual-speed-benchmark.ts`). Not used by the coach yet.
+- The trainer's Fitness Machine Status (FTMS 0x2ADA) is read when offered: the grade the game sends the trainer,
+  shown in the sensor diagnostics with its age. Not yet field-tested (protocol in docs/FIELD-TESTS.md).
+- Altitude is read from FIT files.
+
 ### Changed
 
 - A full redesign of the interface, on every screen and in both themes: new design tokens (color, type, shape,
@@ -91,6 +101,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Windows: find the Zwift rides and log folders in `%LOCALAPPDATA%\Zwift`, where Zwift keeps them since
+  February 2026; older installs in Documents or OneDrive still work. Settings shows the folder really used.
 - Live race: Bluetooth power samples were discarded after a fallback sample used a different clock,
   which froze the W′ reserve at 100 % and left the 30 s average empty.
 - Live race: recalibrating the remaining distance relied on a stale game file and showed no distance.

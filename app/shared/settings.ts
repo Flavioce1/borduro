@@ -23,7 +23,7 @@ export const SAVED_KEY_MASK = "••••••••";
 export interface Settings {
   /** Language of the interface, the coach (questions and answers) and the voice. */
   language: Language;
-  /** Zwift rides folder (empty = default folder Documents/Zwift/Activities). */
+  /** Zwift rides folder (empty = Zwift's default folder, found by the main process). */
   activitiesDir: string;
   /** Safety margin applied to best efforts: 0.95 = 5% below your best numbers. */
   safety: number;

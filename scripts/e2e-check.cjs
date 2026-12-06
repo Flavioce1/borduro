@@ -230,6 +230,16 @@ async function run() {
     await evaluate('[...document.querySelectorAll("button[type=submit]")].find((b) => b.offsetWidth && b.textContent.trim() === "Save").click()');
     await waitText("Settings saved.");
 
+    // Diagnostics: the trainer grade and the estimate from power wait for a sensor, never show a made-up value
+    assert.ok(await button("Sensor diagnostics"));
+    await waitText("Trainer grade");
+    await waitText("Connect a smart trainer to listen for the grade it receives.");
+    await waitText("Estimated from power");
+    await waitText("Waiting for power.");
+    await checkFit("diagnostics");
+    assert.ok(await button("Back to settings"));
+    await waitText("Appearance and racing");
+
     // Check W/kg in the profile
     assert.ok(await button("Profile"));
     await waitText("W/kg");

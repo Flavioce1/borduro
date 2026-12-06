@@ -10,7 +10,7 @@ Run: `npm run dev` **from the macOS Terminal app** (see "Bluetooth permission").
   "value rejected" instead of making up a number.
 - Reconnects automatically (5 attempts) and keeps a timestamped log of drop-outs.
 - Race distance input, a "Start" button, and the distance left.
-- Follows the `Documents/Zwift/Activities/inProgressActivity.fit` file that Zwift writes during
+- Follows the `Zwift/Activities/inProgressActivity.fit` file (in Documents, or `%LOCALAPPDATA%` on recent Windows installs) that Zwift writes during
   the ride: distance and speed **from the game**, with no third-party software or network access.
 - "Always on top" toggle to keep the window above Zwift.
 
@@ -47,6 +47,46 @@ Zwift Ride with a Wahoo KICKR CORE 2 smart trainer, Bluetooth heart-rate strap.
 | Live distance accuracy | Replay of the Dec 6 ride against the game's 1 Hz distance (`scripts/live-distance-benchmark.ts`): median error 108 m → 2 m, 95th percentile 854 m → 23 m, blank readings 3.9 % → 0 % |
 | Reading the sensors alongside Zwift | OK with KICKR CORE + TRACKR HR strap (Dec 6), Zwift paired over Bluetooth to the same sensors |
 | Window above Zwift in full screen | To be tested |
+
+## Trainer grade alongside the game (not yet run)
+
+**Status: not yet run.** Nothing below has been checked on real hardware.
+
+Question: while the game controls the smart trainer, does the trainer tell a second app (Borduro) the grade the
+game sends it? The Fitness Machine Service spec (v1.0.1, section 4.17.1) says a change made by one client "shall"
+be notified to the other connected clients, through the Fitness Machine Status characteristic (0x2ADA, op code
+0x12 "Indoor Bike Simulation Parameters Changed"). Two things can still prevent it: the trainer may not implement
+it, and the game may drive the trainer through a proprietary protocol instead of the FTMS control point (then no
+FTMS status changes at all). Only a ride tells.
+
+Hardware to note: trainer model and firmware version, game and its version, how the game is paired to the trainer
+(Bluetooth FTMS, the brand's own protocol, a companion app, ANT+).
+
+1. Zwift closed. `npm run dev`, **Settings → Sensor diagnostics**, connect the smart trainer as the power sensor.
+   Note whether the log says "Trainer status notifications active" and whether the "Trainer grade" panel says
+   "This trainer does not share its status".
+2. Launch Zwift, pair the trainer for power **and controllable**. Start a free ride on a route with hills.
+3. Ride 15 minutes. Every few minutes, note from the "Trainer grade" panel: notification count, notifications
+   with a grade, last grade and its age; and the road grade Zwift shows at the same moment.
+4. Note whether the grade arrives at all, how often (on every change, or only now and then), and how it compares
+   with Zwift's: equal, about half (Zwift's trainer difficulty setting scales what it sends the trainer), or
+   clipped on descents. Change the trainer difficulty once and note the effect.
+5. On a long steady stretch, note whether the age keeps growing (the trainer only notifies on change): the grade
+   is marked stale after 30 s.
+6. In the "Estimated from power" panel, note the estimated speed next to Zwift's speed on a flat part, on a climb
+   and on a descent, and the distance after 10 minutes against Zwift's (press "Reset the estimate" at the start).
+7. Ride 5 minutes of a structured workout in ERG mode: the game then sends a target power instead of a grade.
+   Note whether "Last status" shows op code 0x08 ("Target Power Changed").
+
+To fill in afterwards:
+
+| Check | Result |
+| --- | --- |
+| Trainer offers Fitness Machine Status to a second app | Not yet run |
+| Grade notifications while Zwift controls the trainer | Not yet run |
+| Grade received compared with the road grade in Zwift (trainer difficulty) | Not yet run |
+| Notification rate on a steady grade | Not yet run |
+| Estimated speed and distance against Zwift's (flat, climb, descent) | Not yet run |
 
 ## Fallback if Web Bluetooth fails under Electron
 1. **Bluetooth on the Node side** (`@stoprocent/noble`, CoreBluetooth on Mac, WinRT on Windows):

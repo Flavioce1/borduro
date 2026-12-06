@@ -253,6 +253,12 @@ well within the server's 4 kB limit.
   error 2 m, 95th percentile 23 m. If the game stops logging positions, the distance keeps moving at the recent
   speed, marked "≈", for up to 15 minutes. Speed comes from positions 8 s apart, so it lags the game by a few
   seconds (median error 1.8 km/h).
+- **Games without live data.** For a game that shares no live distance (or no game at all), the sensors-only
+  layer estimates speed and distance from power with a road-cycling model, on the grade the trainer reports if it
+  does (untested), else on a flat road ([`src/game/sensorsOnly.ts`](../src/game/sensorsOnly.ts)). It is labelled
+  as an estimate everywhere and is not fed to the decision engine yet. On a synthetic Zwift-like ride the default
+  model ends about 7 % off the game's distance, 0.2 % once fitted to the game's speed, about 24 % without grade on
+  a hilly course.
 - **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
   of fitness since the profiled rides.
 
