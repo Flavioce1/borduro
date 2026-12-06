@@ -40,6 +40,9 @@ All notable changes to this project are documented here. The format follows
 - French README (`README.fr.md`).
 - Stripe subscriptions and billing endpoints: Borduro is a non-commercial project. The server now uses access
   tokens from `server/.env` and an hourly quota.
+- FIT replay mode: the start screen only offers live races and the history only keeps races ridden with Borduro.
+  Journals saved by the replay mode stay on disk but no longer appear. The automated UI test still plays back a
+  recorded ride through a hidden demo source (`COACH_DEMO_RIDE`).
 
 ### Security
 
