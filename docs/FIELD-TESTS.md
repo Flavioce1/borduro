@@ -1,6 +1,6 @@
-# Phase 0: sensor test bench
+# Field tests, phase 0: sensor test bench
 
-Goal: check the technical risks listed in the PRD before building the coach.
+Goal: check the technical risks (Bluetooth alongside the game, game file timing, overlay window) before building the coach.
 Run: `npm run dev` **from the macOS Terminal app** (see "Bluetooth permission").
 
 ## What the test bench does
