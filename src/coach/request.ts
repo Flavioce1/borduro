@@ -1,20 +1,25 @@
 import type { BridgeFacts, BridgeVerdict } from "../rivals/assessBridge";
 import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
-import type { RivalFacts, RivalLevel } from "../rivals/assessRival";
+import { riderLabel, type RivalFacts, type RivalLevel } from "../rivals/assessRival";
 import type { RiderCategory } from "../rivals/types";
 import type { CoachFacts, Verdict } from "./decide";
+import { isLanguage, type Language } from "./language";
 import type { StatusFacts } from "./status";
 
 /**
  * What the app sends to the server: computed facts only.
  * Never a FIT file, never a power series, never a rival's personal name.
  */
-export type CoachRequest =
+export type CoachRequest = (
   | { kind: "attack"; facts: CoachFacts }
   | { kind: "status"; facts: StatusFacts }
   | { kind: "bridge"; facts: BridgeFacts }
   | { kind: "rival"; facts: RivalFacts }
-  | { kind: "peloton"; facts: PelotonFormFacts };
+  | { kind: "peloton"; facts: PelotonFormFacts }
+) & {
+  /** Language of the answer. Absent from older clients, which means English. */
+  language?: Language;
+};
 
 const VERDICTS: readonly Verdict[] = ["go", "partial", "no"];
 const BRIDGE_VERDICTS: readonly BridgeVerdict[] = ["bridge", "wait", "stay"];
@@ -44,8 +49,10 @@ function bool(o: Record<string, unknown>, key: string): boolean {
  */
 export function validateCoachRequest(input: unknown): CoachRequest {
   if (typeof input !== "object" || input === null) throw new Error("Invalid request.");
-  const { kind, facts } = input as { kind?: unknown; facts?: unknown };
+  const { kind, facts, language: rawLanguage } = input as { kind?: unknown; facts?: unknown; language?: unknown };
   if (typeof facts !== "object" || facts === null) throw new Error("Missing facts.");
+  if (rawLanguage !== undefined && !isLanguage(rawLanguage)) throw new Error("Invalid field: language");
+  const language: Language = rawLanguage ?? "en";
   const f = facts as Record<string, unknown>;
   const DAY = 86_400;
 
@@ -55,6 +62,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     const hr = optNum(f, "hr", 30, 250);
     return {
       kind,
+      language,
       facts: {
         verdict: f.verdict as Verdict,
         targetPower: num(f, "targetPower", 0, 3000),
@@ -83,7 +91,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
       recentWeekKm: optNum(f, "recentWeekKm", 0, 3000),
     };
     for (const [k, v] of Object.entries(optional)) if (v !== undefined) (s as unknown as Record<string, number>)[k] = v;
-    return { kind, facts: s };
+    return { kind, language, facts: s };
   }
   if (kind === "bridge") {
     if (!BRIDGE_VERDICTS.includes(f.verdict as BridgeVerdict)) throw new Error("Invalid field: verdict");
@@ -92,6 +100,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     const hr = optNum(f, "hr", 30, 250);
     return {
       kind,
+      language,
       facts: {
         verdict: f.verdict as BridgeVerdict,
         gapS: num(f, "gapS", 0.1, 600),
@@ -121,8 +130,9 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     const gapS = num(f, "gapS", -600, 600);
     return {
       kind,
+      language,
       facts: {
-        riderLabel: gapS >= 0 ? "Rider ahead" : "Rider behind",
+        riderLabel: riderLabel(gapS, language),
         gapS,
         level: f.level as RivalLevel,
         ...(livePowerW !== undefined && { livePowerW }),
@@ -151,6 +161,7 @@ export function validateCoachRequest(input: unknown): CoachRequest {
     const myCpWkg = optNum(f, "myCpWkg", 0, 12);
     return {
       kind,
+      language,
       facts: {
         nearbyCount: num(f, "nearbyCount", 1, 200),
         aheadCount: num(f, "aheadCount", 0, 200),
