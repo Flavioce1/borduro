@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../app/shared/i18n";
+import { FR } from "../app/shared/i18n/fr";
 import { prepareAnswer } from "../src/coach/answer";
 import { buildMessage, systemPrompt } from "../src/coach/prompt";
 import { parseQuestion } from "../src/coach/questions";
@@ -89,5 +90,24 @@ describe("answer language sent to the server", () => {
     const r = prepareAnswer("comment je suis ?", { ...ctx, language: "fr" });
     if (r.kind !== "ready") throw new Error();
     expect(buildMessage(r.request)).toContain("Energy reserve: 80%");
+  });
+});
+
+describe("the race window's questions in both languages", () => {
+  it("are understood as the button means them", () => {
+    const buttons: [string, string, boolean?][] = [
+      ["can I attack?", "attack"],
+      ["how am I doing?", "status"],
+      ["how hard can I keep going?", "hold", true],
+      ["how long can I hold this?", "hold"],
+      ["am I in the right zone?", "zone"],
+    ];
+    for (const [en, intent, horizon] of buttons) {
+      for (const text of [en, FR[en] as string]) {
+        const q = parseQuestion(text);
+        expect(q.intent, text).toBe(intent);
+        expect(q.horizon, text).toBe(horizon);
+      }
+    }
   });
 });

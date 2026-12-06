@@ -1,6 +1,7 @@
 import { ReplaySource } from "../../../../src/adapters/replay";
 import { prepareAnswer } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
+import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { averageSpeed, estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
@@ -9,14 +10,15 @@ import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import { LiveReadings } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
-import type { RaceJournal } from "../../../shared/api";
+import type { RaceJournal, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
 import { fmtDecimal } from "../format";
-import { liveReadings, onPower } from "./liveSensors";
+import { liveReadings, onValue } from "./liveSensors";
 
 /**
- * Wires everything together during a race: data source (sensors or demo), W' balance,
- * remaining distance, nearby rivals held in memory, questions and answers (including streaming).
+ * Wires everything together during a race or a ride: data source (sensors or demo), W' balance, heart rate,
+ * distance, nearby rivals held in memory, questions and answers (including streaming).
+ * A ride has no finish line: no remaining distance, the distance covered instead.
  */
 
 /**
@@ -50,6 +52,9 @@ export interface Exchange {
   transcribeMs?: number;
 }
 
+/** A gradient read from the game file is passed on for this long after its record. */
+const GRADE_MAX_AGE_MS = 60_000;
+
 export interface Progress {
   remainingM: number;
   /** Average speed over 5 min, used to estimate the time remaining. */
@@ -79,6 +84,7 @@ export class RaceEngine {
   private rivalsSnapshot: RivalsSnapshot | undefined;
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
+  private lastBleHrMs = 0;
   private pendingStreams = new Map<string, Exchange>();
   private reqCounter = 0;
 
@@ -91,8 +97,9 @@ export class RaceEngine {
     private readonly attackDeltaW?: number,
     /** Rider weight (kg), to compare W/kg with rivals. */
     private readonly weightKg?: number,
-    /** Distance ridden over the last 7 days (Strava), in km, to put fatigue in context. */
-    private readonly recentWeekKm?: number,
+    /** The rider's profile and history (computed by the main process), sent with every question. */
+    private readonly rider?: RiderFacts,
+    readonly mode: RideMode = "race",
   ) {
     if (source.kind === "sensors" && source.fromRideStart) this.startDistanceM = 0;
     this.session = new RaceSession(model);
@@ -161,9 +168,14 @@ export class RaceEngine {
 
     if (this.source.kind === "sensors") {
       this.stops.push(
-        onPower((p, t) => {
-          this.lastBlePowerMs = Date.now();
-          this.session.addPower(p, t);
+        onValue((metric, value, t) => {
+          if (metric === "power") {
+            this.lastBlePowerMs = Date.now();
+            this.session.addPower(value, t);
+          } else if (metric === "hr") {
+            this.lastBleHrMs = Date.now();
+            this.session.addHr(value, t);
+          }
         }),
       );
       this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
@@ -201,7 +213,10 @@ export class RaceEngine {
       this.readings.set("power", self.powerW, now);
       // Same clock as the Bluetooth sensors (liveSensors); otherwise the session discards their readings.
       this.session.addPower(self.powerW, performance.now() / 1000);
-      if (self.hr !== undefined) this.readings.set("hr", self.hr, now);
+      if (self.hr !== undefined && now - this.lastBleHrMs > 5000) {
+        this.readings.set("hr", self.hr, now);
+        this.session.addHr(self.hr, performance.now() / 1000);
+      }
       if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
     }
   }
@@ -225,7 +240,10 @@ export class RaceEngine {
     if (lagS < 90 && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000 && p.lastPowerW !== undefined) {
       this.readings.set("power", p.lastPowerW, now);
       this.session.addPower(p.lastPowerW, performance.now() / 1000);
-      if (p.lastHr !== undefined) this.readings.set("hr", p.lastHr, now);
+      if (p.lastHr !== undefined && now - this.lastBleHrMs > 5000) {
+        this.readings.set("hr", p.lastHr, now);
+        this.session.addHr(p.lastHr, performance.now() / 1000);
+      }
       if (p.lastCadence !== undefined) this.readings.set("cadence", p.lastCadence, now);
     }
   }
@@ -236,6 +254,7 @@ export class RaceEngine {
     if (s.hr !== undefined) this.readings.set("hr", s.hr, now);
     if (s.cadence !== undefined) this.readings.set("cadence", s.cadence, now);
     this.session.addPower(s.power, s.t);
+    if (s.hr !== undefined) this.session.addHr(s.hr, s.t);
     this.rivalsSnapshot = simulateReplayRivals(s, now);
     if (s.distanceM !== undefined) {
       this.demoFirstDistance ??= s.distanceM;
@@ -245,8 +264,9 @@ export class RaceEngine {
     this.demoLast = s;
   }
 
-  /** Remaining distance and speed, or undefined when unknown. */
+  /** Remaining distance and speed, or undefined when unknown (always in a ride, which has no finish). */
   progress(): Progress | undefined {
+    if (this.mode === "ride") return undefined;
     if (this.source.kind === "demo") {
       const last = this.demoRecent[this.demoRecent.length - 1];
       if (!last || last.distanceM === undefined) return undefined;
@@ -280,6 +300,29 @@ export class RaceEngine {
     return this.game.speedKmh;
   }
 
+  /** Distance covered since the start (m), or undefined when the game's distance is unknown or too old. */
+  doneM(): number | undefined {
+    if (this.source.kind === "demo") {
+      const last = this.demoRecent[this.demoRecent.length - 1];
+      return last?.distanceM === undefined ? undefined : last.distanceM - (this.demoFirstDistance ?? 0);
+    }
+    const now = Date.now();
+    if (!this.game || this.startDistanceM === undefined) return undefined;
+    const lagS = Math.max(0, (now - this.game.lastSampleMs) / 1000);
+    if (lagS > MAX_FILE_LAG_S) return undefined;
+    return Math.max(0, this.game.distanceM - this.startDistanceM + (this.game.speedKmh / 3.6) * lagS);
+  }
+
+  /**
+   * Gradient of the last 200 m ridden, from the game file. The file is written about every 40 s: an older
+   * record describes another part of the road, so it is left out rather than passed as current.
+   */
+  gradePct(): number | undefined {
+    const g = this.game;
+    if (this.source.kind === "demo" || g?.gradePct === undefined || g.fileSampleMs === undefined) return undefined;
+    return Date.now() - g.fileSampleMs <= GRADE_MAX_AGE_MS ? g.gradePct : undefined;
+  }
+
   /** Elapsed race time, in seconds (file time in the demo). */
   elapsedS(): number {
     if (this.source.kind === "demo") return this.demoLast?.t ?? 0;
@@ -293,6 +336,7 @@ export class RaceEngine {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
+      ...(this.mode === "ride" && { mode: "ride" as const }),
       summary: roundSummary(this.session.summary()),
       ...(this.bonked !== undefined && { bonked: this.bonked }),
       ...(this.note && { note: this.note }),
@@ -317,10 +361,20 @@ export class RaceEngine {
       model: this.model,
       power: this.readings.get("power", now),
       hr: this.readings.get("hr", now),
+      cadence: this.readings.get("cadence", now),
       balanceJ: this.session.balanceJ,
       avg30s: this.session.average(30),
+      avg3min: this.session.average(180),
       avg5min: this.session.average(300),
+      balanceTrend: this.session.balanceTrendPercent(),
+      hrDriftPct: this.session.hrDriftPercent(),
       weightKg: this.weightKg,
+      mode: this.mode,
+      ...(this.rider && { rider: this.rider }),
+      speedKmh: this.liveSpeedKmh(),
+      elapsedS: this.elapsedS(),
+      doneM: this.doneM(),
+      gradePct: this.gradePct(),
       progress: this.progress(),
       rivals: this.rivalsSnapshot,
       targetRiderId: options?.targetRiderId,
@@ -342,7 +396,8 @@ export class RaceEngine {
       this.onChange();
       return ex;
     }
-    if (prepared.request.kind === "attack") ex.verdict = prepared.request.facts.verdict;
+    const kind = prepared.request.kind;
+    if (kind === "attack" || kind === "hold" || kind === "zone") ex.verdict = prepared.request.facts.verdict;
     else if (prepared.request.kind === "bridge") {
       const v = prepared.request.facts.verdict;
       ex.verdict = v === "bridge" ? "go" : v === "wait" ? "partial" : "no";

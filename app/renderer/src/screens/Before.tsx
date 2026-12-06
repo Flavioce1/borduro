@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import type { DemoRide, GameProgressMessage, ProfileMessage, ZwiftRouteInfo } from "../../../shared/api";
+import type { DemoRide, GameProgressMessage, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { PageHeading, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
@@ -12,12 +13,15 @@ import { fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceSource } from "../race/engine";
 import { ProfilePreview } from "./Profile";
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, onStart, onProfile }: {
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, mode = "race", onModeChange, onStart, onProfile }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
   autoStartRace?: boolean;
-  onStart: (source: RaceSource, raceDistanceM: number) => void;
+  /** A race has a finish line and a target distance; a ride has neither. */
+  mode?: RideMode;
+  onModeChange?: (mode: RideMode) => void;
+  onStart: (source: RaceSource, raceDistanceM: number, mode: RideMode) => void;
   onProfile: () => void;
 }) {
   const { power } = useLinks();
@@ -68,30 +72,31 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
     setKmText(value);
   };
   const distance = parsePositive(km);
-  const meters = distance === undefined ? 0 : distance * 1000;
-  const validDistance = meters > 0 && Number.isFinite(meters);
+  const ride = mode === "ride";
+  const meters = ride || distance === undefined ? 0 : distance * 1000;
+  const validDistance = ride || (meters > 0 && Number.isFinite(meters));
   const liveReady = power.state === "connected" || zwiftActive;
   const sourceReady = liveReady || demo !== undefined;
   const ready = profile?.ok === true && validDistance && sourceReady;
 
   /** Join a Zwift ride already under way: distance and race clock count from its start. */
   const join = () => {
-    if (ready && liveReady) onStart({ kind: "sensors", fromRideStart: true }, meters);
+    if (ready && liveReady) onStart({ kind: "sensors", fromRideStart: true }, meters, mode);
   };
 
   const start = () => {
     if (!ready) return;
-    if (liveReady) onStart({ kind: "sensors" }, meters);
-    else if (demo) onStart({ kind: "demo", ...demo }, meters);
+    if (liveReady) onStart({ kind: "sensors" }, meters, mode);
+    else if (demo) onStart({ kind: "demo", ...demo }, meters, mode);
   };
 
   useEffect(() => {
     if (!autoStartRace || autoStarted.current) return;
     if (ready && zwiftActive) {
       autoStarted.current = true;
-      onStart({ kind: "sensors" }, meters);
+      onStart({ kind: "sensors" }, meters, mode);
     }
-  }, [autoStartRace, ready, zwiftActive, meters, onStart]);
+  }, [autoStartRace, ready, zwiftActive, meters, mode, onStart]);
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")
@@ -113,7 +118,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
 
   return (
     <>
-      <PageHeading title={t("Prepare a race")} />
+      <PageHeading title={ride ? t("Prepare a ride") : t("Prepare a race")} />
       <div className="start-grid">
         <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile}>
           <TrainerHero />
@@ -134,6 +139,24 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
             <SensorPanel />
           </div>
           <Field className="gap-2">
+            <FieldLabel id="start-mode-label">{t("Session")}</FieldLabel>
+            <ToggleGroup
+              variant="outline"
+              type="single"
+              value={mode}
+              onValueChange={(value) => { if (value === "race" || value === "ride") onModeChange?.(value); }}
+              aria-labelledby="start-mode-label"
+              aria-describedby="start-mode-help"
+              className="w-fit!"
+            >
+              <ToggleGroupItem value="race">{t("Race")}</ToggleGroupItem>
+              <ToggleGroupItem value="ride">{t("Ride")}</ToggleGroupItem>
+            </ToggleGroup>
+            <p id="start-mode-help" className="text-sm text-muted-foreground">
+              {ride ? t("No finish line: the coach talks time, intensity and zones.") : t("A finish line: the coach manages your reserve to it.")}
+            </p>
+          </Field>
+          {!ride && <Field className="gap-2">
             <FieldLabel htmlFor="race-distance">{t("Target distance")}</FieldLabel>
             <InputGroup className="h-[58px] rounded-[14px]">
               <InputGroupInput id="race-distance" className="h-full px-4 text-[30px] font-[640] tracking-[-0.01em] [font-stretch:80%]" aria-describedby="race-distance-unit" inputMode="decimal" value={km} onChange={(event) => setKm(event.target.value)} />
@@ -150,10 +173,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
                 ))}
               </div>
             )}
-          </Field>
+          </Field>}
           <div className="grid gap-2">
             <Button type="submit" className="start-button h-[54px] w-full rounded-[14px] text-base font-[660] [font-stretch:108%]" disabled={!ready} data-sfx="none">
-              {t("Start the race")}
+              {ride ? t("Start the ride") : t("Start the race")}
             </Button>
             {reason && <p className="text-sm text-muted-foreground" role="status">{reason}</p>}
           </div>
