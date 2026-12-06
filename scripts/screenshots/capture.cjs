@@ -1,0 +1,196 @@
+// Takes the README screenshots from the built app, with a made-up rider (see demo-data.cjs). Run through run.mjs:
+//   npm run screenshots
+// One Electron process per set, because each set starts the app with its own settings:
+//   SHOT_SET=start   docs/images/prepare.jpg       start screen, light theme, with the course from earlier rides
+//   SHOT_SET=setup   docs/images/setup.jpg         first-time setup, the "During the race" step
+//   SHOT_SET=dark    docs/images/profile-dark.jpg  power profile, dark theme
+//                    docs/images/review-dark.jpg   a race review with answers and alerts, dark theme
+//   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
+const fs = require("node:fs/promises");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { app, BrowserWindow } = require("electron");
+const { writeDemoData } = require("./demo-data.cjs");
+
+const SET = process.env.SHOT_SET;
+const OUT = path.resolve(process.env.SHOTS_DIR || path.join("docs", "images"));
+/** The README images are 1600 px wide (the 1060 px window on a 2x screen, scaled down); the race window stays as is. */
+const MAX_WIDTH = 1600;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Fake coach server: the race window's sentence is built only from the facts the app sent. */
+let lastFacts;
+let lastReply = "";
+let screenKm = 0;
+const spokenDuration = (seconds) => {
+  const m = Math.floor(seconds / 60);
+  const r = Math.round(seconds % 60);
+  if (m === 0) return `${r} seconds`;
+  return r === 0 ? `${m} minute${m > 1 ? "s" : ""}` : `${m} minute${m > 1 ? "s" : ""} ${r}`;
+};
+function replyFromFacts(body) {
+  const f = (body && body.facts) || {};
+  const state = `You have ${f.balancePercent} percent of your reserve and ${Math.round(screenKm)} kilometers to go.`;
+  if (f.verdict === "go") return `Yes, go: ${f.targetPower} watts holds to the finish. ${state}`;
+  if (f.verdict === "partial") return `Short attack only: ${f.targetPower} watts for ${spokenDuration(f.attackSeconds)} at most. ${state}`;
+  return `Not now: stay under ${f.maxPowerToFinish} watts to the finish. ${state}`;
+}
+const server = http.createServer(async (req, res) => {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  if (req.method === "POST") {
+    try {
+      lastFacts = JSON.parse(raw);
+    } catch {
+      lastFacts = undefined;
+    }
+    lastReply = replyFromFacts(lastFacts);
+    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
+    res.write(`event: done\ndata: ${JSON.stringify({ text: lastReply, modelMs: 600 })}\n\n`);
+    return res.end();
+  }
+  res.setHeader("content-type", "application/json");
+  res.end(JSON.stringify({ ok: true, plan: "pro", status: "active", perHour: 120, remainingThisHour: 118 }));
+});
+
+/** Three races of the made-up rider; the newest one has rated answers and alerts for the review shot. */
+function journal(newestRide) {
+  const daysBefore = (days, h, m) => new Date(newestRide.getFullYear(), newestRide.getMonth(), newestRide.getDate() - days, h, m).toISOString();
+  return [
+    {
+      date: newestRide.toISOString(), raceDistanceM: 31600, summary: { durationS: 2841, avgPower: 236, minBalancePercent: 18, gapS: 0 }, bonked: false,
+      exchanges: [
+        { atS: 2310, question: "can I attack?", verdict: "no", quickText: "No. Reserve at 22%, 6 km to go: hold 240 W and wait for the last kilometer.", text: "Not now. You are at 22 percent with six kilometers left: hold 240 watts and keep it for the last kilometer.", ms: 1420, useful: true },
+        { atS: 1502, question: "stay here or bridge?", verdict: "partial", quickText: "Partly. The gap is 8 s: 40 s at 330 W closes it, then recover in the wheel.", text: "You can bridge, but keep it short: forty seconds at 330 watts, then sit on the wheel.", ms: 1180, useful: true },
+        { atS: 640, question: "can I attack?", verdict: "go", quickText: "Yes. Reserve at 91%: 2 min at 340 W costs 27% and leaves you 64%.", text: "Go. You have 91 percent in the tank: two minutes at 340 watts and you still keep 64.", ms: 960, useful: false },
+      ],
+      // Watts as the alert rules compute them: CP 247 W + the reserve left over the time to the finish.
+      alerts: [
+        { atS: 2525, rule: "to-go-5km", text: "5 km to go: you can hold 256 W to the line.", useful: true },
+        { atS: 1890, rule: "reserve-below-50", text: "Reserve under 50%. Stay under 257 W to the finish.", useful: true },
+        { atS: 905, rule: "hr-lost", text: "Heart rate signal lost." },
+      ],
+    },
+    {
+      date: daysBefore(7, 9, 30), raceDistanceM: 42000, summary: { durationS: 4012, avgPower: 221, minBalancePercent: 9, gapS: 0 }, bonked: true,
+      exchanges: [{ atS: 3300, question: "can I attack?", verdict: "no", quickText: "No. Reserve at 12%.", ms: 2100, useful: true }],
+    },
+    { date: daysBefore(14, 18, 45), raceDistanceM: 23500, summary: { durationS: 2105, avgPower: 248, minBalancePercent: 34, gapS: 0 }, exchanges: [] },
+  ];
+}
+
+async function until(test, what) {
+  for (let i = 0; i < 600; i++) {
+    if (await test()) return;
+    await pause(50);
+  }
+  throw new Error(`timeout: ${what}`);
+}
+
+async function run() {
+  if (!["start", "setup", "dark", "race"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark or race");
+  const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
+  const userData = path.join(work, "userData");
+  await fs.mkdir(path.join(userData, "courses"), { recursive: true });
+  const { activitiesDir, newestRide } = writeDemoData(path.join(work, "Zwift"));
+  process.env.COACH_USER_DATA = userData;
+  // The demo replays the newest ride: it enables the start button, and drives the race window.
+  process.env.COACH_DEMO_RIDE = "latest";
+  process.env.COACH_DEMO_SPEED = "5";
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
+    setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : "light", language: "en",
+    activitiesDir, serverUrl: `http://127.0.0.1:${server.address().port}`, token: "shots",
+    voiceEnabled: false, sfxEnabled: false, weightKg: 72, recentKm: [31.6, 42, 23.5],
+  }));
+  if (SET === "dark") {
+    for (const [i, race] of journal(newestRide).entries()) {
+      await fs.writeFile(path.join(userData, "courses", `r${i}.json`), JSON.stringify({ source: "sensors", ...race }));
+    }
+  }
+
+  await import(pathToFileURL(path.resolve("out/main/index.js")).href);
+  await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "window");
+  const win = BrowserWindow.getAllWindows()[0];
+  win.webContents.setBackgroundThrottling(false);
+  const ev = (script) => win.webContents.executeJavaScript(script, true);
+  const click = (label) => ev(`(() => { const b = [...document.querySelectorAll("button")].find((i) => i.offsetWidth && (i.textContent.trim().startsWith(${JSON.stringify(label)}) || (i.getAttribute("aria-label") || "").startsWith(${JSON.stringify(label)}))); if (!b || b.disabled) return false; b.click(); return true; })()`);
+  const save = async (name, image) => {
+    const out = image.getSize().width > MAX_WIDTH ? image.resize({ width: MAX_WIDTH, quality: "best" }) : image;
+    await fs.writeFile(path.join(OUT, `${name}.jpg`), out.toJPEG(85));
+    console.log(`${name}.jpg`, JSON.stringify(out.getSize()));
+  };
+  const shot = async (name, waitMs) => {
+    // Park the mouse away from the buttons, so that no hover state shows.
+    win.webContents.sendInputEvent({ type: "mouseMove", x: 3, y: 300 });
+    await pause(waitMs);
+    await save(name, await win.webContents.capturePage());
+  };
+  win.setContentSize(1060, 790);
+
+  if (SET === "setup") {
+    await until(() => ev('/First-time setup/.test(document.body.innerText)'), "setup");
+    for (let step = 1; step < 8; step++) await click("Continue");
+    await until(() => ev('/Step 8 of/.test(document.body.innerText)'), "step 8");
+    await shot("setup", 2600);
+    return;
+  }
+
+  await until(() => ev('/Critical power/.test(document.body.innerText)'), "profile");
+  if (SET === "start") {
+    await until(() => ev('!!document.querySelector("[data-testid=course-brief]") && !document.querySelector("main form button[type=submit]").disabled'), "course and demo");
+    await shot("prepare", 2800);
+    return;
+  }
+
+  if (SET === "dark") {
+    await click("Profile");
+    await shot("profile-dark", 1800);
+    await click("History");
+    await until(() => ev('!!document.querySelector("main table tbody button")'), "history rows");
+    await ev('document.querySelector("main table tbody button").click()');
+    await until(() => ev('/Back to history/.test(document.body.innerText)'), "race review");
+    // The list of advice, with its heading just under the app bar: answers and alerts in time order.
+    await ev('(() => { const h = [...document.querySelectorAll("main h2, main h3")].find((e) => /Coach advice/.test(e.textContent)); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 84); })()');
+    await shot("review-dark", 1200);
+    return;
+  }
+
+  // Race: ask "Attack?" until the figures on screen are those the sentence was built from (the replay moves on).
+  await until(() => ev('!document.querySelector("main form button[type=submit]").disabled'), "ready");
+  await click("Start the race");
+  await until(() => ev('/Demo/.test(document.body.innerText)'), "race window");
+  await pause(8000);
+  const read = () => ev('(() => { const t = document.querySelector(".race-shell").innerText; return { km: Number((t.match(/Remaining\\s*([\\d.]+)\\s*km/) || [])[1]), reserve: Number((t.match(/reserve\\s*(\\d+)\\s*%/) || [])[1]) }; })()');
+  for (let attempt = 0; attempt < 8; attempt++) {
+    screenKm = (await read()).km;
+    const before = lastReply;
+    await click("Attack?");
+    await until(async () => lastReply !== before && (await ev(`document.body.innerText.includes(${JSON.stringify(lastReply.slice(-24))})`)), "reply");
+    // A live Zwift ride shows this source label; the demo replay shows "Demo".
+    await ev('document.querySelector(".race-source span").textContent = "Zwift live"');
+    await pause(900);
+    const image = await win.webContents.capturePage();
+    const now = await read();
+    if (now.reserve === lastFacts.facts.balancePercent && Math.round(now.km) === Math.round(screenKm)) {
+      await save("race", image);
+      return;
+    }
+    await pause(2500);
+  }
+  throw new Error("the race window never matched the sentence");
+}
+
+run().then(
+  () => {
+    server.close();
+    app.exit(0);
+  },
+  (error) => {
+    console.error(error);
+    server.close();
+    app.exit(1);
+  },
+);
