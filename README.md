@@ -9,16 +9,16 @@
 and get a spoken answer in one or two sentences, grounded in your live power, your fatigue and the distance left.
 
 <p align="center">
-  <img src="docs/images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, sensors, target distance and the start button" width="62%">
+  <img src="docs/images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, the Zwift route and its course from earlier rides, sensors, race or ride, and the target distance" width="62%">
   &nbsp;
   <img src="docs/images/race.jpg" alt="Floating race window: the coach's verdict, W' reserve, 30 s power and the question shortcuts" width="29%">
 </p>
 <p align="center">
-  <img src="docs/images/setup.jpg" alt="First-time setup, light theme: nine steps beside the 3D home trainer" width="32%">
+  <img src="docs/images/setup.jpg" alt="First-time setup, light theme: the During the race step, with the switch that lets the coach speak first" width="32%">
   &nbsp;
   <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve and the best-efforts curve" width="32%">
   &nbsp;
-  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: each piece of advice with its verdict and a usefulness rating" width="32%">
+  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: answers and spoken alerts in time order, each with a usefulness rating" width="32%">
 </p>
 <p align="center"><sub>Screenshots use a made-up rider and synthetic rides.</sub></p>
 
