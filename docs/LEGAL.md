@@ -8,11 +8,14 @@ This document sets out the data protection principles and the usage limits of Bo
   - `.fit` activity files (read-only).
   - Raw power, heart rate and cadence series.
   - Voice recordings (transcribed locally with `whisper.cpp`, then deleted from the temporary folder immediately).
-  - Race journal (`userData/courses/`) and settings (access token encrypted at rest with the system keychain through `safeStorage`).
+  - Race journal (`userData/courses/`) and settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; the keys are never sent back to the interface).
 - **On our minimal server (`server/`):**
   - Receives only **aggregated facts that are already computed** (e.g. verdict, target watts, reserve percentage, time left), filtered field by field by `validateCoachRequest`.
   - Stores no race history, no FIT profiles, no audio data and no names of other riders.
   - Keeps only the question count per access token, in memory, for the hourly quota.
+- **With the rider's own AI (optional, chosen in Settings):**
+  - Own API key (Anthropic or an OpenAI-compatible provider): the same aggregated facts go straight from the computer to that provider, under the rider's own account and that provider's terms. The Borduro server is not involved.
+  - Local model (Ollama, LM Studio): the facts stay on the computer.
 
 ## 2. Sensors, game and rivals (read-only)
 
@@ -36,6 +39,6 @@ Borduro provides mathematical estimates (critical power, Skiba's W′ model) for
 
 ## 4. If you distribute a version of Borduro
 
-- Never put an API key in the application: it stays in `server/.env`, on the server.
+- Never put an API key in the application: it stays in `server/.env`, on the server. Riders who bring their own key enter it themselves in Settings.
 - If your server is reachable by other people, publish who hosts it and how to contact you, and log only aggregated facts.
 - Do not use a third-party brand in the name of a derived version (see [BRANDING.md](./BRANDING.md)).

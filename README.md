@@ -42,7 +42,8 @@ flowchart LR
     DECIDE --> QUICK["Deterministic answer<br/>(shown instantly)"]
   end
   DECIDE -- "facts only (allow-listed fields)" --> SERVER["Minimal server<br/>re-validates facts, quotas"]
-  SERVER --> LLM["Hosted LLM<br/>rephrases in 1–2 sentences"]
+  DECIDE -. "or: your own key / a local model" .-> LLM
+  SERVER --> LLM["LLM<br/>rephrases in 1–2 sentences"]
   LLM -- "streamed text" --> TTS["Spoken answer"]
 ```
 
@@ -61,8 +62,9 @@ flowchart LR
    ([`src/coach/prompt.ts`](src/coach/prompt.ts)).
 5. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
    interpolated; when the facts are insufficient, the coach says so.
-6. **Swappable model.** The LLM sits behind a two-method interface (`complete`, `completeStream`), so the hosted
-   model can be replaced by a fake for tests or by a small local model later.
+6. **Swappable model.** The rider chooses who phrases the answers: the Borduro server, Claude or any
+   OpenAI-compatible API with their own key, or a model running on their computer (Ollama, LM Studio). Every
+   path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
 
 More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs/PRD.md](docs/PRD.md).
 
@@ -76,6 +78,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
+- Bring your own AI: in Settings, use your own Anthropic or OpenAI-compatible API key (stored encrypted, never shown
+  again), or a local model through Ollama or LM Studio, with no server and nothing leaving the computer.
 
 ## Quick start
 
@@ -91,13 +95,18 @@ npm run dev                          # desktop app, in a second terminal
 To use a real model, copy `server/.env.example` to `server/.env`, set `ANTHROPIC_API_KEY`, then run `npm run server`.
 The API key lives on the server only and never ships with the desktop app.
 
+No server? In **Settings → Coach AI**, pick **Claude, with your API key**, **OpenAI-compatible API** (OpenAI,
+Mistral, Groq, OpenRouter…) or **Local AI**. For a local model, install [Ollama](https://ollama.com), run
+`ollama pull llama3.2`, then choose that model in Settings: **Save and ask a test question** checks it and lists
+the installed models.
+
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
 details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Using the app
 
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
-   automatically), weight and safety margin, Strava (optional), sensors, coach server test, voice (spoken answers,
+   automatically), weight and safety margin, Strava (optional), sensors, coach AI (server, own key or local model) with a test question, voice (spoken answers,
    on-device speech model) and race options, then a summary. **Settings → Run setup again** reopens it.
 2. On the start screen, connect a power sensor or start a Zwift ride, enter the target distance and start.
 3. During the race (floating window, light or dark theme):
@@ -166,7 +175,9 @@ reads it while it grows. Between two writes, the distance advances with the ride
 
 FIT files, raw power series, Strava data and voice recordings never leave the rider's computer. Speech is transcribed
 locally and the audio file is deleted right away. The server receives aggregated facts only and stores no
-race history. See [docs/LEGAL.md](docs/LEGAL.md).
+race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
+leaves the computer. API keys are encrypted with the system keychain and never sent back to the interface.
+See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap
 
@@ -175,7 +186,6 @@ race history. See [docs/LEGAL.md](docs/LEGAL.md).
 - Evaluation set: questions and race situations with expected verdicts, plus faithfulness and latency metrics
   for each model.
 - Live distance source that does not depend on the game's activity file.
-- Small local model as an offline option.
 
 ## Contributing
 

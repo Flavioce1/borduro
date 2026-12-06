@@ -20,11 +20,15 @@ All notable changes to this project are documented here. The format follows
   about every 8 seconds; the activity file stays the exact reference.
 - Race clock aligned on the start of the game ride when joining a ride in progress.
 - Heart rate, cadence and speed always visible in the race window.
-- First-launch setup in nine steps (language, Zwift folder, profile, Strava, sensors, coach server, voice, race
+- First-launch setup in nine steps (language, Zwift folder, profile, Strava, sensors, coach AI, voice, race
   options, summary), saved as it goes and available again from Settings.
 - Strava connection with the rider's own API application: sign-in in the browser, first import right after, then
   "Update from Strava" on demand. Rides with a power meter complete the power profile (a Zwift ride also on Strava
   counts once); the Strava weight can be used for W/kg. Reads stop short of Strava's rate limit and resume later.
+- Bring your own AI: in Settings and in the first-launch setup, the coach's answers can be phrased by Claude with
+  the rider's own Anthropic key, by any OpenAI-compatible API (OpenAI, Mistral, Groq, OpenRouter…) with their key,
+  or by a local model (Ollama, LM Studio), instead of the Borduro server. Keys are encrypted and never shown again;
+  a test question checks the model, shows its latency and lists the available models.
 - English and French interface, chosen in Settings (the system language by default). The coach answers,
   speaks and transcribes in the chosen language, and understands questions in both.
 

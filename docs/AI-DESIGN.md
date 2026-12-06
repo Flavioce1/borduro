@@ -26,7 +26,7 @@ raw data. So the system is hybrid.
 | 4. Decision | Verdict and numbers ([`src/coach/decide.ts`](../src/coach/decide.ts)) | Yes |
 | 5. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
 | 6. Fact validation | Allow-list with bounds, on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
-| 7. Phrasing | LLM, streamed ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) | No |
+| 7. Phrasing | LLM, streamed: the Borduro server ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) or the rider's own model ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) | No |
 | 8. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), then the most natural system voice ([`app/renderer/src/race/voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then system TTS |
 
 ### Physiology model
@@ -75,6 +75,23 @@ the server rebuilds the request field by field from an allow-list with numeric b
 and out-of-range values are rejected. This protects against prompt injection through data, and keeps personal
 data out of the prompt (nearby riders appear as "rider ahead", never by name).
 
+### Bring your own model
+
+The rider chooses who phrases the answers, in Settings and in the first-launch setup:
+
+| Mode | Where the facts go | Key |
+| --- | --- | --- |
+| Borduro server | The coach server, which calls Claude | On the server only |
+| Claude, own key | Anthropic's Messages API, streamed | Rider's, encrypted with the system keychain |
+| OpenAI-compatible | Any `/chat/completions` API (OpenAI, Mistral, Groq, OpenRouter…), streamed | Rider's, encrypted |
+| Local AI | Ollama, LM Studio or llama.cpp on `127.0.0.1` | None; nothing leaves the computer |
+
+All four paths share the system prompt and the validated facts: the main process re-validates the request before
+any call. API keys are never sent back to the interface (it sees a mask, and sending the mask back keeps the key).
+Reasoning models served locally write their thinking between `<think>` tags: it is stripped from the stream, so
+the rider only hears the answer. The test button asks a sample question, shows the latency and the answer, and
+lists the models the provider offers.
+
 ### Written for the ear
 
 The answer is heard, not read, so the prompt asks for a coach on the team radio rather than a report: the decision
@@ -94,7 +111,9 @@ the system's higher-quality voices.
 
 The deterministic answer is shown as soon as the question is parsed. The model's answer is streamed (server-sent
 events) and replaces it as it arrives. The response time is shown in the race window. In a field test with the
-simulated model, the full round trip took 0.3 s.
+simulated model, the full round trip took 0.3 s. With a local 3B model through Ollama on an Apple Silicon Mac, a
+warm answer streams in about half a second; a model that reasons first can take 20 s, so the setting recommends a
+small model without a thinking mode.
 
 ## Limitations
 
