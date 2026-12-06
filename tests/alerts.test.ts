@@ -9,8 +9,13 @@ import {
   type AlertInput,
   type CoachAlert,
 } from "../src/coach/alerts";
+import type { CourseContext } from "../src/coach/ahead";
 import type { LiveFacts } from "../src/coach/live";
 import type { RiderFacts } from "../src/coach/rider";
+import { DEFAULT_RIDE_PARAMS } from "../src/game/virtualSpeed";
+import { buildCourse, type CourseProfile, type RouteKey } from "../src/race/course";
+import { finishClock, maxPowerOnCourse } from "../src/race/timeToFinish";
+import { finishAltitude, FINISH_ROUTE_M } from "./fixtures/syntheticCourse";
 
 const model = { cp: 250, wPrime: 20_000 };
 /** A made-up rider with a heart-rate history, so the cautions can trigger. */
@@ -28,6 +33,7 @@ interface Situation {
   mode?: "race" | "ride";
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
+  course?: CourseContext;
 }
 
 const freshPower: Partial<LiveFacts> = { powerW: 260, avg30sW: 260, avg3minW: 255, avg5minW: 250, hr: 150 };
@@ -57,6 +63,7 @@ class Ride {
           live: { balancePercent: Math.round(pct), ...(s.live ?? freshPower) },
           rider,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
+          ...(s.course && { course: s.course }),
         },
         this.gate,
       );
@@ -358,5 +365,42 @@ describe("adding a rule", () => {
     expect(monitor.tick(input(10), { busy: true })).toBeUndefined();
     expect(monitor.tick(input(11), { busy: false })?.text).toBe("Climb in 500 m.");
     expect(monitor.tick(input(12), { busy: false })).toBeUndefined();
+  });
+});
+
+describe("the finish on a known road", () => {
+  // A flat route whose last 2 km climb at 4 %: distance ÷ speed overestimates what the rider can hold to the line.
+  const route: RouteKey = { name: "Hill Out", routeM: FINISH_ROUTE_M, leadinM: 0 };
+  const altM: number[] = [];
+  for (let d = 0; d <= FINISH_ROUTE_M; d += 20) altM.push(finishAltitude(d));
+  const profile = buildCourse({ route }, [{ route, track: { fromM: 0, stepM: 20, altM } }]) as CourseProfile;
+  const road = { params: { ...DEFAULT_RIDE_PARAMS, riderKg: 72 }, speedRatio: 1.1 };
+  const course = (remainingM: number, p: CourseProfile = profile): CourseContext => ({ profile: p, road, positionM: FINISH_ROUTE_M - remainingM });
+  const onRoad = (remainingM: number, balanceJ: number) =>
+    Math.round(maxPowerOnCourse(model, balanceJ, finishClock(profile, FINISH_ROUTE_M - remainingM, FINISH_ROUTE_M, road)!));
+  const at = (km: number) => ({ remainingM: km * 1000, speedKmh: 36 });
+
+  it("gives the power to the line ridden on the profile, as a question would", () => {
+    const r = new Ride();
+    r.ride(10, { pct: 80, progress: at(5.4), course: course(5400) });
+    const five = r.ride(1, { pct: 80, progress: at(4.95), course: course(4950) });
+    const watts = onRoad(4950, 16_000);
+    expect(watts).not.toBe(282);
+    expect(five.map((a) => a.text)).toEqual([`5 km to go: you can hold ${watts} W to the line.`]);
+  });
+
+  it("times the reserve alert on the profile too", () => {
+    const r = new Ride();
+    r.ride(60, { pct: 70, course: course(10_000) });
+    const said = r.ride(5, { pct: 49, course: course(10_000) });
+    expect(said[0]?.text).toBe(`Reserve under 50%. Stay under ${onRoad(10_000, 9800)} W to the finish.`);
+  });
+
+  it("falls back to distance ÷ speed on a low-confidence profile", () => {
+    const r = new Ride();
+    const low = course(5400, { ...profile, confidence: "low" });
+    r.ride(10, { pct: 80, progress: at(5.4), course: low });
+    const five = r.ride(1, { pct: 80, progress: at(4.95), course: { ...low, positionM: FINISH_ROUTE_M - 4950 } });
+    expect(five.map((a) => a.text)).toEqual(["5 km to go: you can hold 282 W to the line."]);
   });
 });

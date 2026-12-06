@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   5, 2 and 1 km to go, too long above critical power in a ride), with hysteresis, cooldowns and a cap of one every
   90 s. On by default, switch in Settings and in the setup wizard. Alerts are saved in the race journal and rated
   in the review; older journals stay readable.
+- In a race on a known route, the reserve and milestone alerts give the power to hold to the finish ridden on the
+  course profile, like the answers, instead of distance ÷ speed.
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.

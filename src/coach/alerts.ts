@@ -1,4 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
+import { trusted, type CourseContext } from "./ahead";
 import { cautionText } from "./answer";
 import { holdSeconds, RIDE_HORIZON_S } from "./hold";
 import type { Language } from "./language";
@@ -34,6 +36,11 @@ export interface AlertInput {
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
+  /**
+   * The known road and the rider's place on it. In a race, the power to hold to the finish is then worked out on the
+   * profile, as for a question; without it (or on a low-confidence profile), from distance ÷ recent speed.
+   */
+  course?: CourseContext;
 }
 
 /** When the monitor must stay silent. */
@@ -64,6 +71,11 @@ export interface AlertFrame extends AlertInput {
   balancePercent: number;
   /** A warning sign that overrides any push (see stopCaution): no alert may then encourage a harder effort. */
   caution?: Caution;
+  /**
+   * Race: the highest power the rider can hold to the finish, on the known road when there is one, else from
+   * distance ÷ recent speed; undefined without a finish to time. Worked out on first use only, once per tick.
+   */
+  finishPowerW: () => number | undefined;
 }
 
 export interface AlertRule {
@@ -171,12 +183,28 @@ export class AlertMonitor {
 
 function toFrame(input: AlertInput): AlertFrame {
   const caution = stopCaution(cautions(input.live, input.rider), input.mode);
+  let finish: { powerW: number | undefined } | undefined;
   return {
     ...input,
     powerFresh: input.live.powerW !== undefined,
     balancePercent: (input.balanceJ / input.model.wPrime) * 100,
     ...(caution && { caution }),
+    finishPowerW: () => (finish ??= { powerW: powerToFinish(input) }).powerW,
   };
+}
+
+/**
+ * The highest power to the finish, worked out as the answer to a question does (src/coach/answer.ts): ridden on the
+ * known profile ahead when the route is known and trusted, else over distance ÷ recent speed.
+ */
+function powerToFinish(input: AlertInput): number | undefined {
+  const p = input.progress;
+  if (input.mode !== "race" || !p || !(p.remainingM > 0)) return undefined;
+  const course = trusted(input.course) ? input.course : undefined;
+  const clock = course && finishClock(course.profile, course.positionM, course.positionM + p.remainingM, course.road);
+  if (clock) return Math.round(maxPowerOnCourse(input.model, input.balanceJ, clock));
+  if (!(p.speedKmh > 0)) return undefined;
+  return maxPowerFor(input, p.remainingM / (p.speedKmh / 3.6));
 }
 
 /** The rules of this version, most urgent first. */
@@ -192,15 +220,8 @@ export function defaultAlertRules(): AlertRule[] {
   ];
 }
 
-/** Seconds to the finish at the recent speed, when the race progress allows it. */
-function secondsToFinish(f: AlertFrame): number | undefined {
-  const p = f.progress;
-  if (f.mode !== "race" || !p || !(p.speedKmh > 0) || !(p.remainingM > 0)) return undefined;
-  return p.remainingM / (p.speedKmh / 3.6);
-}
-
 /** The highest power over a duration from the current reserve (as in hold.ts and status.ts). */
-function maxPowerFor(f: AlertFrame, durationS: number): number {
+function maxPowerFor(f: Pick<AlertInput, "model" | "balanceJ">, durationS: number): number {
   return Math.round(f.model.cp + Math.max(f.balanceJ, 0) / durationS);
 }
 
@@ -235,14 +256,13 @@ function reserveLowText(f: AlertFrame, level: number): string {
   const head = f.balancePercent <= 0
     ? fr ? "Réserve vide." : "Reserve empty."
     : fr ? `Réserve sous ${level} %.` : `Reserve under ${level}%.`;
-  const finishS = secondsToFinish(f);
-  if (finishS !== undefined) {
-    const watts = maxPowerFor(f, finishS);
+  const watts = f.finishPowerW();
+  if (watts !== undefined) {
     return fr ? `${head} Reste sous ${watts} W jusqu’à l’arrivée.` : `${head} Stay under ${watts} W to the finish.`;
   }
-  const watts = maxPowerFor(f, RIDE_HORIZON_S);
+  const rideWatts = maxPowerFor(f, RIDE_HORIZON_S);
   const minutes = RIDE_HORIZON_S / 60;
-  return fr ? `${head} ${watts} W max sur les ${minutes} prochaines minutes.` : `${head} ${watts} W max for the next ${minutes} minutes.`;
+  return fr ? `${head} ${rideWatts} W max sur les ${minutes} prochaines minutes.` : `${head} ${rideWatts} W max for the next ${minutes} minutes.`;
 }
 
 /** The reserve climbed back after a hard effort: the rider can go again. Never while a warning sign is on. */
@@ -401,10 +421,9 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
 function milestoneText(f: AlertFrame, km: number): string {
   const fr = f.language === "fr";
   const head = fr ? `Plus que ${km} km` : `${km} km to go`;
-  const finishS = secondsToFinish(f);
   // The power to the line needs a current reserve, and is never offered while a warning sign says to ease off.
-  if (!f.powerFresh || finishS === undefined || f.caution) return `${head}.`;
-  const watts = maxPowerFor(f, finishS);
+  const watts = f.powerFresh && !f.caution ? f.finishPowerW() : undefined;
+  if (watts === undefined) return `${head}.`;
   return fr ? `${head} : tu peux tenir ${watts} W jusqu’à la ligne.` : `${head}: you can hold ${watts} W to the line.`;
 }
 
