@@ -27,7 +27,7 @@ raw data. So the system is hybrid.
 | 5. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
 | 6. Fact validation | Allow-list with bounds, on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
 | 7. Phrasing | LLM, streamed ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) | No |
-| 8. Speech | System text-to-speech ([`app/renderer/src/race/speech.ts`](../app/renderer/src/race/speech.ts)) | — |
+| 8. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), then the most natural system voice ([`app/renderer/src/race/voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then system TTS |
 
 ### Physiology model
 
@@ -74,6 +74,21 @@ and a system prompt that tells it to cite only those numbers and to compute noth
 the server rebuilds the request field by field from an allow-list with numeric bounds. Unknown fields, free text
 and out-of-range values are rejected. This protects against prompt injection through data, and keeps personal
 data out of the prompt (nearby riders appear as "rider ahead", never by name).
+
+### Written for the ear
+
+The answer is heard, not read, so the prompt asks for a coach on the team radio rather than a report: the decision
+first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units
+are written in full, durations are said the way people say them ("about seven minutes"), and the jargon of the
+facts (verdict, CP, W′) stays out of the answer. A short tone example per language sets the register, with other
+numbers so it cannot be copied.
+
+Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
+read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
+template answer, spoken when the model does not answer. The voice itself is ranked from the system list:
+downloaded premium or neural voices first, then the natural voices of the main region, never the novelty or
+synthetic ones macOS also lists. The rider can pick another one in Settings, with a test sentence and a pointer to
+the system's higher-quality voices.
 
 ### Latency
 
