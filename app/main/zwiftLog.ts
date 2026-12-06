@@ -42,13 +42,13 @@ export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLo
   };
 }
 
-/** Standard Log.txt path, derived from the Activities folder (Documents/Zwift/Logs/Log.txt). */
+/** Standard Log.txt path, next to the Activities folder (Zwift/Logs/Log.txt, in Documents or %LOCALAPPDATA%). */
 export function zwiftLogPath(activitiesDir: string): string {
   return path.join(path.dirname(activitiesDir), "Logs", "Log.txt");
 }
 
 /**
- * Reads the current route distance from Documents/Zwift/Logs/Log.txt (read-only).
+ * Reads the current route distance from Zwift/Logs/Log.txt (read-only).
  * Ignores the file if it has not been modified recently (> 2 h).
  */
 export function watchZwiftLog(

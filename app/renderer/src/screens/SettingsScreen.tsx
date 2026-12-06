@@ -31,6 +31,11 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
 }) {
   const [devices, setDevices] = useState(settings.devices);
   const [dir, setDir] = useState(settings.activitiesDir);
+  /** The folder used when none is chosen: Zwift's own, which depends on the system and the Zwift version. */
+  const [defaultDir, setDefaultDir] = useState("");
+  useEffect(() => {
+    window.coach.setupStatus().then((status) => setDefaultDir(status.activitiesDir), () => undefined);
+  }, []);
   const [profileDays, setProfileDays] = useState(settings.profileDays);
   const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? String(settings.weightKg) : "");
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
@@ -197,7 +202,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               <Field orientation="horizontal" className="items-center gap-2">
                 <FieldContent className="min-w-0">
                   <FieldTitle className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Rides folder")}</FieldTitle>
-                  <FieldDescription className="wrap-anywhere">{dir || "Documents/Zwift/Activities"}</FieldDescription>
+                  <FieldDescription className="wrap-anywhere">{dir || defaultDir || "Zwift/Activities"}</FieldDescription>
                 </FieldContent>
                 <Button type="button" variant="outline" onClick={() => void choose()}>{t("Choose")}</Button>
               </Field>
