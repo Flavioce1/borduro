@@ -134,6 +134,9 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     expect(visibleAnswer("<think>a</think>Yes.")).toBe("Yes.");
     expect(visibleAnswer("Yes. <think>still thinking")).toBe("Yes. ");
     expect(visibleAnswer("<think>only thinking")).toBe("");
+    // LM Studio and llama.cpp put <think> in the prompt: the stream only carries the closing tag.
+    expect(visibleAnswer("Okay, the user asks whether to attack.</think>\n\nYes, go.")).toBe("Yes, go.");
+    expect(visibleAnswer("Thinking.</think>Yes. <think>again")).toBe("Yes. ");
   });
 });
 

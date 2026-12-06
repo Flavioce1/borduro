@@ -4,7 +4,7 @@ import type { Verdict } from "../../../../src/coach/decide";
 import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
-import { averageSpeed, estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
+import { averageSpeed, estimateRemaining, fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
@@ -237,14 +237,15 @@ export class RaceEngine {
     }
     this.game = p;
     // Last resort: if neither Bluetooth nor Sauce provides power, read the latest value from the FIT file being recorded.
-    if (lagS < 90 && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000 && p.lastPowerW !== undefined) {
-      this.readings.set("power", p.lastPowerW, now);
-      this.session.addPower(p.lastPowerW, performance.now() / 1000);
-      if (p.lastHr !== undefined && now - this.lastBleHrMs > 5000) {
-        this.readings.set("hr", p.lastHr, now);
-        this.session.addHr(p.lastHr, performance.now() / 1000);
+    const file = fileReadings(p, now);
+    if (file && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000) {
+      this.readings.set("power", file.powerW, now);
+      this.session.addPower(file.powerW, performance.now() / 1000);
+      if (file.hr !== undefined && now - this.lastBleHrMs > 5000) {
+        this.readings.set("hr", file.hr, now);
+        this.session.addHr(file.hr, performance.now() / 1000);
       }
-      if (p.lastCadence !== undefined) this.readings.set("cadence", p.lastCadence, now);
+      if (file.cadence !== undefined) this.readings.set("cadence", file.cadence, now);
     }
   }
 
