@@ -1,7 +1,7 @@
 # Borduro
 
 [![CI](https://github.com/Flavioce1/coach-course/actions/workflows/ci.yml/badge.svg)](https://github.com/Flavioce1/coach-course/actions/workflows/ci.yml)
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-lightgrey)
 
@@ -77,7 +77,7 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Replay mode: re-run any FIT file as if it were live, useful for testing and demos.
 - Post-race review: rate each piece of advice, race journal with Markdown export.
-- Desktop app for macOS and Windows (Electron, React), minimal API server with subscriptions (Stripe) and a Dockerfile.
+- Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
 
 ## Quick start
 
@@ -119,7 +119,7 @@ and the race clock matched it to the second.
 | [`src/rivals`](src/rivals) | Peloton clustering, bridge and rival assessment |
 | [`src/sensors`](src/sensors), [`src/live`](src/live), [`src/race`](src/race) | Bluetooth decoding, live session, race progress |
 | [`src/history`](src/history) | FIT file parsing |
-| [`server/`](server) | Minimal API server: fact validation, quotas, streaming (SSE), Stripe |
+| [`server/`](server) | Minimal API server: access tokens, fact validation, quotas, streaming (SSE) |
 | [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |
 | [`tests/`](tests) | Unit tests (Vitest) |
 
@@ -140,7 +140,8 @@ race history. See [docs/LEGAL.md](docs/LEGAL.md) (in French).
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+Borduro is a non-commercial portfolio project, and contributions are welcome: bug fixes, field tests on other
+hardware, new question types, evaluation work. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Citing
@@ -157,6 +158,5 @@ model estimates for pacing, not medical advice.
 
 Copyright (c) 2026 Flavien Hue.
 
-Released under the [GNU Affero General Public License v3.0](LICENSE). You may use, modify and redistribute it.
-If you run a modified version for other people, including over a network, you must publish its source code under
-the same license. Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Released under the [MIT License](LICENSE): you are free to use, modify and redistribute it, including in your own
+projects, as long as the copyright notice is kept. Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

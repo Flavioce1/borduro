@@ -10,7 +10,7 @@ authors:
   - family-names: Hue
     given-names: Flavien
 repository-code: "https://github.com/Flavioce1/coach-course"
-license: AGPL-3.0-only
+license: MIT
 version: 0.1.0
 date-released: 2026-12-06
 keywords:

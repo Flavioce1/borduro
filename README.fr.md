@@ -17,7 +17,7 @@ Spécification : [docs/PRD.md](docs/PRD.md) · Conception IA (en anglais) : [doc
 
 ## Lancer l’application
 
-1. Serveur du coach (détient la clé API et vérifie les abonnements) :
+1. Serveur du coach (détient la clé API et vérifie le jeton d’accès) :
    - sans clé (mode simulé avec streaming) : `npm run server:fake`
    - avec Haiku : copie `server/.env.example` en `server/.env`, remplis `ANTHROPIC_API_KEY`, puis `npm run server`
 2. Application de bureau : `npm run dev`
@@ -43,17 +43,15 @@ Spécification : [docs/PRD.md](docs/PRD.md) · Conception IA (en anglais) : [doc
 - `src/rivals` : regroupement de peloton, calcul de pont et évaluation de rival (Phase 4).
 - `src/coach` : compréhension des questions, décision chiffrée, validation stricte et prompts.
 - `src/sensors`, `src/race`, `src/live` : Bluetooth standard, suivi `inProgressActivity.fit`, session en direct.
-- `server/` : serveur API minimal (streaming SSE, quotas, abonnements & webhooks Stripe, `Dockerfile`).
+- `server/` : serveur API minimal à héberger soi-même (jetons d’accès, quotas, streaming SSE, `Dockerfile`).
 - `app/` : application Electron multiplateforme (main, preload sandboxé, renderer React + shadcn/ui + AffectUI).
 
 ## Licence
 
 Copyright (c) 2026 Flavien Hue.
 
-Logiciel libre sous licence [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
-Tu peux l'utiliser, le modifier et le redistribuer. Si tu fais tourner une version modifiée
-(application ou serveur) pour d'autres personnes, y compris via le réseau, tu dois publier son code source
-sous la même licence.
+Projet non commercial, publié sous [licence MIT](LICENSE) : tu peux l'utiliser, le modifier et le redistribuer
+librement, y compris dans tes propres projets, en gardant la mention de copyright. Les contributions sont bienvenues.
 
 Contribuer : [CONTRIBUTING.md](CONTRIBUTING.md) · Code de conduite : [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · Sécurité : [SECURITY.md](SECURITY.md).
 

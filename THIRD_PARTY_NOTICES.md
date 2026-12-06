@@ -1,7 +1,7 @@
 # Third-party notices
 
-Borduro is licensed under the [GNU AGPL v3.0](LICENSE). It uses the third-party components below, under their own
-licenses, all compatible with the AGPL. The full license texts ship with each package in `node_modules`, or at
+Borduro is licensed under the [MIT License](LICENSE). It uses the third-party components below, under their own
+licenses, all permissive and compatible with MIT. The full license texts ship with each package in `node_modules`, or at
 the linked repositories.
 
 ## Code included in this repository
@@ -37,8 +37,8 @@ Node.js under their own licenses.
 
 ## External services
 
-The coach server can call a hosted language model (Anthropic API) and Stripe for subscriptions. They are used
-under their providers' terms and are not part of this repository.
+The coach server calls a hosted language model (Anthropic API) with the operator's own API key. It is used under
+the provider's terms and is not part of this repository.
 
 ## Trademarks
 

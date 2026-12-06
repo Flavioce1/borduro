@@ -50,5 +50,5 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 
 ## License of contributions
 
-By contributing, you agree that your contributions are licensed under the
-[GNU Affero General Public License v3.0](LICENSE), the license of this project.
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE),
+the license of this project.
