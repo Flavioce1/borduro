@@ -1,0 +1,562 @@
+import { Check } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "@/components/affectui/spinner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { SetupStatus, StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
+import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
+import type { Settings } from "../../../shared/settings";
+import { SensorPanel } from "../components/Sensors";
+import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
+import { StravaPanel } from "../components/StravaPanel";
+import { fmtDecimal, parsePositive } from "../format";
+import { speak } from "../race/speech";
+
+type StepId = "language" | "zwift" | "profile" | "strava" | "sensors" | "coach" | "voice" | "race" | "summary";
+const STEPS: readonly StepId[] = ["language", "zwift", "profile", "strava", "sensors", "coach", "voice", "race", "summary"];
+
+const stepTitle = (step: StepId): string =>
+  ({
+    language: t("Language"),
+    zwift: t("Zwift rides"),
+    profile: t("Your profile"),
+    strava: t("Strava"),
+    sensors: t("Sensors"),
+    coach: t("Coach server"),
+    voice: t("Voice"),
+    race: t("During the race"),
+    summary: t("Summary"),
+  })[step];
+
+/** Saves the fields of a step before moving on; false keeps the rider on the step (invalid value). */
+type Saver = () => Promise<boolean>;
+
+interface StepProps {
+  settings: Settings;
+  save: (patch: Partial<Settings>) => Promise<Settings>;
+  onSaver: (saver: Saver | undefined) => void;
+}
+
+/**
+ * First-launch setup, one topic per step. Every step saves as it goes, so leaving halfway keeps what was set;
+ * "Run setup again" in Settings reopens it with the current values.
+ */
+export function SetupWizard({
+  settings,
+  onSettings,
+  onDone,
+}: {
+  settings: Settings;
+  /** Called after each save, so a new language applies at once. */
+  onSettings: (settings: Settings) => void;
+  onDone: (settings: Settings) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [status, setStatus] = useState<SetupStatus>();
+  const [strava, setStrava] = useState<StravaStatusMessage>();
+  const [serverOk, setServerOk] = useState<boolean>();
+  const [whisper, setWhisper] = useState<WhisperStatusMessage>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const saver = useRef<Saver | undefined>(undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const step = STEPS[index] as StepId;
+
+  const refreshStatus = async () => {
+    try {
+      setStatus(await window.coach.setupStatus());
+    } catch {
+      setError(t("Could not check the rides folder."));
+    }
+  };
+  useEffect(() => {
+    void refreshStatus();
+    void window.coach.stravaStatus().then(setStrava, () => undefined);
+    void window.coach.whisperStatus().then(setWhisper, () => undefined);
+  }, []);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [index]);
+
+  const save = async (patch: Partial<Settings>) => {
+    const updated = await window.coach.setSettings(patch);
+    onSettings(updated);
+    return updated;
+  };
+
+  const go = async (next: number) => {
+    setError("");
+    if (next > index && saver.current) {
+      setBusy(true);
+      try {
+        if (!(await saver.current())) return;
+      } catch {
+        setError(t("Could not save settings."));
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    saver.current = undefined;
+    setIndex(Math.max(0, Math.min(STEPS.length - 1, next)));
+  };
+
+  const canFinish = (status?.rides ?? 0) > 0 || (strava?.ridesWithPower ?? 0) > 0;
+  const finish = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      onDone(await window.coach.setSettings({ setupDone: true }));
+    } catch {
+      setError(t("Could not finish setup."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const props: StepProps = { settings, save, onSaver: (fn) => (saver.current = fn) };
+  return (
+    <>
+      <PageHeading title={t("First-time setup")}>
+        <p>{t("A few steps to set up Borduro. Everything can be changed later in Settings.")}</p>
+      </PageHeading>
+      <div className="grid gap-6 md:grid-cols-[180px_minmax(0,1fr)] md:gap-10">
+        <nav aria-label={t("Setup steps")} className="hidden md:block">
+          <ol className="grid gap-0.5 text-sm">
+            {STEPS.map((id, i) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => void go(i)}
+                  aria-current={i === index ? "step" : undefined}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground hover:bg-muted aria-[current=step]:bg-muted aria-[current=step]:font-medium aria-[current=step]:text-foreground"
+                >
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full border text-[11px] tabular-nums">
+                    {i < index ? <Check className="size-3" aria-hidden /> : i + 1}
+                  </span>
+                  {stepTitle(id)}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <section aria-labelledby="setup-step-title" className="grid min-w-0 content-start gap-5">
+          <div className="grid gap-1">
+            <p className="text-xs text-muted-foreground">{t("Step {n} of {total}", { n: index + 1, total: STEPS.length })}</p>
+            <h2 id="setup-step-title" ref={heading} tabIndex={-1} className="section-title outline-none">{stepTitle(step)}</h2>
+          </div>
+
+          {step === "language" && <LanguageStep {...props} />}
+          {step === "zwift" && <ZwiftStep status={status} onRefresh={refreshStatus} />}
+          {step === "profile" && <ProfileStep {...props} />}
+          {step === "strava" && (
+            <StravaStep status={strava} onChange={setStrava} weightKg={settings.weightKg} onUseWeight={(kg) => void save({ weightKg: kg })} />
+          )}
+          {step === "sensors" && <SensorsStep />}
+          {step === "coach" && <CoachStep {...props} onTested={setServerOk} />}
+          {step === "voice" && <VoiceStep {...props} whisper={whisper} onWhisper={setWhisper} />}
+          {step === "race" && <RaceStep {...props} />}
+          {step === "summary" && (
+            <SummaryStep settings={settings} status={status} strava={strava} serverOk={serverOk} whisper={whisper} onEdit={(id) => void go(STEPS.indexOf(id))} />
+          )}
+
+          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+          {step === "summary" && !canFinish && (
+            <p className="text-sm text-muted-foreground" role="status">{t("Add Zwift rides or connect Strava to build your profile.")}</p>
+          )}
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            {index > 0 && (
+              <Button type="button" variant="ghost" onClick={() => void go(index - 1)} disabled={busy}>{t("Back")}</Button>
+            )}
+            <div className="ml-auto flex flex-wrap gap-2">
+              {step === "summary" ? (
+                <Button type="button" onClick={() => void finish()} disabled={!canFinish || busy}>
+                  {busy && <Spinner />}{t("Build my profile")}
+                </Button>
+              ) : (
+                <Button type="button" onClick={() => void go(index + 1)} disabled={busy}>
+                  {busy && <Spinner />}{t("Continue")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Hint({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+function LanguageStep({ settings, save }: StepProps) {
+  return (
+    <FieldGroup className="gap-3">
+      <Hint>{t("The language of the screens, of the coach's answers and of voice questions.")}</Hint>
+      <ToggleGroup
+        variant="outline"
+        type="single"
+        value={settings.language}
+        onValueChange={(value) => { if (isLanguage(value)) void save({ language: value }); }}
+        aria-label={t("Language")}
+        className="w-fit"
+      >
+        {LANGUAGES.map(({ code, label }) => (
+          <ToggleGroupItem key={code} value={code} lang={code}>{label}</ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </FieldGroup>
+  );
+}
+
+function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () => Promise<void> }) {
+  const [folderError, setFolderError] = useState("");
+  const chooseFolder = async () => {
+    try {
+      const folder = await window.coach.chooseFolder();
+      if (!folder) return;
+      await window.coach.setSettings({ activitiesDir: folder });
+      await onRefresh();
+      setFolderError("");
+    } catch {
+      setFolderError(t("Could not change the rides folder."));
+    }
+  };
+  const found = (status?.rides ?? 0) > 0;
+  return (
+    <div className="grid gap-3">
+      <Hint>{t("Borduro builds your power profile from the rides Zwift saves on this computer. The folder is found automatically when Zwift is installed in the usual place.")}</Hint>
+      <p role="status" className="flex items-center gap-1.5 font-medium">
+        <ZwiftMark />
+        {!status ? t("Looking for the folder…")
+          : !status.exists ? t("Folder not found")
+          : found ? tn(status.rides, "{n} FIT ride", "{n} FIT rides")
+          : t("No FIT rides found")}
+      </p>
+      {status && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
+      {folderError && <Alert variant="destructive"><AlertDescription>{folderError}</AlertDescription></Alert>}
+      <div>
+        <Button type="button" variant="outline" onClick={() => void chooseFolder()}>{t("Choose folder")}</Button>
+      </div>
+      {status && !found && <Hint>{t("No Zwift rides yet? Continue: Strava or .fit files exported from Garmin can build your profile too.")}</Hint>}
+    </div>
+  );
+}
+
+function ProfileStep({ settings, save, onSaver }: StepProps) {
+  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? String(settings.weightKg) : "");
+  const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
+  const [profileDays, setProfileDays] = useState(settings.profileDays);
+  const [checked, setChecked] = useState(false);
+
+  const margin = marginText.trim() === "0" ? 0 : parsePositive(marginText);
+  const weightEmpty = weightText.trim() === "";
+  const weight = weightEmpty ? undefined : parsePositive(weightText);
+  const invalidWeight = !weightEmpty && (weight === undefined || weight < 30 || weight > 200);
+  const invalidMargin = margin === undefined || margin > 20;
+
+  useEffect(() => {
+    onSaver(async () => {
+      setChecked(true);
+      if (invalidWeight || invalidMargin) return false;
+      await save({ weightKg: weight, safety: 1 - (margin as number) / 100, profileDays });
+      return true;
+    });
+  });
+
+  return (
+    <FieldGroup className="gap-4">
+      <Field data-invalid={checked && invalidWeight} className="gap-2">
+        <FieldLabel htmlFor="setup-weight">{t("Weight (optional)")}</FieldLabel>
+        <InputGroup className="max-w-28">
+          <InputGroupInput id="setup-weight" inputMode="decimal" placeholder="70" aria-invalid={checked && invalidWeight} value={weightText} onChange={(event) => setWeightText(event.target.value)} />
+          <InputGroupAddon align="inline-end"><InputGroupText>kg</InputGroupText></InputGroupAddon>
+        </InputGroup>
+        {checked && invalidWeight ? <FieldError>{t("Enter a weight between 30 and 200 kg.")}</FieldError>
+          : <FieldDescription>{t("Shows your W/kg in your profile and next to your rivals.")}</FieldDescription>}
+      </Field>
+      <Field data-invalid={checked && invalidMargin} className="gap-2">
+        <FieldLabel htmlFor="setup-margin">{t("Safety margin")}</FieldLabel>
+        <InputGroup className="max-w-28">
+          <InputGroupInput id="setup-margin" inputMode="decimal" aria-invalid={checked && invalidMargin} value={marginText} onChange={(event) => setMarginText(event.target.value)} />
+          <InputGroupAddon align="inline-end"><InputGroupText>%</InputGroupText></InputGroupAddon>
+        </InputGroup>
+        {checked && invalidMargin ? <FieldError>{t("Enter a margin between 0 and 20%.")}</FieldError>
+          : <FieldDescription>{t("Reduction applied to your personal bests (0 to 20%).")}</FieldDescription>}
+      </Field>
+      <Field className="gap-2">
+        <FieldTitle id="setup-window-label">{t("Profile period")}</FieldTitle>
+        <ToggleGroup
+          variant="outline"
+          type="single"
+          value={String(profileDays)}
+          onValueChange={(value) => { if (value === "90" || value === "0") setProfileDays(Number(value)); }}
+          aria-labelledby="setup-window-label"
+          className="w-fit"
+        >
+          <ToggleGroupItem value="90">{t("90 days")}</ToggleGroupItem>
+          <ToggleGroupItem value="0">{t("All time")}</ToggleGroupItem>
+        </ToggleGroup>
+        <FieldDescription>{t("The last 90 days better reflect your current form.")}</FieldDescription>
+      </Field>
+    </FieldGroup>
+  );
+}
+
+function StravaStep(props: { status?: StravaStatusMessage; onChange: (s: StravaStatusMessage) => void; weightKg?: number; onUseWeight: (kg: number) => void }) {
+  return (
+    <div className="grid gap-3">
+      <p className="flex items-center gap-1.5 text-sm font-medium"><StravaMark />{t("Optional")}</p>
+      <Hint>{t("Connect once; later, “Update from Strava” in Settings or Profile reads only the new rides.")}</Hint>
+      <StravaPanel status={props.status} onChange={props.onChange} weightKg={props.weightKg} onUseWeight={props.onUseWeight} />
+    </div>
+  );
+}
+
+function SensorsStep() {
+  return (
+    <div className="grid gap-3">
+      <Hint>{t("Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, alongside Zwift.")}</Hint>
+      <SensorPanel />
+    </div>
+  );
+}
+
+function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok: boolean) => void }) {
+  const [serverUrl, setServerUrl] = useState(settings.serverUrl);
+  const [token, setToken] = useState(settings.token);
+  const [message, setMessage] = useState("");
+  const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    onSaver(async () => {
+      await save({ serverUrl, token });
+      return true;
+    });
+  });
+
+  const test = async () => {
+    setTesting(true);
+    setMessage(t("Testing the server…"));
+    try {
+      const updated = await save({ serverUrl, token });
+      setServerUrl(updated.serverUrl);
+      const result = await window.coach.checkServer();
+      setMessage(result.message);
+      onTested(result.ok);
+    } catch {
+      setMessage(t("Could not test the server."));
+      onTested(false);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <FieldGroup className="gap-4">
+      <Hint>{t("The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.")}</Hint>
+      <Field className="gap-2">
+        <FieldLabel htmlFor="setup-server-url">{t("Server URL")}</FieldLabel>
+        <Input id="setup-server-url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} />
+      </Field>
+      <Field className="gap-2">
+        <FieldLabel htmlFor="setup-token">{t("Access token")}</FieldLabel>
+        <Input id="setup-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
+      </Field>
+      <div>
+        <Button type="button" variant="outline" onClick={() => void test()} disabled={testing}>{testing && <Spinner />}{t("Test server")}</Button>
+      </div>
+      {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
+    </FieldGroup>
+  );
+}
+
+function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper?: WhisperStatusMessage; onWhisper: (w: WhisperStatusMessage) => void }) {
+  const [downloading, setDownloading] = useState<number>();
+  useEffect(() => window.coach.onWhisperDownloadProgress(setDownloading), []);
+
+  const download = async () => {
+    setDownloading(0);
+    try {
+      const res = await window.coach.downloadWhisperModel("tiny");
+      onWhisper(res.ok ? await window.coach.whisperStatus() : { ready: false, binaryPath: whisper?.binaryPath, message: res.error ?? t("Download failed.") });
+    } finally {
+      setDownloading(undefined);
+    }
+  };
+
+  return (
+    <FieldGroup className="gap-4">
+      <Field orientation="horizontal" className="items-center justify-between gap-3">
+        <FieldContent className="min-w-0">
+          <FieldLabel htmlFor="setup-voice">{t("Coach voice")}</FieldLabel>
+          <FieldDescription>{t("Reads advice aloud in your headphones.")}</FieldDescription>
+        </FieldContent>
+        <Switch id="setup-voice" checked={settings.voiceEnabled} onCheckedChange={(on) => void save({ voiceEnabled: on })} />
+      </Field>
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={() => speak(t("Reserve 80 percent. You can attack for two minutes."))}>
+          {t("Test the voice")}
+        </Button>
+      </div>
+      <div className="grid gap-2">
+        <p className="text-sm font-medium">{t("Voice input (local Whisper)")}</p>
+        <Hint>{t("Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.")}</Hint>
+        {whisper && <p className="text-xs text-muted-foreground" role="status">{whisper.message}</p>}
+        {downloading !== undefined ? (
+          <Progress className="h-1.5" value={downloading} aria-label={t("Downloading the speech model")} />
+        ) : whisper && !whisper.modelPath && (
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void download()}>
+            {t("Download speech model (75 MB)")}
+          </Button>
+        )}
+      </div>
+    </FieldGroup>
+  );
+}
+
+function RaceStep({ settings, save, onSaver }: StepProps) {
+  const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
+  const [sauceMessage, setSauceMessage] = useState("");
+
+  useEffect(() => {
+    onSaver(async () => {
+      await save({ sauceUrl });
+      return true;
+    });
+  });
+
+  const testSauce = async () => {
+    setSauceMessage(t("Testing Sauce…"));
+    try {
+      await save({ sauceUrl, rivalsEnabled: true });
+      setSauceMessage((await window.coach.checkSauce()).message);
+    } catch {
+      setSauceMessage(t("Could not test Sauce for Zwift."));
+    }
+  };
+
+  return (
+    <FieldGroup className="gap-4">
+      <Field orientation="horizontal" className="items-center justify-between gap-3">
+        <FieldContent className="min-w-0">
+          <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Auto-start on a Zwift ride")}</FieldLabel>
+          <FieldDescription>{t("Opens the race window as soon as a Zwift ride is detected.")}</FieldDescription>
+        </FieldContent>
+        <Switch id="setup-auto-start" checked={settings.autoStartRace} onCheckedChange={(on) => void save({ autoStartRace: on })} />
+      </Field>
+      <Field orientation="horizontal" className="items-center justify-between gap-3">
+        <FieldContent className="min-w-0">
+          <FieldLabel htmlFor="setup-rivals">{t("Read nearby riders")}</FieldLabel>
+          <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (kept in memory only).")}</FieldDescription>
+        </FieldContent>
+        <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => void save({ rivalsEnabled: on })} />
+      </Field>
+      {settings.rivalsEnabled && (
+        <Field className="gap-2">
+          <FieldLabel htmlFor="setup-sauce-url">{t("Sauce for Zwift URL")}</FieldLabel>
+          <div className="flex gap-2">
+            <Input id="setup-sauce-url" value={sauceUrl} onChange={(event) => setSauceUrl(event.target.value)} />
+            <Button type="button" variant="outline" onClick={() => void testSauce()}>{t("Test")}</Button>
+          </div>
+          {sauceMessage && <FieldDescription role="status">{sauceMessage}</FieldDescription>}
+        </Field>
+      )}
+      <Hint>{t("Shortcuts during the race: {attack} Attack?, {status} Status?, {voice} voice question.", {
+        attack: shortcut("A"),
+        status: shortcut("E"),
+        voice: shortcut("V"),
+      })}</Hint>
+    </FieldGroup>
+  );
+}
+
+const shortcut = (letter: string) => (window.coach.platform === "darwin" ? `⌘⇧${letter}` : t("Ctrl Shift {letter}", { letter }));
+
+function SummaryStep({
+  settings,
+  status,
+  strava,
+  serverOk,
+  whisper,
+  onEdit,
+}: {
+  settings: Settings;
+  status?: SetupStatus;
+  strava?: StravaStatusMessage;
+  serverOk?: boolean;
+  whisper?: WhisperStatusMessage;
+  onEdit: (step: StepId) => void;
+}) {
+  const language = LANGUAGES.find((l) => l.code === settings.language)?.label ?? settings.language;
+  const sensors = [settings.devices.power?.name, settings.devices.hr?.name].filter(Boolean).join(", ");
+  const rows: { step: StepId; value: string; ok: boolean }[] = [
+    { step: "language", value: language, ok: true },
+    {
+      step: "zwift",
+      value: status?.rides ? tn(status.rides, "{n} FIT ride", "{n} FIT rides") : t("No FIT rides found"),
+      ok: (status?.rides ?? 0) > 0,
+    },
+    {
+      step: "profile",
+      value: [
+        settings.weightKg !== undefined ? `${fmtDecimal(settings.weightKg)} kg` : t("No weight"),
+        t("{percent}% margin", { percent: Math.round((1 - settings.safety) * 100) }),
+        settings.profileDays > 0 ? t("90 days") : t("All time"),
+      ].join(" · "),
+      ok: true,
+    },
+    {
+      step: "strava",
+      value: strava?.connected
+        ? tn(strava.ridesWithPower, "Connected, {n} ride with power", "Connected, {n} rides with power")
+        : t("Not connected"),
+      ok: strava?.connected ?? false,
+    },
+    { step: "sensors", value: sensors || t("Not connected"), ok: sensors.length > 0 },
+    {
+      step: "coach",
+      value: serverOk === true ? t("Server reachable") : serverOk === false ? t("Server not reachable") : t("Not tested"),
+      ok: serverOk === true,
+    },
+    {
+      step: "voice",
+      value: [
+        settings.voiceEnabled ? t("Spoken answers") : t("Silent coach"),
+        whisper?.ready ? t("voice questions ready") : t("no voice questions"),
+      ].join(" · "),
+      ok: settings.voiceEnabled,
+    },
+    {
+      step: "race",
+      value: [
+        settings.autoStartRace ? t("Auto-start on") : t("Auto-start off"),
+        settings.rivalsEnabled ? t("Nearby riders on") : t("Nearby riders off"),
+      ].join(" · "),
+      ok: true,
+    },
+  ];
+  return (
+    <ul className="grid gap-0 text-sm">
+      {rows.map((row) => (
+        <li key={row.step} className="flex items-center gap-3 border-b border-border py-2.5 last:border-b-0">
+          <span className={`grid size-5 shrink-0 place-items-center rounded-full ${row.ok ? "bg-primary text-primary-foreground" : "border"}`} aria-hidden>
+            {row.ok && <Check className="size-3" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{stepTitle(row.step)}</span>
+            <span className="block text-muted-foreground wrap-anywhere">{row.value}</span>
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(row.step)}>{t("Edit")}</Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
