@@ -215,4 +215,33 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{n} tips": "{n} conseils",
   "{n} alert": "{n} alerte",
   "{n} alerts": "{n} alertes",
+
+  // The coach speaks first
+  "The coach speaks first": "Le coach parle de lui-même",
+  "Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.":
+    "De courtes alertes sans que tu demandes : seuils de réserve, cardio, capteur perdu, derniers kilomètres. Au plus une toutes les 90 secondes, sauf si elle compte davantage.",
+
+  // Handlebar remote
+  "Handlebar remote": "Télécommande au guidon",
+  "Ask by voice": "Question à la voix",
+  "Press once to speak, press again to send, like {shortcut}.": "Un appui pour parler, un autre pour envoyer, comme {shortcut}.",
+  "Asks “how am I doing?”, like {shortcut}.": "Demande « comment je suis ? », comme {shortcut}.",
+  "No key": "Aucune touche",
+  "Press a key": "Appuyer sur une touche",
+  "Press the key… (Esc to cancel)": "Appuie sur la touche… (Échap pour annuler)",
+  "Or a media key": "Ou une touche média",
+  "Remove": "Retirer",
+  "Allow media keys": "Autoriser les touches média",
+  "Pair the remote with this computer first. The keys work only while the race window is open, even when Zwift has focus.":
+    "Appaire d’abord la télécommande avec cet ordinateur. Les touches ne marchent que pendant que la fenêtre de course est ouverte, même quand Zwift a le focus.",
+  "macOS lets Borduro hold media keys only with the Accessibility permission. Allow it, then choose the key again. If it still does not respond, restart Borduro.":
+    "macOS ne laisse Borduro tenir les touches média qu’avec l’autorisation Accessibilité. Autorise-la, puis choisis à nouveau la touche. Si elle ne répond toujours pas, relance Borduro.",
+  "Another app holds this key right now. Close it or choose another key.": "Une autre app tient cette touche en ce moment. Ferme-la ou choisis une autre touche.",
+  "This key is already one of Borduro's shortcuts.": "Cette touche est déjà un raccourci de Borduro.",
+  "This key cannot be used as a shortcut.": "Cette touche ne peut pas servir de raccourci.",
+  "This key is already used by the other button.": "Cette touche sert déjà à l’autre bouton.",
+  "This key types text: during a race, Zwift and other apps will not receive it.":
+    "Cette touche tape du texte : pendant une course, Zwift et les autres apps ne la recevront plus.",
+  "Ready. During a race, music apps will not receive this key.": "Prêt. Pendant une course, les apps de musique ne recevront plus cette touche.",
+  "Ready. During a race, this key goes to Borduro only.": "Prêt. Pendant une course, cette touche va à Borduro seulement.",
 };

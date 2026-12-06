@@ -448,6 +448,13 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
     <FieldGroup className="field-rows gap-0">
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
+          <FieldLabel htmlFor="setup-alerts">{t("The coach speaks first")}</FieldLabel>
+          <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
+        </FieldContent>
+        <Switch id="setup-alerts" checked={settings.alertsEnabled} onCheckedChange={(on) => void save({ alertsEnabled: on })} />
+      </Field>
+      <Field orientation="horizontal" className="items-center justify-between gap-3">
+        <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Auto-start on a Zwift ride")}</FieldLabel>
           <FieldDescription>{t("Opens the race window as soon as a Zwift ride is detected.")}</FieldDescription>
         </FieldContent>
@@ -474,7 +481,7 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
         attack: shortcut("A"),
         status: shortcut("E"),
         voice: shortcut("V"),
-      })}</Hint>
+      })} {t("A handlebar remote can ask too: choose its keys later in Settings.")}</Hint>
     </FieldGroup>
   );
 }
@@ -541,6 +548,7 @@ function SummaryStep({
     {
       step: "race",
       value: [
+        settings.alertsEnabled ? t("Alerts on") : t("Alerts off"),
         settings.autoStartRace ? t("Auto-start on") : t("Auto-start off"),
         settings.rivalsEnabled ? t("Nearby riders on") : t("Nearby riders off"),
       ].join(" · "),

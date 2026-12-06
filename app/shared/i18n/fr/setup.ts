@@ -78,4 +78,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Coach AI": "IA du coach",
   "Your model answers": "Ton modèle répond",
   "Your model did not answer": "Ton modèle n’a pas répondu",
+  "A handlebar remote can ask too: choose its keys later in Settings.":
+    "Une télécommande au guidon peut aussi poser les questions : choisis ses touches plus tard dans les réglages.",
+  "Alerts on": "Alertes activées",
+  "Alerts off": "Alertes désactivées",
 };
