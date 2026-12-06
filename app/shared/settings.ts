@@ -41,6 +41,10 @@ export interface Settings {
   voiceName: string;
   /** Uses the dark theme for the floating window during the race. */
   raceDark: boolean;
+  /** Plays the interface sounds (buttons, verdicts, race start). They stay silent while the coach speaks. */
+  sfxEnabled: boolean;
+  /** Volume of the interface sounds, from 0 (silent) to 1. */
+  sfxVolume: number;
   /** Optional path to the whisper-cli binary (empty = auto-detect). */
   whisperBinaryPath: string;
   /** Optional path to the Whisper GGML model (empty = auto-detect). */
@@ -89,6 +93,8 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceEnabled: true,
   voiceName: "",
   raceDark: false,
+  sfxEnabled: true,
+  sfxVolume: 0.4,
   whisperBinaryPath: "",
   whisperModelPath: "",
   rivalsEnabled: true,
@@ -128,6 +134,7 @@ export const LIMITS = {
   safety: { min: 0.8, max: 1 },
   attackDeltaW: { min: 10, max: 500 },
   weightKg: { min: 30, max: 200 },
+  sfxVolume: { min: 0, max: 1 },
 } as const;
 
 const PROFILE_WINDOWS = [0, 90] as const;
@@ -173,6 +180,10 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     voiceEnabled: typeof r.voiceEnabled === "boolean" ? r.voiceEnabled : DEFAULT_SETTINGS.voiceEnabled,
     voiceName: str("voiceName", DEFAULT_SETTINGS.voiceName).slice(0, 200),
     raceDark: typeof r.raceDark === "boolean" ? r.raceDark : DEFAULT_SETTINGS.raceDark,
+    sfxEnabled: typeof r.sfxEnabled === "boolean" ? r.sfxEnabled : DEFAULT_SETTINGS.sfxEnabled,
+    sfxVolume: inRange(r.sfxVolume, LIMITS.sfxVolume.min, LIMITS.sfxVolume.max)
+      ? Math.round(r.sfxVolume * 100) / 100
+      : DEFAULT_SETTINGS.sfxVolume,
     whisperBinaryPath: str("whisperBinaryPath", DEFAULT_SETTINGS.whisperBinaryPath),
     whisperModelPath: str("whisperModelPath", DEFAULT_SETTINGS.whisperModelPath),
     rivalsEnabled: typeof r.rivalsEnabled === "boolean" ? r.rivalsEnabled : DEFAULT_SETTINGS.rivalsEnabled,
