@@ -45,6 +45,29 @@ const server = http.createServer(async (req, res) => {
   );
 });
 
+/** Local model server speaking the OpenAI format, like Ollama or LM Studio ("Local AI" mode). */
+let localRequests = 0;
+const localModel = http.createServer(async (req, res) => {
+  if (req.method === "GET" && req.url === "/v1/models") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ object: "list", data: [{ id: "tiny-coach:1b" }, { id: "other:3b" }] }));
+    return;
+  }
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  const body = JSON.parse(raw);
+  assert.equal(req.url, "/v1/chat/completions");
+  assert.equal(body.model, "tiny-coach:1b");
+  assert.equal(req.headers.authorization, undefined);
+  localRequests++;
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  for (const content of ["<think>reasoning</think>", "Local answer ", "from your model."]) {
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+    await pause(30);
+  }
+  res.end("data: [DONE]\n\n");
+});
+
 async function until(test, context) {
   for (let attempt = 0; attempt < 160; attempt++) {
     if (await test()) return;
@@ -62,6 +85,7 @@ async function run() {
     process.env.COACH_DEMO_SPEED = "60";
     await fs.mkdir(path.join(userData, "courses"), { recursive: true });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise((resolve) => localModel.listen(0, "127.0.0.1", resolve));
     await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
       setupDone: false,
       language: "en",
@@ -131,7 +155,7 @@ async function run() {
       assert.ok(await button("Continue"), `continue to step ${step}`);
       await waitText(`Step ${step} of 9`);
       if (step === 6) {
-        assert.ok(await button("Test server"));
+        assert.ok(await button("Save and test"));
         await until(() => evaluate('!document.body.innerText.includes("Testing the server")'), "server test");
       }
     }
@@ -166,6 +190,26 @@ async function run() {
     await until(() => evaluate('!!document.querySelector("main .ui-spn")'), "AffectUI spinner during the server test");
     await waitText("token accepted");
     await waitText("118/120");
+
+    // Own AI: a local model answers the sample question, without the Borduro server
+    const setField = (selector, value, kind = "HTMLInputElement") => evaluate(`{
+      const el = document.querySelector(${JSON.stringify(selector)});
+      Object.getOwnPropertyDescriptor(${kind}.prototype, "value").set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event(${JSON.stringify(kind === "HTMLSelectElement" ? "change" : "input")}, { bubbles: true }));
+    }`);
+    await setField("#settings-ai-mode", "local", "HTMLSelectElement");
+    await waitText("nothing leaves it");
+    await setField("#settings-ai-base-url", `http://127.0.0.1:${localModel.address().port}/v1/`);
+    await setField("#settings-ai-model", "tiny-coach:1b");
+    assert.ok(await button("Save and ask a test question"));
+    await waitText("Local answer from your model.");
+    await waitText("2 models available");
+    assert.ok(!(await evaluate('document.body.innerText.includes("reasoning")')), "a reasoning model's thinking stays hidden");
+    assert.equal(localRequests, 1);
+    await setField("#settings-ai-mode", "server", "HTMLSelectElement");
+    await waitText("Server URL");
+    await evaluate('[...document.querySelectorAll("button[type=submit]")].find((b) => b.offsetWidth && b.textContent.trim() === "Save").click()');
+    await waitText("Settings saved.");
 
     // Check W/kg in the profile
     assert.ok(await button("Profile"));
@@ -280,6 +324,7 @@ async function run() {
     console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, 5-race tracking, dark theme, responsive 300–1060 px.");
   } finally {
     server.close();
+    localModel.close();
     await fs.rm(userData, { force: true, recursive: true }).catch(() => undefined);
   }
 }

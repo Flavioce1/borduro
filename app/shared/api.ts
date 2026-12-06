@@ -214,7 +214,13 @@ export interface CoachApi {
   /** Opens a multi-file .fit picker (Garmin, Strava export...) and imports the files into the local profile. */
   importFitFiles(): Promise<{ imported: number }>;
   setupStatus(): Promise<SetupStatus>;
-  checkServer(): Promise<{ ok: boolean; message: string }>;
+  /**
+   * Checks whoever phrases the answers (see Settings.aiMode): the Borduro server, or the rider's own model,
+   * which answers a sample question; `models` lists the models the provider offers, when it says.
+   */
+  checkCoach(): Promise<{ ok: boolean; message: string; models?: string[] }>;
+  /** Models offered by the rider's own provider or local server (empty with the Borduro server). */
+  listAiModels(): Promise<string[]>;
   checkSauce(): Promise<{ ok: boolean; count?: number; message: string }>;
   stravaStatus(): Promise<StravaStatusMessage>;
   /** Opens Strava in the browser to grant access; an empty secret reuses the saved one. */
@@ -228,7 +234,7 @@ export interface CoachApi {
   transcribeAudio(wav: Uint8Array): Promise<TranscribeMessage>;
   downloadWhisperModel(preset?: "tiny" | "base"): Promise<{ ok: boolean; modelPath?: string; error?: string }>;
   onWhisperDownloadProgress(callback: (percent: number) => void): () => void;
-  /** Asks the server to phrase the facts (the server holds the model key). */
+  /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
   platform: string;
 }

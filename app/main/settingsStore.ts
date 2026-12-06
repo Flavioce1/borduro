@@ -103,7 +103,7 @@ export class BackgroundWriter {
 }
 
 /** Settings fields encrypted at rest. */
-const SECRET_SETTINGS = ["token"] as const satisfies readonly (keyof Settings)[];
+const SECRET_SETTINGS = ["token", "anthropicKey", "openaiKey"] as const satisfies readonly (keyof Settings)[];
 
 /** Reads and writes the settings in a small JSON file in the app's data folder. */
 export class SettingsStore {
