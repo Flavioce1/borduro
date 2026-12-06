@@ -72,6 +72,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Windows: find the Zwift rides and log folders in `%LOCALAPPDATA%\Zwift`, where Zwift keeps them since
+  February 2026; older installs in Documents or OneDrive still work. Settings shows the folder really used.
 - Live race: Bluetooth power samples were discarded after a fallback sample used a different clock,
   which froze the W′ reserve at 100 % and left the 30 s average empty.
 - Live race: recalibrating the remaining distance relied on a stale game file and showed no distance.

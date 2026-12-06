@@ -1,5 +1,5 @@
 /**
- * Rider positions from Documents/Zwift/Logs/Log.txt.
+ * Rider positions from Zwift/Logs/Log.txt (in Documents, or %LOCALAPPDATA% on recent Windows installs).
  *
  * Zwift only writes its ride file (inProgressActivity.fit) about every 10 minutes,
  * but roughly every 8 seconds it logs a line to Log.txt,
