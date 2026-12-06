@@ -9,7 +9,7 @@ During an online race the rider asks short questions under heavy effort: *"can I
 *"how am I doing?"*, *"should I bridge to the group ahead?"*. A useful answer must be:
 
 - **correct**: the watts and durations must follow from the rider's physiology and the race state;
-- **fast**: under 4 seconds from question to first words, the target set in the [PRD](PRD.md);
+- **fast**: under 4 seconds from question to first words, the project's latency target;
 - **short and spoken**: one or two sentences, no lists, no jargon;
 - **private**: raw ride data stays on the rider's computer.
 

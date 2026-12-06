@@ -12,3 +12,6 @@ release/
 
 # Personal data: never in the repository
 *.fit
+
+# Internal working notes, kept locally
+docs/PRD.md

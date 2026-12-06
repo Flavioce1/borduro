@@ -54,6 +54,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Removed
 
+- Internal working documents from the repository: the UI anti-pattern guide and the branding notes (their
+  lasting rules are now in [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)), the early mockups, and the product
+  requirements document. The field-test protocol is now [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md).
 - French README (`README.fr.md`).
 - Stripe subscriptions and billing endpoints: Borduro is a non-commercial project. The server now uses access
   tokens from `server/.env` and an hourly quota.

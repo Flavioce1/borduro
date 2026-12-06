@@ -32,13 +32,13 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 3. **Do not guess missing data.** A stale, missing or out-of-range sensor value is reported as such, never interpolated.
 4. **Test what you change.** Engine, coach and parsing code needs unit tests in `tests/`.
 5. **Real-world claims need a field test.** Anything about sensors or the game should say on which hardware it was
-   checked (see [docs/PHASE0.md](docs/PHASE0.md)).
+   checked (see [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md)).
 
 ## Code style
 
 - TypeScript in strict mode; `npm run typecheck` must pass.
 - Small, focused modules. Comments explain *why*, not *what*.
-- The user interface, the coach (questions and answers) and the documentation are in English. Follow [docs/UI-GUIDE.md](docs/UI-GUIDE.md) and
+- The user interface, the coach (questions and answers) and the documentation are in English. Follow
   [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 
 ## Pull requests
