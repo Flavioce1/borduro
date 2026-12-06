@@ -10,7 +10,7 @@ import { connectStrava, refreshIfNeeded, type StravaAccount } from "../app/main/
 import { StravaStore } from "../app/main/stravaStore";
 import { nearRateLimit, syncStrava } from "../app/main/stravaSync";
 import { powerCurve } from "../src/engine/powerCurve";
-import { curveFromStreams, parseActivity, weekSummary, withoutLocalDuplicates, type StravaRide } from "../src/strava/activities";
+import { curveFromStreams, parseActivity, stravaRideStats, summaryFromStreams, weekSummary, withoutLocalDuplicates, type StravaRide } from "../src/strava/activities";
 
 afterEach(() => setLanguage("en"));
 
@@ -103,6 +103,18 @@ describe("Strava activities", () => {
     const curve = curveFromStreams({ time: { data: time }, watts: { data: time.map((i) => (i < 60 ? 300 : null)) } });
     expect(curve).toEqual([{ windowS: 5, watts: 300 }, { windowS: 60, watts: 300 }]);
     expect(curveFromStreams({ time: { data: [0, 1] } })).toEqual([]);
+  });
+
+  it("keeps the normalized power of a ride long enough to have one", () => {
+    const time = Array.from({ length: 600 }, (_, i) => i);
+    expect(summaryFromStreams({ time: { data: time }, watts: { data: time.map(() => 240) } }).npW).toBe(240);
+    expect(summaryFromStreams({ time: { data: [0, 1] }, watts: { data: [200, 200] } }).npW).toBeUndefined();
+  });
+
+  it("gives the coach's history only measured power", () => {
+    const base = parseActivity({ id: 9, type: "Ride", start_date: "2026-12-01T08:00:00Z", distance: 40_000, moving_time: 5400, average_watts: 180, average_heartrate: 141 })!;
+    expect(stravaRideStats(base)).toEqual({ startMs: Date.parse("2026-12-01T08:00:00Z"), durationS: 5400, distanceKm: 40, avgHr: 141, curve: [] });
+    expect(stravaRideStats({ ...base, measuredPower: true, avgPowerW: 180, npW: 195 })).toMatchObject({ avgPowerW: 180, npW: 195 });
   });
 
   it("does not count a Zwift ride twice when it is both a FIT file and a Strava activity", () => {
@@ -304,6 +316,22 @@ describe("Strava data on disk", () => {
   });
 });
 
+/** A Strava ride as stored on the computer (synthetic). */
+function stravaRide(extra: Partial<StravaRide> & { id: string; startMs: number }): StravaRide {
+  return {
+    name: "Ride",
+    startLocalMs: extra.startMs,
+    distanceKm: 30,
+    movingMin: 60,
+    virtual: true,
+    measuredPower: true,
+    avgPowerW: 210,
+    curve: [],
+    complete: true,
+    ...extra,
+  };
+}
+
 describe("profile with Strava rides", () => {
   it("builds a profile from Strava alone, counting each ride once", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-empty-"));
@@ -313,11 +341,15 @@ describe("profile with Strava rides", () => {
       windowDays: 90,
       nowMs: now,
       stravaRides: [
-        { startLocalMs: now - 86_400_000, curve: effort(250) },
-        { startLocalMs: now - 2 * 86_400_000, curve: [] },
+        stravaRide({ id: "1", startMs: now - 86_400_000, curve: effort(250), npW: 262 }),
+        stravaRide({ id: "2", startMs: now - 2 * 86_400_000, measuredPower: false, avgPowerW: undefined }),
       ],
     });
     expect(profile).toMatchObject({ rides: 1, stravaRides: 1, importedRides: 0, usedAllHistory: false });
+    // Both rides count in the training history; only measured power gives a load.
+    expect(profile.rideStats).toHaveLength(2);
+    expect(profile.rideStats[0]).toMatchObject({ durationS: 3600, distanceKm: 30, npW: 262, avgPowerW: 210 });
+    expect(profile.rideStats[1]?.avgPowerW).toBeUndefined();
     expect(profile.model.cp).toBeGreaterThan(200);
     await expect(computeProfile(dir, { stravaRides: [] })).rejects.toThrow(/No rides found/);
   });

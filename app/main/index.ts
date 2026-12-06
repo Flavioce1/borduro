@@ -11,7 +11,8 @@ import { listModels, phraseDirect } from "./directLlm";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
-import { deleteRace, listRaces, saveRace } from "./raceJournal";
+import { deleteRace, listRaces, raceRecords, saveRace } from "./raceJournal";
+import { buildRiderFacts } from "../../src/coach/rider";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { connectStrava, deauthorize } from "./stravaAuth";
@@ -255,19 +256,33 @@ ipcMain.on("ble:forget", (_event, kind: "power" | "hr") => {
 });
 
 let profileCache: Promise<ProfileMessage> | undefined;
+const raceDir = () => path.join(app.getPath("userData"), "courses");
 
 ipcMain.handle("profile:get", () => {
   const current = getSettingsStore().get();
-  profileCache ??= computeProfile(ridesDir(), {
-    safety: current.safety,
-    windowDays: current.profileDays,
-    extraDirs: [importedFitsDir()],
-    cacheFile: profileCacheFile(),
-    stravaRides: getStravaStore().get().rides,
-  }).then(
-    (p) => ({ ok: true as const, ...p }),
-    (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }),
-  );
+  profileCache ??= (async (): Promise<ProfileMessage> => {
+    const [p, races] = await Promise.all([
+      computeProfile(ridesDir(), {
+        safety: current.safety,
+        windowDays: current.profileDays,
+        extraDirs: [importedFitsDir()],
+        cacheFile: profileCacheFile(),
+        stravaRides: getStravaStore().get().rides,
+      }),
+      // The journal only adds the race summary: an unreadable journal must not block the profile.
+      listRaces(raceDir()).catch(() => []),
+    ]);
+    const { rideStats, ...profile } = p;
+    const rider = buildRiderFacts({
+      model: p.model,
+      curve: p.curve,
+      profileRides: p.rides,
+      rides: rideStats,
+      races: raceRecords(races),
+      nowMs: Date.now(),
+    });
+    return { ok: true as const, ...profile, rider };
+  })().catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
   return profileCache;
 });
 // Dev tool: COACH_DEMO_RIDE=latest plays back the newest Zwift ride so the automated UI test and the
@@ -345,10 +360,16 @@ ipcMain.handle("setup:status", (): SetupStatus => {
   return { activitiesDir: dir, exists: fs.existsSync(dir), rides: total };
 });
 
-const raceDir = () => path.join(app.getPath("userData"), "courses");
-ipcMain.handle("race:save", (_event, journal: RaceJournal) => saveRace(raceDir(), journal));
+ipcMain.handle("race:save", (_event, journal: RaceJournal) => {
+  // The race summary is part of what the coach knows: the next profile read includes this race.
+  profileCache = undefined;
+  return saveRace(raceDir(), journal);
+});
 ipcMain.handle("race:list", () => listRaces(raceDir()));
-ipcMain.handle("race:delete", (_event, date: string) => deleteRace(raceDir(), date));
+ipcMain.handle("race:delete", (_event, date: string) => {
+  profileCache = undefined;
+  return deleteRace(raceDir(), date);
+});
 ipcMain.handle("journal:export", async (event, markdown: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {

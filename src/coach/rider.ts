@@ -61,8 +61,9 @@ const HR_CP_DAYS = 180;
 const HR_CP_MIN_MINUTES = 10;
 /** The highest heart rate seen counts over two years: maximum heart rate changes slowly. */
 const MAX_HR_DAYS = 730;
-/** Freshness needs most of the recent riding to have a power-based load. */
+/** Freshness needs most of the recent riding to have a power-based load, and riding in most of the last 6 weeks. */
 const FORM_MIN_POWER_SHARE = 0.8;
+const FORM_MIN_WEEKS = 4;
 /** A race "emptied the reserve" when its lowest reserve was at or under 5 %. */
 const EMPTIED_PERCENT = 5;
 const RACES_KEPT = 20;
@@ -101,6 +102,10 @@ function isHard(ride: RideStats, cp: number): boolean {
   return best5 !== undefined && best5 >= HARD_5MIN_OF_CP * cp;
 }
 
+/**
+ * Freshness going into today: the loads up to the end of yesterday, as on the Performance Manager Chart.
+ * A ride earlier today shows in daysSinceHard and the weekly totals instead.
+ */
 function freshness(rides: readonly RideStats[], cp: number, nowMs: number): Form | undefined {
   const known = rides.filter((r) => r.startMs <= nowMs);
   if (known.length === 0) return undefined;
@@ -108,13 +113,17 @@ function freshness(rides: readonly RideStats[], cp: number, nowMs: number): Form
   if (nowMs - first < LOAD_HISTORY_DAYS * DAY_MS) return undefined;
   const recent = known.filter((r) => nowMs - r.startMs <= LOAD_HISTORY_DAYS * DAY_MS);
   const recentS = recent.reduce((s, r) => s + r.durationS, 0);
-  const withPowerS = recent.filter((r) => rideLoad(r, cp) !== undefined).reduce((s, r) => s + r.durationS, 0);
+  const withPower = recent.filter((r) => rideLoad(r, cp) !== undefined);
+  const withPowerS = withPower.reduce((s, r) => s + r.durationS, 0);
   if (recentS === 0 || withPowerS / recentS < FORM_MIN_POWER_SHARE) return undefined;
+  // A history with long holes starts the averages from nothing: the band would describe the gap, not the rider.
+  const weeks = new Set(withPower.map((r) => Math.floor((nowMs - r.startMs) / (7 * DAY_MS))));
+  if (weeks.size < FORM_MIN_WEEKS) return undefined;
   const loads = known.flatMap((r) => {
     const load = rideLoad(r, cp);
     return load === undefined ? [] : [{ startMs: r.startMs, load }];
   });
-  const result = trainingLoad(loads, nowMs);
+  const result = trainingLoad(loads, nowMs - DAY_MS);
   return result ? formOf(result.freshness) : undefined;
 }
 

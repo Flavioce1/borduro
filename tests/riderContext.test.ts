@@ -71,11 +71,15 @@ describe("training load", () => {
   });
 
   it("runs the 7- and 42-day averages day by day", () => {
-    // 60 points every day for 60 days: fatigue catches up faster than fitness, freshness is negative.
+    // 60 points every day for 60 days: a steady rider, neither fresh nor tired.
     const rides = Array.from({ length: 60 }, (_, i) => ({ startMs: NOW - (59 - i) * DAY, load: 60 }));
     const l = trainingLoad(rides, NOW)!;
-    expect(l.acute).toBeGreaterThan(l.chronic);
-    expect(l.freshness).toBeLessThan(0);
+    expect(l.chronic).toBeCloseTo(60);
+    expect(l.freshness).toBeCloseTo(0);
+    // Doubling the load for the last week: fatigue rises much faster than fitness.
+    const hard = trainingLoad(rides.map((r, i) => (i >= 53 ? { ...r, load: 120 } : r)), NOW)!;
+    expect(hard.acute).toBeGreaterThan(hard.chronic);
+    expect(formOf(hard.freshness)).toMatch(/tired/);
     // A week off: fatigue drops much faster than fitness.
     const rested = trainingLoad(rides, NOW + 7 * DAY)!;
     expect(rested.freshness).toBeGreaterThan(10);
@@ -132,6 +136,21 @@ describe("buildRiderFacts", () => {
   it("says nothing about freshness when most recent riding has no power", () => {
     const rides = Array.from({ length: 60 }, (_, i) => stats(i, i < 30 ? { npW: undefined, avgPowerW: undefined } : {}));
     expect(buildRiderFacts({ model, curve, profileRides: 30, rides, nowMs: NOW }).form).toBeUndefined();
+  });
+
+  it("says nothing about freshness when the recent history has long holes", () => {
+    // One ride months ago, then two weeks of riding: the averages would start from nothing.
+    const rides = [stats(200), ...Array.from({ length: 8 }, (_, i) => stats(i * 2))];
+    expect(buildRiderFacts({ model, curve, profileRides: 13, rides, nowMs: NOW }).form).toBeUndefined();
+  });
+
+  it("reads freshness going into today, from the rides up to yesterday", () => {
+    const steady = Array.from({ length: 60 }, (_, i) => stats(i + 1, { npW: 190 }));
+    expect(buildRiderFacts({ model, curve, profileRides: 60, rides: steady, nowMs: NOW }).form).toBe("normal");
+    // A long, hard ride this morning does not change the band (it shows as daysSinceHard = 0).
+    const today = buildRiderFacts({ model, curve, profileRides: 61, rides: [stats(0, { npW: 260, durationS: 4 * 3600 }), ...steady], nowMs: NOW });
+    expect(today.form).toBe("normal");
+    expect(today.daysSinceHard).toBe(0);
   });
 
   it("reads freshness when the history allows it", () => {
