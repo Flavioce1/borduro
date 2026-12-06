@@ -1,4 +1,5 @@
 import { CadenceFromCrank, parseCyclingPower } from "../../../../src/sensors/cyclingPower";
+import { FITNESS_MACHINE_STATUS_UUID, parseFitnessMachineStatus, type FitnessMachineStatus } from "../../../../src/sensors/fitnessMachineStatus";
 import { parseHeartRate } from "../../../../src/sensors/heartRate";
 import { parseIndoorBikeData } from "../../../../src/sensors/indoorBike";
 import type { Metric } from "../../../../src/sensors/liveReadings";
@@ -7,7 +8,8 @@ import { t } from "../../../shared/i18n";
 /**
  * Sensor connections over Web Bluetooth (a browser standard, built into Electron).
  * Open profiles only: Cycling Power, Fitness Machine (smart trainer), Heart Rate.
- * Read-only: no command is ever sent, so the game is never disturbed.
+ * Read-only: no command is ever sent, so the game is never disturbed (subscribing to notifications only
+ * configures this app's own link).
  */
 
 export type SensorKind = "power" | "hr";
@@ -16,6 +18,10 @@ export interface SensorEvents {
   onValue(metric: Metric, value: number): void;
   onLog(message: string): void;
   onState(state: "connected" | "reconnecting" | "lost"): void;
+  /** Fitness Machine Status notifications from a smart trainer (e.g. the grade the game sends it). */
+  onTrainerStatus?(status: FitnessMachineStatus): void;
+  /** Whether the trainer lets this app subscribe to its status. */
+  onTrainerStatusLink?(link: "subscribed" | "unavailable"): void;
 }
 
 export interface SensorHandle {
@@ -138,5 +144,25 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: SensorE
     events.onLog(t("Fitness Machine profile active"));
   } catch {
     if (!powerFromCps) throw new Error(t("This sensor sends neither Cycling Power nor Fitness Machine data."));
+  }
+
+  // 3. Fitness Machine Status: the grade the game sends the trainer, if the trainer shares it with a second
+  // app. Untested on real hardware (docs/FIELD-TESTS.md): its absence changes nothing else.
+  try {
+    const service = await server.getPrimaryService("fitness_machine");
+    const ch = await service.getCharacteristic(FITNESS_MACHINE_STATUS_UUID);
+    ch.addEventListener("characteristicvaluechanged", () => {
+      if (!ch.value) return;
+      try {
+        events.onTrainerStatus?.(parseFitnessMachineStatus(ch.value));
+      } catch (e) {
+        events.onLog(t("Unreadable trainer status: {error}", { error: String(e) }));
+      }
+    });
+    await ch.startNotifications();
+    events.onTrainerStatusLink?.("subscribed");
+    events.onLog(t("Trainer status notifications active"));
+  } catch {
+    events.onTrainerStatusLink?.("unavailable");
   }
 }

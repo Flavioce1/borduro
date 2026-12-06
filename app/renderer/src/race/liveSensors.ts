@@ -1,4 +1,6 @@
 import { LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
+import type { FitnessMachineStatus } from "../../../../src/sensors/fitnessMachineStatus";
+import { TrainerStatusLog } from "../../../../src/sensors/trainerGrade";
 import { t } from "../../../shared/i18n";
 import { connectSensor, type SensorHandle, type SensorKind } from "../ble/sensors";
 
@@ -18,6 +20,19 @@ export const links: Record<SensorKind, { state: LinkState; handle?: SensorHandle
   hr: { state: "idle" },
 };
 export const sensorLog: string[] = [];
+
+/** Status notifications of the smart trainer (grade sent by the game), when it shares them. */
+export const trainerStatus = new TrainerStatusLog();
+/** "idle" until a power sensor connects; then whether the trainer accepted the status subscription. */
+export let trainerStatusLink: "idle" | "subscribed" | "unavailable" = "idle";
+type StatusListener = (status: FitnessMachineStatus, atMs: number) => void;
+const statusListeners = new Set<StatusListener>();
+
+/** Receives every trainer status notification (wall-clock time, ms). */
+export function onTrainerStatus(cb: StatusListener): () => void {
+  statusListeners.add(cb);
+  return () => statusListeners.delete(cb);
+}
 
 const changed = () => stateListeners.forEach((cb) => cb());
 
@@ -61,6 +76,15 @@ export async function connect(kind: SensorKind): Promise<void> {
         links[kind] = { ...links[kind], state };
         changed();
       },
+      onTrainerStatus: (status) => {
+        const atMs = Date.now();
+        trainerStatus.onStatus(status, atMs);
+        statusListeners.forEach((cb) => cb(status, atMs));
+      },
+      onTrainerStatusLink: (link) => {
+        trainerStatusLink = link;
+        changed();
+      },
     });
     links[kind] = { state: "connected", handle };
   } catch (e) {
@@ -73,5 +97,6 @@ export async function connect(kind: SensorKind): Promise<void> {
 export function disconnect(kind: SensorKind): void {
   links[kind].handle?.disconnect();
   links[kind] = { state: "idle" };
+  if (kind === "power") trainerStatusLink = "idle";
   changed();
 }
