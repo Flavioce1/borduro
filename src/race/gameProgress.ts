@@ -25,7 +25,10 @@ export interface GameProgress {
   lastCadence?: number;
   /** Gradient of the last GRADE_DISTANCE_M ridden at the file's last record, in percent (the road behind, not ahead). */
   gradePct?: number;
-  /** Time (ms) of the file record the gradient comes from: the file is written every ~40 s, so it can be that old. */
+  /**
+   * Time (ms) of the file record the readings and the gradient come from. The file is written every ~40 s,
+   * so they can be that old, while a live estimate is stamped with the current time.
+   */
   fileSampleMs?: number;
 }
 
@@ -77,12 +80,34 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
     ...(typeof last.power === "number" && Number.isFinite(last.power) && { lastPowerW: Math.round(last.power) }),
     ...(typeof last.hr === "number" && Number.isFinite(last.hr) && { lastHr: Math.round(last.hr) }),
     ...(typeof last.cadence === "number" && Number.isFinite(last.cadence) && { lastCadence: Math.round(last.cadence) }),
-    ...(gradePct !== undefined && { gradePct, fileSampleMs: startMs + last.t * 1000 }),
+    ...(gradePct !== undefined && { gradePct }),
+    fileSampleMs: startMs + last.t * 1000,
   };
 }
 
 /** Beyond this lag, the file no longer tracks the race and is not used. */
 export const MAX_FILE_LAG_S = 90;
+
+export interface FileReadings {
+  powerW: number;
+  hr?: number;
+  cadence?: number;
+}
+
+/**
+ * Power, heart rate and cadence read from the game file, as a last resort when no sensor sends them.
+ * Their age is judged by the file record they come from, not by the time of a live estimate.
+ */
+export function fileReadings(p: GameProgress, nowMs: number): FileReadings | undefined {
+  if (p.lastPowerW === undefined) return undefined;
+  const ageS = (nowMs - (p.fileSampleMs ?? p.lastSampleMs)) / 1000;
+  if (ageS >= MAX_FILE_LAG_S) return undefined;
+  return {
+    powerW: p.lastPowerW,
+    ...(p.lastHr !== undefined && { hr: p.lastHr }),
+    ...(p.lastCadence !== undefined && { cadence: p.lastCadence }),
+  };
+}
 
 export interface RemainingEstimate {
   /** Estimated remaining distance, in metres (never negative). */
