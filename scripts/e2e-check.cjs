@@ -4,7 +4,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain } = require("electron");
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stamp = "2026-01-03T16:39:44.000Z";
@@ -71,8 +71,8 @@ const localModel = http.createServer(async (req, res) => {
   res.end("data: [DONE]\n\n");
 });
 
-async function until(test, context) {
-  for (let attempt = 0; attempt < 160; attempt++) {
+async function until(test, context, attempts = 160) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (await test()) return;
     await pause(50);
   }
@@ -230,6 +230,20 @@ async function run() {
     await evaluate('[...document.querySelectorAll("button[type=submit]")].find((b) => b.offsetWidth && b.textContent.trim() === "Save").click()');
     await waitText("Settings saved.");
 
+    // The coach speaks first: on by default, switched off here so the questions below are not interrupted
+    // (phase 4c turns it back on). A handlebar remote key, pressed in the key field, is checked and saved at once.
+    await waitText("The coach speaks first");
+    assert.equal(await evaluate('document.querySelector("#alerts-enabled").getAttribute("aria-checked")'), "true");
+    await evaluate('document.querySelector("#alerts-enabled").click()');
+    await until(() => evaluate('document.querySelector("#alerts-enabled").getAttribute("aria-checked") === "false"'), "alerts off");
+    await waitText("Handlebar remote");
+    await evaluate('document.querySelector("#remote-voice-capture").click()');
+    await waitText("Esc to cancel");
+    await evaluate('document.querySelector("#remote-voice-capture").dispatchEvent(new KeyboardEvent("keydown", { key: "F19", code: "F19", bubbles: true }))');
+    await waitText("Ready. During a race, this key goes to Borduro only.");
+    await until(() => evaluate('document.querySelector("[data-remote-role=remote-voice] kbd")?.textContent === "F19"'), "remote key shown");
+    assert.ok(!globalShortcut.isRegistered("F19"), "the remote key is held only during a race");
+
     // Diagnostics: the trainer grade and the estimate from power wait for a sensor, never show a made-up value
     assert.ok(await button("Sensor diagnostics"));
     await waitText("Trainer grade");
@@ -251,6 +265,7 @@ async function run() {
     assert.ok(await button("Start the race"));
     await waitText("Demo ×60");
     await until(() => win.getBounds().width === 352, "floating window");
+    assert.ok(globalShortcut.isRegistered("F19"), "remote key held during the race");
     assert.ok(win.isAlwaysOnTop());
     await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "remaining distance");
 
@@ -300,6 +315,7 @@ async function run() {
     await until(() => phraseRequests === 4, "four phrasings (peloton + attack + rivals + duration)");
     await until(() => win.getBounds().width === 1060, "size restored");
     assert.ok(!win.isAlwaysOnTop());
+    assert.ok(!globalShortcut.isRegistered("F19"), "remote key released after the race");
     // Every question carries the rider and the ride; the race questions say it is a race.
     assert.ok(phrased.every((m) => m.rider && m.live && m.mode === "race"), "rider and live context sent with race questions");
 
@@ -336,6 +352,34 @@ async function run() {
     await waitText("Ride review");
     await waitText("Ride, no finish line");
     await until(() => win.getBounds().width === 1060, "size restored (ride)");
+
+    // 4c. The coach speaks first: a short race where nobody asks anything still gets an alert (at the latest the
+    // 5 km to go milestone), decided without the model; the review lists it with the same rating.
+    assert.ok(await button("Settings"));
+    await waitText("The coach speaks first");
+    await evaluate('document.querySelector("#alerts-enabled").click()');
+    await until(() => evaluate('document.querySelector("#alerts-enabled").getAttribute("aria-checked") === "true"'), "alerts on");
+    assert.ok(await button("Start"));
+    assert.ok(await button("Race"));
+    await waitText("Target distance");
+    await setField("#race-distance", "6.5");
+    await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "short race ready");
+    const phrasedBeforeAlerts = phraseRequests;
+    assert.ok(await button("Start the race"));
+    await waitText("Demo ×60");
+    await until(() => evaluate('!!document.querySelector(".coach-stage[data-alert-rule]")'), "an alert on the coach stage", 600);
+    await waitText("The coach spoke first");
+    const alertRule = await evaluate('document.querySelector(".coach-stage").dataset.alertRule');
+    assert.equal(phraseRequests, phrasedBeforeAlerts, "alerts never ask the model");
+    assert.ok(await button("Finish"));
+    await waitText("Confirm");
+    assert.ok(await button("Confirm"));
+    await waitText("Race review");
+    await until(() => evaluate(`!!document.querySelector(${JSON.stringify(`.advice-item[data-alert-rule="${alertRule}"]`)})`), "alert in the review");
+    assert.ok(await button("Useful"));
+    await waitText("1 of");
+    await waitText("rated useful");
+    await until(() => win.getBounds().width === 1060, "size restored (alerts)");
 
     // 5. History: only races ridden live (the demo and the old replay journal stay out),
     // 5-race summary, export, deletion with confirmation
@@ -386,7 +430,7 @@ async function run() {
     assert.ok(await button("Retry"));
     await waitText("No races saved yet");
 
-    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, ride mode and free question, 5-race tracking, dark theme, responsive 300–1060 px.");
+    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, ride mode and free question, coach alerts and remote key, 5-race tracking, dark theme, responsive 300–1060 px.");
   } finally {
     server.close();
     localModel.close();
