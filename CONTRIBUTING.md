@@ -1,0 +1,54 @@
+# Contributing to Borduro
+
+Thanks for your interest. Bug reports, field-test results, documentation fixes and code are all welcome.
+
+## Before you start
+
+- Read the [Code of Conduct](CODE_OF_CONDUCT.md).
+- For anything larger than a small fix, open an issue first so we can agree on the approach.
+- Security problems go through [SECURITY.md](SECURITY.md), never through a public issue.
+
+## Development setup
+
+```bash
+npm install
+npm run typecheck
+npm test
+npm run server:fake   # coach server with a simulated model
+npm run dev           # desktop app
+```
+
+Node.js 22 or later is required. No API key is needed for development: the simulated model streams answers built
+from the facts. Use **Replay FIT** on the start screen if you have no sensors.
+
+## Project principles
+
+These rules keep the coach trustworthy. Pull requests that break them will be asked to change.
+
+1. **The code computes, the model phrases.** Every number in an answer must come from deterministic code. Never ask
+   the language model to compute, estimate or invent a value.
+2. **Facts only leave the computer.** Raw power series, FIT files, audio and names of other riders stay local.
+   If you add a fact sent to the server, add it to the allow-list with bounds in `src/coach/request.ts` and test it.
+3. **Do not guess missing data.** A stale, missing or out-of-range sensor value is reported as such, never interpolated.
+4. **Test what you change.** Engine, coach and parsing code needs unit tests in `tests/`.
+5. **Real-world claims need a field test.** Anything about sensors or the game should say on which hardware it was
+   checked (see [docs/PHASE0.md](docs/PHASE0.md)).
+
+## Code style
+
+- TypeScript in strict mode; `npm run typecheck` must pass.
+- Small, focused modules. Comments explain *why*, not *what*.
+- The user interface and coach answers are in French. Follow [docs/UI-GUIDE.md](docs/UI-GUIDE.md) and
+  [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
+
+## Pull requests
+
+1. Fork the repository and create a branch from `main`.
+2. Keep each pull request to one topic.
+3. Run `npm run typecheck && npm test` before pushing; CI runs the same checks plus a build on macOS and Windows.
+4. Describe what changed, why, and how you tested it. Fill in the pull request template.
+
+## License of contributions
+
+By contributing, you agree that your contributions are licensed under the
+[GNU Affero General Public License v3.0](LICENSE), the license of this project.

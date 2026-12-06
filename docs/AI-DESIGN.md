@@ -1,0 +1,101 @@
+# AI design
+
+This document explains how Borduro answers a question during a race, which parts are deterministic, which part
+uses a language model, and why. It also lists the known limitations and how the system will be evaluated.
+
+## Problem
+
+During an online race the rider asks short questions under heavy effort: *"can I attack?"*, *"+80 W for 2 min?"*,
+*"how am I doing?"*, *"should I bridge to the group ahead?"*. A useful answer must be:
+
+- **correct**: the watts and durations must follow from the rider's physiology and the race state;
+- **fast**: under 4 seconds from question to first words, the target set in the [PRD](PRD.md);
+- **short and spoken**: one or two sentences, no lists, no jargon;
+- **private**: raw ride data stays on the rider's computer.
+
+A language model alone fails the first and last points: it is not reliable at arithmetic, and it would need the
+raw data. So the system is hybrid.
+
+## Pipeline
+
+| Step | Component | Deterministic? |
+| --- | --- | --- |
+| 1. Speech to text | `whisper.cpp`, on device ([`app/main/whisper.ts`](../app/main/whisper.ts)) | Model, local |
+| 2. Intent and parameters | Rule-based parser ([`src/coach/questions.ts`](../src/coach/questions.ts)) | Yes |
+| 3. Physiology state | CP / W′ model and W′ balance ([`src/engine`](../src/engine)) | Yes |
+| 4. Decision | Verdict and numbers ([`src/coach/decide.ts`](../src/coach/decide.ts)) | Yes |
+| 5. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
+| 6. Fact validation | Allow-list with bounds, on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
+| 7. Phrasing | LLM, streamed ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) | No |
+| 8. Speech | System text-to-speech ([`app/renderer/src/race/speech.ts`](../app/renderer/src/race/speech.ts)) | — |
+
+### Physiology model
+
+The two-parameter critical power model links power and time to exhaustion: `P = CP + W′ / t`.
+CP (critical power) is the power that can be held for a long time; W′ is a finite energy reserve above CP.
+Both are fitted from the best 5-minute and 20-minute efforts found in the rider's FIT files over a recent window
+([`criticalPower.ts`](../src/engine/criticalPower.ts)). A configurable safety margin lowers the profile.
+
+During the race, W′ balance is updated at every power sample with Skiba's differential model
+([`wBalance.ts`](../src/engine/wBalance.ts)): the reserve drains above CP and recovers below it. A negative
+balance is allowed and reported, because it means the profile underestimates the rider.
+
+### Decision
+
+Given a target power, the engine computes how long that power can be held before W′ is empty, compares it with
+the estimated time to the finish (or the duration asked for), and returns:
+
+- `go`: the effort can be held to the finish;
+- `partial`: it can be held for a limited time, at least 30 seconds;
+- `no`: not worth it.
+
+It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative.
+
+### Why rules for intent detection
+
+The set of questions is small and the vocabulary is predictable. Regular expressions are instant, testable and
+never hallucinate an intent; an unknown question is answered with a refusal instead of a guess. A small
+classifier becomes worth it when the vocabulary grows (more languages, free-form questions).
+
+### Grounding the language model
+
+The model receives a short list of facts, for example:
+
+```text
+Question : puis-je attaquer a 280 W pendant 2 min ?
+Verdict calcule : partial (go = tenable, partial = tenable un temps limite, no = non)
+Duree d'attaque conseillee : 1 min 12 s
+Temps restant estime : 6 min 40 s
+Reserve d'energie : 41 %
+Puissance maximale tenable jusqu'a l'arrivee : 231 W
+```
+
+and a system prompt that tells it to cite only those numbers and to compute nothing. Before calling the model,
+the server rebuilds the request field by field from an allow-list with numeric bounds. Unknown fields, free text
+and out-of-range values are rejected. This protects against prompt injection through data, and keeps personal
+data out of the prompt (nearby riders appear as "rider ahead", never by name).
+
+### Latency
+
+The deterministic answer is shown as soon as the question is parsed. The model's answer is streamed (server-sent
+events) and replaces it as it arrives. The response time is shown in the race window. In a field test with the
+simulated model, the full round trip took 0.3 s.
+
+## Limitations
+
+- **No output check yet.** Nothing verifies automatically that the numbers in the model's answer match the
+  facts. The prompt and the facts-only input reduce the risk; they do not remove it.
+- **French only** for question parsing and answers.
+- **Distance remaining** depends on the game: its in-progress activity file is written only about every
+  10 minutes (measured on 6 December 2026), so it cannot drive live distance on its own.
+- **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
+  of fitness since the profiled rides.
+
+## Evaluation plan
+
+1. **Decision accuracy.** A set of race situations with expected verdicts, checked against the engine in unit tests.
+2. **Faithfulness.** For each model, the share of answers whose numbers all appear in the facts (exact match after
+   normalisation), with the deterministic answer as fallback when the check fails.
+3. **Latency.** Time to first token and total time, measured from the race window.
+4. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
+   these ratings for analysis.

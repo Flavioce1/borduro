@@ -1,6 +1,6 @@
 appId: com.borduro.app
 productName: Borduro
-copyright: Copyright © 2026 Borduro
+copyright: Copyright © 2026 Flavien Hue
 directories:
   output: dist
   buildResources: build

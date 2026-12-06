@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "Borduro: a grounded real-time AI race coach for indoor cycling"
+abstract: >-
+  Borduro answers tactical questions during online indoor cycling races in one or two spoken sentences.
+  Deterministic physiology models (critical power, W' balance) compute every number; a language model only
+  rephrases validated facts, and raw ride data stays on the rider's computer.
+type: software
+authors:
+  - family-names: Hue
+    given-names: Flavien
+repository-code: "https://github.com/Flavioce1/coach-course"
+license: AGPL-3.0-only
+version: 0.1.0
+date-released: 2026-12-06
+keywords:
+  - large language models
+  - grounded generation
+  - sports science
+  - critical power
+  - W' balance
+  - cycling
+  - speech interface
+  - privacy

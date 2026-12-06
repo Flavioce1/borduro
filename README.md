@@ -1,54 +1,160 @@
-# Coach Course
+# Borduro
 
-Coach de course cycliste en temps réel, pour les courses en ligne sur home-trainer (macOS et Windows).
-L’application lit tes capteurs en Bluetooth (puissance, cardio, cadence), calcule ton profil depuis tes fichiers FIT locaux, écoute tes questions à la voix ou au clavier et répond en une ou deux phrases dans tes écouteurs.
+[![CI](https://github.com/Flavioce1/coach-course/actions/workflows/ci.yml/badge.svg)](https://github.com/Flavioce1/coach-course/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-lightgrey)
 
-Principe : **le code calcule** (puissance critique, réserve W′, pont vers un groupe, niveau d’un rival), **le modèle reformule** uniquement des faits déjà vérifiés. Tes fichiers FIT, tes séries de watts et tes enregistrements vocaux restent sur ton ordinateur.
+**A real-time AI race coach for indoor cycling.** Ask *"can I attack?"* in the middle of an online race
+and get a spoken answer in one or two sentences, grounded in your live power, your fatigue and the distance left.
 
-Spécification : [docs/PRD.md](docs/PRD.md) · Design system : [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) · Déploiement : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Cadre légal : [docs/LEGAL.md](docs/LEGAL.md).
+*Version française : [README.fr.md](README.fr.md)*
 
-## Démarrer
+<p align="center">
+  <img src="docs/images/prepare.jpg" alt="Race setup screen: sensors, detected Zwift route, target distance and power profile" width="62%">
+  &nbsp;
+  <img src="docs/images/race.jpg" alt="Floating race window: W' reserve, 30 s power and the coach's answer" width="27%">
+</p>
 
-1. Node 22 ou plus (`node -v`).
-2. `npm install`
-3. Vérification complète : `npm run typecheck && npm test && npm run test:e2e`
+## Why this project
 
-## Lancer l’application
+Large language models are good at talking and bad at arithmetic under time pressure. A race coach needs both:
+exact numbers (how many watts, for how long, with how much energy left) and a short, natural answer you can
+hear while riding at threshold.
 
-1. Serveur du coach (détient la clé API et vérifie les abonnements) :
-   - sans clé (mode simulé avec streaming) : `npm run server:fake`
-   - avec Haiku : copie `server/.env.example` en `server/.env`, remplis `ANTHROPIC_API_KEY`, puis `npm run server`
-2. Application de bureau : `npm run dev`
-3. Au premier lancement, **Première installation** détecte tes sorties Zwift, tes capteurs et ton serveur.
-4. Dans **Départ**, choisis **Direct Zwift** ou **Rejeu FIT**, indique la distance cible et démarre.
-5. En course (fenêtre flottante, thème clair ou sombre) :
-   - **Attaquer ?** (`⌘⇧A` / `Ctrl Maj A`) ou **Mon état ?** (`⌘⇧E` / `Ctrl Maj E`)
-   - **Micro** (`⌘⇧V` / `Ctrl Maj V`) : dictée locale via `whisper.cpp` (à activer dans Réglages)
-   - **Autre** : question libre avec durée (« +80 W pendant 2 min ? ») ou rivaux (« je reste ici ou je saute ? », « celui devant est-il fort ? »)
-   - Réponse lue à voix haute (désactivable en un clic).
-6. Après la course, note l’utilité des conseils et si tu t’es cramé dans **Bilan** ou **Journal** (suivi des 5 courses + export Markdown).
+Borduro splits the job accordingly:
 
-## Empaquetage (Mac & Windows)
+> **The code computes. The model only rephrases facts that were already computed and validated.**
 
-- Vérifier le bundle localement : `npm run pack`
-- Générer l’installeur macOS (`.dmg` / `.zip`) : `npm run dist:mac`
-- Générer l’installeur Windows 1-clic (`.exe` NSIS) : `npm run dist:win`
+Every number in an answer comes from deterministic, unit-tested physiology models. The language model never
+sees raw data and is never asked to do math.
 
-## Organisation du code
+## How the AI works
 
-- `src/history` : lecture des fichiers FIT.
-- `src/engine` : courbe de puissance, puissance critique, réserve W′.
-- `src/rivals` : regroupement de peloton, calcul de pont et évaluation de rival (Phase 4).
-- `src/coach` : compréhension des questions, décision chiffrée, validation stricte et prompts.
-- `src/sensors`, `src/race`, `src/live` : Bluetooth standard, suivi `inProgressActivity.fit`, session en direct.
-- `server/` : serveur API minimal (streaming SSE, quotas, abonnements & webhooks Stripe, `Dockerfile`).
-- `app/` : application Electron multiplateforme (main, preload sandboxé, renderer React + shadcn/ui + AffectUI).
+```mermaid
+flowchart LR
+  subgraph Local["Rider's computer (all raw data stays here)"]
+    BLE["Bluetooth sensors<br/>power · heart rate · cadence"] --> LIVE["Live session<br/>W′ balance, 30 s / 5 min averages"]
+    FIT["Local FIT history"] --> PROFILE["Power profile<br/>critical power CP, W′"]
+    MIC["Voice question"] --> STT["whisper.cpp<br/>on-device speech-to-text"]
+    STT --> PARSE["Question parser<br/>(attack, status, bridge, rival)"]
+    PROFILE --> DECIDE
+    LIVE --> DECIDE["Decision engine<br/>go / partial / no + numbers"]
+    PARSE --> DECIDE
+    DECIDE --> QUICK["Deterministic answer<br/>(shown instantly)"]
+  end
+  DECIDE -- "facts only (allow-listed fields)" --> SERVER["Minimal server<br/>re-validates facts, quotas"]
+  SERVER --> LLM["Hosted LLM<br/>rephrases in 1–2 sentences"]
+  LLM -- "streamed text" --> TTS["Spoken answer"]
+```
 
-## Licence
+1. **Physiology model.** A two-parameter critical power model (CP, W′) is fitted from the rider's best
+   5-minute and 20-minute efforts in local FIT files. During the race, W′ balance is tracked with Skiba's
+   differential model ([`src/engine`](src/engine)).
+2. **Decision engine.** For a question such as *"+80 W for 2 min?"*, the engine estimates time remaining from
+   distance and speed, then returns a verdict (`go`, `partial`, `no`), a target power, a safe duration and the
+   maximum power sustainable to the finish ([`src/coach/decide.ts`](src/coach/decide.ts)).
+3. **Deterministic answer first.** A template answer is displayed immediately, so the rider is never blocked
+   on network latency.
+4. **Grounded generation.** Only a small, typed set of facts leaves the computer. The server rebuilds the
+   request field by field from an allow-list with numeric bounds ([`src/coach/request.ts`](src/coach/request.ts)),
+   which blocks free text, prompt injection through data, and accidental leaks of personal data (rival names
+   are replaced by neutral labels). The system prompt forbids computing or inventing numbers
+   ([`src/coach/prompt.ts`](src/coach/prompt.ts)).
+5. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
+   interpolated; when the facts are insufficient, the coach says so.
+6. **Swappable model.** The LLM sits behind a two-method interface (`complete`, `completeStream`), so the hosted
+   model can be replaced by a fake for tests or by a small local model later.
+
+More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
+
+## Features
+
+- Bluetooth reading of standard profiles: Cycling Power (0x1818), Fitness Machine (0x1826, read-only) and Heart Rate (0x180D).
+- Power profile (CP, W′) computed from local FIT files, with a configurable safety margin.
+- Live W′ balance, 30 s and 5 min power, sensor drop-out detection.
+- Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud.
+- Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
+- Replay mode: re-run any FIT file as if it were live, useful for testing and demos.
+- Post-race review: rate each piece of advice, race journal with Markdown export.
+- Desktop app for macOS and Windows (Electron, React), minimal API server with subscriptions (Stripe) and a Dockerfile.
+
+## Quick start
+
+Requirements: Node.js 22 or later.
+
+```bash
+npm install
+npm run typecheck && npm test        # type checking and unit tests
+npm run server:fake                  # coach server with a simulated model (no API key needed)
+npm run dev                          # desktop app, in a second terminal
+```
+
+To use a real model, copy `server/.env.example` to `server/.env`, set `ANTHROPIC_API_KEY`, then run `npm run server`.
+The API key lives on the server only and never ships with the desktop app.
+
+No sensors? Pick **Replay FIT** on the start screen and load any `.fit` activity.
+
+Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`).
+
+## Field testing
+
+The project is tested on real rides, not only in unit tests. Phase 0 checks the technical risks
+(Bluetooth alongside the game, game file timing, overlay window) on a Wahoo KICKR CORE with a heart-rate strap;
+protocol and results are in [docs/PHASE0.md](docs/PHASE0.md).
+
+A live session on 6 December 2026 found and fixed two bugs that unit tests had missed: two different clocks
+silently discarded every Bluetooth power sample (so W′ stayed frozen at 100 %), and the manual distance
+calibration relied on a stale game file. It also measured that the game writes its in-progress activity file
+only about every 10 minutes, which rules that file out as a live distance source.
+
+## Project structure
+
+| Path | Role |
+| --- | --- |
+| [`src/engine`](src/engine) | Power curve, critical power, W′ balance, attack assessment |
+| [`src/coach`](src/coach) | Question parsing, decisions, fact validation, prompts |
+| [`src/rivals`](src/rivals) | Peloton clustering, bridge and rival assessment |
+| [`src/sensors`](src/sensors), [`src/live`](src/live), [`src/race`](src/race) | Bluetooth decoding, live session, race progress |
+| [`src/history`](src/history) | FIT file parsing |
+| [`server/`](server) | Minimal API server: fact validation, quotas, streaming (SSE), Stripe |
+| [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |
+| [`tests/`](tests) | Unit tests (Vitest) |
+
+## Privacy
+
+FIT files, raw power series and voice recordings never leave the rider's computer. Speech is transcribed
+locally and the audio file is deleted right away. The server receives aggregated facts only and stores no
+race history. See [docs/LEGAL.md](docs/LEGAL.md) (in French).
+
+## Roadmap
+
+- Output guardrail: check that every number in the model's answer appears in the facts, and fall back to the
+  deterministic answer otherwise.
+- Evaluation set: questions and race situations with expected verdicts, plus faithfulness and latency metrics
+  for each model.
+- Live distance source that does not depend on the game's activity file.
+- Small local model as an offline option.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Citing
+
+If you use this project in academic work, see [CITATION.cff](CITATION.cff) or use GitHub's "Cite this repository" button.
+
+## Disclaimer
+
+Borduro is an independent project. It is not affiliated with, endorsed by or sponsored by Zwift, Wahoo or any
+other brand mentioned here; their names are used only to describe compatibility. Power and fatigue figures are
+model estimates for pacing, not medical advice.
+
+## License
 
 Copyright (c) 2026 Flavien Hue.
 
-Logiciel libre sous licence [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
-Tu peux l'utiliser, le modifier et le redistribuer. Si tu fais tourner une version modifiée
-(application ou serveur) pour d'autres personnes, y compris via le réseau, tu dois publier son code source
-sous la même licence.
+Released under the [GNU Affero General Public License v3.0](LICENSE). You may use, modify and redistribute it.
+If you run a modified version for other people, including over a network, you must publish its source code under
+the same license. Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

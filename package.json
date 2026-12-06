@@ -3,8 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Borduro — Coach de course cycliste en temps reel : moteur de calcul, capteurs Bluetooth, voix locale et strategie peloton.",
-  "author": "Borduro",
+  "description": "Borduro: a real-time AI race coach for indoor cycling. Deterministic physiology models compute every number; a language model only phrases validated facts.",
+  "author": "Flavien Hue",
+  "homepage": "https://github.com/Flavioce1/coach-course#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Flavioce1/coach-course.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Flavioce1/coach-course/issues"
+  },
+  "keywords": [
+    "cycling",
+    "ai-coach",
+    "llm",
+    "grounded-generation",
+    "critical-power",
+    "w-prime",
+    "bluetooth",
+    "electron",
+    "zwift"
+  ],
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
