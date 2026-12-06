@@ -69,7 +69,7 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs
 ## Features
 
 - Bluetooth reading of standard profiles: Cycling Power (0x1818), Fitness Machine (0x1826, read-only) and Heart Rate (0x180D).
-- Power profile (CP, W′) computed from local FIT files, with a configurable safety margin.
+- Power profile (CP, W′) computed from local FIT files and, optionally, your Strava rides, with a configurable safety margin.
 - Live W′ balance, 30 s and 5 min power, sensor drop-out detection.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
@@ -109,6 +109,23 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
 
+### Connect Strava (optional)
+
+Strava completes the power profile with the rides that are not in the Zwift folder (outdoor rides, other
+platforms). Borduro uses your own Strava API application, so no shared secret ships with the code:
+
+1. Open [strava.com/settings/api](https://www.strava.com/settings/api) and create an application (any name and
+   website), with **Authorization Callback Domain** set to `localhost`.
+2. In Borduro, **Settings → Strava**, paste the Client ID and Client Secret and click **Connect Strava**. Strava opens
+   in your browser; once you accept, the first import starts on its own.
+3. Later, **Update from Strava** (Settings or Profile) reads only the new rides.
+
+Only rides measured by a power meter count towards the profile (Strava's estimated power is ignored), and a Zwift
+ride that is also on Strava counts once. Strava allows 100 reads per 15 minutes: a long history is read over
+several updates, newest rides first.
+
+### Language
+
 The app and the coach speak English or French (Settings → Language; the first launch follows the system language).
 The language applies everywhere: screens, questions understood, the coach's answers, speech recognition and
 speech synthesis. Questions are understood in both languages whatever the setting. To add a language, add a
@@ -147,7 +164,7 @@ reads it while it grows. Between two writes, the distance advances with the ride
 
 ## Privacy
 
-FIT files, raw power series and voice recordings never leave the rider's computer. Speech is transcribed
+FIT files, raw power series, Strava data and voice recordings never leave the rider's computer. Speech is transcribed
 locally and the audio file is deleted right away. The server receives aggregated facts only and stores no
 race history. See [docs/LEGAL.md](docs/LEGAL.md).
 
@@ -173,7 +190,7 @@ If you use this project in academic work, see [CITATION.cff](CITATION.cff) or us
 ## Disclaimer
 
 Borduro is an independent project. It is not affiliated with, endorsed by or sponsored by Zwift, Wahoo or any
-other brand mentioned here; their names are used only to describe compatibility. Power and fatigue figures are
+other brand mentioned here (including Strava); their names are used only to describe compatibility. Power and fatigue figures are
 model estimates for pacing, not medical advice.
 
 ## License

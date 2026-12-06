@@ -6,7 +6,6 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../app/shared/i18n";
 import { checkSauceServer, parseSauceNearby, parseSaucePayload, watchSauceRivals } from "../app/main/rivalsClient";
-import { fetchStravaRecent } from "../app/main/stravaClient";
 import { cleanWhisperOutput, transcribeWav } from "../app/main/whisper";
 import { encodeWav16k } from "../app/renderer/src/race/recorder";
 
@@ -156,49 +155,6 @@ describe("Sauce for Zwift (phase 4)", () => {
         }, 50);
       });
       expect(snapshot[0]?.gapS).toBe(3.5);
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-});
-
-describe("Strava (latest rides)", () => {
-  it("fetches the latest rides and the 7-day volume", async () => {
-    const server = http.createServer((req, res) => {
-      if (req.headers.authorization !== "Bearer strava-ok") {
-        res.writeHead(401);
-        res.end();
-        return;
-      }
-      res.writeHead(200, { "content-type": "application/json" });
-      if (req.url === "/athlete") {
-        res.end(JSON.stringify({ firstname: "Flavien", lastname: "Hue" }));
-        return;
-      }
-      res.end(
-        JSON.stringify([
-          {
-            name: "Watopia Race",
-            distance: 25_000,
-            moving_time: 2400,
-            average_watts: 245,
-            average_heartrate: 166,
-            start_date: new Date().toISOString(),
-          },
-        ]),
-      );
-    });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    try {
-      const ok = await fetchStravaRecent("strava-ok", url);
-      expect(ok.ok).toBe(true);
-      expect(ok.athleteName).toBe("Flavien Hue");
-      expect(ok.rides).toHaveLength(1);
-      expect(ok.weekKm).toBe(25);
-
-      const bad = await fetchStravaRecent("bad", url);
-      expect(bad.ok).toBe(false);
     } finally {
       await new Promise<void>((r) => server.close(() => r()));
     }

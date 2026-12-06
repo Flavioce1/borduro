@@ -18,7 +18,7 @@ const ENC_PREFIX = "enc:";
  */
 export function sealSecrets<T extends object>(record: T, keys: readonly (keyof T & string)[], codec?: SecretCodec): T {
   if (!codec?.isAvailable()) return record;
-  const copy: Record<string, unknown> = { ...record };
+  const copy = { ...record } as Record<string, unknown>;
   for (const key of keys) {
     const value = copy[key];
     if (typeof value !== "string" || !value) continue;
