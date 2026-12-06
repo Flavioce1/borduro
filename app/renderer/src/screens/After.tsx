@@ -1,118 +1,158 @@
-import { useReducer } from "react";
-import type { Verdict } from "../../../../src/coach/decide";
-import { Header, PrimaryButton } from "../components/Field";
-import { fmtInt, fmtKm } from "../format";
-import type { Exchange, RaceEngine } from "../race/engine";
-import { fmtClock, fmtDuration } from "./Race";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { Badge } from "@/components/affectui/badge";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Item, ItemGroup, ItemHeader } from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
+import type { RaceJournal } from "../../../shared/api";
+import { Metric, PageHeading } from "../components/Shell";
+import { fmtClock, fmtDuration, fmtInt, fmtKm } from "../format";
+import type { RaceEngine } from "../race/engine";
+import { verdictWords } from "./Race";
 
-const WORD: Record<Verdict, string> = { go: "OUI", partial: "PARTIEL", no: "NON" };
+const dateLabel = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
 
-/**
- * Apres la course : ce qui s'est passe, puis ton avis sur chaque conseil.
- * Ces avis (utile ou non) servent a mesurer le critere du PRD : 4 conseils utiles sur 5.
- * Le journal est enregistre sur ton ordinateur uniquement.
- */
-export function After({ engine, onNew }: { engine: RaceEngine; onNew: () => void }) {
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
-  const s = engine.session.summary();
-  const answered = engine.exchanges.filter((e) => !e.refused);
-  const judged = answered.filter((e) => e.useful !== undefined);
-  const useful = judged.filter((e) => e.useful).length;
-  const slowest = answered.length ? Math.max(...answered.map((e) => e.ms ?? 0)) : undefined;
+export function After({ engine, onNew, onJournal, save }: {
+  engine: RaceEngine;
+  onNew: () => void;
+  onJournal: () => void;
+  save: () => void;
+}) {
+  const [, refresh] = useState(0);
 
-  const judge = (e: Exchange, value: boolean) => {
-    e.useful = e.useful === value ? undefined : value;
-    refresh();
-    void window.coach.saveRace(engine.journal());
+  const judge = (index: number, value: boolean) => {
+    const exchange = engine.exchanges.at(-index - 1);
+    if (!exchange) return;
+    exchange.useful = exchange.useful === value ? undefined : value;
+    refresh((version) => version + 1);
+    save();
   };
 
+  const setBonked = (value: boolean) => {
+    engine.bonked = engine.bonked === value ? undefined : value;
+    refresh((version) => version + 1);
+    save();
+  };
+
+  const race = engine.journal();
   return (
-    <main className="flex min-h-full flex-col">
-      <Header
-        title="Après la course"
-        right={
-          <span className="text-ink-3">
-            {engine.source.kind === "replay" ? "Rejeu" : `${fmtKm(engine.raceDistanceM)} km`}
-          </span>
-        }
-      />
+    <>
+      <PageHeading title="Bilan de course" actions={
+        <>
+          <Button type="button" variant="outline" onClick={onJournal}>Ouvrir le journal</Button>
+          <Button type="button" onClick={onNew}>Nouvelle course</Button>
+        </>
+      }>
+        <p>{raceLabel(race)}</p>
+      </PageHeading>
+      <RaceReport race={race} onJudge={judge} onBonked={setBonked} />
+    </>
+  );
+}
 
-      <section className="grid grid-cols-2 gap-y-4 border-b border-rule px-4 py-4">
-        <Stat label="Durée" value={fmtClock(s.durationS)} />
-        <Stat label="Puissance moyenne" value={s.avgPower !== undefined ? `${fmtInt(s.avgPower)} W` : "—"} />
-        <Stat label="Réserve au plus bas" value={`${fmtInt(s.minBalancePercent)} %`} />
-        <Stat
-          label="Réponse la plus lente"
-          value={slowest !== undefined ? `${(slowest / 1000).toFixed(1).replace(".", ",")} s` : "—"}
-        />
+export function raceLabel(race: RaceJournal) {
+  return `${race.source.startsWith("rejeu") ? "Rejeu FIT" : "Direct Zwift"} · ${fmtKm(race.raceDistanceM)} km cible`;
+}
+
+export const raceDate = (race: RaceJournal) => dateLabel.format(new Date(race.date));
+
+export function RaceReport({
+  race,
+  onJudge,
+  onBonked,
+}: {
+  race: RaceJournal;
+  onJudge?: (index: number, value: boolean) => void;
+  onBonked?: (value: boolean) => void;
+}) {
+  const { summary, exchanges } = race;
+  const answered = exchanges.filter((exchange) => !exchange.refused);
+  const judged = answered.filter((exchange) => exchange.useful !== undefined);
+  const useful = judged.filter((exchange) => exchange.useful).length;
+  const slowest = answered.reduce<number | undefined>(
+    (current, exchange) => exchange.ms === undefined ? current : Math.max(current ?? 0, exchange.ms),
+    undefined,
+  );
+  const { avgPower } = summary;
+
+  return (
+    <div className="grid gap-4">
+      <Separator />
+      <section aria-label="Mesures de la course" className="grid gap-3">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Metric label="Durée mesurée" value={fmtClock(summary.durationS)} />
+          <Metric label="Puissance moyenne" value={avgPower === undefined ? "—" : fmtInt(avgPower)} unit="W" />
+          <Metric label="Réserve minimale" value={avgPower === undefined ? "—" : fmtInt(summary.minBalancePercent)} unit="%" />
+          <Metric label="Réponse la plus lente" value={slowest === undefined ? "—" : (slowest / 1000).toFixed(1).replace(".", ",")} unit="s" />
+        </div>
+        {summary.gapS > 0 && (
+          <p className="text-sm text-muted-foreground">Puissance interrompue pendant {fmtDuration(summary.gapS)}. La réserve a été suspendue pendant ces coupures.</p>
+        )}
+        {onBonked ? (
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <span className="text-sm text-muted-foreground">Le coach t’a-t-il fait cramer ?</span>
+            <ButtonGroup aria-label="Le coach t’a-t-il fait cramer ?">
+              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === false} onClick={() => onBonked(false)}>Non</Button>
+              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === true} onClick={() => onBonked(true)}>Oui</Button>
+            </ButtonGroup>
+          </div>
+        ) : race.bonked !== undefined && (
+          <p className="text-sm text-muted-foreground">
+            {race.bonked ? "Coup de moins bien signalé sur cette course." : "Fin de course bien gérée (aucune crame)."}
+          </p>
+        )}
       </section>
-      {s.gapS > 0 && (
-        <p className="border-b border-rule px-4 py-3">
-          Capteur coupé {fmtDuration(s.gapS)} au total : la réserve n'a pas été suivie pendant ce temps.
-        </p>
-      )}
-
-      <section className="flex-1 px-4 py-4" aria-label="Conseils">
-        <h2 className="mb-1 flex items-baseline justify-between">
-          <span className="label">Conseils ({answered.length})</span>
-          {judged.length > 0 && (
-            <span className="figure text-lead">
-              {useful} utile{useful > 1 ? "s" : ""} sur {judged.length}
-            </span>
-          )}
-        </h2>
-        {answered.length > 0 && <p className="mb-2 text-ink-3">Dis-nous si chaque conseil t'a aidé.</p>}
-        {engine.exchanges.length === 0 && <p className="text-ink-3">Aucune question posée.</p>}
-        <ol className="flex flex-col">
-          {[...engine.exchanges].reverse().map((e, i) => (
-            <li key={i} className="flex flex-col gap-1 border-b border-rule py-3">
-              <span className="flex justify-between gap-3">
-                <span className="figure text-ink-2">{fmtClock(e.at)}</span>
-                <span className="label">{e.refused ? "SANS RÉPONSE" : e.verdict ? WORD[e.verdict] : "ÉTAT"}</span>
-              </span>
-              <span className="text-ink-2">« {e.question} »</span>
-              <span>{e.text ?? e.quickText}</span>
-              {e.text && <span className="text-ink-3">Calcul : {e.quickText}</span>}
-              {!e.refused && (
-                <span className="mt-1 flex gap-2" role="group" aria-label="Ce conseil était-il utile ?">
-                  <Judge active={e.useful === true} onClick={() => judge(e, true)}>
-                    Utile
-                  </Judge>
-                  <Judge active={e.useful === false} onClick={() => judge(e, false)}>
-                    Pas utile
-                  </Judge>
-                </span>
+      <Separator />
+      <section className="min-w-0" aria-labelledby="report-advice">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="section-title" id="report-advice">Conseils du coach</h2>
+          {judged.length > 0 && <p className="text-sm text-muted-foreground">{useful} sur {judged.length} jugé{judged.length === 1 ? "" : "s"} utile{judged.length === 1 ? "" : "s"}</p>}
+        </div>
+        {exchanges.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Aucune question posée pendant cette course.</p>}
+        <ItemGroup>
+          {exchanges.map((exchange, index) => (
+            <Item key={index} role="listitem" className="grid gap-2 rounded-none border-x-0 border-t-0 border-b-border px-0 py-4 wrap-anywhere">
+              <ItemHeader className="justify-start gap-3">
+                <time dateTime={`PT${exchange.atS}S`} className="text-muted-foreground">{fmtClock(exchange.atS)}</time>
+                <ExchangeBadge exchange={exchange} />
+              </ItemHeader>
+              <p className="text-muted-foreground">« {exchange.question} »</p>
+              <p className="exchange-answer text-base">{exchange.text ?? exchange.quickText}</p>
+              {exchange.text && exchange.quickText !== exchange.text && (
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180">
+                      Voir le calcul<ChevronDown aria-hidden />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
+                </Collapsible>
               )}
-            </li>
+              {onJudge && !exchange.refused ? (
+                <ButtonGroup aria-label="Ce conseil t’a-t-il aidé ?">
+                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === true} onClick={() => onJudge(index, true)}>Utile</Button>
+                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === false} onClick={() => onJudge(index, false)}>Pas utile</Button>
+                </ButtonGroup>
+              ) : exchange.useful !== undefined && (
+                <p className="text-sm text-muted-foreground">{exchange.useful ? "Utile" : "Pas utile"}</p>
+              )}
+            </Item>
           ))}
-        </ol>
+        </ItemGroup>
       </section>
-
-      <footer className="border-t border-rule px-4 py-3">
-        <PrimaryButton onClick={onNew}>Nouvelle course</PrimaryButton>
-      </footer>
-    </main>
-  );
-}
-
-function Judge(props: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={props.active}
-      onClick={props.onClick}
-      className={`label cursor-pointer rounded-hair border px-3 py-1 ${props.active ? "border-ink bg-ink text-ground" : "border-rule text-ink-2 hover:border-ink-2"}`}
-    >
-      {props.children}
-    </button>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="label">{label}</span>
-      <span className="figure text-figure-s">{value}</span>
     </div>
   );
+}
+
+const verdictTones = { go: "success", partial: "warning", no: "danger" } as const;
+
+function ExchangeBadge({ exchange }: { exchange: RaceJournal["exchanges"][number] }) {
+  if (exchange.refused) return <Badge size="md">Données insuffisantes</Badge>;
+  const { verdict } = exchange;
+  if (verdict === "go" || verdict === "partial" || verdict === "no") {
+    return <Badge size="md" tone={verdictTones[verdict]}>{verdictWords[verdict]}</Badge>;
+  }
+  return <Badge size="md">Mon état</Badge>;
 }

@@ -22,6 +22,7 @@ export default defineConfig({
   },
   renderer: {
     root: "app/renderer",
+    resolve: { alias: { "@": resolve("app/renderer/src") } },
     build: {
       rolldownOptions: { input: { index: resolve("app/renderer/index.html") } },
     },

@@ -19,3 +19,11 @@ export function parsePositive(text: string): number | undefined {
 }
 export const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+export function fmtClock(seconds: number): string {
+  const time = Math.floor(seconds);
+  const hours = Math.floor(time / 3600);
+  const minutes = Math.floor((time % 3600) / 60);
+  const secs = String(time % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}` : `${minutes}:${secs}`;
+}

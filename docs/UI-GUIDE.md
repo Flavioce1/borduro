@@ -20,7 +20,7 @@ Une seule interface web en TypeScript, empaquetée dans Electron (Mac et Windows
 - Trois colonnes de fonctionnalités avec une icône chacune.
 
 ## Ce qu'on fait à la place
-- Une direction visuelle assumée, liée à l'usage : lecture en un coup d'oeil, en plein effort, pièce sombre, petite fenêtre.
+- Une direction visuelle assumée, liée à l'usage : lecture en un coup d’œil, en plein effort, dans une petite fenêtre.
 - Écran "en course" : un chiffre dominant (verdict), un second niveau (réserve W', puissance), le reste caché. Gros contrastes, zéro décoration.
 - Vraies données et vrais textes en français dans toutes les maquettes (ex. "Attaque possible 160 s à 300 W", pas de texte factice).
 - Une police choisie pour ses chiffres (chiffres tabulaires, lisibles à distance), pas un défaut.
@@ -29,7 +29,7 @@ Une seule interface web en TypeScript, empaquetée dans Electron (Mac et Windows
 - Windows compatible : pas de contrôles natifs macOS.
 
 ## Honnêteté sur les maquettes actuelles (docs/mockups)
-Elles servent à valider la structure des écrans. Elles utilisent Inter, un thème sombre standard (fond #0F1115, accent bleu #5B9DFF) et des panneaux génériques : ce sont des défauts à remplacer. Le sombre reste justifié (lecture dans une pièce peu éclairée), pas le reste.
+Elles servent à valider la structure des écrans. Elles utilisent Inter, un thème sombre standard (fond #0F1115, accent bleu #5B9DFF) et des panneaux génériques : ce sont des défauts à remplacer. L’application utilise le thème clair décrit dans [le design system](DESIGN-SYSTEM.md).
 
 ## Sources
 - https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list

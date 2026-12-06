@@ -37,6 +37,28 @@ describe("ReplaySource", () => {
   it("refuse une vitesse invalide", () => {
     expect(() => new ReplaySource([], 0)).toThrow();
   });
+
+  it("supporte la pause, la reprise et le changement de vitesse", async () => {
+    const samples: Sample[] = [
+      { t: 0, power: 200 },
+      { t: 0.02, power: 220 },
+      { t: 0.04, power: 240 },
+    ];
+    const source = new ReplaySource(samples, 1);
+    const received: Sample[] = [];
+    const running = source.start((s) => {
+      received.push(s);
+      if (received.length === 1) source.pause();
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(source.isPaused).toBe(true);
+    expect(received).toHaveLength(1);
+    source.setSpeed(10);
+    source.resume();
+    await running;
+    expect(received).toHaveLength(3);
+    expect(source.currentSpeed).toBe(10);
+  });
 });
 
 describe("replay + W' balance (integration)", () => {

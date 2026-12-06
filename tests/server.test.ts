@@ -50,4 +50,21 @@ describe("serveur coach", () => {
     // 2 par heure : ce jeton a deja pose 2 questions dans les tests precedents.
     expect((await post({ kind: "status", facts })).status).toBe(429);
   });
+
+  it("refuse un corps trop volumineux en octets UTF-8", async () => {
+    const bigServer = createCoachServer({ llm, tokens: new Set(["big"]), perHour: 10 });
+    await new Promise<void>((r) => bigServer.listen(0, "127.0.0.1", r));
+    const bigUrl = `http://127.0.0.1:${(bigServer.address() as AddressInfo).port}/v1/phrase`;
+    try {
+      // 2500 caracteres multi-octets = > 5000 octets (> 4096) mais < 4096 en .length
+      const res = await fetch(bigUrl, {
+        method: "POST",
+        headers: { authorization: "Bearer big" },
+        body: JSON.stringify({ pad: "é".repeat(2500) }),
+      });
+      expect(res.status).toBe(413);
+    } finally {
+      await new Promise<void>((r) => bigServer.close(() => r()));
+    }
+  });
 });

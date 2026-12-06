@@ -5,6 +5,7 @@ import { SYSTEM_PROMPT, buildUserMessage } from "./prompt";
 /** Interface minimale d'un modele de langage : facile a simuler dans les tests. */
 export interface Llm {
   complete(input: { system: string; user: string }): Promise<string>;
+  completeStream?(input: { system: string; user: string }, onDelta: (chunk: string) => void): Promise<string>;
 }
 
 export interface CoachAnswer {

@@ -1,46 +1,49 @@
-# coach-course
+# Coach Course
 
-Coach de course cycliste en temps réel, pour les courses en ligne sur home-trainer.
-L'application lit tes capteurs en Bluetooth (puissance, cardio, cadence), calcule ton
-profil depuis tes fichiers FIT locaux, puis répond à « je peux attaquer ? » en une ou deux phrases.
+Coach de course cycliste en temps réel, pour les courses en ligne sur home-trainer (macOS et Windows).
+L’application lit tes capteurs en Bluetooth (puissance, cardio, cadence), calcule ton profil depuis tes fichiers FIT locaux, écoute tes questions à la voix ou au clavier et répond en une ou deux phrases dans tes écouteurs.
 
-Principe : le code calcule (puissance critique, réserve W', décision), le modèle de langage
-ne fait que reformuler des faits déjà calculés. Tes données restent sur ton ordinateur.
+Principe : **le code calcule** (puissance critique, réserve W′, pont vers un groupe, niveau d’un rival), **le modèle reformule** uniquement des faits déjà vérifiés. Tes fichiers FIT, tes séries de watts et tes enregistrements vocaux restent sur ton ordinateur.
 
-Spécification complète : [docs/PRD.md](docs/PRD.md). Règles d'interface : [docs/UI-GUIDE.md](docs/UI-GUIDE.md).
+Spécification : [docs/PRD.md](docs/PRD.md) · Design system : [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) · Déploiement : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Cadre légal : [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Démarrer
-1. Installe Node 22 ou plus.
+
+1. Node 22 ou plus (`node -v`).
 2. `npm install`
-3. `npm test` puis `npm run typecheck`
-4. Profil depuis tes fichiers FIT :
-   `npx tsx scripts/best-efforts.ts "$HOME/Documents/Zwift/Activities"`
+3. Vérification complète : `npm run typecheck && npm test && npm run test:e2e`
 
-## Lancer l'application
-1. Serveur du coach (garde la clé du modèle, jamais l'application) :
-   - sans clé, réponses simulées : `npm run server:fake`
+## Lancer l’application
+
+1. Serveur du coach (détient la clé API et vérifie les abonnements) :
+   - sans clé (mode simulé avec streaming) : `npm run server:fake`
    - avec Haiku : copie `server/.env.example` en `server/.env`, remplis `ANTHROPIC_API_KEY`, puis `npm run server`
-2. Dans un second terminal : `npm run dev`.
-3. Au premier lancement, l'écran « Première installation » vérifie tes sorties, tes capteurs et le serveur.
-   Tout se modifie ensuite dans « Réglages » (dossier, marge de sécurité, écart d'attaque, serveur).
-4. Avant la course : choisis « Capteurs » ou « Rejeu d'une sortie », saisis la distance, « Départ ».
-5. En course : tape ta question (« je peux attaquer ? », « +80 W ? », « comment je suis ? »,
-   « il reste 5 km, je peux partir à 300 W ? ») puis Entrée.
+2. Application de bureau : `npm run dev`
+3. Au premier lancement, **Première installation** détecte tes sorties Zwift, tes capteurs et ton serveur.
+4. Dans **Départ**, choisis **Direct Zwift** ou **Rejeu FIT**, indique la distance cible et démarre.
+5. En course (fenêtre flottante, thème clair ou sombre) :
+   - **Attaquer ?** (`⌘⇧A` / `Ctrl Maj A`) ou **Mon état ?** (`⌘⇧E` / `Ctrl Maj E`)
+   - **Micro** (`⌘⇧V` / `Ctrl Maj V`) : dictée locale via `whisper.cpp` (à activer dans Réglages)
+   - **Autre** : question libre avec durée (« +80 W pendant 2 min ? ») ou rivaux (« je reste ici ou je saute ? », « celui devant est-il fort ? »)
+   - Réponse lue à voix haute (désactivable en un clic).
+6. Après la course, note l’utilité des conseils et si tu t’es cramé dans **Bilan** ou **Journal** (suivi des 5 courses + export Markdown).
 
-Banc d'essai des capteurs (phase 0) : lien « Banc d'essai » en haut de l'écran.
-Protocole et résultats : [docs/PHASE0.md](docs/PHASE0.md).
+## Empaquetage (Mac & Windows)
+
+- Vérifier le bundle localement : `npm run pack`
+- Générer l’installeur macOS (`.dmg` / `.zip`) : `npm run dist:mac`
+- Générer l’installeur Windows 1-clic (`.exe` NSIS) : `npm run dist:win`
 
 ## Organisation du code
+
 - `src/history` : lecture des fichiers FIT.
-- `src/engine` : courbe de puissance, puissance critique, réserve W'.
-- `src/coach` : décision go / partial / no et message envoyé au modèle.
-- `src/sensors` : décodage des trames Bluetooth standard et contrôle des valeurs.
-- `src/race` : distance restante (fichier de sortie en cours de Zwift).
-- `src/live` : suivi de la course en direct (réserve W', moyennes 30 s et 5 min, coupures).
-- `server/` : serveur minimal (abonné, vérification des faits, appel au modèle).
-- `src/adapters` : sources de données (rejeu d'une sortie).
-- `app/` : application Electron (main = Node, preload = pont sécurisé, renderer = interface).
-- Design system : [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
+- `src/engine` : courbe de puissance, puissance critique, réserve W′.
+- `src/rivals` : regroupement de peloton, calcul de pont et évaluation de rival (Phase 4).
+- `src/coach` : compréhension des questions, décision chiffrée, validation stricte et prompts.
+- `src/sensors`, `src/race`, `src/live` : Bluetooth standard, suivi `inProgressActivity.fit`, session en direct.
+- `server/` : serveur API minimal (streaming SSE, quotas, abonnements & webhooks Stripe, `Dockerfile`).
+- `app/` : application Electron multiplateforme (main, preload sandboxé, renderer React + shadcn/ui + AffectUI).
 
 ## Licence
+
 Logiciel propriétaire, tous droits réservés. Voir [LICENSE](LICENSE).

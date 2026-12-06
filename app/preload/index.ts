@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BleDeviceChoice, CoachApi, GameProgressMessage } from "../shared/api";
 
 /** Abonne un rappel a un canal et renvoie de quoi se desabonner. */
@@ -14,19 +15,38 @@ const api: CoachApi = {
   expectBle: (kind) => ipcRenderer.send("ble:expect", kind),
   forgetBle: (kind) => ipcRenderer.send("ble:forget", kind),
   onShortcutAsk: (cb) => listen<string>("shortcut:ask", cb),
+  onShortcutVoice: (cb) => listen<void>("shortcut:voice", () => cb()),
+  onShortcutWarning: (cb) => listen<string[]>("shortcut:warning", cb),
+  onCoachDelta: (cb) => listen<{ requestId: string; text: string }>("coach:delta", cb),
   saveRace: (journal) => ipcRenderer.invoke("race:save", journal),
+  listRaces: () => ipcRenderer.invoke("race:list"),
+  deleteRace: (date) => ipcRenderer.invoke("race:delete", date),
+  exportJournal: (markdown) => ipcRenderer.invoke("journal:export", markdown),
   onGameProgress: (cb) => listen<GameProgressMessage>("game:progress", cb),
+  onRivals: (cb) => listen<RivalsSnapshot>("rivals:update", cb),
+  onZwiftRoute: (cb) => listen("game:route", cb),
+  getLiveGame: () => ipcRenderer.invoke("game:live"),
+  onProfileStale: (cb) => listen<void>("profile:stale", () => cb()),
   setAlwaysOnTop: (on) => ipcRenderer.send("window:always-on-top", on),
   setWindowMode: (mode) => ipcRenderer.send("window:mode", mode),
+  setRaceExpanded: (expanded) => ipcRenderer.send("window:race-expanded", expanded),
+  setNativeTheme: (theme) => ipcRenderer.send("window:theme", theme),
   getProfile: () => ipcRenderer.invoke("profile:get"),
   listRides: () => ipcRenderer.invoke("rides:list"),
   loadRide: (file) => ipcRenderer.invoke("rides:load", file),
-  phrase: (request) => ipcRenderer.invoke("coach:phrase", request),
+  phrase: (request, requestId) => ipcRenderer.invoke("coach:phrase", request, requestId),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setSettings: (patch) => ipcRenderer.invoke("settings:set", patch),
   chooseFolder: () => ipcRenderer.invoke("folder:choose"),
+  importFitFiles: () => ipcRenderer.invoke("fits:import"),
   setupStatus: () => ipcRenderer.invoke("setup:status"),
   checkServer: () => ipcRenderer.invoke("server:check"),
+  checkSauce: () => ipcRenderer.invoke("sauce:check"),
+  checkStrava: () => ipcRenderer.invoke("strava:check"),
+  whisperStatus: () => ipcRenderer.invoke("whisper:status"),
+  transcribeAudio: (wav) => ipcRenderer.invoke("whisper:transcribe", wav),
+  downloadWhisperModel: (preset) => ipcRenderer.invoke("whisper:download", preset),
+  onWhisperDownloadProgress: (cb) => listen<number>("whisper:progress", cb),
   platform: process.platform,
 };
 

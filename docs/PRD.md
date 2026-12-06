@@ -6,7 +6,7 @@ Nov 30, 2026 · @Flavien
 
 Un coach de course qui connaît ta course en direct et répond en moins de 4 secondes à la question « est-ce que je peux attaquer ? ».
 
-Aujourd'hui, Claude avec le MCP Strava te coache avant et après l'effort. Pendant la course, il ne voit ni ta puissance, ni ta distance restante, ni les rivaux autour de toi.
+Aujourd'hui, un assistant IA branché sur Strava te coache avant et après l'effort. Pendant la course, il ne voit ni ta puissance, ni ta distance restante, ni les rivaux autour de toi.
 
 Le projet ajoute deux sources que le coach lit en continu : les données live de ta course et ton historique, calculé depuis tes fichiers d'activité Zwift. Les coureurs proches viennent dans une phase ultérieure. Réponses visées : « Oui, 100 W de plus pendant 5 minutes, pas davantage » ou « Non, reste à ton allure actuelle, tu vas te cramer ».
 

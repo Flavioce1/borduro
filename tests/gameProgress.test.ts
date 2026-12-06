@@ -10,9 +10,15 @@ function ride(): Sample[] {
 }
 
 describe("progressFromSamples", () => {
-  it("donne la distance et la vitesse moyenne recente", () => {
+  it("donne la distance, la vitesse moyenne recente et la derniere puissance", () => {
     const p = progressFromSamples(1_000_000, ride());
-    expect(p).toEqual({ distanceM: 6000, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: 1_000_000 + 600_000 });
+    expect(p).toEqual({
+      distanceM: 6000,
+      speedKmh: 36,
+      trendSpeedKmh: 36,
+      lastSampleMs: 1_000_000 + 600_000,
+      lastPowerW: 250,
+    });
   });
   it("separe la vitesse recente (30 s) de la tendance (5 min)", () => {
     // 9 minutes a 36 km/h puis 1 minute arrete (descente ratee, chute...)

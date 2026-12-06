@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="120" y1="80" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#123D26"/>
+      <stop offset="100%" stop-color="#071F12"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="360" y1="240" x2="820" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E7BA6A"/>
+      <stop offset="100%" stop-color="#C9923A"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="220" y1="480" x2="720" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#659860"/>
+      <stop offset="100%" stop-color="#3E683B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Forest Glow -->
+  <rect x="64" y="64" width="896" height="896" rx="224" fill="url(#bg)"/>
+  <rect x="76" y="76" width="872" height="872" rx="212" fill="none" stroke="#4E7A4A" stroke-opacity="0.32" stroke-width="6"/>
+
+  <!-- La Bordure : 3 lames en éventail (échelon cycliste) qui prennent l'avantage vers l'avant -->
+  <!-- Lame arrière (peloton) -->
+  <path d="M 218 712 L 502 712 L 560 618 L 276 618 Z" fill="#4E7A4A" fill-opacity="0.52"/>
+
+  <!-- Lame intermédiaire (contre / relais) -->
+  <path d="M 294 554 L 642 554 L 700 460 L 352 460 Z" fill="url(#leaf)"/>
+
+  <!-- Lame de tête (attaque / bordure qui casse) -->
+  <path d="M 382 396 L 748 396 L 818 286 L 452 286 Z" fill="url(#gold)"/>
+
+  <!-- Pointe d'échappée (crème lumineux) -->
+  <path d="M 692 286 L 818 286 L 748 396 L 622 396 Z" fill="#EEF1D6" fill-opacity="0.22"/>
+  <circle cx="774" cy="341" r="24" fill="#EEF1D6"/>
+</svg>

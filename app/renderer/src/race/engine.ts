@@ -1,17 +1,20 @@
+import { ReplaySource } from "../../../../src/adapters/replay";
 import { prepareAnswer } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { averageSpeed, estimateRemaining, type GameProgress } from "../../../../src/race/gameProgress";
+import { clusterRivals } from "../../../../src/rivals/groups";
+import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
+import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import { LiveReadings } from "../../../../src/sensors/liveReadings";
-import { ReplaySource } from "../../../../src/adapters/replay";
 import type { Sample } from "../../../../src/types";
 import type { RaceJournal } from "../../../shared/api";
 import { liveReadings, onPower } from "./liveSensors";
 
 /**
  * Relie tout pendant une course : source de donnees (capteurs ou rejeu), reserve W',
- * distance restante, questions et reponses. Aucune logique d'affichage ici.
+ * distance restante, rivaux proches en memoire, questions et reponses (streaming inclus).
  */
 
 export type RaceSource = { kind: "sensors" } | { kind: "replay"; file: string; samples: Sample[]; speed: number };
@@ -28,11 +31,13 @@ export interface Exchange {
   quickText: string;
   verdict?: Verdict;
   refused?: boolean;
-  /** Phrase du coach (Haiku), quand elle arrive. */
+  /** Phrase du coach (Haiku), mise a jour au fil du streaming puis figee. */
   text?: string;
   error?: string;
   /** Delai entre la question et la reponse finale, en millisecondes. */
   ms?: number;
+  /** Delai de transcription Whisper locale (si question vocale), en millisecondes. */
+  transcribeMs?: number;
 }
 
 export interface Progress {
@@ -49,14 +54,23 @@ export class RaceEngine {
   readonly exchanges: Exchange[] = [];
   readonly startedAt = Date.now();
   replayDone = false;
+  bonked?: boolean;
+  note?: string;
   notes: string[] = [];
 
   private stops: (() => void)[] = [];
   private game: GameProgress | undefined;
   private startDistanceM: number | undefined;
+  private manualRemainingM: number | undefined;
+  private replaySource: ReplaySource | undefined;
   private replayRecent: Sample[] = [];
   private replayLast: Sample | undefined;
   private replayFirstDistance: number | undefined;
+  private rivalsSnapshot: RivalsSnapshot | undefined;
+  private lastBlePowerMs = 0;
+  private lastSaucePowerMs = 0;
+  private pendingStreams = new Map<string, Exchange>();
+  private reqCounter = 0;
 
   constructor(
     readonly model: CriticalPowerModel,
@@ -65,17 +79,115 @@ export class RaceEngine {
     private readonly onChange: () => void,
     /** Ecart pour "je peux attaquer ?" sans chiffre (reglage). */
     private readonly attackDeltaW?: number,
+    /** Poids de l'athlete (kg), pour comparer les W/kg des rivaux. */
+    private readonly weightKg?: number,
+    /** Volume des 7 derniers jours (Strava), en km, pour contextualiser la fatigue. */
+    private readonly recentWeekKm?: number,
   ) {
     this.session = new RaceSession(model);
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
   }
 
+  get paused(): boolean {
+    return this.replaySource?.isPaused ?? false;
+  }
+
+  get replaySpeed(): number {
+    return this.replaySource?.currentSpeed ?? (this.source.kind === "replay" ? this.source.speed : 1);
+  }
+
+  get hasFreshRivals(): boolean {
+    return this.rivalsSnapshot !== undefined && Date.now() - this.rivalsSnapshot.updatedAtMs < 15_000;
+  }
+
+  /** Liste triee des coureurs autour (devant en haut, derriere en bas) si fraiche. */
+  nearbyRiders() {
+    if (!this.rivalsSnapshot || Date.now() - this.rivalsSnapshot.updatedAtMs > 15_000) return [];
+    return [...this.rivalsSnapshot.nearby].sort((a, b) => b.gapS - a.gapS);
+  }
+
+  get myWeightKg(): number | undefined {
+    return this.weightKg;
+  }
+
+  /** Libelle discret de la source active (Direct Zwift, Sauce, ou secours fichier jeu). */
+  sourceLabel(): string {
+    if (this.source.kind === "replay") {
+      return `Rejeu ×${this.replaySpeed}${this.paused ? " · pause" : ""}`;
+    }
+    const now = Date.now();
+    if (now - this.lastBlePowerMs <= 5000) return "Direct Zwift";
+    if (now - this.lastSaucePowerMs <= 8000) return "Direct Zwift · Sauce";
+    if (this.game && now - this.game.lastSampleMs < 90_000) return "Direct Zwift · fichier";
+    return "Direct Zwift";
+  }
+
+  groupAheadSummary(): string | undefined {
+    if (!this.rivalsSnapshot || Date.now() - this.rivalsSnapshot.updatedAtMs > 15_000) return undefined;
+    const ahead = clusterRivals(this.rivalsSnapshot.nearby).groupAhead;
+    if (!ahead) return undefined;
+    const watts = ahead.avgPowerW !== undefined ? ` · ${Math.round(ahead.avgPowerW)} W` : "";
+    return `+${ahead.gapS.toFixed(1).replace(".", ",")} s (${ahead.size} cour.${watts})`;
+  }
+
+  togglePause(): void {
+    if (!this.replaySource || this.replayDone) return;
+    if (this.replaySource.isPaused) this.replaySource.resume();
+    else this.replaySource.pause();
+    this.onChange();
+  }
+
+  setReplaySpeed(speed: number): void {
+    if (!this.replaySource || this.replayDone) return;
+    this.replaySource.setSpeed(speed);
+    this.onChange();
+  }
+
+  /** Recale la distance restante en cours de route (utile si Zwift tarde a synchroniser le fichier). */
+  calibrateRemainingKm(km: number): void {
+    if (!(km > 0) || !Number.isFinite(km)) return;
+    const remainingM = km * 1000;
+    if (this.source.kind === "sensors" && this.game) {
+      const lagS = Math.max(0, (Date.now() - this.game.lastSampleMs) / 1000);
+      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
+      this.startDistanceM = currentM - (this.raceDistanceM - remainingM);
+      this.manualRemainingM = undefined;
+    } else {
+      this.manualRemainingM = remainingM;
+    }
+    this.notes.push(`Distance recalée à ${km} km.`);
+    this.onChange();
+  }
+
   start(): void {
+    this.stops.push(
+      window.coach.onCoachDelta(({ requestId, text }) => {
+        const target = this.pendingStreams.get(requestId);
+        if (!target) return;
+        target.text = text;
+        this.onChange();
+      }),
+    );
+
     if (this.source.kind === "sensors") {
-      this.stops.push(onPower((p, t) => this.session.addPower(p, t)));
+      this.stops.push(
+        onPower((p, t) => {
+          this.lastBlePowerMs = Date.now();
+          this.session.addPower(p, t);
+        }),
+      );
       this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
+      this.stops.push(window.coach.onRivals((snap) => this.onRivals(snap)));
+      void window.coach.getLiveGame().then(
+        ({ game, rivals }) => {
+          if (game?.progress) this.onGame(game.progress);
+          if (rivals) this.onRivals(rivals);
+        },
+        () => undefined,
+      );
     } else {
       const replay = new ReplaySource(this.source.samples, this.source.speed);
+      this.replaySource = replay;
       this.stops.push(() => replay.stop());
       void replay.start((s) => this.onReplaySample(s)).then(() => {
         this.replayDone = true;
@@ -87,17 +199,48 @@ export class RaceEngine {
   stop(): void {
     this.stops.forEach((s) => s());
     this.stops = [];
+    // Confidentialite : on efface immediatement les donnees rivaux de la memoire.
+    this.rivalsSnapshot = undefined;
+    this.pendingStreams.clear();
+  }
+
+  private onRivals(snap: RivalsSnapshot) {
+    this.rivalsSnapshot = snap;
+    const self = snap.self;
+    if (!self) return;
+    const now = Date.now();
+    // Secours automatique : si aucun capteur Bluetooth n'envoie de puissance depuis 5 s, on lit Sauce.
+    if (now - this.lastBlePowerMs > 5000 && self.powerW !== undefined) {
+      this.lastSaucePowerMs = now;
+      this.readings.set("power", self.powerW, now);
+      this.session.addPower(self.powerW, now / 1000);
+      if (self.hr !== undefined) this.readings.set("hr", self.hr, now);
+      if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
+    }
   }
 
   private onGame(p: GameProgress | undefined) {
     if (!p) return;
-    const lagS = (Date.now() - p.lastSampleMs) / 1000;
+    const now = Date.now();
+    const lagS = (now - p.lastSampleMs) / 1000;
     if (this.startDistanceM === undefined && lagS < 90) {
-      // Premiere lecture fraiche du fichier : on fixe le depart a la distance du jeu a cet instant.
-      this.startDistanceM = p.distanceM + (p.speedKmh / 3.6) * lagS;
+      const currentM = p.distanceM + (p.speedKmh / 3.6) * lagS;
+      if (this.manualRemainingM !== undefined) {
+        this.startDistanceM = currentM - (this.raceDistanceM - this.manualRemainingM);
+        this.manualRemainingM = undefined;
+      } else {
+        this.startDistanceM = currentM;
+      }
       this.notes.push("Départ calé sur le compteur Zwift.");
     }
     this.game = p;
+    // Secours ultime : si ni Bluetooth ni Sauce ne donnent de puissance, on lit la derniere mesure du fichier FIT en cours.
+    if (lagS < 90 && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000 && p.lastPowerW !== undefined) {
+      this.readings.set("power", p.lastPowerW, now);
+      this.session.addPower(p.lastPowerW, now / 1000);
+      if (p.lastHr !== undefined) this.readings.set("hr", p.lastHr, now);
+      if (p.lastCadence !== undefined) this.readings.set("cadence", p.lastCadence, now);
+    }
   }
 
   private onReplaySample(s: Sample) {
@@ -106,6 +249,7 @@ export class RaceEngine {
     if (s.hr !== undefined) this.readings.set("hr", s.hr, now);
     if (s.cadence !== undefined) this.readings.set("cadence", s.cadence, now);
     this.session.addPower(s.power, s.t);
+    this.rivalsSnapshot = simulateReplayRivals(s, now);
     if (s.distanceM !== undefined) {
       this.replayFirstDistance ??= s.distanceM;
       this.replayRecent.push(s);
@@ -123,9 +267,21 @@ export class RaceEngine {
       const covered = last.distanceM - (this.replayFirstDistance ?? 0);
       return { remainingM: Math.max(0, this.raceDistanceM - covered), speedKmh, lagS: 0 };
     }
-    if (!this.game || this.startDistanceM === undefined) return undefined;
-    const r = estimateRemaining(this.raceDistanceM, this.startDistanceM, this.game, Date.now());
-    return r && { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS };
+    const now = Date.now();
+    // Distance restante exacte de la course Zwift via Sauce (prioritaire si pas de recalage manuel)
+    const self = this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
+    if (self?.remainingM !== undefined && this.manualRemainingM === undefined) {
+      const speedKmh = self.speedKmh ?? this.game?.trendSpeedKmh ?? 0;
+      return { remainingM: self.remainingM, speedKmh, lagS: 0 };
+    }
+    if (this.game && this.startDistanceM !== undefined) {
+      const r = estimateRemaining(this.raceDistanceM, this.startDistanceM, this.game, now);
+      if (r) return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS };
+    }
+    if (this.manualRemainingM !== undefined) {
+      return { remainingM: this.manualRemainingM, speedKmh: self?.speedKmh ?? this.game?.trendSpeedKmh ?? 0, lagS: 0 };
+    }
+    return undefined;
   }
 
   /** Temps de course ecoule, en secondes (temps du fichier en rejeu). */
@@ -141,6 +297,8 @@ export class RaceEngine {
       source: this.source.kind === "replay" ? `rejeu ${this.source.file}` : "capteurs",
       raceDistanceM: this.raceDistanceM,
       summary: roundSummary(this.session.summary()),
+      ...(this.bonked !== undefined && { bonked: this.bonked }),
+      ...(this.note && { note: this.note }),
       exchanges: [...this.exchanges].reverse().map((e) => ({
         atS: Math.round(e.at),
         question: e.question,
@@ -149,40 +307,62 @@ export class RaceEngine {
         ...(e.verdict !== undefined && { verdict: e.verdict }),
         ...(e.refused !== undefined && { refused: e.refused }),
         ...(e.ms !== undefined && { ms: Math.round(e.ms) }),
+        ...(e.transcribeMs !== undefined && { transcribeMs: Math.round(e.transcribeMs) }),
         ...(e.useful !== undefined && { useful: e.useful }),
       })),
     };
   }
 
-  async ask(question: string): Promise<Exchange> {
+  async ask(question: string, options?: { transcribeMs?: number; targetRiderId?: string }): Promise<Exchange> {
     const t0 = performance.now();
+    const now = Date.now();
     const prepared = prepareAnswer(question, {
       model: this.model,
-      power: this.readings.get("power", Date.now()),
+      power: this.readings.get("power", now),
+      hr: this.readings.get("hr", now),
       balanceJ: this.session.balanceJ,
       avg30s: this.session.average(30),
       avg5min: this.session.average(300),
+      weightKg: this.weightKg,
+      recentWeekKm: this.recentWeekKm,
       progress: this.progress(),
+      rivals: this.rivalsSnapshot,
+      targetRiderId: options?.targetRiderId,
+      nowMs: now,
       defaultDeltaW: this.attackDeltaW,
     });
-    const ex: Exchange = { at: this.elapsedS(), atMs: Date.now(), question, quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text };
+    const ex: Exchange = {
+      at: this.elapsedS(),
+      atMs: now,
+      question,
+      quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text,
+      ...(options?.transcribeMs !== undefined && { transcribeMs: options.transcribeMs }),
+    };
     this.exchanges.unshift(ex);
     if (prepared.kind === "refuse") {
       ex.refused = true;
-      ex.ms = performance.now() - t0;
+      ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
       this.onChange();
       return ex;
     }
     if (prepared.request.kind === "attack") ex.verdict = prepared.request.facts.verdict;
+    else if (prepared.request.kind === "bridge") {
+      const v = prepared.request.facts.verdict;
+      ex.verdict = v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
+    }
     this.onChange();
+    const requestId = `req-${++this.reqCounter}`;
+    this.pendingStreams.set(requestId, ex);
     try {
-      const r = await window.coach.phrase(prepared.request);
+      const r = await window.coach.phrase(prepared.request, requestId);
       if (r.text) ex.text = r.text;
       else ex.error = r.error ?? "Pas de réponse du serveur";
     } catch (e) {
       ex.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.pendingStreams.delete(requestId);
     }
-    ex.ms = performance.now() - t0;
+    ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
     this.onChange();
     return ex;
   }

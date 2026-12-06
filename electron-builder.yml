@@ -1,0 +1,43 @@
+appId: com.borduro.app
+productName: Borduro
+copyright: Copyright © 2026 Borduro
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+mac:
+  category: public.app-category.sports
+  icon: build/icon.png
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  extendInfo:
+    NSBluetoothAlwaysUsageDescription: Borduro lit tes capteurs de puissance, cardio et cadence en lecture seule pendant tes courses.
+    NSMicrophoneUsageDescription: Borduro enregistre ta question uniquement lorsque tu actives le bouton micro, puis la transcrit localement.
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Borduro

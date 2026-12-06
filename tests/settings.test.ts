@@ -13,10 +13,17 @@ describe("normalizeSettings", () => {
   });
 
   it("remplace les valeurs hors bornes au lieu de les utiliser", () => {
-    const s = normalizeSettings({ safety: 0.3, attackDeltaW: 5000, serverUrl: "ftp://pirate" });
+    const s = normalizeSettings({ safety: 0.3, attackDeltaW: 5000, serverUrl: "ftp://pirate", weightKg: 12, profileDays: 42 });
     expect(s.safety).toBe(0.95);
     expect(s.attackDeltaW).toBe(100);
     expect(s.serverUrl).toBe(DEFAULT_SETTINGS.serverUrl);
+    expect(s.weightKg).toBeUndefined();
+    expect(s.profileDays).toBe(90);
+  });
+
+  it("garde les options de profil et d'interface en course", () => {
+    const s = normalizeSettings({ profileDays: 0, weightKg: 71.44, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true });
+    expect(s).toMatchObject({ profileDays: 0, weightKg: 71.4, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true });
   });
 });
 

@@ -1,105 +1,140 @@
-/*
- * Design system "Compteur de bord".
- * Direction : un compteur de velo et un panneau de chronometrage, lus d'un coup d'oeil
- * en plein effort, dans une piece sombre, dans une petite fenetre.
- * Explications et regles d'usage : docs/DESIGN-SYSTEM.md
- */
-@import "@fontsource/barlow/400.css";
-@import "@fontsource/barlow/500.css";
-@import "@fontsource/barlow/600.css";
-@import "@fontsource/barlow-condensed/500.css";
-@import "@fontsource/barlow-condensed/600.css";
-@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/barlow/latin-400.css";
+@import "@fontsource/barlow/latin-500.css";
+@import "@fontsource/barlow/latin-600.css";
+@import "@fontsource/barlow/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
 @import "tailwindcss";
 
+:root {
+  color-scheme: light;
+  --forest: #0b2d1b;
+  --leaf: #4e7a4a;
+  --gold: #d9a652;
+  --cream: #eef1d6;
+
+  --background: #ffffff;
+  --foreground: var(--forest);
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --primary: var(--forest);
+  --primary-foreground: var(--cream);
+  --secondary: color-mix(in srgb, var(--leaf) 14%, var(--background));
+  --secondary-foreground: var(--forest);
+  --muted: color-mix(in srgb, var(--leaf) 8%, var(--background));
+  --muted-foreground: color-mix(in srgb, var(--forest) 76%, var(--background));
+  --accent: color-mix(in srgb, var(--cream) 72%, var(--background));
+  --accent-foreground: var(--forest);
+  --border: color-mix(in srgb, var(--leaf) 22%, var(--background));
+  --input: color-mix(in srgb, var(--leaf) 80%, var(--background));
+  --ring: var(--leaf);
+  --radius: 0.65rem;
+
+  --reserve-bg: color-mix(in srgb, var(--gold) 20%, var(--background));
+  --go: var(--forest);
+  --go-soft: var(--secondary);
+  --partial: var(--forest);
+  --partial-soft: color-mix(in srgb, var(--gold) 28%, var(--background));
+  --no: #963726;
+  --no-soft: color-mix(in srgb, var(--no) 8%, var(--background));
+  --destructive: var(--no);
+
+  --aui-font: var(--font-sans);
+  --aui-subtle: var(--muted);
+  --aui-success: var(--go);
+  --aui-success-soft: var(--go-soft);
+  --aui-warning: var(--partial);
+  --aui-warning-soft: var(--partial-soft);
+  --aui-danger: var(--no);
+  --aui-danger-soft: var(--no-soft);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b2d1b;
+  --foreground: #eef1d6;
+  --card: #103923;
+  --card-foreground: #eef1d6;
+  --primary: #d9a652;
+  --primary-foreground: #0b2d1b;
+  --secondary: #16472c;
+  --secondary-foreground: #eef1d6;
+  --muted: #133f27;
+  --muted-foreground: #b8ccb9;
+  --accent: #1b5234;
+  --accent-foreground: #eef1d6;
+  --border: #24563a;
+  --input: #4e7a4a;
+  --ring: #d9a652;
+
+  --reserve-bg: #2e341e;
+  --go: #8cc486;
+  --go-soft: #113c24;
+  --partial: #e7ba6a;
+  --partial-soft: #2b2e19;
+  --no: #eb826e;
+  --no-soft: #311d1a;
+  --destructive: var(--no);
+
+  --aui-subtle: var(--muted);
+  --aui-success: var(--go);
+  --aui-success-soft: var(--go-soft);
+  --aui-warning: var(--partial);
+  --aui-warning-soft: var(--partial-soft);
+  --aui-danger: var(--no);
+  --aui-danger-soft: var(--no-soft);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-md: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
 @theme {
-  /* On efface les valeurs par defaut de Tailwind : seules nos valeurs existent. */
-  --color-*: initial;
-  --font-*: initial;
-  --text-*: initial;
-  --radius-*: initial;
-  --shadow-*: initial;
-
-  /* Couleurs neutres : graphite chaud, pas de bleu-noir. */
-  --color-ground: #121211; /* fond */
-  --color-band: #1c1c1a; /* bande legerement relevee (zone active, liste) */
-  --color-rule: #34332f; /* filets de separation */
-  --color-ink: #f2efe6; /* texte principal, contraste 16:1 */
-  --color-ink-2: #a8a59b; /* texte secondaire, 7,6:1 */
-  --color-ink-3: #85827a; /* texte tertiaire, 4,9:1 */
-
-  /* Couleurs de signal : reservees au verdict. Rien d'autre ne les utilise. */
-  --color-go: #2bd46f; /* tenable */
-  --color-partial: #f6b21b; /* partiel */
-  --color-no: #ff5a47; /* non */
-
-  /* Polices : Barlow (signalisation routiere, lisible de loin) ; chiffres en Barlow Condensed. */
-  --font-text: "Barlow", system-ui, sans-serif;
+  --font-sans: "Barlow", system-ui, sans-serif;
   --font-figure: "Barlow Condensed", "Barlow", system-ui, sans-serif;
-
-  /* Echelle typographique (ratio ~1,5) : 12 / 15 / 18 / 28 / 44 / 72 / 112 px. */
-  --text-label: 12px;
-  --text-label--line-height: 16px;
-  --text-label--letter-spacing: 0.08em;
-  --text-body: 15px;
-  --text-body--line-height: 22px;
-  --text-lead: 18px;
-  --text-lead--line-height: 24px;
-  --text-figure-s: 28px;
-  --text-figure-s--line-height: 1;
-  --text-figure-m: 44px;
-  --text-figure-m--line-height: 1;
-  --text-figure-l: 72px;
-  --text-figure-l--line-height: 0.9;
-  --text-verdict: 112px;
-  --text-verdict--line-height: 0.85;
-
-  /* Espacements : multiples de 4 px (p-1 = 4 px, p-2 = 8 px, p-4 = 16 px, p-6 = 24 px). */
-  --spacing: 4px;
-
-  /* Rayons : angles droits ; 2 px seulement pour les champs et boutons. Pas d'ombres. */
-  --radius-hair: 2px;
 }
 
 @layer base {
-  html,
-  body,
-  #root {
-    height: 100%;
+  html, body, #root { height: 100%; }
+
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) var(--background);
   }
+
   body {
-    margin: 0;
-    background: var(--color-ground);
-    color: var(--color-ink);
-    font-family: var(--font-text);
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.4;
     -webkit-font-smoothing: antialiased;
   }
-  /* Chiffres tabulaires partout : un chiffre qui change ne fait pas bouger les autres. */
+
   * {
+    border-color: var(--border);
     font-variant-numeric: tabular-nums;
   }
-  /* Focus visible au clavier, net et sans lueur. */
+
   :focus-visible {
-    outline: 2px solid var(--color-ink);
-    outline-offset: 2px;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
-}
-
-@utility label {
-  font-family: var(--font-figure);
-  font-weight: 600;
-  font-size: var(--text-label);
-  line-height: var(--text-label--line-height);
-  letter-spacing: var(--text-label--letter-spacing);
-  text-transform: uppercase;
-  color: var(--color-ink-2);
-}
-
-@utility figure {
-  font-family: var(--font-figure);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }

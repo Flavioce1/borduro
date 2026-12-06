@@ -1,78 +1,218 @@
-import { useEffect, useReducer, useState } from "react";
-import type { ProfileMessage } from "../../shared/api";
-import { pushRecentKm, type Settings } from "../../shared/settings";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { ProfileMessage, StravaStatusMessage } from "../../shared/api";
+import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
+import { Shell, type Page } from "./components/Shell";
 import { RaceEngine, type RaceSource } from "./race/engine";
 import { After } from "./screens/After";
 import { Before } from "./screens/Before";
 import { Bench } from "./screens/Bench";
+import { Journal } from "./screens/Journal";
+import { Profile } from "./screens/Profile";
 import { Race } from "./screens/Race";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Setup } from "./screens/Setup";
 
-type Screen = "setup" | "before" | "race" | "after" | "bench" | "settings";
+type Screen = Page | "setup" | "race" | "after" | "bench";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("before");
-  const [settings, setSettings] = useState<Settings | undefined>();
-  const [profile, setProfile] = useState<ProfileMessage | undefined>();
-  const [engine, setEngine] = useState<RaceEngine | undefined>();
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const [settings, setSettings] = useState<Settings>();
+  const [profile, setProfile] = useState<ProfileMessage>();
+  const [strava, setStrava] = useState<StravaStatusMessage>();
+  const [engine, setEngine] = useState<RaceEngine>();
+  const [startupError, setStartupError] = useState(false);
+  const [journalError, setJournalError] = useState(false);
+  const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches,
+  );
+  const finished = useRef<RaceEngine>(undefined);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const theme: ThemeMode = settings?.theme ?? "system";
+  const resolvedDark = theme === "dark" || (theme === "system" && systemDark);
+
+  useEffect(() => {
+    if (resolvedDark) document.documentElement.dataset.theme = "dark";
+    else delete document.documentElement.dataset.theme;
+  }, [resolvedDark]);
+
+  useEffect(() => {
+    if (settings) window.coach.setNativeTheme(settings.theme);
+  }, [settings?.theme]);
+  const profileRequest = useRef(0);
+  const journalRequest = useRef(0);
+  const [, refresh] = useReducer((version: number) => version + 1, 0);
 
   const loadProfile = () => {
+    const id = ++profileRequest.current;
     setProfile(undefined);
-    void window.coach.getProfile().then(setProfile);
+    void window.coach.getProfile().then(
+      (loaded) => { if (id === profileRequest.current) setProfile(loaded); },
+      () => {
+        if (id === profileRequest.current) setProfile({ ok: false, error: "Impossible de calculer le profil." });
+      },
+    );
   };
 
   useEffect(() => {
-    void window.coach.getSettings().then((s) => {
-      setSettings(s);
-      if (s.setupDone) loadProfile();
-      else setScreen("setup");
-    });
+    void window.coach.getSettings().then(
+      (loaded) => {
+        setSettings(loaded);
+        if (loaded.setupDone) loadProfile();
+        else setScreen("setup");
+      },
+      () => setStartupError(true),
+    );
   }, []);
+
+  useEffect(() => {
+    if (!settings?.setupDone) return;
+    return window.coach.onProfileStale(() => loadProfile());
+  }, [settings?.setupDone]);
+
+  useEffect(() => {
+    if (!settings?.stravaToken) {
+      setStrava(undefined);
+      return;
+    }
+    let active = true;
+    void window.coach.checkStrava().then(
+      (res) => { if (active) setStrava(res); },
+      () => undefined,
+    );
+    return () => { active = false; };
+  }, [settings?.stravaToken]);
+
+  const saveRace = (race: RaceEngine) => {
+    const id = ++journalRequest.current;
+    void window.coach.saveRace(race.journal()).then(
+      () => {
+        if (id !== journalRequest.current) return;
+        setJournalError(false);
+        bumpJournal();
+      },
+      () => { if (id === journalRequest.current) setJournalError(true); },
+    );
+  };
 
   const start = (source: RaceSource, raceDistanceM: number) => {
     if (!profile?.ok || !settings) return;
     if (source.kind === "sensors") {
       void window.coach
         .setSettings({ recentKm: pushRecentKm(settings.recentKm, raceDistanceM / 1000) })
-        .then(setSettings);
+        .then(setSettings, () => undefined);
     }
-    const e = new RaceEngine(profile.model, raceDistanceM, source, refresh, settings.attackDeltaW);
-    e.start();
-    setEngine(e);
+    const race = new RaceEngine(
+      profile.model,
+      raceDistanceM,
+      source,
+      () => {
+        refresh();
+        if (finished.current === race) saveRace(race);
+      },
+      settings.attackDeltaW,
+      settings.weightKg,
+      strava?.ok ? strava.weekKm : undefined,
+    );
+    race.start();
+    setEngine(race);
     window.coach.setWindowMode("race");
     setScreen("race");
   };
 
   const finish = () => {
-    engine?.stop();
-    if (engine) void window.coach.saveRace(engine.journal());
+    if (!engine) return;
+    finished.current = engine;
+    engine.stop();
+    saveRace(engine);
     window.coach.setWindowMode("normal");
     setScreen("after");
   };
 
-  // Apres l'installation ou les reglages, le profil peut avoir change (dossier, marge) : on le relit.
-  const backWith = (s: Settings) => {
-    setSettings(s);
-    loadProfile();
-    setScreen("before");
+  const onSaved = (updated: Settings) => {
+    if (
+      settings?.activitiesDir !== updated.activitiesDir ||
+      settings?.safety !== updated.safety ||
+      settings?.profileDays !== updated.profileDays
+    ) {
+      loadProfile();
+    }
+    setSettings(updated);
   };
 
-  if (!settings) return null;
-  if (screen === "setup") return <Setup settings={settings} onDone={backWith} />;
-  if (screen === "settings") {
-    return <SettingsScreen settings={settings} onBack={backWith} onDiagnostic={() => setScreen("bench")} />;
+  const patchSettings = (patch: Partial<Settings>) => {
+    setSettings((current) => (current ? { ...current, ...patch } : current));
+    void window.coach.setSettings(patch).then(setSettings, () => undefined);
+  };
+
+  if (!settings) {
+    return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? "Impossible de charger les réglages." : "Chargement de Borduro…"}</p></Shell>;
   }
-  if (screen === "bench") return <Bench onBack={() => setScreen("settings")} />;
-  if (screen === "race" && engine) return <Race engine={engine} onFinish={finish} />;
-  if (screen === "after" && engine) return <After engine={engine} onNew={() => setScreen("before")} />;
+  if (screen === "setup") {
+    return <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}><Setup settings={settings} onDone={(updated) => {
+      setSettings(updated);
+      loadProfile();
+      setScreen("before");
+    }} /></Shell>;
+  }
+  if (screen === "race" && engine) {
+    return (
+      <Race
+        engine={engine}
+        voiceEnabled={settings.voiceEnabled}
+        raceDark={settings.raceDark || resolvedDark}
+        onToggleVoice={() => patchSettings({ voiceEnabled: !settings.voiceEnabled })}
+        onToggleDark={() => patchSettings({ raceDark: !(settings.raceDark || resolvedDark), theme: (settings.raceDark || resolvedDark) ? "light" : "dark" })}
+        onFinish={finish}
+      />
+    );
+  }
+
+  const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
-    <Before
-      profile={profile}
-      recentKm={settings.recentKm}
-      onStart={start}
-      onSettings={() => setScreen("settings")}
-    />
+    <Shell page={page} onNavigate={setScreen} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
+      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>Impossible d’enregistrer le bilan dans le journal local.</AlertDescription></Alert>}
+      <div hidden={screen !== "before"}>
+        <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} onStart={start} onProfile={() => setScreen("profile")} />
+      </div>
+      {(screen === "settings" || screen === "bench") && (
+        <div hidden={screen !== "settings"}>
+          <SettingsScreen settings={settings} onSaved={onSaved} onProfileReload={loadProfile} onDiagnostic={() => setScreen("bench")} />
+        </div>
+      )}
+      {screen === "bench" && <Bench onBack={() => setScreen("settings")} />}
+      {screen === "after" && engine && (
+        <After engine={engine} onNew={() => setScreen("before")} onJournal={() => setScreen("journal")} save={() => saveRace(engine)} />
+      )}
+      {screen === "journal" && (
+        <Journal
+          version={journalVersion}
+          onNew={() => setScreen("before")}
+          onDeleted={(date) => {
+            if (finished.current && new Date(finished.current.startedAt).toISOString() === date) {
+              finished.current = undefined;
+            }
+          }}
+        />
+      )}
+      {screen === "profile" && (
+        <Profile
+          profile={profile}
+          weightKg={settings.weightKg}
+          strava={strava}
+          onProfileReload={loadProfile}
+          onSettings={() => setScreen("settings")}
+        />
+      )}
+    </Shell>
   );
 }

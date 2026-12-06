@@ -1,0 +1,103 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import type { RaceJournal } from "../shared/api";
+
+const pendingWrites = new Map<string, Promise<string>>();
+
+export function saveRace(dir: string, journal: RaceJournal): Promise<string> {
+  const file = path.join(dir, `${journal.date.replace(/[^0-9T]/g, "-")}.json`);
+  const previous = pendingWrites.get(file);
+
+  const write = async () => {
+    await previous?.catch(() => undefined);
+    await fs.mkdir(dir, { recursive: true });
+    const temp = `${file}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(temp, JSON.stringify(journal, null, 2));
+      await fs.rename(temp, file);
+    } finally {
+      await fs.rm(temp, { force: true });
+    }
+    return file;
+  };
+
+  const result = write().finally(() => {
+    if (pendingWrites.get(file) === result) pendingWrites.delete(file);
+  });
+  pendingWrites.set(file, result);
+  return result;
+}
+
+export async function listRaces(dir: string): Promise<RaceJournal[]> {
+  await Promise.allSettled(pendingWrites.values());
+  const files = await fs.readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  const results = await Promise.all(
+    files.filter((file) => file.isFile() && file.name.endsWith(".json")).map(async ({ name }) => {
+      try {
+        const value: unknown = JSON.parse(await fs.readFile(path.join(dir, name), "utf8"));
+        return isJournal(value) ? value : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  return results.filter((race) => race !== undefined).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+}
+
+export async function deleteRace(dir: string, date: string): Promise<boolean> {
+  await Promise.allSettled(pendingWrites.values());
+  const files = await fs.readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  let removed = false;
+  for (const entry of files) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+    const full = path.join(dir, entry.name);
+    try {
+      const value: unknown = JSON.parse(await fs.readFile(full, "utf8"));
+      if (isJournal(value) && value.date === date) {
+        await fs.rm(full, { force: true });
+        removed = true;
+      }
+    } catch {
+      // Ignore les fichiers illisibles.
+    }
+  }
+  return removed;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isJournal(value: unknown): value is RaceJournal {
+  if (!isRecord(value) || !isRecord(value.summary)) return false;
+  const { date, source, raceDistanceM, summary, exchanges, bonked, note } = value;
+  return typeof date === "string" && Number.isFinite(Date.parse(date)) &&
+    typeof source === "string" && isNumber(raceDistanceM) &&
+    isNumber(summary.durationS) && isNumber(summary.minBalancePercent) && isNumber(summary.gapS) &&
+    (summary.avgPower === undefined || isNumber(summary.avgPower)) &&
+    (bonked === undefined || typeof bonked === "boolean") &&
+    (note === undefined || typeof note === "string") &&
+    Array.isArray(exchanges) && exchanges.every(isExchange);
+}
+
+function isExchange(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return isNumber(value.atS) && typeof value.question === "string" && typeof value.quickText === "string" &&
+    (value.text === undefined || typeof value.text === "string") &&
+    (value.verdict === undefined || typeof value.verdict === "string") &&
+    (value.refused === undefined || typeof value.refused === "boolean") &&
+    (value.ms === undefined || isNumber(value.ms)) &&
+    (value.transcribeMs === undefined || isNumber(value.transcribeMs)) &&
+    (value.useful === undefined || typeof value.useful === "boolean");
+}

@@ -1,0 +1,138 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { computeProfile, importFitFiles } from "../app/main/history";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { force: true, recursive: true })));
+});
+
+describe("computeProfile (cache et tolerance FIT)", () => {
+  it("ignore un fichier FIT corrompu s'il y a d'autres sorties en cache et signale le nombre ignore", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-"));
+    dirs.push(dir);
+    const goodName = "2026-11-20-18-00-00.fit";
+    const badName = "2026-11-25-18-00-00.fit";
+    const goodPath = path.join(dir, goodName);
+    const badPath = path.join(dir, badName);
+
+    await fs.writeFile(goodPath, Buffer.alloc(12_000, 0x41));
+    await fs.writeFile(badPath, Buffer.alloc(12_000, 0x42));
+    const goodStat = await fs.stat(goodPath);
+
+    const cacheFile = path.join(dir, "fit-cache.json");
+    const sampleCurve = [
+      { windowS: 5, watts: 800 },
+      { windowS: 60, watts: 420 },
+      { windowS: 300, watts: 320 },
+      { windowS: 1200, watts: 260 },
+    ];
+    await fs.writeFile(
+      cacheFile,
+      JSON.stringify({
+        [`${dir}:${goodName}`]: {
+          sizeBytes: goodStat.size,
+          mtimeMs: goodStat.mtimeMs,
+          curve: sampleCurve,
+        },
+      }),
+    );
+
+    const res = await computeProfile(dir, {
+      safety: 0.95,
+      windowDays: 90,
+      cacheFile,
+      nowMs: Date.UTC(2026, 11, 1),
+    });
+    expect(res.rides).toBe(1);
+    expect(res.skipped).toBe(1);
+    expect(res.windowDays).toBe(90);
+    expect(res.usedAllHistory).toBe(false);
+    expect(res.model.cp).toBeGreaterThan(200);
+  });
+
+  it("bascule sur tout l'historique si aucune sortie n'est dans les 90 derniers jours", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-old-"));
+    dirs.push(dir);
+    const oldName = "2025-01-10-18-00-00.fit";
+    const oldPath = path.join(dir, oldName);
+    await fs.writeFile(oldPath, Buffer.alloc(12_000, 0x41));
+    const oldStat = await fs.stat(oldPath);
+
+    const cacheFile = path.join(dir, "fit-cache.json");
+    await fs.writeFile(
+      cacheFile,
+      JSON.stringify({
+        [`${dir}:${oldName}`]: {
+          sizeBytes: oldStat.size,
+          mtimeMs: oldStat.mtimeMs,
+          curve: [
+            { windowS: 5, watts: 750 },
+            { windowS: 60, watts: 400 },
+            { windowS: 300, watts: 300 },
+            { windowS: 1200, watts: 250 },
+          ],
+        },
+      }),
+    );
+
+    const res = await computeProfile(dir, {
+      safety: 0.95,
+      windowDays: 90,
+      cacheFile,
+      nowMs: Date.UTC(2026, 11, 1),
+    });
+    expect(res.rides).toBe(1);
+    expect(res.usedAllHistory).toBe(true);
+    expect(res.windowDays).toBe(90);
+  });
+
+  it("importe des fichiers .fit externes (Garmin / Strava) et les fusionne au profil", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-import-"));
+    dirs.push(dir);
+    const zwiftDir = path.join(dir, "zwift");
+    const garminSrc = path.join(dir, "garmin-src");
+    const importDir = path.join(dir, "imported");
+    await fs.mkdir(zwiftDir, { recursive: true });
+    await fs.mkdir(garminSrc, { recursive: true });
+
+    const garminFile = path.join(garminSrc, "2026-11-28-garmin.fit");
+    const ignoredTxt = path.join(garminSrc, "notes.txt");
+    await fs.writeFile(garminFile, Buffer.alloc(12_000, 0x41));
+    await fs.writeFile(ignoredTxt, "ignore");
+
+    const count = await importFitFiles([garminFile, ignoredTxt], importDir);
+    expect(count).toBe(1);
+
+    const importedStat = await fs.stat(path.join(importDir, "2026-11-28-garmin.fit"));
+    const cacheFile = path.join(dir, "fit-cache.json");
+    await fs.writeFile(
+      cacheFile,
+      JSON.stringify({
+        [`${importDir}:2026-11-28-garmin.fit`]: {
+          sizeBytes: importedStat.size,
+          mtimeMs: importedStat.mtimeMs,
+          curve: [
+            { windowS: 5, watts: 900 },
+            { windowS: 60, watts: 460 },
+            { windowS: 300, watts: 340 },
+            { windowS: 1200, watts: 280 },
+          ],
+        },
+      }),
+    );
+
+    const res = await computeProfile(zwiftDir, {
+      safety: 0.95,
+      windowDays: 90,
+      extraDirs: [importDir],
+      cacheFile,
+      nowMs: Date.UTC(2026, 11, 1),
+    });
+    expect(res.rides).toBe(1);
+    expect(res.importedRides).toBe(1);
+    expect(res.model.cp).toBeGreaterThan(220);
+  });
+});
