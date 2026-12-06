@@ -5,6 +5,9 @@
  * Every figure here is invented.
  */
 import type { AnswerContext } from "../../src/coach/answer";
+import type { CourseContext } from "../../src/coach/ahead";
+import { DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
+import { buildCourse, type CourseProfile, type RouteKey } from "../../src/race/course";
 import type { Verdict } from "../../src/coach/decide";
 import { buildMessage } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
@@ -77,6 +80,20 @@ const RIDE: AnswerContext = {
   doneM: 46_000,
   progress: undefined,
 };
+
+/** A made-up 30 km route, known from one earlier ride: flat, then the last 1.5 km climb at 5 %. */
+const HILL_ROUTE: RouteKey = { name: "Made-up Hill Finish", routeM: 30_000, leadinM: 0 };
+const HILL = buildCourse({ route: HILL_ROUTE }, [
+  {
+    route: HILL_ROUTE,
+    track: { fromM: 0, stepM: 20, altM: Array.from({ length: 1501 }, (_, i) => 20 + 0.05 * Math.max(0, i * 20 - 28_500)) },
+  },
+]) as CourseProfile;
+const course = (positionM: number): CourseContext => ({
+  profile: HILL,
+  road: { params: { ...DEFAULT_RIDE_PARAMS, riderKg: 72 }, speedRatio: 1.1 },
+  positionM,
+});
 
 export interface Scenario {
   name: string;
@@ -159,6 +176,20 @@ export const SCENARIOS: Scenario[] = [
     question: "combien de temps je tiens à 300 W ?",
     context: { ...RIDE, language: "fr" },
     expect: { kind: "hold", verdict: "partial" },
+  },
+  {
+    name: "race: attack before a climbing finish (time on the road)",
+    question: "can I attack?",
+    context: { ...RACE, course: course(28_000) },
+    expect: { kind: "attack", context: [/ridden on the known course profile/, /Next climb before the finish: in 0.5 km, 1.5 km at 5%/] },
+    answer: /climb|hill|rise|uphill|steep/i,
+  },
+  {
+    name: "ride: what's ahead",
+    question: "what's ahead?",
+    context: { ...RIDE, doneM: 22_000, course: course(22_000) },
+    expect: { kind: "ahead" },
+    answer: /climb|hill|uphill/i,
   },
   {
     name: "race (French): status near the end",

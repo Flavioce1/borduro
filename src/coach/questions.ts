@@ -4,7 +4,7 @@
  * English and French are both understood whatever the language setting: a rider may mix them.
  */
 
-export type Intent = "attack" | "status" | "bridge" | "rival" | "peloton" | "hold" | "zone" | "unknown";
+export type Intent = "attack" | "status" | "bridge" | "rival" | "peloton" | "hold" | "zone" | "ahead" | "unknown";
 
 export interface ParsedQuestion {
   intent: Intent;
@@ -22,6 +22,7 @@ export interface ParsedQuestion {
   horizon?: boolean;
 }
 
+
 // Checked in this order; the first match wins (English or French). Each pattern stays narrow so that
 // common words ("can", "go", "left", "group") do not pull a question into the wrong intent.
 const BRIDGE =
@@ -38,6 +39,9 @@ const HOLD =
 const HORIZON = /\b(?:how\s+(?:hard|much(?!\s+longer))|what\s+(?:power|pace|watts?))\b/i;
 const ZONE =
   /\b(?:zones?|right\s+(?:pace|intensity|effort)|too\s+(?:hard|easy|fast|slow)|(?:endurance|tempo|threshold|recovery|sweet\s*spot)\s+(?:pace|effort|ride|zone)|easy\s+enough)\b/i;
+// "What's ahead?", "how long is the climb?": the road ahead. Narrow on purpose: "the group ahead" is a bridge question.
+const AHEAD =
+  /\b(?:what(?:'s|\s+is)\s+(?:ahead|coming(?:\s+up)?|next|up\s+next)|what\s+comes\s+next|road\s+(?:like\s+)?ahead|(?:next|any|is\s+there\s+a)\s+(?:climbs?|hills?|descents?|downhills?)|how\s+(?:long|steep|hard|big)\s+is\s+(?:the|this|that|next)\s+(?:climb|hill|descent)|(?:rest\s+of\s+the|the)\s+course\s+(?:ahead|profile)|course\s+profile|profile\s+ahead)\b/i;
 const STATUS =
   /\b(?:how\s+am\s+i|how\s+i'?m|how\s+i\s+am|status|reserve|battery|tank|gauge|energy|fuel|legs|matches|w'?\s*bal(?:ance)?|w\s*prime|my\s+form|how\s+much\s+(?:is\s+|do\s+i\s+have\s+|have\s+i\s+got\s+)?left)\b/i;
 
@@ -55,6 +59,8 @@ const HOLD_FR =
 const HORIZON_FR = /(?<!\p{L})(?:quelle\s+puissance|jusqu['’]o[uù])/iu;
 const ZONE_FR =
   /(?<!\p{L})(?:zones?(?!\p{L})|trop\s+(?:fort|vite|facile|doucement|dur)|bonne\s+intensit|bon\s+rythme|allure\s+(?:d['’])?endurance)/iu;
+const AHEAD_FR =
+  /(?<!\p{L})(?:qu['’]est-ce\s+qui\s+(?:arrive|vient|m['’]attend)|qu['’]y\s+a-t-il\s+devant|la\s+suite\s+du\s+parcours|prochaine?\s+(?:bosse|mont[eé]e|c[oô]te|descente|difficult[eé])|(?:il\s+y\s+a|y\s+a)(?:-t-il)?\s+(?:une|des)\s+(?:bosses?|mont[eé]es?|c[oô]tes?|descentes?)|profil\s+du\s+parcours|[cç]a\s+monte\s+encore|la\s+(?:bosse|mont[eé]e|c[oô]te)\s+(?:est|fait)\s+(?:longue|raide|combien))/iu;
 const STATUS_FR =
   /(?<!\p{L})(?:comment|r[eé]serve|[eé]tat(?!\p{L})|formes?(?!\p{L})|jauge|batterie|o[uù]\s+j['’]en\s+suis|[cç]a\s+va)/iu;
 
@@ -137,6 +143,7 @@ export function parseQuestion(text: string): ParsedQuestion {
   if (hold && out.durationS === undefined && out.deltaPower === undefined) out.intent = "hold";
   else if (out.targetPower !== undefined || out.deltaPower !== undefined) out.intent = "attack";
   else if (hold) out.intent = "hold";
+  else if (AHEAD.test(q) || AHEAD_FR.test(q)) out.intent = "ahead";
   else if (BRIDGE.test(q) || BRIDGE_FR.test(q)) out.intent = "bridge";
   else if (PELOTON.test(q) || PELOTON_FR.test(q)) out.intent = "peloton";
   else if (RIVAL.test(q) || RIVAL_FR.test(q)) out.intent = "rival";

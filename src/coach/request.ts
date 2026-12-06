@@ -3,6 +3,7 @@ import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import { riderLabel, type RivalFacts, type RivalLevel } from "../rivals/assessRival";
 import type { RiderCategory } from "../rivals/types";
 import type { Form } from "../engine/load";
+import { MAX_FEATURES, type AheadFacts, type AheadFeatureFacts } from "./ahead";
 import type { CoachFacts, FinishBasis, Verdict } from "./decide";
 import { cleanQuestion, MAX_QUESTION_LENGTH, type FreeFacts } from "./free";
 import type { HoldFacts } from "./hold";
@@ -27,6 +28,7 @@ export type CoachRequest = (
   | { kind: "hold"; facts: HoldFacts }
   | { kind: "zone"; facts: ZoneFacts }
   | { kind: "free"; facts: FreeFacts }
+  | { kind: "ahead"; facts: AheadFacts }
 ) & {
   /** Language of the answer. Absent from older clients, which means English. */
   language?: Language;
@@ -44,6 +46,7 @@ const CATEGORIES: readonly RiderCategory[] = ["A+", "A", "B", "C", "D"];
 const MODES: readonly Mode[] = ["race", "ride"];
 const FORMS: readonly Form[] = ["fresh", "normal", "tired", "very-tired"];
 const FINISH_BASES: readonly FinishBasis[] = ["course", "speed"];
+const FEATURE_KINDS: readonly AheadFeatureFacts["kind"][] = ["climb", "descent"];
 const DAY = 86_400;
 
 function num(o: Record<string, unknown>, key: string, min: number, max: number): number {
@@ -132,6 +135,9 @@ const LIVE_BOUNDS = {
   doneKm: [0, 2000],
   remainingKm: [0, 2000],
   remainingS: [0, DAY],
+  climbInKm: [0, 100],
+  climbKm: [0, 100],
+  climbPct: [0, 40],
   gradePct: [-40, 40],
 } as const;
 
@@ -154,6 +160,7 @@ export function validateLiveFacts(input: unknown): LiveFacts {
   return {
     balancePercent: num(f, "balancePercent", -1000, 100),
     ...optionalNumbers<LiveFacts>(f, LIVE_BOUNDS),
+    ...optFinishBasis(f),
     ...(lost !== undefined && lost.length > 0 && { lost: [...(lost as Signal[])] }),
   };
 }
@@ -354,6 +361,30 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
         maxPower5minW: num(f, "maxPower5minW", 0, 3000),
         maxPower20minW: num(f, "maxPower20minW", 0, 3000),
         ...optionalNumbers<FreeFacts>(f, { maxPowerToFinishW: [0, 3000], holdCurrentS: [0, DAY] }),
+      },
+    };
+  }
+  if (kind === "ahead") {
+    const features = f.features;
+    if (!Array.isArray(features) || features.length > MAX_FEATURES) throw new Error("Invalid field: features");
+    return {
+      kind,
+      language,
+      facts: {
+        withinKm: num(f, "withinKm", 0, 100),
+        features: features.map((item): AheadFeatureFacts => {
+          const g = record(item, "features");
+          if (!FEATURE_KINDS.includes(g.kind as AheadFeatureFacts["kind"])) throw new Error("Invalid field: kind");
+          const estS = optNum(g, "estS", 0, DAY);
+          return {
+            kind: g.kind as AheadFeatureFacts["kind"],
+            inKm: num(g, "inKm", 0, 100),
+            lengthKm: num(g, "lengthKm", 0, 100),
+            gradePct: num(g, "gradePct", -40, 40),
+            ...(estS !== undefined && { estS }),
+          };
+        }),
+        ...optionalNumbers<AheadFacts>(f, { finishInKm: [0, 100], powerW: [0, 3000] }),
       },
     };
   }
