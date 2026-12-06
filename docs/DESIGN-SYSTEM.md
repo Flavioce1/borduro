@@ -1,37 +1,124 @@
 # Borduro design system
 
-Colors, typography and shadcn/ui tokens are defined in `app/renderer/src/styles/tokens.css`. The file `app/renderer/src/styles/interface.css` sets the screen layouts and how they adapt to the window width.
+Tokens (colors, type, shape, elevation, motion) live in `app/renderer/src/styles/tokens.css`, for the light theme
+and the dark theme. `app/renderer/src/styles/interface.css` holds the component classes and the screen layouts.
+Nothing in a screen uses a raw color or duration: everything goes through a token.
 
 ## Direction
 
-The application pairs white surfaces with the Forest Glow palette. Headings and figures in Barlow Condensed evoke a bike computer. Barlow is used for body text and controls.
+Borduro is a tool you read mid-effort, so the interface is calm and the figures are loud. Three ideas carry it:
 
-## Colors
+- **The echelon.** The emblem's three leaning blades give the app its one decorative gesture: a lean of
+  `--lean` (−24°), used for the light on the stage, the navigation marker and the reserve gauge. Nothing else leans.
+- **The stage.** A dark forest-green showroom holds the 3D home trainer on the start screen and in the first-time
+  setup. It is the same in both themes, and it is the only place where the app is theatrical.
+- **Bike-computer figures.** Measurements are set in a condensed, heavy cut of the typeface with tabular numerals;
+  labels stay small and quiet beside them.
 
-| Color | Value | Use |
-| --- | --- | --- |
-| Forest green | `#0B2D1B` | Text and primary actions |
-| Moss green | `#4E7A4A` | Charts, focus and accent of the "yes" verdict |
-| Ochre | `#D9A652` | W′ reserve and accent of the "partial" verdict |
-| Cream | `#EEF1D6` | Control hover and text on forest green |
-| Brick red | `#963726` | Errors and the "no" verdict |
+## Typography
 
-Every verdict is spelled out in words. Missing measurements and sensor status are indicated with text.
+One family, [Archivo](https://github.com/Omnibus-Type/Archivo) (variable, weight and width axes), does everything:
+
+| Role | Width (`font-stretch`) | Weight | Use |
+| --- | --- | --- | --- |
+| Display | 108–118% | 660–720 | Screen titles, section titles |
+| Verdict | 62–125%, by length | 800 | The coach's verdict in the race window; short words go wide, long ones narrow |
+| Figures | 80–84% | 640–660 | Power, reserve, time, distance; always `tabular-nums` |
+| Text | 96–100% | 400–560 | Body, labels, controls |
+
+Sentence case everywhere. No all-caps labels, no monospace for data.
+
+## Color
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--canvas` | `#F1F4EE` | `#07130D` | Window background |
+| `--surface` | `#FFFFFF` | `#0D1C14` | Panels |
+| `--ink` / `--ink-soft` | `#0C1F15` / `#43564A` | `#E9EFE3` / `#A5B9A9` | Text and secondary text |
+| `--line` / `--line-strong` | `#DCE3D9` / `#7D8D81` | `#1C3224` / `#567862` | Hairlines; control borders (3:1 on the surface) |
+| `--primary` | `#0E2F1E` forest | `#E2B35A` gold | The one primary action of a screen |
+| `--ring` | `#2E6A3D` | `#E2B35A` | Keyboard focus |
+| `--reserve` | `#B9831F` | `#E2B35A` | W′ reserve, and nothing else |
+| `--go` / `--partial` / `--no` | `#176B37` / `#835600` / `#A8301F` | `#7FD68C` / `#F3C063` / `#F48A75` | The three verdicts, each with a soft background |
+| `--series` | `#3F7A45` | `#7FBF7A` | Chart marks |
+| `--stage-*` | `#1D4A33` → `#081A11`, ink `#EEF1D6`, gold `#E2B35A` | slightly deeper | The stage |
+
+Gold and the three verdict colors carry meaning and are never decoration. Every verdict is also spelled out in
+words, and sensor states are written, so nothing depends on color alone. Text and controls meet WCAG AA in both themes.
+
+## Shape, elevation, spacing
+
+- Radii: `--radius-control` 10 px (buttons, inputs), `--radius-panel` 18 px (panels), `--radius-stage` 22 px (the stage).
+- Elevation: `--shadow-1` for panels, `--shadow-2` for the stage and anything floating, `--shadow-press` for a pressed
+  control. Shadows are tinted with forest green in the light theme and are plain depth in the dark theme.
+- Spacing follows a 4 px grid; the page gutter scales with the window, from 14 px to 36 px.
+- Icons: [Lucide](https://lucide.dev), 16–20 px, always next to a label or carrying an `aria-label`.
+
+## Data
+
+- The power curve is an inline SVG: one series, a wash under it, the critical power as a labeled reference line,
+  a crosshair with a tooltip under the pointer, and the same numbers in a table underneath.
+- The reserve gauge is a bar cut in leaning segments; its value is always written next to it.
+- Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
+
+## Motion
+
+Tokens: `--dur-1` 120 ms (press), `--dur-2` 200 ms (hover, toggles), `--dur-3` 320 ms (panels, steps), `--dur-4`
+560 ms (the stage, the verdict); easings `--ease-out`, `--ease-in-out` and `--ease-spring`.
+
+- Motion answers an action or a change of state: a step sliding in, the navigation marker moving to the active
+  tab, the verdict landing, the theme cross-fading. There is one entrance per screen, not one per element.
+- Movement is animated with `transform` and `opacity`, so it runs on the compositor.
+- With `prefers-reduced-motion: reduce`, transitions and animations are switched off, figures change at once and
+  the 3D trainer is drawn as a still image.
+
+## Sound
+
+Interface sounds are synthesized with the Web Audio API in `app/renderer/src/sfx/sfx.ts`; the app ships no audio
+file. They are short tones on one pentatonic scale, so any two of them sound right together.
+
+| Sound | When |
+| --- | --- |
+| `tap`, `press`, `toggleOn`, `toggleOff` | Buttons, primary actions, switches (from one listener on the document; `data-sfx` overrides) |
+| `next`, `back`, `confirm`, `error` | Setup steps, saved settings, failures |
+| `connect`, `notice` | A sensor connects; something needs attention |
+| `countdown`, `finish` | The race starts; the race ends |
+| `go`, `partial`, `no` | The coach's verdict |
+
+Rules: quiet by default (volume 40%), one switch and one volume in Settings (`sfxEnabled`, `sfxVolume`), never while
+the coach speaks (a sound that is playing is cut when the voice starts), nothing when the window is hidden, and no
+error if the computer has no audio output.
+
+## The 3D home trainer
+
+`app/renderer/src/three/` builds the scene in code with [three.js](https://threejs.org): an original aero road bike
+on a direct-drive trainer, with no brand's shapes, names or logos, and no downloaded model or texture.
+
+- `shapes.ts`: lofted shells for the carbon parts, plates, the chain path, and the merge that reduces the model
+  to a few draw calls (spokes and chain links are instanced).
+- `trainerScene.ts`: the bike, the trainer, the studio lighting and the animation. Cranks, chain and flywheel turn
+  at the live cadence when a sensor provides one, at an idle pace otherwise; a lamp on the trainer shows the
+  sensor state.
+- `components/TrainerHero.tsx` loads the scene on demand, so three.js stays out of the main bundle. Rendering stops
+  when the stage is off screen, the window is hidden or unfocused, and the scene never loads in the race window.
+- Without WebGL, the stage keeps `components/TrainerIllustration.tsx`, a flat drawing of the same bike.
 
 ## Components and layout
 
-The shadcn/ui components live in `app/renderer/src/components/ui`. Their configuration is in `components.json`. Race modes use Tabs, forms use Field and Input Group, the sensor list uses Item and the journal uses Table. Collapsible expands secondary measurements and the reasoning behind each piece of advice.
+The shadcn/ui components live in `app/renderer/src/components/ui`, restyled with the tokens above; their
+configuration is in `components.json`.
 
 | Screen | Layout |
 | --- | --- |
-| First-time setup | Rides folder up front, optional sensors and server beside it. |
-| Start | Mode, sensors, distance and start grouped in one form. The profile summary is the only card on the screen. |
-| Profile | Critical power and W′ reserve, best efforts, explanation of the benchmarks. |
-| In race | Verdict up front in a floating window. Power, reserve and shortcuts stay visible. |
-| Review and journal | Advice, ratings and measurements available after the race. |
-| Settings | Profile, sensors and server, with access to diagnostics. |
+| First-time setup | The stage with the nine steps on the left, one step at a time on the right, a summary at the end. |
+| Start | The stage with the power profile, then sensors, target distance and the start button. |
+| Profile | Critical power and W′ reserve, the power curve and best efforts, key terms. |
+| In race | A floating window: the verdict up front, reserve and power below, shortcuts at the bottom. |
+| Review and journal | Advice with its verdict, usefulness ratings, measurements, Markdown export. |
+| Settings | Profile, sensors, coach AI, voice and sounds, with access to diagnostics. |
 
-Below 720 px, sections stack. Below 520 px, the navigation moves under the application name. The floating window uses a dedicated layout from 300 px wide.
+Below 860 px, the start screen stacks; below 720 px, every section does. Below 520 px, the navigation moves under the application name. The floating window
+uses a dedicated layout from 300 px wide.
 
 ## Provenance
 
@@ -39,6 +126,5 @@ The layout and form components are adapted from the shadcn/ui registry. [shadcn/
 
 Review verdicts and one-off loading states use code from the AffectUI registry, under the MIT license. [Badge](https://www.affectui.com/components/badge) · [Spinner](https://www.affectui.com/components/spinner)
 
-Visual review relies on ThinkUI's empty, loading, error and overflow states, and on Taste Skill's hierarchy and alignment principles. [ThinkUI Anti-Slop](https://github.com/Dionisselami/thinkui/tree/main/skills/thinkui-anti-slop) · [Taste Skill](https://github.com/Leonxlnx/taste-skill)
-
-The preparation tabs and the live race indicators respond immediately to input and measurements. [Emil Design Engineering](https://github.com/emilkowalski/skills/tree/main/skills/emil-design-eng)
+The typeface, the icons and three.js are listed with their licenses in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+The 3D model, the flat drawing and the sounds are original work made for Borduro, under the project's MIT license.
