@@ -56,11 +56,15 @@ function statusError(status: number): AiError {
 /**
  * Reasoning models (DeepSeek R1, Qwen 3…) write their thinking between <think> tags before the answer:
  * the rider only hears the answer. An unclosed tag hides everything after it, until it closes.
+ * LM Studio and llama.cpp put the opening tag in the prompt, so the stream only carries the closing one:
+ * everything up to a lone </think> is thinking too.
  */
 export function visibleAnswer(raw: string): string {
-  const closed = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
-  const open = closed.indexOf("<think>");
-  return (open === -1 ? closed : closed.slice(0, open)).trimStart();
+  let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
+  const orphanClose = text.lastIndexOf("</think>");
+  if (orphanClose !== -1) text = text.slice(orphanClose + "</think>".length);
+  const open = text.indexOf("<think>");
+  return (open === -1 ? text : text.slice(0, open)).trimStart();
 }
 
 /** Reads a server-sent event stream and hands over the JSON of each `data:` line. */
