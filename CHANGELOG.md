@@ -15,6 +15,14 @@ All notable changes to this project are documented here. The format follows
 - Voice questions transcribed on device with whisper.cpp; spoken answers.
 - Server: access tokens, hourly quotas, streamed answers (SSE), Dockerfile.
 - Packaging for macOS and Windows with electron-builder; CI on both systems.
+- The coach speaks first: short spoken alerts during a race or a ride, decided by fixed rules without any model
+  (reserve thresholds with the power to hold, reserve back, heart-rate warning, power or heart rate lost and back,
+  5, 2 and 1 km to go, too long above critical power in a ride), with hysteresis, cooldowns and a cap of one every
+  90 s. On by default, switch in Settings and in the setup wizard. Alerts are saved in the race journal and rated
+  in the review; older journals stay readable.
+- Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
+  by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
+  prompt that media keys need.
 
 - Live distance between two writes of the game's activity file, from the rider positions the game logs
   about every 8 seconds; the activity file stays the exact reference.
