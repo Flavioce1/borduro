@@ -39,10 +39,10 @@ Zwift Ride avec home-trainer Wahoo KICKR CORE 2, ceinture cardio Bluetooth.
 | Bluetooth disponible dans Electron (`getAvailability`) | OK : `true` sur ce Mac |
 | Recherche de capteurs (`requestDevice`) | OK après autorisation Bluetooth de macOS (le blocage venait de la demande de permission) |
 | Ceinture cardio lue en même temps par Zwift et par l'application | OK (test de Flavien, 30/11) |
-| Home-trainer KICKR CORE 2 (Zwift Ride) lu en même temps que Zwift | À confirmer |
+| Home-trainer KICKR CORE 2 (Zwift Ride) lu en même temps que Zwift | OK (sortie du 06/12) : 1 mesure/s, watts identiques à ceux de Zwift (129 W / 129 W) |
 | Lecture du fichier `inProgressActivity.fit` depuis Electron | OK : lu et décodé (sortie du 26/11 : 32,2 km) |
-| Fréquence d'écriture de ce fichier pendant une sortie | À mesurer (fin de la sortie du 26/11 : le fichier avait 19 s de retard sur le fichier final) |
-| Lecture des capteurs en même temps que Zwift | À tester, dépend du matériel |
+| Fréquence d'écriture de ce fichier pendant une sortie | Mesurée le 06/12 : environ toutes les 10 min (écritures à 10:08:48 puis 10:18:49, soit 601 s). Retard de la dernière mesure au moment de l'écriture : 0,3 s. Trop rare pour suivre la distance en direct |
+| Lecture des capteurs en même temps que Zwift | OK avec KICKR CORE + ceinture TRACKR HR (06/12), Zwift appairé en Bluetooth sur les mêmes capteurs |
 | Fenêtre au-dessus de Zwift en plein écran | À tester |
 
 ## Plan B si Web Bluetooth échoue sous Electron
