@@ -1,14 +1,18 @@
 # AI design
 
-This document explains how Borduro answers a question during a race, which parts are deterministic, which part
-uses a language model, and why. It also lists the known limitations and how the system will be evaluated.
+This document explains how Borduro answers a question during a race or a training ride, which parts are
+deterministic, which part uses a language model, and why. It also lists what the coach knows about the rider, the
+known limitations and how the system is evaluated.
 
 ## Problem
 
 During an online race the rider asks short questions under heavy effort: *"can I attack?"*, *"+80 W for 2 min?"*,
-*"how am I doing?"*, *"should I bridge to the group ahead?"*. A useful answer must be:
+*"how am I doing?"*, *"should I bridge to the group ahead?"*. On a training ride there is no finish line and the
+questions change: *"how hard can I keep going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*.
+A useful answer must be:
 
-- **correct**: the watts and durations must follow from the rider's physiology and the race state;
+- **correct**: the watts and durations must follow from the rider's physiology and the state of the ride;
+- **personal**: it uses what the app knows about this rider (best efforts, recent training, usual heart rate);
 - **fast**: under 4 seconds from question to first words, the project's latency target;
 - **short and spoken**: one or two sentences, no lists, no jargon;
 - **private**: raw ride data stays on the rider's computer.
@@ -23,11 +27,12 @@ raw data. So the system is hybrid.
 | 1. Speech to text | `whisper.cpp`, on device ([`app/main/whisper.ts`](../app/main/whisper.ts)) | Model, local |
 | 2. Intent and parameters | Rule-based parser ([`src/coach/questions.ts`](../src/coach/questions.ts)) | Yes |
 | 3. Physiology state | CP / W′ model and W′ balance ([`src/engine`](../src/engine)) | Yes |
-| 4. Decision | Verdict and numbers ([`src/coach/decide.ts`](../src/coach/decide.ts)) | Yes |
-| 5. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
-| 6. Fact validation | Allow-list with bounds, on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
-| 7. Phrasing | LLM, streamed: the Borduro server ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) or the rider's own model ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) | No |
-| 8. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), then the most natural system voice ([`app/renderer/src/race/voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then system TTS |
+| 4. Context | Rider facts from the history ([`src/coach/rider.ts`](../src/coach/rider.ts)), live facts from the ride ([`src/coach/live.ts`](../src/coach/live.ts)) | Yes |
+| 5. Decision | Verdict and numbers ([`decide.ts`](../src/coach/decide.ts), [`hold.ts`](../src/coach/hold.ts), zones and cautions in [`live.ts`](../src/coach/live.ts)) | Yes |
+| 6. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
+| 7. Fact validation | Allow-list with bounds, in the app and on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
+| 8. Phrasing | LLM, streamed: the Borduro server ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) or the rider's own model ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) | No |
+| 9. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), then the most natural system voice ([`app/renderer/src/race/voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then system TTS |
 
 ### Physiology model
 
@@ -51,29 +56,140 @@ the estimated time to the finish (or the duration asked for), and returns:
 
 It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative.
 
+The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)):
+
+- *How long can I hold this?* Time until W′ is empty at the current 30-second power (or a power named in the
+  question): `go` from 20 minutes, `partial` from 30 seconds, `no` below. At or under CP the reserve sets no limit,
+  and the facts say so rather than giving a time.
+- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t`: the time to the finish in a race,
+  the duration asked for, or 20 minutes in a ride (marked as chosen by the coach). `go` when the current effort is
+  at or under it, `partial` within 10 % over it.
+- *Am I in the right zone?* The 3-minute power placed in Coggan's power zones, applied to CP instead of FTP
+  (recovery under 55 %, endurance to 75 %, tempo to 90 %, threshold to 105 %, VO2 max to 120 %, anaerobic above).
+  With a zone named in the question: `go` in it, `partial` one zone off, `no` further.
+
+In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to.
+
+**Warning signs override a decision to push.** If the heart rate is at least the rider's usual heart rate at CP
+while the last 5 minutes and 30 seconds are well under CP (under 80 % and 85 %), the rider is working far harder
+than the power says: heat, dehydration, illness or deep fatigue. The coach cannot tell which, so any "yes" to an
+attack, a bridge or a hold becomes a "no" with the reason to ease off. A heart rate at 97 % of the highest ever seen
+does the same in a ride, but only adds a note in a race, where a finale is expected to reach it. A heart-rate drift
+of 10 % or more is a note.
+
+## What the coach knows
+
+Every question carries two blocks of facts besides the question's own, computed on the computer and sent as
+rounded aggregates. The server accepts each field only within its bounds and drops anything else; a value out of
+bounds rejects the request. Older clients that send neither block still work.
+
+### The rider ([`src/coach/rider.ts`](../src/coach/rider.ts))
+
+Computed by the main process with the profile, from the rider's game files, Strava rides with a power meter, and
+the race journal.
+
+| Fact | Meaning | Bounds |
+| --- | --- | --- |
+| `cpW`, `wPrimeKJ` | Profile: critical power and W′ | 1–1000 W, 0.1–100 kJ |
+| `weightKg` | For W/kg (from Settings) | 25–250 kg |
+| `best5sW`, `best1minW`, `best5minW`, `best20minW` | Best efforts in the profile window | 0–3000 W |
+| `profileRides`, `newestRideDays` | How complete and how recent the profile is | 0–100000, 0–36500 days |
+| `weekRides`, `weekHours`, `weekKm` | Last 7 days | 0–100, 0–168 h, 0–10000 km |
+| `monthHours`, `monthKm` | Last 28 days | 0–672 h, 0–40000 km |
+| `daysSinceHard` | Days since a hard ride (intensity ≥ 0.85 for 20 min or more, or a 5-minute best ≥ 1.1 × CP) | 0–36500 |
+| `form` | Freshness band: fresh, normal, tired, very-tired | one of the four |
+| `hrAtCp` | Usual heart rate at CP | 60–230 bpm |
+| `maxHrSeen` | Highest heart rate seen in two years (best 10-second average) | 80–240 bpm |
+| `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
+
+**Training load** ([`src/engine/load.ts`](../src/engine/load.ts)). The load of a ride is hours × (NP / CP)² × 100,
+the TSS formula with critical power standing in for FTP (so it reads a little low). NP is the 30-second rolling
+normalized power; older Strava summaries only have the average power, which under-counts variable rides. A ride
+without measured power has no load. Fitness and fatigue are exponentially weighted daily averages over 42 and 7
+days, both started from the average daily load of the first 42 days of history (starting from zero would read a
+steady rider as tired for months). Freshness is fitness minus fatigue at the end of yesterday, read in bands:
++10 or more fresh, −10 to +10 normal, −25 to −10 tired, below very tired. It is only sent when the history covers
+42 days, at least 80 % of the riding time of the last 42 days has a power-based load, and there was riding in at
+least 4 of the last 6 weeks; otherwise the coach is told nothing about freshness. Heart rate plays no part in the
+load.
+
+**Heart rate at CP.** From the rides of the last 180 days, minutes whose power is steady (within 10 % of the
+previous minute) are grouped in 10 W bands; the bands within 5 % of CP give a time-weighted mean heart rate, if
+they add up to 10 minutes. Without enough steady riding near CP there is no value, never a guess.
+
+### The ride right now ([`src/coach/live.ts`](../src/coach/live.ts))
+
+| Fact | Meaning | Bounds |
+| --- | --- | --- |
+| `powerW`, `avg30sW`, `avg3minW`, `avg5minW` | Power now and averaged | 0–3000 W |
+| `balancePercent`, `balanceTrend` | W′ balance, and its change over the last minute in points | −1000 to 100 %, −1000 to 200 |
+| `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate per watt over the last 5 minutes against minutes 5–10, only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
+| `cadenceRpm`, `speedKmh` | | 0–250 rpm, 0–150 km/h |
+| `elapsedS`, `doneKm` | Time and distance since the start | up to a day, 0–2000 km |
+| `remainingKm`, `remainingS` | Race only: to the finish | 0–2000 km, up to a day |
+| `gradePct` | Gradient of the last 200 m ridden, from the altitude in the game's activity file | −40 to 40 % |
+| `lost` | Signals that were there and went stale or implausible: power, heart rate, cadence | at most the three |
+
+A signal that is stale or implausible is listed in `lost` and its value left out, never carried forward or
+interpolated; without fresh power the averages and the reserve trend are left out too. The gradient describes the
+road behind, not ahead: the game writes no gradient ahead that the app can read, so the coach does not get one. It
+is passed on for a minute after the file record it comes from.
+
+### What the model sees
+
+The context is written as a few lines after the question's facts, and lines that rarely change the advice for a
+given question are left out to keep the message short: the full training line for status, zone, hold and free
+questions, but only an unusual freshness or a recent hard ride for an attack; races only in race mode. Comparisons
+are computed in code: "320 W is above your 20 min best (280 W), below your 5 min best (330 W)".
+
 ### Why rules for intent detection
 
 The set of questions is small and the vocabulary is predictable. Regular expressions are instant, testable and
-never hallucinate an intent; an unknown question is answered with a refusal instead of a guess. A small
-classifier becomes worth it when the vocabulary grows (more languages, free-form questions).
+never hallucinate an intent. English and French are both understood.
+
+### Free questions
+
+A question the rules do not recognize (typed with *Other*, or by voice) goes to the model as a *free question*,
+with the rider and live context and a few numbers computed for any answer: the highest power for 1, 5 and 20
+minutes from the current reserve, to the finish in a race, and how long the current effort can last. The engine
+still owns every number; the model is told to answer from the facts only, to say so when they do not cover the
+question, and to say it only coaches the ride when the question is about something else.
+
+The question is the only free text that leaves the computer, so it is cleaned first
+([`src/coach/free.ts`](../src/coach/free.ts)): email and web addresses and runs of eight digits or more (a phone
+or account number) are removed, then every character outside letters, digits and spoken punctuation, and the
+result is capped at 160 characters. The names of the riders around are replaced by "the rider". The server
+rejects a question that this cleaning would change.
 
 ### Grounding the language model
 
-The model receives a short list of facts, for example:
+The model receives a short list of facts, for example (a made-up rider):
 
 ```text
-Question: can I attack at 280 W for 2 min?
-Computed verdict: partial (go = sustainable, partial = sustainable for a limited time, no = no)
-Recommended attack duration: 1 min 12 s
-Estimated time left: 6 min 40 s
-Energy reserve: 41 %
-Maximum power sustainable to the finish: 231 W
+Question: can I attack at 320 W?
+Computed verdict: go (go = sustainable, partial = sustainable for a limited time, no = not sustainable)
+Recommended attack duration: 3 min 0 s
+Estimated time remaining: 3 min 0 s
+Energy reserve: 70%
+Maximum power sustainable to the finish: 330 W
+Heart rate: 158 bpm
+
+Context:
+Session: a race.
+Rider: critical power 260 W (3.6 W/kg), reserve 18 kJ; best efforts 5 s 950 W, 1 min 480 W, 5 min 330 W, 20 min 280 W.
+Races ridden with the coach: 8, typically 50 min and 32 km; reserve emptied in 5, blew up in 2.
+Now: 262 W now; 30 s 262 W; 3 min 255 W; zone 4 threshold, 98% of critical power; reserve 70%, falling 1 point a minute.
+Heart rate: 158 bpm; 95% of the 166 bpm usual at critical power; highest ever seen 191 bpm; drift +2% since minutes 5 to 10.
+Ride: cadence 92 rpm, speed 40 km/h, 40 min 0 s ridden, 28 km done, 2 km to go, about 3 min 0 s to go.
+Comparison: 320 W is above your 20 min best (280 W), below your 5 min best (330 W).
 ```
 
-and a system prompt that tells it to cite only those numbers and to compute nothing. Before calling the model,
-the server rebuilds the request field by field from an allow-list with numeric bounds. Unknown fields, free text
-and out-of-range values are rejected. This protects against prompt injection through data, and keeps personal
-data out of the prompt (nearby riders appear as "rider ahead", never by name).
+and a system prompt that tells it to cite only those numbers, to compute nothing, and to use at most one item of
+context, the one that changes the advice. A `CAUTION` line overrides everything. Before calling the model, the
+request is rebuilt field by field from an allow-list with numeric bounds, in the app and again on the server.
+Unknown fields and out-of-range values are rejected; the only text accepted is the cleaned free question. This
+protects against prompt injection through data, and keeps personal data out of the prompt (nearby riders appear
+as "rider ahead", never by name; there is no date, place or ride series).
 
 ### Bring your own model
 
@@ -97,8 +213,8 @@ lists the models the provider offers.
 The answer is heard, not read, so the prompt asks for a coach on the team radio rather than a report: the decision
 first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units
 are written in full, durations are said the way people say them ("about seven minutes"), and the jargon of the
-facts (verdict, CP, W′) stays out of the answer. A short tone example per language sets the register, with other
-numbers so it cannot be copied.
+facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is no example answer in the prompt: in
+the evaluation below, a small local model repeated it word for word, figures included.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
 read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
@@ -115,11 +231,22 @@ simulated model, the full round trip took 0.3 s. With a local 3B model through O
 warm answer streams in about half a second; a model that reasons first can take 20 s, so the setting recommends a
 small model without a thinking mode.
 
+The context roughly doubles the prompt: for an attack question, 381 tokens before it (system prompt and facts),
+827 with it (qwen2.5-coder:3b tokenizer); about 160 of the extra tokens are the longer system prompt, the rest the
+context. On the same Mac, with a warm model, the first words still arrive in a median of 0.15 s (qwen2.5-coder:3b)
+and 0.33 s (qwen3:8b, thinking off), far under the 4-second target. A request with full context is about 0.8 kB,
+well within the server's 4 kB limit.
+
 ## Limitations
 
-- **No output check yet.** Nothing verifies automatically that the numbers in the model's answer match the
-  facts. The prompt and the facts-only input reduce the risk; they do not remove it.
-- **English only** for question parsing and answers.
+- **No output check in the app.** The offline evaluation checks the model's numbers against the facts, but the app
+  does not yet check a live answer before speaking it. The prompt and the facts-only input reduce the risk; they
+  do not remove it. Small models still break the rules at times (more than two numbers, a misread verdict).
+- **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
+  the ride; an 8B model follows the instruction.
+- **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
+  sensor in the history; without it the cautions stay silent.
+- **No gradient ahead.** Only the gradient of the last 200 m is known, up to a minute old.
 - **Distance remaining** depends on the game. Its dated activity file is exact and written every ~40 s while
   recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
   the bend correction learned from the file. Replayed against the game's 1 Hz distance on 6 December 2026: median
@@ -129,11 +256,24 @@ small model without a thinking mode.
 - **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
   of fitness since the profiled rides.
 
-## Evaluation plan
+## Evaluation
 
-1. **Decision accuracy.** A set of race situations with expected verdicts, checked against the engine in unit tests.
-2. **Faithfulness.** For each model, the share of answers whose numbers all appear in the facts (exact match after
-   normalization), with the deterministic answer as fallback when the check fails.
-3. **Latency.** Time to first token and total time, measured from the race window.
+1. **Decision accuracy.** Race and ride situations with expected verdicts, checked against the engine in unit tests.
+2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): twelve
+   made-up situations, race and ride, English and French, with a caution, a lost signal, a thin profile, free and
+   off-topic questions. `npm test` checks, for each, what the code decides, the context lines the model receives,
+   that the request survives the server's validation unchanged, and that the instant answer says no number the
+   facts lack ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
+3. **Faithfulness and latency of a model.** `npx tsx scripts/coach-eval/run.ts <model>` sends the same scenarios to
+   a local Ollama model and reports time to first words, total time, prompt tokens, words, numbers, and numbers
+   found nowhere in the facts (2 % rounding allowed, whole minutes for durations). Results on an Apple Silicon Mac:
+
+   | Model | First words (median) | Total (median) | ≤ 35 words | ≤ 2 numbers | No invented number |
+   | --- | --- | --- | --- | --- | --- |
+   | qwen2.5-coder:3b | 0.14 s | 0.43 s | 11/12 | 9/12 | 12/12 |
+   | qwen3:8b, thinking off | 0.31 s | 1.1 s | 12/12 | 7/12 | 12/12 |
+
+   With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
+   only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.
 4. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
    these ratings for analysis.
