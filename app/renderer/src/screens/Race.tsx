@@ -140,6 +140,7 @@ export function Race({
   const progress = engine.progress();
   const completed = progress ? 1 - progress.remainingM / engine.raceDistanceM : 0;
   const { power, hr, cadence } = engine.readings.snapshot(now);
+  const speed = engine.liveSpeedKmh();
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
   const reserve = engine.session.balancePercent;
@@ -285,6 +286,16 @@ export function Race({
             <p className="text-xs text-muted-foreground">{power.status === "ok" ? `${fmtInt(power.value ?? 0)} W maintenant` : readingText(power)}</p>
           </Metric>
         </section>
+        <section className="grid grid-cols-3 gap-2 border-t px-4 py-2" aria-label="Mesures en direct">
+          <LiveValue label="Cardio" reading={hr} unit="bpm" />
+          <LiveValue label="Cadence" reading={cadence} unit="tr/min" />
+          <div className="min-w-0">
+            <p className="text-xs leading-tight text-muted-foreground">Vitesse</p>
+            <p className="text-lg font-semibold tabular-nums">
+              {speed === undefined ? "—" : fmtInt(speed)}<span className="ml-1 text-xs font-medium text-muted-foreground">km/h</span>
+            </p>
+          </div>
+        </section>
 
         {typing ? (
           <div className="grid gap-1.5 px-3 pb-3">
@@ -339,13 +350,11 @@ export function Race({
             <Collapsible>
               <CollapsibleTrigger asChild>
                 <Button type="button" variant="ghost" className="[&[data-state=open]>svg]:rotate-180">
-                  Mesures<ChevronDown aria-hidden />
+                  Détails<ChevronDown aria-hidden />
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-2.5 px-2 pt-1 pb-2">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt>Cardio</dt><dd>{readingText(hr, "bpm")}</dd>
-                  <dt>Cadence</dt><dd>{readingText(cadence, "tr/min")}</dd>
                   <dt>Distance cible</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
                   {groupAhead && <><dt>Groupe devant</dt><dd>{groupAhead}</dd></>}
                   {!replay && progress && progress.lagS >= 20 && (
@@ -579,6 +588,20 @@ function withoutHeadline(text: string): string {
 
 function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
+}
+
+/** Valeur compacte toujours visible (cardio, cadence) : la valeur, ou l'etat du capteur. */
+function LiveValue({ label, reading, unit }: { label: string; reading: Reading; unit: string }) {
+  const ok = reading.status === "ok" && reading.value !== undefined;
+  return (
+    <div className="min-w-0">
+      <p className="text-xs leading-tight text-muted-foreground">{label}</p>
+      <p className={ok ? "text-lg font-semibold tabular-nums" : "pt-1 text-xs text-muted-foreground"}>
+        {ok ? fmtInt(reading.value ?? 0) : readingText(reading)}
+        {ok && <span className="ml-1 text-xs font-medium text-muted-foreground">{unit}</span>}
+      </p>
+    </div>
+  );
 }
 
 function readingText(reading: Reading, unit = ""): string {

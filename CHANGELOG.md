@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 - Server: Stripe subscriptions, hourly quotas, streamed answers (SSE), Dockerfile.
 - Packaging for macOS and Windows with electron-builder; CI on both systems.
 
+- Live distance between two writes of the game's activity file, from the rider positions the game logs
+  about every 8 seconds; the activity file stays the exact reference.
+- Race clock aligned on the start of the game ride when joining a ride in progress.
+- Heart rate, cadence and speed always visible in the race window.
+
 ### Fixed
 
 - Live race: Bluetooth power samples were discarded after a fallback sample used a different clock,
