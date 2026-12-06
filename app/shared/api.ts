@@ -10,6 +10,7 @@ import type { GameProgress } from "../../src/race/gameProgress";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { Sample } from "../../src/types";
 import type { Settings, ThemeMode } from "./settings";
+import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
 
 export interface BleDeviceChoice {
   id: string;
@@ -178,8 +179,12 @@ export interface CoachApi {
   onShortcutAsk(callback: (question: string) => void): () => void;
   /** Microphone toggle (push-to-talk) triggered by a global keyboard shortcut. */
   onShortcutVoice(callback: () => void): () => void;
-  /** Reports that one or more global shortcuts are already taken by another app. */
-  onShortcutWarning(callback: (accelerators: string[]) => void): () => void;
+  /** Reports the global shortcuts that could not be held when the race window opened, and why. */
+  onShortcutWarning(callback: (failures: ShortcutFailure[]) => void): () => void;
+  /** Checks that a key chosen for the handlebar remote can be held as a global shortcut. */
+  checkShortcut(accelerator: string): Promise<{ ok: boolean; problem?: ShortcutProblem }>;
+  /** macOS: asks the system to trust Borduro for Accessibility, which media keys need; true once trusted. */
+  allowMediaKeys(): Promise<boolean>;
   /** Progressive delivery (SSE streaming) of a coach reply. */
   onCoachDelta(callback: (delta: { requestId: string; text: string }) => void): () => void;
   /** Saves the race journal on this computer; returns the file path. */

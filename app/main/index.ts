@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, systemPreferences, type Rectangle } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { DemoRide, GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
+import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
@@ -116,12 +117,29 @@ let pendingBleChoice: ((deviceId: string) => void) | undefined;
 let expectedKind: "power" | "hr" | undefined;
 let lastDevices: { id: string; name: string }[] = [];
 
-/** Global keyboard shortcuts: they work even when Zwift has keyboard focus. The question follows the app language. */
-const SHORTCUTS: Record<string, () => string> = {
-  "CommandOrControl+Shift+A": () => t("can I attack?"),
-  "CommandOrControl+Shift+E": () => t("how am I doing?"),
+/**
+ * Global keyboard shortcuts: they work even when Zwift has keyboard focus. The question follows the app language.
+ * The rider's handlebar remote keys (Settings) ask by voice and "Status?", like ⌘⇧V and ⌘⇧E.
+ */
+function raceShortcuts(win: BrowserWindow) {
+  const ask = (question: () => string) => () => win.webContents.send("shortcut:ask", question());
+  const voice = () => win.webContents.send("shortcut:voice");
+  const { remoteVoiceKey, remoteStatusKey } = getSettingsStore().get();
+  return [
+    { role: "attack" as const, accelerator: BUILTIN_SHORTCUTS.attack, run: ask(() => t("can I attack?")) },
+    { role: "status" as const, accelerator: BUILTIN_SHORTCUTS.status, run: ask(() => t("how am I doing?")) },
+    { role: "voice" as const, accelerator: BUILTIN_SHORTCUTS.voice, run: voice },
+    ...(remoteVoiceKey ? [{ role: "remote-voice" as const, accelerator: remoteVoiceKey, run: voice }] : []),
+    ...(remoteStatusKey ? [{ role: "remote-status" as const, accelerator: remoteStatusKey, run: ask(() => t("how am I doing?")) }] : []),
+  ];
+}
+
+const shortcutHost: ShortcutHost = {
+  platform: process.platform,
+  register: (accelerator, callback) => globalShortcut.register(accelerator, callback),
+  // Media keys on macOS need the app to be trusted for Accessibility (Electron's globalShortcut documentation).
+  trustedForMediaKeys: () => process.platform !== "darwin" || systemPreferences.isTrustedAccessibilityClient(false),
 };
-const VOICE_SHORTCUT = "CommandOrControl+Shift+V";
 
 const NORMAL_SIZE = { width: 1060, height: 790 };
 const RACE_SIZE = { width: 352, height: 560 };
@@ -436,13 +454,8 @@ ipcMain.on("window:mode", (event, mode: WindowMode) => {
   if (!win) return;
   const race = mode === "race";
   if (race) {
-    const failed: string[] = [];
-    for (const [accelerator, question] of Object.entries(SHORTCUTS)) {
-      const ok = globalShortcut.register(accelerator, () => win.webContents.send("shortcut:ask", question()));
-      if (!ok) failed.push(accelerator);
-    }
-    const voiceOk = globalShortcut.register(VOICE_SHORTCUT, () => win.webContents.send("shortcut:voice"));
-    if (!voiceOk) failed.push(VOICE_SHORTCUT);
+    globalShortcut.unregisterAll();
+    const failed = registerShortcuts(raceShortcuts(win), shortcutHost);
     if (failed.length > 0 && !win.isDestroyed()) win.webContents.send("shortcut:warning", failed);
   } else {
     globalShortcut.unregisterAll();
@@ -461,6 +474,25 @@ ipcMain.on("window:mode", (event, mode: WindowMode) => {
     normalBounds.delete(win);
   }
 });
+
+/**
+ * Can this key be held during the race? Tried for real outside a race (registered, then released at once); during a
+ * race the race window already holds the rider's keys.
+ */
+ipcMain.handle("shortcut:check", (_event, accelerator: string): { ok: boolean; problem?: ShortcutProblem } => {
+  const problem = remoteKeyProblem(accelerator, process.platform);
+  if (problem) return { ok: false, problem };
+  if (globalShortcut.isRegistered(accelerator)) return { ok: true };
+  try {
+    if (!globalShortcut.register(accelerator, () => undefined)) return { ok: false, problem: refusalReason(accelerator, shortcutHost) };
+  } catch {
+    return { ok: false, problem: "invalid" };
+  }
+  globalShortcut.unregister(accelerator);
+  return { ok: true };
+});
+/** macOS: shows the system prompt that leads to Privacy & Security › Accessibility; true once the app is trusted. */
+ipcMain.handle("shortcut:allow-media-keys", () => process.platform !== "darwin" || systemPreferences.isTrustedAccessibilityClient(true));
 
 ipcMain.on("window:race-expanded", (event, expanded: boolean) => {
   const win = BrowserWindow.fromWebContents(event.sender);
