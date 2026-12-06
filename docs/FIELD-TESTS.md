@@ -10,7 +10,7 @@ Run: `npm run dev` **from the macOS Terminal app** (see "Bluetooth permission").
   "value rejected" instead of making up a number.
 - Reconnects automatically (5 attempts) and keeps a timestamped log of drop-outs.
 - Race distance input, a "Start" button, and the distance left.
-- Follows the `Documents/Zwift/Activities/inProgressActivity.fit` file that Zwift writes during
+- Follows the `Zwift/Activities/inProgressActivity.fit` file (in Documents, or `%LOCALAPPDATA%` on recent Windows installs) that Zwift writes during
   the ride: distance and speed **from the game**, with no third-party software or network access.
 - "Always on top" toggle to keep the window above Zwift.
 
