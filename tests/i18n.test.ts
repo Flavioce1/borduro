@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { languageFromLocale, setLanguage, t, tn } from "../app/shared/i18n";
-import { FR } from "../app/shared/i18n/fr";
+import { FR, FR_PARTS } from "../app/shared/i18n/fr";
 
 const ROOTS = ["app", "src"];
 const SOURCE = /\.(ts|tsx)$/;
@@ -41,6 +41,18 @@ describe("i18n", () => {
   it("has no French entry that the code no longer uses", () => {
     const used = usedKeys();
     expect(Object.keys(FR).filter((key) => !used.has(key))).toEqual([]);
+  });
+
+  it("translates a key shared by two areas the same way", () => {
+    const seen = new Map<string, string>();
+    const conflicts: string[] = [];
+    for (const part of Object.values(FR_PARTS)) {
+      for (const [en, fr] of Object.entries(part)) {
+        if (seen.has(en) && seen.get(en) !== fr) conflicts.push(en);
+        seen.set(en, fr);
+      }
+    }
+    expect(conflicts).toEqual([]);
   });
 
   it("keeps the same placeholders in both languages", () => {
