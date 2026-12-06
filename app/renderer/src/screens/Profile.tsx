@@ -1,19 +1,20 @@
-import { useState } from "react";
+import { useState, type PointerEvent, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProfileMessage, StravaStatusMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
-import { Metric, PageHeading, StravaMark } from "../components/Shell";
+import { AnimatedNumber } from "../components/AnimatedNumber";
+import { Metric, PageHeading, Panel, StravaMark } from "../components/Shell";
 import { StravaUpdate } from "../components/StravaPanel";
 import { fmtDuration, fmtInt } from "../format";
 
 /** Fixed number of decimals, in the current language ("12.4" or "12,4"). */
 const fmtFixed = (n: number, digits: number) =>
   n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** 300 -> "5 min"; 15 -> "15 s". */
+const fmtWindow = (windowS: number) => (windowS % 60 === 0 ? `${windowS / 60} min` : fmtDuration(windowS));
 
 export function Profile({
   profile,
@@ -58,24 +59,25 @@ export function Profile({
       >
         {importNotice && <p role="status">{importNotice}</p>}
       </PageHeading>
-      <div className="workspace-grid">
-        <section className="grid gap-5">
+      <div className="workspace-grid stagger">
+        <div className="grid min-w-0 gap-5">
           {profile?.ok ? (
             <>
-              <ProfileMetrics profile={profile} weightKg={weightKg} />
-              <p className="text-sm text-muted-foreground"><ProfileOrigin profile={profile} /></p>
-              <Separator />
-              <div className="grid gap-3">
-                <h2 className="section-title">{t("Best efforts")}</h2>
-                <PowerCurveChart curve={profile.curve} cp={profile.model.cp} />
+              <Panel>
+                <ProfileMetrics profile={profile} weightKg={weightKg} />
+                <p className="mt-4 border-t border-border pt-3 text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
+              </Panel>
+              <Panel className="grid gap-4" aria-labelledby="best-efforts">
+                <h2 className="section-title" id="best-efforts">{t("Best efforts")}</h2>
+                <PowerCurveChart curve={profile.curve} cp={profile.model.cp} weightKg={weightKg} />
                 <PowerTable curve={profile.curve} weightKg={weightKg} />
-              </div>
+              </Panel>
             </>
           ) : <ProfileStatus profile={profile} />}
-        </section>
-        <aside className="grid gap-6">
+        </div>
+        <aside className="grid min-w-0 gap-5">
           {strava?.connected && (
-            <section aria-labelledby="strava-recent" className="grid gap-2">
+            <Panel aria-labelledby="strava-recent" className="grid gap-3">
               <h2 className="section-title flex items-center gap-1.5" id="strava-recent">
                 <StravaMark size={15} />{t("Recent activity (7 days)")}
               </h2>
@@ -83,9 +85,9 @@ export function Profile({
                 {fmtFixed(strava.weekKm, 1)} km · {fmtFixed(strava.weekHours, 1)} h
               </p>
               {strava.recent.length > 0 && (
-                <ul className="grid gap-1.5 text-sm">
+                <ul className="grid text-sm">
                   {strava.recent.slice(0, 4).map((ride, idx) => (
-                    <li key={`${ride.date}-${idx}`} className="flex items-baseline justify-between gap-2 border-b border-border pb-1.5 last:border-b-0">
+                    <li key={`${ride.date}-${idx}`} className="flex items-baseline justify-between gap-2 border-b border-border py-2 last:border-b-0">
                       <span className="truncate">{ride.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         {fmtFixed(ride.distanceKm, 1)} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
@@ -95,44 +97,51 @@ export function Profile({
                 </ul>
               )}
               <StravaUpdate status={strava} onChange={onStravaChange} />
-              <Separator className="mt-2" />
-            </section>
+            </Panel>
           )}
-          <div>
-            <h2 className="section-title mb-3">{t("Key terms")}</h2>
+          <Panel aria-labelledby="key-terms">
+            <h2 className="section-title mb-3" id="key-terms">{t("Key terms")}</h2>
             <dl className="definition-list text-sm">
               <dt>{t("Critical power")}</dt>
               <dd>{t("Above this power, you draw on your reserve.")}</dd>
               <dt>{t("W′ reserve")}</dt>
               <dd>{t("The estimated energy you can spend above your critical power.")}</dd>
               <dt>{t("Safety margin")}</dt>
-              <dd>{t("The reduction applied to your best efforts to compute these values.")}</dd>
+              <dd className="mb-0">{t("The reduction applied to your best efforts to compute these values.")}</dd>
             </dl>
-          </div>
+          </Panel>
         </aside>
       </div>
     </>
   );
 }
 
-export function ProfilePreview({ profile, weightKg, onProfile }: { profile?: ProfileMessage; weightKg?: number; onProfile: () => void }) {
+/**
+ * The profile on the start screen's stage: its heading and a way in above the hero (the 3D trainer, passed as
+ * children), the two figures the coach reasons with below it.
+ */
+export function ProfilePreview({ profile, weightKg, onProfile, children }: {
+  profile?: ProfileMessage;
+  weightKg?: number;
+  onProfile: () => void;
+  children?: ReactNode;
+}) {
   return (
-    <Card className="gap-3 rounded-lg py-4 shadow-none">
-      <CardHeader className="px-4">
-        <CardTitle role="heading" aria-level={2}>{t("Power profile")}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-2 px-4">
+    <section className="stage start-stage" aria-labelledby="profile-preview-title">
+      <header className="relative z-10 flex items-center justify-between gap-3 px-5 pt-4">
+        <h2 className="section-title" id="profile-preview-title">{t("Power profile")}</h2>
+        <button type="button" className="stage-button" onClick={onProfile}>{t("View profile")}</button>
+      </header>
+      {children}
+      <div className="relative z-10 grid gap-2 px-5 pb-5">
         {profile?.ok ? (
           <>
             <ProfileMetrics profile={profile} weightKg={weightKg} />
-            <p className="text-sm text-muted-foreground"><ProfileOrigin profile={profile} /></p>
+            <p className="text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
           </>
         ) : <ProfileStatus profile={profile} />}
-      </CardContent>
-      <CardFooter className="px-4">
-        <Button type="button" variant="outline" size="sm" onClick={onProfile}>{t("View profile")}</Button>
-      </CardFooter>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -150,11 +159,11 @@ function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
 
 function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightKg?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-2" aria-label={t("Profile values")}>
-      <Metric label={t("Critical power")} value={fmtInt(profile.model.cp)} unit="W">
+    <div className="figure-strip" aria-label={t("Profile values")}>
+      <Metric label={t("Critical power")} value={<AnimatedNumber value={profile.model.cp} from={0} format={fmtInt} durationMs={700} />} unit="W">
         {weightKg && <p className="text-xs text-muted-foreground">{fmtFixed(profile.model.cp / weightKg, 2)} W/kg</p>}
       </Metric>
-      <Metric label={t("W′ reserve")} value={fmtFixed(profile.model.wPrime / 1000, 1)} unit="kJ" />
+      <Metric label={t("W′ reserve")} value={<AnimatedNumber value={profile.model.wPrime / 1000} from={0} format={(n) => fmtFixed(n, 1)} durationMs={700} />} unit="kJ" />
     </div>
   );
 }
@@ -180,46 +189,111 @@ function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
   return <>{ridesWithImports} ({period}) · {margin}{skipped}</>;
 }
 
-function PowerCurveChart({ curve, cp }: { curve: LoadedProfile["curve"]; cp: number }) {
+/** A round step for the watts axis: 4 gridlines or so, on values a rider reads at a glance. */
+function wattsStep(max: number): number {
+  const rough = max / 4;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
+  const unit = rough / magnitude;
+  return (unit >= 5 ? 5 : unit >= 2.5 ? 2.5 : unit >= 2 ? 2 : 1) * magnitude;
+}
+
+/**
+ * Best power for each duration, on a logarithmic time axis, with critical power as a reference line.
+ * Hovering shows the exact value; the table below gives every point to keyboard and screen-reader users.
+ */
+function PowerCurveChart({ curve, cp, weightKg }: { curve: LoadedProfile["curve"]; cp: number; weightKg?: number }) {
+  const [active, setActive] = useState<number>();
   if (curve.length < 2) return null;
-  const width = 460;
-  const height = 112;
-  const padX = 16;
-  const padTop = 12;
-  const padBottom = 24;
-  const plotW = width - padX * 2;
-  const plotH = height - padTop - padBottom;
-  const maxWatts = Math.max(cp, ...curve.map((p) => p.watts)) * 1.06;
-  const minLog = Math.log(curve[0]!.windowS);
-  const maxLog = Math.log(curve[curve.length - 1]!.windowS);
+  const width = 640;
+  const height = 250;
+  const left = 46;
+  const right = 18;
+  const top = 16;
+  const bottom = 30;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const peak = Math.max(cp, ...curve.map((p) => p.watts));
+  const step = wattsStep(peak);
+  const maxWatts = Math.ceil((peak * 1.04) / step) * step;
+  const minLog = Math.log((curve[0] as LoadedProfile["curve"][number]).windowS);
+  const maxLog = Math.log((curve[curve.length - 1] as LoadedProfile["curve"][number]).windowS);
   const span = Math.max(0.01, maxLog - minLog);
-  const xFor = (windowS: number) => padX + ((Math.log(windowS) - minLog) / span) * plotW;
-  const yFor = (watts: number) => padTop + plotH - (watts / maxWatts) * plotH;
+  const xFor = (windowS: number) => left + ((Math.log(windowS) - minLog) / span) * plotW;
+  const yFor = (watts: number) => top + plotH - (watts / maxWatts) * plotH;
+  const floorY = top + plotH;
 
   const points = curve.map((p) => ({ x: xFor(p.windowS), y: yFor(p.watts), ...p }));
+  const first = points[0] as (typeof points)[number];
+  const last = points[points.length - 1] as (typeof points)[number];
   const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const area = `${line} L${points[points.length - 1]!.x.toFixed(1)},${(padTop + plotH).toFixed(1)} L${points[0]!.x.toFixed(1)},${(padTop + plotH).toFixed(1)} Z`;
+  const area = `${line} L${last.x.toFixed(1)},${floorY} L${first.x.toFixed(1)},${floorY} Z`;
   const cpY = yFor(cp);
+  const ticks: number[] = [];
+  for (let watts = 0; watts <= maxWatts + 1; watts += step) ticks.push(watts);
+  // A duration label needs room: skip the ones that would touch the previous label.
+  let lastLabelX = -Infinity;
+  const labelled = points.map((p) => {
+    const show = p.x - lastLabelX >= 44;
+    if (show) lastLabelX = p.x;
+    return show;
+  });
+  const hovered = active === undefined ? undefined : points[active];
+
+  const onMove = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width === 0) return;
+    const x = ((event.clientX - box.left) / box.width) * width;
+    let nearest = 0;
+    points.forEach((p, i) => {
+      if (Math.abs(p.x - x) < Math.abs((points[nearest] as (typeof points)[number]).x - x)) nearest = i;
+    });
+    setActive(nearest);
+  };
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="h-28 w-full overflow-visible"
-      role="img"
-      aria-label={t("Power curve, critical power at {watts} watts", { watts: fmtInt(cp) })}
-    >
-      <path d={area} fill="var(--secondary)" />
-      <line x1={padX} y1={cpY} x2={width - padX} y2={cpY} stroke="var(--gold)" strokeDasharray="4 4" strokeWidth="1.25" />
-      <path d={line} fill="none" stroke="var(--leaf)" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
-      {points.map((p) => (
-        <g key={p.windowS}>
-          <circle cx={p.x} cy={p.y} r="3" fill="var(--forest)" />
-          <text x={p.x} y={height - 6} textAnchor="middle" fontSize="11" fill="var(--muted-foreground)">
-            {p.windowS % 60 === 0 ? `${p.windowS / 60}m` : `${p.windowS}s`}
-          </text>
-        </g>
-      ))}
-    </svg>
+    <div className="relative" onPointerMove={onMove} onPointerLeave={() => setActive(undefined)}>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="power-chart"
+        role="img"
+        aria-label={t("Power curve, critical power at {watts} watts", { watts: fmtInt(cp) })}
+      >
+        {ticks.map((watts) => (
+          <g key={watts}>
+            <line className="grid-line" x1={left} x2={width - right} y1={yFor(watts)} y2={yFor(watts)} />
+            <text className="axis-label" x={left - 8} y={yFor(watts) + 4} textAnchor="end">{fmtInt(watts)}</text>
+          </g>
+        ))}
+        <path className="area" d={area} />
+        <line className="cp-line" x1={left} x2={width - right} y1={cpY} y2={cpY} />
+        {/* On the left, where the curve of short efforts is far above the line. */}
+        <text className="cp-label" x={left + 8} y={cpY - 6}>{t("Critical power")} · {fmtInt(cp)} W</text>
+        <path className="curve" data-draw="true" pathLength={1} d={line} />
+        {hovered && <line className="crosshair" x1={hovered.x} x2={hovered.x} y1={top} y2={floorY} />}
+        {points.map((p, i) => (
+          <g key={p.windowS}>
+            <circle className="dot" cx={p.x} cy={p.y} r={i === active ? 6 : 4} />
+            {labelled[i] && (
+              <text className="axis-label" x={p.x} y={height - 8} textAnchor="middle">
+                {p.windowS % 60 === 0 ? `${p.windowS / 60} min` : `${p.windowS} s`}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      {hovered && (
+        <div
+          className="chart-tooltip"
+          aria-hidden
+          style={{ left: `${(hovered.x / width) * 100}%`, top: `${(hovered.y / height) * 100}%` }}
+        >
+          <span className="text-muted-foreground">{fmtWindow(hovered.windowS)}</span>
+          <br />
+          <strong>{fmtInt(hovered.watts)} W</strong>
+          {weightKg && <span className="text-muted-foreground"> · {fmtFixed(hovered.watts / weightKg, 2)} W/kg</span>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -238,11 +312,11 @@ function PowerTable({ curve, weightKg }: { curve: LoadedProfile["curve"]; weight
       <TableBody>
         {curve.map(({ windowS, watts }) => (
           <TableRow key={windowS}>
-            <TableCell>{windowS % 60 === 0 ? `${windowS / 60} min` : fmtDuration(windowS)}</TableCell>
+            <TableCell>{fmtWindow(windowS)}</TableCell>
             <TableCell className="w-full min-w-20">
-              <Progress className="h-1.5 [&>[data-slot=progress-indicator]]:bg-[var(--leaf)]" value={100 * watts / maxWatts} aria-hidden />
+              <div className="bar-track" aria-hidden><i style={{ "--value": watts / maxWatts } as React.CSSProperties} /></div>
             </TableCell>
-            <TableCell className="text-right font-semibold">{fmtInt(watts)}</TableCell>
+            <TableCell className="text-right font-[640]">{fmtInt(watts)}</TableCell>
             {weightKg && <TableCell className="text-right text-muted-foreground">{fmtFixed(watts / weightKg, 2)}</TableCell>}
           </TableRow>
         ))}

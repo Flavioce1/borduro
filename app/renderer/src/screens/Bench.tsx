@@ -1,9 +1,9 @@
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { estimateRemaining } from "../../../../src/race/gameProgress";
@@ -94,26 +94,25 @@ export function Bench({ onBack }: { onBack: () => void }) {
 
   return (
     <>
-      <Button type="button" variant="ghost" className="mb-2 -ml-2" onClick={onBack}>{t("← Back to settings")}</Button>
+      <Button type="button" variant="ghost" size="sm" className="mb-3 -ml-2.5" data-sfx="back" onClick={onBack}><ArrowLeft aria-hidden />{t("Back to settings")}</Button>
       <PageHeading title={t("Diagnostic")} actions={
         <div className="flex items-center gap-2">
           <Switch id="diagnostic-on-top" checked={onTop} onCheckedChange={toggleOnTop} />
           <Label htmlFor="diagnostic-on-top">{t("Always on top")}</Label>
         </div>
       } />
-      <div className="workspace-grid">
-        <div className="grid gap-5">
-          <section aria-labelledby="diagnostic-measures">
-            <h2 className="section-title mb-3" id="diagnostic-measures">{t("Live measures")}</h2>
-            <div className="grid grid-cols-3 gap-3">
+      <div className="workspace-grid stagger">
+        <div className="grid min-w-0 gap-5">
+          <section className="panel panel-pad" aria-labelledby="diagnostic-measures">
+            <h2 className="section-title mb-4" id="diagnostic-measures">{t("Live measures")}</h2>
+            <div className="figure-strip" data-columns="3">
               <Figure label={t("Power")} unit="W" reading={snap.power} rate={rate("power")} />
               <Figure label={t("Heart rate")} unit="bpm" reading={snap.hr} rate={rate("hr")} />
               <Figure label={t("Cadence")} unit={t("rpm")} reading={snap.cadence} rate={rate("cadence")} />
             </div>
           </section>
-          <Separator />
-          <SensorPanel />
-          <section aria-labelledby="diagnostic-log">
+          <div className="panel px-4 py-1"><SensorPanel /></div>
+          <section className="panel panel-pad" aria-labelledby="diagnostic-log">
             <h2 className="section-title mb-2" id="diagnostic-log">{t("Diagnostic log")}</h2>
             {allLog.length === 0 ? <p className="text-sm text-muted-foreground">{t("No events yet.")}</p> : (
               <Table className="table-fixed" aria-label={t("Bluetooth and Zwift events")}>
@@ -132,7 +131,7 @@ export function Bench({ onBack }: { onBack: () => void }) {
             )}
           </section>
         </div>
-        <section className="grid justify-items-start gap-3" aria-labelledby="zwift-counter">
+        <section className="panel panel-pad grid min-w-0 justify-items-start gap-4" aria-labelledby="zwift-counter">
           <h2 className="section-title flex items-center gap-1.5" id="zwift-counter"><ZwiftMark />{t("Zwift odometer")}</h2>
           <Field className="max-w-40 gap-2">
             <FieldLabel htmlFor="diagnostic-distance">{t("Target distance")}</FieldLabel>
