@@ -1,17 +1,17 @@
 {
-  "name": "coach-course",
+  "name": "borduro",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Borduro: a real-time AI race coach for indoor cycling. Deterministic physiology models compute every number; a language model only phrases validated facts.",
   "author": "Flavien Hue",
-  "homepage": "https://github.com/Flavioce1/coach-course#readme",
+  "homepage": "https://github.com/Flavioce1/borduro#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Flavioce1/coach-course.git"
+    "url": "git+https://github.com/Flavioce1/borduro.git"
   },
   "bugs": {
-    "url": "https://github.com/Flavioce1/coach-course/issues"
+    "url": "https://github.com/Flavioce1/borduro/issues"
   },
   "keywords": [
     "cycling",

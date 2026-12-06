@@ -1,4 +1,4 @@
-# Cadre légal et confidentialité — Coach Course
+# Cadre légal et confidentialité — Borduro
 
 Ce document pose les principes de protection des données et les limites d’usage de Borduro, projet open source non commercial.
 
@@ -25,7 +25,7 @@ Ce document pose les principes de protection des données et les limites d’usa
 
 ## 3. Avertissement sportif et santé
 
-Coach Course fournit des estimations mathématiques (puissance critique, modèle W′ de Skiba) à titre indicatif pour l’aide à la gestion d’effort. L’application ne constitue ni un dispositif médical ni un suivi cardiologique. L’utilisateur reste seul responsable de son intensité d’effort et de sa sécurité physique.
+Borduro fournit des estimations mathématiques (puissance critique, modèle W′ de Skiba) à titre indicatif pour l’aide à la gestion d’effort. L’application ne constitue ni un dispositif médical ni un suivi cardiologique. L’utilisateur reste seul responsable de son intensité d’effort et de sa sécurité physique.
 
 ## 4. Si tu diffuses une version de Borduro
 

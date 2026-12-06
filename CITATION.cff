@@ -9,7 +9,7 @@ type: software
 authors:
   - family-names: Hue
     given-names: Flavien
-repository-code: "https://github.com/Flavioce1/coach-course"
+repository-code: "https://github.com/Flavioce1/borduro"
 license: MIT
 version: 0.1.0
 date-released: 2026-12-06

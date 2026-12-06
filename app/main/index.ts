@@ -20,6 +20,9 @@ import { fuseProgress, Odometer } from "../../src/race/zwiftOdometer";
 
 // Outil de developpement : COACH_USER_DATA isole les reglages (tests automatises).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
+// Le projet s'appelait "coach-course" : on reprend son dossier (reglages, capteurs connus, journal des courses).
+// Les jetons chiffres par le trousseau de l'ancien nom ne sont plus lisibles : ils seront a ressaisir une fois.
+else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
 
 const secretCodec: SecretCodec = {
   isAvailable: () => app.isReady() && safeStorage.isEncryptionAvailable(),
@@ -388,3 +391,13 @@ app.on("will-quit", () => {
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
+
+function migrateLegacyUserData(legacyDir: string, userDataDir: string): void {
+  try {
+    if (legacyDir !== userDataDir && fs.existsSync(legacyDir) && !fs.existsSync(userDataDir)) {
+      fs.renameSync(legacyDir, userDataDir);
+    }
+  } catch {
+    // Migration best effort : sans elle, l'application repart avec des reglages neufs.
+  }
+}

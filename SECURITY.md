@@ -7,7 +7,7 @@ Borduro is in early development. Only the latest commit on `main` receives secur
 ## Reporting a vulnerability
 
 Please do not open a public issue. Report it privately through GitHub:
-<https://github.com/Flavioce1/coach-course/security/advisories/new>
+<https://github.com/Flavioce1/borduro/security/advisories/new>
 
 Include what you found, the steps to reproduce it, and its impact. You will get a first answer within 7 days.
 Once a fix is released, you will be credited in the advisory unless you prefer otherwise.

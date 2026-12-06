@@ -17,11 +17,11 @@ Le fichier `server/.env` est ignoré par Git et par Docker (`.dockerignore`) : l
 ### Déploiement Docker (VPS / Fly.io / Railway)
 
 ```bash
-docker build -f server/Dockerfile -t coach-course-server .
+docker build -f server/Dockerfile -t borduro-server .
 docker run -d --name coach-server \
   -p 8787:8787 \
   --env-file server/.env \
-  coach-course-server
+  borduro-server
 ```
 
 Placer un reverse proxy HTTPS devant le port `8787` (Caddy ou Nginx avec `proxy_buffering off` pour le streaming SSE).

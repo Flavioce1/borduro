@@ -1,6 +1,6 @@
 # Borduro
 
-[![CI](https://github.com/Flavioce1/coach-course/actions/workflows/ci.yml/badge.svg)](https://github.com/Flavioce1/coach-course/actions/workflows/ci.yml)
+[![CI](https://github.com/Flavioce1/borduro/actions/workflows/ci.yml/badge.svg)](https://github.com/Flavioce1/borduro/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-lightgrey)

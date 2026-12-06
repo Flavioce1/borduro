@@ -1,4 +1,4 @@
-# Design system de Coach Course
+# Design system de Borduro
 
 Les couleurs, la typographie et les jetons shadcn/ui sont définis dans `app/renderer/src/styles/tokens.css`. Le fichier `app/renderer/src/styles/interface.css` règle la composition des écrans et leurs adaptations à la largeur de la fenêtre.
 
