@@ -3,7 +3,7 @@ import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import { riderLabel, type RivalFacts, type RivalLevel } from "../rivals/assessRival";
 import type { RiderCategory } from "../rivals/types";
 import type { Form } from "../engine/load";
-import type { CoachFacts, Verdict } from "./decide";
+import type { CoachFacts, FinishBasis, Verdict } from "./decide";
 import { cleanQuestion, MAX_QUESTION_LENGTH, type FreeFacts } from "./free";
 import type { HoldFacts } from "./hold";
 import { isLanguage, type Language } from "./language";
@@ -43,6 +43,7 @@ const RIVAL_LEVELS: readonly RivalLevel[] = ["stronger", "similar", "weaker", "u
 const CATEGORIES: readonly RiderCategory[] = ["A+", "A", "B", "C", "D"];
 const MODES: readonly Mode[] = ["race", "ride"];
 const FORMS: readonly Form[] = ["fresh", "normal", "tired", "very-tired"];
+const FINISH_BASES: readonly FinishBasis[] = ["course", "speed"];
 const DAY = 86_400;
 
 function num(o: Record<string, unknown>, key: string, min: number, max: number): number {
@@ -134,6 +135,13 @@ const LIVE_BOUNDS = {
   gradePct: [-40, 40],
 } as const;
 
+function optFinishBasis(f: Record<string, unknown>): { finishBasis?: FinishBasis } {
+  const v = f.finishBasis;
+  if (v === undefined) return {};
+  if (!FINISH_BASES.includes(v as FinishBasis)) throw new Error("Invalid field: finishBasis");
+  return { finishBasis: v as FinishBasis };
+}
+
 export function validateLiveFacts(input: unknown): LiveFacts {
   const f = record(input, "live");
   const lost = f.lost;
@@ -188,6 +196,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
         maxPowerToFinish: num(f, "maxPowerToFinish", 0, 3000),
         ...(hr !== undefined && { hr }),
         profileLikelyLow: bool(f, "profileLikelyLow"),
+        ...optFinishBasis(f),
       },
     };
   }
