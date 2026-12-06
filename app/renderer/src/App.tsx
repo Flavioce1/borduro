@@ -12,7 +12,7 @@ import { Journal } from "./screens/Journal";
 import { Profile } from "./screens/Profile";
 import { Race } from "./screens/Race";
 import { SettingsScreen } from "./screens/SettingsScreen";
-import { Setup } from "./screens/Setup";
+import { SetupWizard } from "./screens/SetupWizard";
 
 type Screen = Page | "setup" | "race" | "after" | "bench";
 
@@ -162,11 +162,19 @@ export function App() {
     return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? t("Could not load settings.") : t("Loading Borduro…")}</p></Shell>;
   }
   if (screen === "setup") {
-    return <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}><Setup settings={settings} onDone={(updated) => {
-      setSettings(updated);
-      loadProfile();
-      setScreen("before");
-    }} /></Shell>;
+    return (
+      <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
+        <SetupWizard
+          settings={settings}
+          onSettings={setSettings}
+          onDone={(updated) => {
+            setSettings(updated);
+            loadProfile();
+            setScreen("before");
+          }}
+        />
+      </Shell>
+    );
   }
   if (screen === "race" && engine) {
     return (
@@ -195,6 +203,7 @@ export function App() {
             onSaved={onSaved}
             onProfileReload={loadProfile}
             onDiagnostic={() => setScreen("bench")}
+            onRunSetup={() => setScreen("setup")}
             strava={strava}
             onStravaChange={setStrava}
           />
