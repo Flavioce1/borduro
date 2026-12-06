@@ -104,6 +104,7 @@ file. They are short tones on one pentatonic scale, so any two of them sound rig
 | `connect`, `notice` | A sensor connects; something needs attention |
 | `countdown`, `finish` | The race starts; the race ends |
 | `go`, `partial`, `no` | The coach's verdict |
+| `alert` | The coach speaks without being asked: two high bells, then the voice 420 ms later |
 
 Rules: quiet by default (volume 40%), one switch and one volume in Settings (`sfxEnabled`, `sfxVolume`), never while
 the coach speaks (a sound that is playing is cut when the voice starts), nothing when the window is hidden, and no

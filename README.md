@@ -95,10 +95,15 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - A coach that knows the road: on a route ridden before, the course profile comes from your own earlier rides on
   it (matched through the game's log), the time to the finish is ridden on that profile instead of distance ÷ speed,
   *"what's ahead?"* lists the next climbs and descents, and the start screen sums the course up in one line.
+- The coach speaks first (on by default): short spoken alerts without a question, decided by fixed rules with no
+  AI model (reserve under 50, 25 and 10 % with the power to hold, reserve back, heart-rate warning, power or heart
+  rate lost and back, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s.
+- Handlebar remote: any key, including a cheap Bluetooth media remote's play/pause or track keys, can ask by voice
+  and ask "Status?" while the race window is open.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
   radio, with the most natural system voice (selectable in Settings).
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
-- Post-race review: rate each piece of advice; a history of the races ridden with Borduro, with Markdown export.
+- Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
 - A designed interface in light and dark themes ([design system](docs/DESIGN-SYSTEM.md)): an original 3D home trainer
   on the start screen (an aero road bike on a direct-drive trainer, built in code, turning at your live cadence),
@@ -143,7 +148,10 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);
    - **Other**: a question with a duration (*"+80 W for 2 min?"*), about rivals (*"should I stay or bridge?"*,
      *"is the rider ahead strong?"*), or anything about the ride (*"should I eat now?"*);
-   - answers are read aloud (one click turns the voice off).
+   - answers are read aloud (one click turns the voice off);
+   - the coach also speaks first, after a short chime: reserve thresholds, heart rate, a lost sensor, the last
+     kilometres (**Settings → The coach speaks first** turns it off);
+   - a handlebar remote can ask by voice and ask *Status?* (see below).
 4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
 
@@ -152,6 +160,33 @@ verdict. They are quiet, never play over the coach's voice, and **Settings → I
 sets their volume (the first-time setup offers the same switch). Animations follow the system's "reduce motion"
 setting: with it on, screens change at once and the 3D trainer is a still image. The 3D scene pauses when its
 window is hidden, never runs in the race window, and is replaced by a flat drawing on a computer without WebGL.
+
+### Handlebar remote
+
+A Bluetooth media remote for the handlebars (a few euros: the kind sold for phones, with play/pause and track
+buttons) lets you ask without touching the keyboard. Pair it with the computer like any Bluetooth keyboard, then in
+**Settings → Handlebar remote** press its button in the **Ask by voice** field (or pick the key from the list), and
+optionally another button for **Status?**. Each key is checked at once: Borduro tries to hold it and says what to
+do if it cannot. Any key works too, such as F13–F19 on a programmable remote or a spare keyboard.
+
+What to expect, honestly:
+
+- **Press, then press again.** The system reports key presses, not releases, so "ask by voice" starts recording on
+  the first press and sends on the second, like `⌘⇧V`. There is no hold-to-talk.
+- **Only during a race.** The keys are held while the race window is open, even when Zwift has focus, and are
+  released after. While held, other apps do not get them: music apps stop reacting to play/pause during a race, and
+  a key that types text (a letter, Space) stops reaching Zwift.
+- **macOS:** media keys (play/pause, next, previous) need the **Accessibility** permission: the settings panel opens
+  the system prompt (System Settings → Privacy & Security → Accessibility). If a key still does not respond after
+  allowing it, restart Borduro. Volume keys may stay with the system even when Borduro holds them; use a media key
+  instead. With a non-US keyboard layout, Electron can mismatch a letter shortcut
+  ([electron#19747](https://github.com/electron/electron/issues/19747)); media keys and F13–F19 are not affected.
+- **Windows:** media keys need no permission, but an app that already holds them globally can keep them; the
+  settings check reports it. Not yet tested on Windows with a real remote.
+- If a key cannot be held when the race starts, the race window says why, and the built-in shortcuts keep working.
+
+Tested so far: registration of the keys on macOS with Electron 45, and the whole flow with a simulated key press in
+the end-to-end test. A real remote on the handlebars has not been tried yet.
 
 ### Connect Strava (optional)
 

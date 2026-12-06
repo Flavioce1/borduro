@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildLiveFacts, cautions, effortPower, zoneName, zoneOf, zoneRange, type LiveFacts } from "../src/coach/live";
 import type { RiderFacts } from "../src/coach/rider";
 import { RaceSession } from "../src/live/session";
-import { progressFromSamples, recentGrade } from "../src/race/gameProgress";
+import { fileReadings, progressFromSamples, recentGrade } from "../src/race/gameProgress";
 import { LiveDistance } from "../src/race/liveDistance";
 import type { Sample } from "../src/types";
 
@@ -85,6 +85,35 @@ describe("gradient from the game file", () => {
     const estimate = live.estimate(progress.lastSampleMs + 5000)!;
     expect(estimate.gradePct).toBe(6);
     expect(estimate.fileSampleMs).toBe(progress.lastSampleMs);
+  });
+});
+
+describe("readings from the game file", () => {
+  const start = Date.UTC(2026, 11, 6);
+  const ride: Sample[] = Array.from({ length: 30 }, (_, i) => ({ t: i, power: 240, hr: 150, cadence: 90, distanceM: i * 9 }));
+
+  it("keeps power, heart rate and cadence in the live estimate", () => {
+    const live = new LiveDistance();
+    const progress = progressFromSamples(start, ride)!;
+    live.onFit(progress);
+    const estimate = live.estimate(progress.lastSampleMs + 30_000)!;
+    expect(estimate).toMatchObject({ lastPowerW: 240, lastHr: 150, lastCadence: 90, fileSampleMs: progress.lastSampleMs });
+    expect(fileReadings(estimate, progress.lastSampleMs + 30_000)).toEqual({ powerW: 240, hr: 150, cadence: 90 });
+  });
+
+  it("judges their age by the file record, not by the fresh estimate", () => {
+    const live = new LiveDistance();
+    const progress = progressFromSamples(start, ride)!;
+    live.onFit(progress);
+    const now = progress.lastSampleMs + 100_000;
+    const estimate = live.estimate(now);
+    if (estimate) expect(fileReadings(estimate, now)).toBeUndefined();
+    expect(fileReadings({ ...progress, lastSampleMs: now }, now)).toBeUndefined();
+  });
+
+  it("gives none without power", () => {
+    const progress = progressFromSamples(start, ride.map(({ power: _, ...s }) => ({ ...s, power: Number.NaN })))!;
+    expect(fileReadings(progress, progress.lastSampleMs)).toBeUndefined();
   });
 });
 
