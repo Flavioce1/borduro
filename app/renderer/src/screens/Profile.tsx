@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ProfileMessage, StravaStatusMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { Metric, PageHeading, StravaMark } from "../components/Shell";
+import { StravaUpdate } from "../components/StravaPanel";
 import { fmtDuration, fmtInt } from "../format";
 
 /** Fixed number of decimals, in the current language ("12.4" or "12,4"). */
@@ -18,12 +19,14 @@ export function Profile({
   profile,
   weightKg,
   strava,
+  onStravaChange,
   onProfileReload,
   onSettings,
 }: {
   profile?: ProfileMessage;
   weightKg?: number;
   strava?: StravaStatusMessage;
+  onStravaChange: (status: StravaStatusMessage) => void;
   onProfileReload?: () => void;
   onSettings: () => void;
 }) {
@@ -71,7 +74,7 @@ export function Profile({
           ) : <ProfileStatus profile={profile} />}
         </section>
         <aside className="grid gap-6">
-          {strava?.ok && (
+          {strava?.connected && (
             <section aria-labelledby="strava-recent" className="grid gap-2">
               <h2 className="section-title flex items-center gap-1.5" id="strava-recent">
                 <StravaMark size={15} />{t("Recent activity (7 days)")}
@@ -79,9 +82,9 @@ export function Profile({
               <p className="text-sm text-muted-foreground">
                 {fmtFixed(strava.weekKm, 1)} km · {fmtFixed(strava.weekHours, 1)} h
               </p>
-              {strava.rides.length > 0 && (
+              {strava.recent.length > 0 && (
                 <ul className="grid gap-1.5 text-sm">
-                  {strava.rides.slice(0, 4).map((ride, idx) => (
+                  {strava.recent.slice(0, 4).map((ride, idx) => (
                     <li key={`${ride.date}-${idx}`} className="flex items-baseline justify-between gap-2 border-b border-border pb-1.5 last:border-b-0">
                       <span className="truncate">{ride.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
@@ -91,6 +94,7 @@ export function Profile({
                   ))}
                 </ul>
               )}
+              <StravaUpdate status={strava} onChange={onStravaChange} />
               <Separator className="mt-2" />
             </section>
           )}
@@ -163,9 +167,12 @@ function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
       ? t("all time, few recent rides")
       : t("all time");
   const rides = tn(count, "{n} ride", "{n} rides", { n: fmtInt(count) });
-  const ridesWithImports = profile.importedRides > 0
+  const withImports = profile.importedRides > 0
     ? tn(profile.importedRides, "{rides}, {n} imported ride", "{rides}, {n} imported rides", { rides })
     : rides;
+  const ridesWithImports = profile.stravaRides > 0
+    ? tn(profile.stravaRides, "{rides}, {n} from Strava", "{rides}, {n} from Strava", { rides: withImports })
+    : withImports;
   const margin = t("{percent}% margin", { percent: Math.round((1 - profile.safety) * 100) });
   const skipped = profile.skipped > 0
     ? ` · ${tn(profile.skipped, "{n} file skipped", "{n} files skipped")}`

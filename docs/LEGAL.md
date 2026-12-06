@@ -23,6 +23,13 @@ This document sets out the data protection principles and the usage limits of Bo
   - No rival's personal name is sent to the server or to the language model (`riderLabel: "Rider ahead"`).
   - Before using rival reading, check compliance with the current terms of use of the virtual cycling platform in use.
 
+- **Strava (optional):**
+  - Uses the rider's **own** Strava API application (client ID and secret entered in the app); no Borduro credentials exist or ship with the code.
+  - Scopes `read,activity:read_all,profile:read_all`: the rider's own activities and weight only. The Strava API gives no access to other riders' activities.
+  - Kept on the computer in `userData/strava.json` (mode 600): the client secret and tokens are encrypted with the system keychain; for each ride, a summary (name, date, distance, time, average power and heart rate) and its power curve (best 5 s, 1, 5 and 20 min). Raw streams are read, reduced to the curve, and never stored.
+  - Sent to the coach server: only the distance ridden in the last 7 days, as one of the aggregated facts, and only if Strava was updated in the last 2 days.
+  - **Disconnect Strava** revokes access on Strava (`/oauth/deauthorize`) and deletes the Strava data kept on the computer.
+
 ## 3. Sports and health disclaimer
 
 Borduro provides mathematical estimates (critical power, Skiba's W′ model) for guidance only, to help manage effort. The application is neither a medical device nor a cardiac monitoring tool. Users remain solely responsible for the intensity of their effort and for their physical safety.

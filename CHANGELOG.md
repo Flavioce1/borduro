@@ -20,10 +20,15 @@ All notable changes to this project are documented here. The format follows
   about every 8 seconds; the activity file stays the exact reference.
 - Race clock aligned on the start of the game ride when joining a ride in progress.
 - Heart rate, cadence and speed always visible in the race window.
+- Strava connection with the rider's own API application: sign-in in the browser, first import right after, then
+  "Update from Strava" on demand. Rides with a power meter complete the power profile (a Zwift ride also on Strava
+  counts once); the Strava weight can be used for W/kg. Reads stop short of Strava's rate limit and resume later.
 - English and French interface, chosen in Settings (the system language by default). The coach answers,
   speaks and transcribes in the chosen language, and understands questions in both.
 
 ### Changed
+
+- The Strava access token pasted by hand is replaced by the Strava sign-in; the old token is ignored.
 
 - The app UI, the coach and the documentation are now in English: question parsing, spoken answers, the model
   prompt, speech recognition (whisper.cpp with `-l en`) and the text-to-speech voice.

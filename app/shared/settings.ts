@@ -35,8 +35,6 @@ export interface Settings {
   sauceUrl: string;
   /** Opens the race window automatically as soon as an active Zwift ride is detected. */
   autoStartRace: boolean;
-  /** Strava OAuth token (encrypted at rest) used to read your latest Strava rides. */
-  stravaToken: string;
   serverUrl: string;
   token: string;
   /** True once first-time setup is complete. */
@@ -66,7 +64,6 @@ export const DEFAULT_SETTINGS: Settings = {
   rivalsEnabled: true,
   sauceUrl: "http://127.0.0.1:1080",
   autoStartRace: false,
-  stravaToken: "",
   serverUrl: "http://127.0.0.1:8787",
   token: "dev-token",
   setupDone: false,
@@ -101,7 +98,11 @@ const THEME_MODES: readonly ThemeMode[] = ["system", "light", "dark"];
 const inRange = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
-/** Reads a settings file (possibly old or corrupted) and returns safe settings. */
+/**
+ * Reads a settings file (possibly old or corrupted) and returns safe settings.
+ * Unknown fields are dropped: e.g. `stravaToken`, the access token pasted by hand before the Strava
+ * connection moved to OAuth (see app/main/stravaStore.ts), is ignored and disappears on the next save.
+ */
 export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAULT_SETTINGS.language): Settings {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const str = (k: keyof Settings, d: string) => (typeof r[k] === "string" ? (r[k] as string).trim() : d);
@@ -132,7 +133,6 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     rivalsEnabled: typeof r.rivalsEnabled === "boolean" ? r.rivalsEnabled : DEFAULT_SETTINGS.rivalsEnabled,
     sauceUrl: /^https?:\/\/[^\s]+$/.test(sauce) ? sauce.replace(/\/+$/, "") : DEFAULT_SETTINGS.sauceUrl,
     autoStartRace: typeof r.autoStartRace === "boolean" ? r.autoStartRace : DEFAULT_SETTINGS.autoStartRace,
-    stravaToken: str("stravaToken", DEFAULT_SETTINGS.stravaToken),
     serverUrl: /^https?:\/\/[^\s]+$/.test(url) ? url.replace(/\/+$/, "") : DEFAULT_SETTINGS.serverUrl,
     // "jeton-de-dev" was the fake server's token before the English rename.
     token: str("token", DEFAULT_SETTINGS.token).replace(/^jeton-de-dev$/, DEFAULT_SETTINGS.token),
