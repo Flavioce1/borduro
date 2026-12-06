@@ -41,4 +41,4 @@ Borduro provides mathematical estimates (critical power, Skiba's W′ model) for
 
 - Never put an API key in the application: it stays in `server/.env`, on the server. Riders who bring their own key enter it themselves in Settings.
 - If your server is reachable by other people, publish who hosts it and how to contact you, and log only aggregated facts.
-- Do not use a third-party brand in the name of a derived version (see [BRANDING.md](./BRANDING.md)).
+- Do not use a third-party brand in the name of a derived version.

@@ -15,6 +15,25 @@ Borduro is a tool you read mid-effort, so the interface is calm and the figures 
 - **Bike-computer figures.** Measurements are set in a condensed, heavy cut of the typeface with tabular numerals;
   labels stay small and quiet beside them.
 
+## Brand
+
+- **Name:** Borduro comes from *la bordure*, French for the echelon: splitting the bunch in a crosswind, the
+  tactical move the coach is built to judge.
+- **Emblem** (`build/icon.svg`, `build/icon.png`): three leaning blades in an echelon on a forest-green squircle,
+  from the bunch at the back (moss `#4E7A4A`, 52% opacity) to the attack at the front (gold `#D9A652`, lichen
+  `#EEF1D6` tip). Its four colors (forest `#0E2F1E`, moss, gold, lichen) are the base of the palette below.
+- **Voice:** plain verbs, sentence case, numbers with their unit. The coach speaks like a sports director on the
+  radio: one or two sentences, the verdict first.
+
+## Principles
+
+- Every screen has one priority. In the race window it is the verdict; the reserve and power come second, and
+  everything else is hidden behind *Details*.
+- Real copy and real figures everywhere, in screens, tests and screenshots: no placeholder text.
+- Keyboard first: every control is reachable with the keyboard and shows a visible focus ring; targets are large
+  enough to hit mid-effort.
+- The same interface on macOS and Windows: no native macOS controls.
+
 ## Typography
 
 One family, [Archivo](https://github.com/Omnibus-Type/Archivo) (variable, weight and width axes), does everything:
@@ -69,6 +88,7 @@ Tokens: `--dur-1` 120 ms (press), `--dur-2` 200 ms (hover, toggles), `--dur-3` 3
 - Motion answers an action or a change of state: a step sliding in, the navigation marker moving to the active
   tab, the verdict landing, the theme cross-fading. There is one entrance per screen, not one per element.
 - Movement is animated with `transform` and `opacity`, so it runs on the compositor.
+- In the race window, only what is in progress loops: a pending answer, a recording, a sensor reconnecting.
 - With `prefers-reduced-motion: reduce`, transitions and animations are switched off, figures change at once and
   the 3D trainer is drawn as a still image.
 
@@ -87,7 +107,8 @@ file. They are short tones on one pentatonic scale, so any two of them sound rig
 
 Rules: quiet by default (volume 40%), one switch and one volume in Settings (`sfxEnabled`, `sfxVolume`), never while
 the coach speaks (a sound that is playing is cut when the voice starts), nothing when the window is hidden, and no
-error if the computer has no audio output.
+error if the computer has no audio output. A sound only confirms what the screen also shows: no information is carried by
+sound alone.
 
 ## The 3D home trainer
 
