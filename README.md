@@ -298,7 +298,7 @@ handlebar remote.
 | [`server/`](server) | Minimal API server: access tokens, fact validation, quotas, streaming (SSE) |
 | [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |
 | [`tests/`](tests) | Unit tests (Vitest) |
-| [`scripts/`](scripts) | End-to-end test, coach evaluation, benchmarks (live distance, virtual speed, course profile) |
+| [`scripts/`](scripts) | End-to-end test, coach evaluation, benchmarks (live distance, virtual speed, course profile), README screenshots |
 
 ## Privacy
 

@@ -25,6 +25,8 @@ All notable changes to this project are documented here. The format follows
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
+- `npm run screenshots` retakes the README images from the built app with a made-up rider
+  ([scripts/screenshots](scripts/screenshots)).
 
 - Live distance between two writes of the game's activity file, from the rider positions the game logs
   about every 8 seconds; the activity file stays the exact reference.
