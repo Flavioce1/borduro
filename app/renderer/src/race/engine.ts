@@ -1,4 +1,5 @@
 import { ReplaySource } from "../../../../src/adapters/replay";
+import type { CourseContext } from "../../../../src/coach/ahead";
 import { AlertMonitor } from "../../../../src/coach/alerts";
 import { prepareAnswer } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
@@ -12,7 +13,7 @@ import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import { LiveReadings } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
-import type { RaceJournal, RideMode } from "../../../shared/api";
+import type { CourseMessage, RaceJournal, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
 import { fmtDecimal } from "../format";
 import { liveReadings, onValue } from "./liveSensors";
@@ -104,6 +105,7 @@ export class RaceEngine {
   private demoLast: Sample | undefined;
   private demoFirstDistance: number | undefined;
   private rivalsSnapshot: RivalsSnapshot | undefined;
+  private course: CourseMessage | undefined;
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
@@ -212,10 +214,12 @@ export class RaceEngine {
       );
       this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
       this.stops.push(window.coach.onRivals((snap) => this.onRivals(snap)));
+      this.stops.push(window.coach.onCourse((c) => (this.course = c)));
       void window.coach.getLiveGame().then(
-        ({ game, rivals }) => {
+        ({ game, rivals, course }) => {
           if (game?.progress) this.onGame(game.progress);
           if (rivals) this.onRivals(rivals);
+          if (course) this.course ??= course;
         },
         () => undefined,
       );
@@ -347,6 +351,19 @@ export class RaceEngine {
   }
 
   /**
+   * The route profile and the rider's place on it, in the game file's distance (lead-in included). Only a profile
+   * built with this very ride counts: one from another ride, or from before it, says nothing of this position.
+   */
+  courseContext(): CourseContext | undefined {
+    const c = this.course;
+    const g = this.game;
+    if (this.source.kind === "demo" || !c?.profile || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return undefined;
+    const lagS = Math.max(0, (Date.now() - g.lastSampleMs) / 1000);
+    if (lagS > MAX_FILE_LAG_S) return undefined;
+    return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS };
+  }
+
+  /**
    * Gradient of the last 200 m ridden, from the game file. The file is written about every 40 s: an older
    * record describes another part of the road, so it is left out rather than passed as current.
    */
@@ -458,6 +475,7 @@ export class RaceEngine {
       doneM: this.doneM(),
       gradePct: this.gradePct(),
       progress: this.progress(),
+      course: this.courseContext(),
       rivals: this.rivalsSnapshot,
       targetRiderId: options?.targetRiderId,
       nowMs: now,

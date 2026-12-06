@@ -6,7 +6,9 @@ import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
 import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
+import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
+import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { Sample } from "../../src/types";
 import type { Settings, ThemeMode } from "./settings";
@@ -129,6 +131,19 @@ export interface ZwiftRouteInfo {
   logMtimeMs: number;
 }
 
+/** The route ridden (or about to be) and what is known of its profile. */
+export interface CourseMessage {
+  /** Start of the ride the profile was built with (first record of its file); absent before the ride. */
+  rideStartMs?: number;
+  route: RouteKey;
+  /** Absent when no earlier ride on this route is known. */
+  profile?: CourseProfile;
+  /** Road model for times on the course, once the ride has a few minutes and the weight is set. */
+  road?: RoadModel;
+  /** Seconds of the ride the speed ratio was fitted on. */
+  calibratedS?: number;
+}
+
 /** Recent ride shown on the profile screen. */
 export interface RecentRide {
   date: string;
@@ -210,7 +225,9 @@ export interface CoachApi {
   /** Nearby riders and live game telemetry (Phase 4, read-only, in memory). */
   onRivals(callback: (snapshot: RivalsSnapshot) => void): () => void;
   /** Last known state of the current Zwift ride (FIT file + route log + Sauce). */
-  getLiveGame(): Promise<{ game?: GameProgressMessage; rivals?: RivalsSnapshot; route?: ZwiftRouteInfo }>;
+  getLiveGame(): Promise<{ game?: GameProgressMessage; rivals?: RivalsSnapshot; route?: ZwiftRouteInfo; course?: CourseMessage }>;
+  /** Profile of the route ridden, from the rider's earlier rides on it (undefined when the route is unknown). */
+  onCourse(callback: (course: CourseMessage | undefined) => void): () => void;
   /** Zwift route detected automatically in Logs/Log.txt (total distance + elevation gain). */
   onZwiftRoute(callback: (route: ZwiftRouteInfo | undefined) => void): () => void;
   /** Reports that a new .fit ride was saved and the profile needs refreshing. */

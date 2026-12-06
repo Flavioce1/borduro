@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { assessAttack } from "../engine/assessAttack";
+import { maxPowerOnCourse, type FinishClock } from "../race/timeToFinish";
 
 export interface RaceSituation {
   powerNow: number;
@@ -11,6 +12,12 @@ export interface RaceSituation {
 }
 
 export type Verdict = "go" | "partial" | "no";
+
+/**
+ * How the time to the finish was estimated: "course", ridden on the known profile ahead at the power considered
+ * (src/race/timeToFinish.ts); "speed", distance left ÷ recent speed, the road ahead being unknown.
+ */
+export type FinishBasis = "course" | "speed";
 
 export interface CoachFacts {
   verdict: Verdict;
@@ -27,6 +34,8 @@ export interface CoachFacts {
   hr?: number;
   /** True when the reserve is negative: the profile probably underestimates the rider. */
   profileLikelyLow: boolean;
+  /** How remainingS was estimated (absent from older clients). */
+  finishBasis?: FinishBasis;
 }
 
 /** Below this duration, an attack is not worth it. */
@@ -34,8 +43,14 @@ const MIN_USEFUL_ATTACK_S = 30;
 
 /**
  * Decides from the numbers. The code computes everything; the language model only phrases it.
+ *
+ * With a `clock` (the time to the finish on the known road, as a function of the power held), the attack is checked
+ * against the time it takes at the target power, the highest power to the finish solves P = CP + W′bal / time(P),
+ * and the time reported is the time at that power. Without one, the time is distance left ÷ speed, as if the road
+ * ahead were like the road behind.
  */
-export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower: number): CoachFacts {
+export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock?: FinishClock): CoachFacts {
+  if (clock) return decideOnCourse(model, s, targetPower, clock);
   if (!(s.speedKmh > 0)) throw new Error("Speed must be positive to estimate the remaining time.");
   const remainingS = s.distanceRemainingM / (s.speedKmh / 3.6);
   const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS });
@@ -62,6 +77,25 @@ export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower:
     maxPowerToFinish: Math.round(a.maxPowerToFinish),
     ...(s.hr !== undefined && { hr: Math.round(s.hr) }),
     profileLikelyLow: s.balanceJ < 0,
+    finishBasis: "speed",
+  };
+}
+
+function decideOnCourse(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock: FinishClock): CoachFacts {
+  const maxPower = maxPowerOnCourse(model, s.balanceJ, clock);
+  const atTarget = clock(targetPower);
+  const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS: atTarget });
+  const verdict: Verdict = a.holdsToFinish ? "go" : a.maxSeconds >= MIN_USEFUL_ATTACK_S ? "partial" : "no";
+  return {
+    verdict,
+    targetPower,
+    attackSeconds: verdict === "go" ? atTarget : verdict === "partial" ? Math.floor(a.maxSeconds) : 0,
+    remainingS: Math.round(clock(maxPower)),
+    balancePercent: (s.balanceJ / model.wPrime) * 100,
+    maxPowerToFinish: Math.round(maxPower),
+    ...(s.hr !== undefined && { hr: Math.round(s.hr) }),
+    profileLikelyLow: s.balanceJ < 0,
+    finishBasis: "course",
   };
 }
 

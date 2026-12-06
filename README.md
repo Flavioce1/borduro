@@ -58,8 +58,8 @@ flowchart LR
 1. **Physiology model.** A two-parameter critical power model (CP, W′) is fitted from the rider's best
    5-minute and 20-minute efforts in local FIT files. During the race, W′ balance is tracked with Skiba's
    differential model ([`src/engine`](src/engine)).
-2. **Decision engine.** For a question such as *"+80 W for 2 min?"*, the engine estimates time remaining from
-   distance and speed, then returns a verdict (`go`, `partial`, `no`), a target power, a safe duration and the
+2. **Decision engine.** For a question such as *"+80 W for 2 min?"*, the engine estimates the time remaining on
+   the road ahead (from the course profile when the route is known, else from distance and speed), then returns a verdict (`go`, `partial`, `no`), a target power, a safe duration and the
    maximum power sustainable to the finish ([`src/coach/decide.ts`](src/coach/decide.ts)).
 3. **Deterministic answer first.** A template answer is displayed immediately, so the rider is never blocked
    on network latency.
@@ -92,6 +92,9 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - A coach that knows the rider: best efforts, training load and freshness over the last weeks, usual heart rate at
   critical power, highest heart rate, and how past races went, in every answer.
 - Free questions (typed or spoken) answered from the same facts, with the numbers computed by the engine.
+- A coach that knows the road: on a route ridden before, the course profile comes from your own earlier rides on
+  it (matched through the game's log), the time to the finish is ridden on that profile instead of distance ÷ speed,
+  *"what's ahead?"* lists the next climbs and descents, and the start screen sums the course up in one line.
 - The coach speaks first (on by default): short spoken alerts without a question, decided by fixed rules with no
   AI model (reserve under 50, 25 and 10 % with the power to hold, reserve back, heart-rate warning, power or heart
   rate lost and back, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s.
@@ -217,6 +220,7 @@ what it offers (progress, grade, course profile, event, riders nearby, ride hist
 | --- | --- | --- |
 | Distance and speed | Exact: activity file every ~40 s + positions in the log every ~8 s | Estimated from power with a road-cycling model, always shown with "≈" |
 | Grade | None from the game | The grade the game sends the trainer, if the trainer shares it (**untested**) |
+| Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None |
 | Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance |
 | Riders nearby | Sauce for Zwift (optional), in memory only | None |
 | Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) |

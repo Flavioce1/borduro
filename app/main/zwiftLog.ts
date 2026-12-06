@@ -16,7 +16,7 @@ export interface ZwiftLogRoute {
 }
 
 const ROUTE_STATS_RE =
-  /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin\s+and\s+([\d.]+)cm\s+ascent/g;
+  /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent/g;
 
 /** Parses the last "Route stats" line of a Zwift Log.txt file. */
 export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLogRoute | undefined {
@@ -55,6 +55,7 @@ export function watchZwiftLog(
   activitiesDir: string,
   onRoute: (route: ZwiftLogRoute | undefined) => void,
   onPositions?: (positions: PositionPoint[]) => void,
+  onContent?: (content: string, mtimeMs: number) => void,
 ): () => void {
   const file = zwiftLogPath(activitiesDir);
   let lastMtimeMs = 0;
@@ -68,6 +69,7 @@ export function watchZwiftLog(
       if (stopped) return;
       onRoute(parseZwiftLogRoute(content, mtimeMs));
       onPositions?.(parseLogPositions(content, Date.now()));
+      onContent?.(content, mtimeMs);
     } catch {
       if (!stopped) onRoute(undefined);
     }

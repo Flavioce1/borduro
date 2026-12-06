@@ -5,7 +5,9 @@ import { assessRival, type RivalFacts } from "../rivals/assessRival";
 import { clusterRivals } from "../rivals/groups";
 import type { RivalsSnapshot } from "../rivals/types";
 import type { Reading } from "../sensors/liveReadings";
-import { decide, decideForDuration, type CoachFacts } from "./decide";
+import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
+import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
+import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, withoutNames, type FreeFacts } from "./free";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
@@ -47,6 +49,8 @@ export interface AnswerContext {
   defaultDeltaW?: number;
   /** Known race progress (game data or replay). */
   progress?: { remainingM: number; speedKmh: number };
+  /** The course profile of the route ridden and the rider's position on it, when the route is known. */
+  course?: CourseContext;
   /** Nearby riders read live (Sauce or replay), kept in memory only. */
   rivals?: RivalsSnapshot;
   /** ID of a selected rider (e.g. a click on a row of the Peloton table). */
@@ -84,8 +88,16 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   // In a ride there is no finish line: only a distance the rider states in the question counts.
   const remainingM = q.remainingKm !== undefined ? q.remainingKm * 1000 : mode === "race" ? ctx.progress?.remainingM : undefined;
   const speedKmh = ctx.progress?.speedKmh ?? ctx.speedKmh;
-  const remainingS =
-    remainingM !== undefined && speedKmh !== undefined && speedKmh > 0 ? remainingM / (speedKmh / 3.6) : undefined;
+  // On a known road, the time to the finish is ridden on the profile at the highest power the rider can hold to it;
+  // otherwise it is distance ÷ recent speed, and the facts say which.
+  const course = trusted(ctx.course) ? ctx.course : undefined;
+  const finishM = course && remainingM !== undefined && remainingM > 0 ? course.positionM + remainingM : undefined;
+  const clock = course && finishM !== undefined ? finishClock(course.profile, course.positionM, finishM, course.road) : undefined;
+  const remainingS = clock
+    ? clock(maxPowerOnCourse(ctx.model, ctx.balanceJ, clock))
+    : remainingM !== undefined && speedKmh !== undefined && speedKmh > 0 ? remainingM / (speedKmh / 3.6) : undefined;
+  const finishBasis: FinishBasis | undefined = remainingS === undefined ? undefined : clock ? "course" : "speed";
+  const climb = course ? nextClimb(course, mode === "race" ? finishM : undefined) : undefined;
 
   const live = buildLiveFacts({
     power: ctx.power,
@@ -102,6 +114,8 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     doneM: ctx.doneM,
     remainingM: mode === "race" ? remainingM : undefined,
     remainingS: mode === "race" ? remainingS : undefined,
+    finishBasis: mode === "race" ? finishBasis : undefined,
+    climb,
     gradePct: ctx.gradePct,
   });
   const rider = ctx.rider && ctx.weightKg !== undefined && ctx.weightKg > 0
@@ -124,6 +138,20 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
       remainingS: mode === "race" ? remainingS : undefined,
     });
     return ready({ kind: "free", facts }, freeText(facts, live, rider, stop, language));
+  }
+  if (q.intent === "ahead") {
+    const facts = course
+      ? buildAheadFacts(course, { ...(mode === "race" && finishM !== undefined && { finishM }), ...(powerOk && { powerW: effortPower(live) }) })
+      : undefined;
+    if (!facts) {
+      return {
+        kind: "refuse",
+        text: fr
+          ? "Route inconnue : je n'ai pas encore de sortie sur ce parcours pour en connaître le profil."
+          : "Road ahead unknown: no earlier ride on this route to read its profile from.",
+      };
+    }
+    return ready({ kind: "ahead", facts }, aheadText(facts, language));
   }
   if (!powerOk) {
     return { kind: "refuse", text: fr ? `Pas de réponse : ${describe(ctx.power, language)}.` : `No answer: ${describe(ctx.power, language)}.` };
@@ -224,6 +252,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     );
     facts.balancePercent = Math.round(facts.balancePercent);
     facts.attackSeconds = Math.round(facts.attackSeconds);
+    if (remainingS !== undefined && finishBasis) facts.finishBasis = finishBasis;
     return push({ kind: "attack", facts }, attackText(facts, language));
   }
 
@@ -240,13 +269,14 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
         : "No answer: remaining distance unknown. Say, for example, “5 km to go”.",
     };
   }
-  if (speedKmh === undefined || !(speedKmh > 0)) {
+  if (!clock && (speedKmh === undefined || !(speedKmh > 0))) {
     return { kind: "refuse", text: fr ? "Pas de réponse : vitesse dans le jeu inconnue." : "No answer: in-game speed unknown." };
   }
   const facts = decide(
     ctx.model,
-    { powerNow, hr: hrValue, speedKmh, distanceRemainingM: remainingM, balanceJ: ctx.balanceJ },
+    { powerNow, hr: hrValue, speedKmh: speedKmh ?? 0, distanceRemainingM: remainingM, balanceJ: ctx.balanceJ },
     targetPower,
+    clock,
   );
   facts.balancePercent = Math.round(facts.balancePercent);
   facts.attackSeconds = Math.round(facts.attackSeconds);
@@ -398,6 +428,29 @@ export function freeText(f: FreeFacts, live: LiveFacts, rider: RiderFacts | unde
       : fr ? `${f.maxPower20minW} W max sur 20 min` : `${f.maxPower20minW} W max for 20 min`,
   );
   return withCaution(`${parts.join(" · ")}.`, caution, language);
+}
+
+/** "Climb in 2.1 km: 1.4 km at 4.2%, about 4 min." The first feature ahead, or the finish, or a quiet road. */
+export function aheadText(f: AheadFacts, language: Language = "en"): string {
+  const fr = language === "fr";
+  const km = (v: number) => fmtDecimal(v, language).replace(/[.,]0$/, "");
+  const first = f.features[0];
+  if (!first) {
+    if (f.finishInKm !== undefined) {
+      return fr ? `Rien de marqué jusqu'à l'arrivée, dans ${km(f.finishInKm)} km.` : `Nothing steep before the finish, ${km(f.finishInKm)} km away.`;
+    }
+    return fr ? `Rien de marqué sur les ${km(f.withinKm)} prochains km.` : `Nothing steep in the next ${km(f.withinKm)} km.`;
+  }
+  const grade = `${km(Math.abs(first.gradePct))}${fr ? " %" : "%"}`;
+  const time = first.estS !== undefined ? (fr ? `, environ ${fmtDuration(first.estS)}` : `, about ${fmtDuration(first.estS)}`) : "";
+  const what = first.kind === "climb" ? (fr ? "Montée" : "Climb") : fr ? "Descente" : "Descent";
+  const where =
+    first.inKm < 0.1
+      ? fr ? `${what} en cours` : `${first.kind === "climb" ? "On a climb" : "On a descent"}`
+      : fr ? `${what} dans ${km(first.inKm)} km` : `${what} in ${km(first.inKm)} km`;
+  return fr
+    ? `${where} : ${km(first.lengthKm)} km à ${grade}${time}.`
+    : `${where}: ${km(first.lengthKm)} km at ${grade}${time}.`;
 }
 
 export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
