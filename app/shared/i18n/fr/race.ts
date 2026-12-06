@@ -177,6 +177,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Was this advice useful?": "Ce conseil t’a-t-il aidé ?",
   "Useful": "Utile",
   "Not useful": "Pas utile",
+  "Alert": "Alerte",
   "Status": "Mon état",
 
   // Diagnostic

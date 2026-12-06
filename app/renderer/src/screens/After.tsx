@@ -2,13 +2,13 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { isReplaySource, type RaceJournal } from "../../../shared/api";
+import { isReplaySource, type JournalAlert, type RaceJournal } from "../../../shared/api";
 import { locale, t } from "../../../shared/i18n";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
-import { verdictWord } from "./Race";
+import { alertTitle, verdictWord } from "./Race";
 
 export function After({ engine, onNew, onJournal, save }: {
   engine: RaceEngine;
@@ -22,6 +22,14 @@ export function After({ engine, onNew, onJournal, save }: {
     const exchange = engine.exchanges.at(-index - 1);
     if (!exchange) return;
     exchange.useful = exchange.useful === value ? undefined : value;
+    refresh((version) => version + 1);
+    save();
+  };
+
+  const judgeAlert = (index: number, value: boolean) => {
+    const alert = engine.alerts[index];
+    if (!alert) return;
+    alert.useful = alert.useful === value ? undefined : value;
     refresh((version) => version + 1);
     save();
   };
@@ -43,7 +51,7 @@ export function After({ engine, onNew, onJournal, save }: {
       }>
         <p>{raceLabel(race)}</p>
       </PageHeading>
-      <RaceReport race={race} onJudge={judge} onBonked={setBonked} />
+      <RaceReport race={race} onJudge={judge} onJudgeAlert={judgeAlert} onBonked={setBonked} />
     </>
   );
 }
@@ -56,19 +64,39 @@ export function raceLabel(race: RaceJournal) {
 export const raceDate = (race: RaceJournal) =>
   new Date(race.date).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short", hourCycle: "h23" });
 
+type Exchange = RaceJournal["exchanges"][number];
+
+/** The answers and the alerts of a race, in the order they were said. */
+function timeline(race: RaceJournal) {
+  const items = [
+    ...race.exchanges.map((exchange, index) => ({ kind: "exchange" as const, atS: exchange.atS, index, exchange })),
+    ...(race.alerts ?? []).map((alert, index) => ({ kind: "alert" as const, atS: alert.atS, index, alert })),
+  ];
+  return items.sort((a, b) => a.atS - b.atS);
+}
+
+/** Everything the rider can rate: the answers (not the refusals) and the alerts. */
+export function ratedAdvice(race: RaceJournal): { useful?: boolean }[] {
+  return [...race.exchanges.filter((exchange) => !exchange.refused), ...(race.alerts ?? [])];
+}
+
 export function RaceReport({
   race,
   onJudge,
+  onJudgeAlert,
   onBonked,
 }: {
   race: RaceJournal;
   onJudge?: (index: number, value: boolean) => void;
+  /** Rates the alert at this index of race.alerts. */
+  onJudgeAlert?: (index: number, value: boolean) => void;
   onBonked?: (value: boolean) => void;
 }) {
   const { summary, exchanges } = race;
   const answered = exchanges.filter((exchange) => !exchange.refused);
-  const judged = answered.filter((exchange) => exchange.useful !== undefined);
-  const useful = judged.filter((exchange) => exchange.useful).length;
+  const judged = ratedAdvice(race).filter((item) => item.useful !== undefined);
+  const useful = judged.filter((item) => item.useful).length;
+  const items = timeline(race);
   const slowest = answered.reduce<number | undefined>(
     (current, exchange) => exchange.ms === undefined ? current : Math.max(current ?? 0, exchange.ms),
     undefined,
@@ -109,36 +137,13 @@ export function RaceReport({
           <h2 className="section-title" id="report-advice">{t("Coach advice")}</h2>
           {judged.length > 0 && <p className="text-sm text-muted-foreground">{t("{useful} of {total} rated useful", { useful, total: judged.length })}</p>}
         </div>
-        {exchanges.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t("No questions asked during this race.")}</p>}
-        {exchanges.length > 0 && (
+        {items.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t("No questions asked during this race.")}</p>}
+        {items.length > 0 && (
           <ol className="mt-1">
-            {exchanges.map((exchange, index) => (
-              <li key={index} className="advice-item">
-                <div className="flex items-center gap-3">
-                  <time dateTime={`PT${exchange.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(exchange.atS)}</time>
-                  <ExchangeTag exchange={exchange} />
-                </div>
-                <p className="text-muted-foreground">{t("“{question}”", { question: exchange.question })}</p>
-                <p className="max-w-[72ch] text-base">{exchange.text ?? exchange.quickText}</p>
-                {exchange.text && exchange.quickText !== exchange.text && (
-                  <Collapsible>
-                    <CollapsibleTrigger asChild>
-                      <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">
-                        {t("Show calculation")}<ChevronDown aria-hidden />
-                      </Button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="max-w-[72ch] pt-1 text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
-                  </Collapsible>
-                )}
-                {onJudge && !exchange.refused ? (
-                  <div role="group" aria-label={t("Was this advice useful?")} className="flex gap-1.5">
-                    <button type="button" className="chip" aria-pressed={exchange.useful === true} onClick={() => onJudge(index, true)}>{t("Useful")}</button>
-                    <button type="button" className="chip" aria-pressed={exchange.useful === false} onClick={() => onJudge(index, false)}>{t("Not useful")}</button>
-                  </div>
-                ) : exchange.useful !== undefined && (
-                  <p className="text-sm text-muted-foreground">{exchange.useful ? t("Useful") : t("Not useful")}</p>
-                )}
-              </li>
+            {items.map((item) => item.kind === "alert" ? (
+              <AlertItem key={`alert-${item.index}`} alert={item.alert} onJudge={onJudgeAlert && ((value) => onJudgeAlert(item.index, value))} />
+            ) : (
+              <ExchangeItem key={`exchange-${item.index}`} exchange={item.exchange} onJudge={onJudge && ((value) => onJudge(item.index, value))} />
             ))}
           </ol>
         )}
@@ -147,8 +152,60 @@ export function RaceReport({
   );
 }
 
+function ExchangeItem({ exchange, onJudge }: { exchange: Exchange; onJudge?: (value: boolean) => void }) {
+  return (
+    <li className="advice-item">
+      <div className="flex items-center gap-3">
+        <time dateTime={`PT${exchange.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(exchange.atS)}</time>
+        <ExchangeTag exchange={exchange} />
+      </div>
+      <p className="text-muted-foreground">{t("“{question}”", { question: exchange.question })}</p>
+      <p className="max-w-[72ch] text-base">{exchange.text ?? exchange.quickText}</p>
+      {exchange.text && exchange.quickText !== exchange.text && (
+        <Collapsible>
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">
+              {t("Show calculation")}<ChevronDown aria-hidden />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="max-w-[72ch] pt-1 text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
+        </Collapsible>
+      )}
+      {onJudge && !exchange.refused ? <Rating value={exchange.useful} onJudge={onJudge} /> : exchange.useful !== undefined && (
+        <p className="text-sm text-muted-foreground">{exchange.useful ? t("Useful") : t("Not useful")}</p>
+      )}
+    </li>
+  );
+}
+
+/** Something the coach said without being asked: the rule that spoke, the sentence, and the same rating. */
+function AlertItem({ alert, onJudge }: { alert: JournalAlert; onJudge?: (value: boolean) => void }) {
+  return (
+    <li className="advice-item" data-alert-rule={alert.rule}>
+      <div className="flex items-center gap-3">
+        <time dateTime={`PT${alert.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(alert.atS)}</time>
+        <span className="verdict-tag">{t("Alert")}</span>
+        <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert.rule)}</span>
+      </div>
+      <p className="max-w-[72ch] text-base">{alert.text}</p>
+      {onJudge ? <Rating value={alert.useful} onJudge={onJudge} /> : alert.useful !== undefined && (
+        <p className="text-sm text-muted-foreground">{alert.useful ? t("Useful") : t("Not useful")}</p>
+      )}
+    </li>
+  );
+}
+
+function Rating({ value, onJudge }: { value: boolean | undefined; onJudge: (value: boolean) => void }) {
+  return (
+    <div role="group" aria-label={t("Was this advice useful?")} className="flex gap-1.5">
+      <button type="button" className="chip" aria-pressed={value === true} onClick={() => onJudge(true)}>{t("Useful")}</button>
+      <button type="button" className="chip" aria-pressed={value === false} onClick={() => onJudge(false)}>{t("Not useful")}</button>
+    </div>
+  );
+}
+
 /** The verdict of an answer, in the color of that verdict. */
-function ExchangeTag({ exchange }: { exchange: RaceJournal["exchanges"][number] }) {
+function ExchangeTag({ exchange }: { exchange: Exchange }) {
   if (exchange.refused) return <span className="verdict-tag">{t("Not enough data")}</span>;
   const { verdict } = exchange;
   if (verdict === "go" || verdict === "partial" || verdict === "no") {
