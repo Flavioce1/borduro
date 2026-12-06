@@ -30,8 +30,9 @@ describe("LiveDistance", () => {
     expect(e?.speedKmh).toBeCloseTo(36);
     expect(e?.rideStartMs).toBe(at(0, 0));
     expect(e?.estimated).toBe(false);
-    // The file's power is as old as the file: it is not carried over.
-    expect(e).not.toHaveProperty("lastPowerW");
+    // The file's power is as old as the file: it is carried with the time of its record, not the estimate's.
+    expect(e?.lastPowerW).toBe(200);
+    expect(e?.fileSampleMs).toBe(at(0, 40));
   });
 
   it("extrapolates between two positions at the current speed", () => {
