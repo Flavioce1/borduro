@@ -346,7 +346,12 @@ export function altitudeAt(c: CourseProfile, rideM: number): number | undefined 
     const first = c.lap.altM[0] as number;
     return last + (first - last) * ((r - end) / (routeM - end));
   }
-  return trackAt(c.lap, r);
+  const a = trackAt(c.lap, r);
+  if (a !== undefined) return a;
+  // Less than a step past the last known point (a ride that stopped just short of the line): held.
+  const i = Math.floor(r / STEP_M);
+  const before = c.lap.altM[i];
+  return before !== undefined && !Number.isNaN(before) && r >= 0 ? before : undefined;
 }
 
 /** Altitude every STEP_M from `fromM` to `toM` (both included), stopping before the first unknown point. */

@@ -180,6 +180,15 @@ describe("buildCourse", () => {
     expect(altitudesBetween(c, 4900, 5400).altM).toHaveLength(6);
   });
 
+  it("holds the last known altitude when the ride stopped just short of the line", () => {
+    const p2p = route({ name: "Out", routeM: 5000, leadinM: 0 });
+    const short: AltitudeTrack = { fromM: 0, stepM: 20, altM: track((d) => d / 100, 4980).altM };
+    const c = buildCourse({ route: p2p }, [{ route: p2p, track: short }]);
+    if (!c) throw new Error("no course");
+    expect(altitudeAt(c, 4995)).toBeCloseTo(49.8);
+    expect(covers(c, 4000, 4995)).toBe(true);
+  });
+
   it("builds from smoothed ride files with FIT rounding and a little noise", () => {
     const past = trackFromSamples(rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 100, noiseM: 0.4, seed: 5 }));
     const now = trackFromSamples(rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + 4800, seed: 9 }));
