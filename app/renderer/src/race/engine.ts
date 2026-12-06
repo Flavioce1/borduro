@@ -3,7 +3,7 @@ import { prepareAnswer } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
-import { averageSpeed, estimateRemaining, type GameProgress } from "../../../../src/race/gameProgress";
+import { averageSpeed, estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
@@ -147,8 +147,10 @@ export class RaceEngine {
   calibrateRemainingKm(km: number): void {
     if (!(km > 0) || !Number.isFinite(km)) return;
     const remainingM = km * 1000;
-    if (this.source.kind === "sensors" && this.game) {
-      const lagS = Math.max(0, (Date.now() - this.game.lastSampleMs) / 1000);
+    const fileLagS = this.game ? Math.max(0, (Date.now() - this.game.lastSampleMs) / 1000) : Infinity;
+    // Fichier Zwift trop vieux : s'y caler donnerait une distance inutilisable ("—"). On garde la saisie telle quelle.
+    if (this.source.kind === "sensors" && this.game && fileLagS <= MAX_FILE_LAG_S) {
+      const lagS = fileLagS;
       const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
       this.startDistanceM = currentM - (this.raceDistanceM - remainingM);
       this.manualRemainingM = undefined;
@@ -213,7 +215,8 @@ export class RaceEngine {
     if (now - this.lastBlePowerMs > 5000 && self.powerW !== undefined) {
       this.lastSaucePowerMs = now;
       this.readings.set("power", self.powerW, now);
-      this.session.addPower(self.powerW, now / 1000);
+      // Meme horloge que les capteurs Bluetooth (liveSensors) : sinon la session jette leurs mesures.
+      this.session.addPower(self.powerW, performance.now() / 1000);
       if (self.hr !== undefined) this.readings.set("hr", self.hr, now);
       if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
     }
@@ -237,7 +240,7 @@ export class RaceEngine {
     // Secours ultime : si ni Bluetooth ni Sauce ne donnent de puissance, on lit la derniere mesure du fichier FIT en cours.
     if (lagS < 90 && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000 && p.lastPowerW !== undefined) {
       this.readings.set("power", p.lastPowerW, now);
-      this.session.addPower(p.lastPowerW, now / 1000);
+      this.session.addPower(p.lastPowerW, performance.now() / 1000);
       if (p.lastHr !== undefined) this.readings.set("hr", p.lastHr, now);
       if (p.lastCadence !== undefined) this.readings.set("cadence", p.lastCadence, now);
     }
