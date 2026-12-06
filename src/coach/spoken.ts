@@ -1,0 +1,84 @@
+import type { Language } from "./language";
+
+/**
+ * Rewrites an answer for the ear before speech synthesis: units in full words ("230 watts" rather than
+ * "230 W", which voices read as "double-u"), no symbols or brackets, and pauses where the eye
+ * would use a separator. The text shown on screen is left as it is.
+ */
+
+const NUMBER = String.raw`(\d+(?:[.,]\d+)?)`;
+
+interface Unit {
+  /** Symbol as written after a number. */
+  pattern: string;
+  en: [string, string];
+  fr: [string, string];
+}
+
+/** Longest symbols first: "km/h" before "km", "W/kg" before "W". */
+const UNITS: Unit[] = [
+  { pattern: "W/kg", en: ["watt per kilo", "watts per kilo"], fr: ["watt par kilo", "watts par kilo"] },
+  { pattern: "km/h", en: ["kilometer per hour", "kilometers per hour"], fr: ["kilomètre-heure", "kilomètres-heure"] },
+  { pattern: "kJ", en: ["kilojoule", "kilojoules"], fr: ["kilojoule", "kilojoules"] },
+  { pattern: "km", en: ["kilometer", "kilometers"], fr: ["kilomètre", "kilomètres"] },
+  { pattern: "bpm", en: ["beat per minute", "beats per minute"], fr: ["pulsation", "pulsations"] },
+  { pattern: "min", en: ["minute", "minutes"], fr: ["minute", "minutes"] },
+  { pattern: "W", en: ["watt", "watts"], fr: ["watt", "watts"] },
+  { pattern: "h", en: ["hour", "hours"], fr: ["heure", "heures"] },
+  { pattern: "m", en: ["meter", "meters"], fr: ["mètre", "mètres"] },
+  { pattern: "s", en: ["second", "seconds"], fr: ["seconde", "secondes"] },
+];
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+interface Words {
+  about: string;
+  percent: string;
+  plus: string;
+  minus: string;
+  category: string;
+  reserve: string;
+}
+
+const WORDS: Record<Language, Words> = {
+  en: { about: "about", percent: "percent", plus: "plus", minus: "minus", category: "category", reserve: "reserve" },
+  fr: { about: "environ", percent: "pour cent", plus: "plus", minus: "moins", category: "catégorie", reserve: "réserve" },
+};
+
+export function toSpokenText(text: string, language: Language = "en"): string {
+  const words = WORDS[language];
+  let out = text
+    // Markdown, emoji and quotation marks are never read well.
+    .replace(/[*_#`]/g, "")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/[“”«»"]/g, "")
+    // W′ is the anaerobic reserve: say "reserve" rather than "double-u prime".
+    .replace(/\bW[′'’]\s*(reserve|balance)\b/gi, words.reserve)
+    .replace(/\b(réserve|reserve)\s*W[′'’]/gi, "$1")
+    .replace(/\bW[′'’]/g, words.reserve)
+    // Approximations and signs.
+    .replace(/[≈~]\s*(?=\d)/g, `${words.about} `)
+    .replace(new RegExp(String.raw`(^|[\s(])\+\s?(?=\d)`, "g"), `$1${words.plus} `)
+    .replace(new RegExp(String.raw`(^|[\s(])[−-]\s?(?=\d)`, "g"), `$1${words.minus} `)
+    .replace(new RegExp(String.raw`${NUMBER}\s?%`, "g"), `$1 ${words.percent}`)
+    .replace(/\bcat\.\s*/gi, `${words.category} `)
+    .replace(/\bmax\b\.?/gi, "maximum");
+
+  for (const unit of UNITS) {
+    const [one, many] = unit[language];
+    const pattern = new RegExp(String.raw`${NUMBER}\s?${escape(unit.pattern)}(?![\p{L}\d/])`, "gu");
+    out = out.replace(pattern, (_match, value: string) => `${value} ${Number(value.replace(",", ".")) === 1 ? one : many}`);
+  }
+
+  return out
+    // Separators meant for the eye become short pauses.
+    .replace(/\s*[·•|—–]\s*/g, ", ")
+    .replace(/\s*\(\s*/g, ", ")
+    .replace(/\s*\)\s*(?=[.,;:!?]|$)/g, "")
+    .replace(/\s*\)\s*/g, ", ")
+    .replace(/\s+([,.;:!?])/g, (_m, mark: string) => (language === "fr" && /[;:!?]/.test(mark) ? ` ${mark}` : mark))
+    .replace(/,\s*,/g, ",")
+    .replace(/,\s*([.;:!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}

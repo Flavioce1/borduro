@@ -5,6 +5,7 @@ import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { RaceEngine, type RaceSource } from "./race/engine";
+import { setPreferredVoice } from "./race/speech";
 import { After } from "./screens/After";
 import { Before } from "./screens/Before";
 import { Bench } from "./screens/Bench";
@@ -41,6 +42,7 @@ export function App() {
   // The language is module state read by t(): set it before any child renders.
   const language = settings?.language ?? "en";
   setLanguage(language);
+  setPreferredVoice(settings?.voiceName ?? "");
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
