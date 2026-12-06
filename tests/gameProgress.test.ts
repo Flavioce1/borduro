@@ -19,6 +19,7 @@ describe("progressFromSamples", () => {
       lastSampleMs: 1_000_000 + 600_000,
       rideStartMs: 1_000_000,
       lastPowerW: 250,
+      fileSampleMs: 1_000_000 + 600_000,
     });
   });
   it("separates recent speed (30 s) from the trend (5 min)", () => {
