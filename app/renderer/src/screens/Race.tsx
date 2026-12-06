@@ -241,7 +241,7 @@ export function Race({
             </div>
           </div>
           <div className="flex items-end justify-between gap-2">
-            <Metric label="Remaining" value={progress ? fmtKm(progress.remainingM) : "—"} unit="km" />
+            <Metric label="Remaining" value={progress ? `${progress.estimated ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />
             <div className="text-right">
               <Metric label="Time" value={fmtClock(engine.elapsedS())} />
             </div>

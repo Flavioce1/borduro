@@ -1,15 +1,69 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseFitDetailed } from "../../src/history/fit";
+import { isRecordingFit, parseFitDetailed } from "../../src/history/fit";
 import { progressFromSamples } from "../../src/race/gameProgress";
 import type { GameProgressMessage } from "../shared/api";
 
 /**
- * Watches the "inProgressActivity.fit" file that Zwift writes during the ride.
- * Read-only: the file is never modified. Same path on Mac and Windows (Documents/Zwift/Activities).
+ * Watches the files Zwift writes during a ride, read-only (same folder on Mac and Windows):
+ * - the dated ride file (e.g. 2026-12-06-10-08-28.fit), rewritten every ~40 s, the main source;
+ * - inProgressActivity.fit, rewritten only every ~10 min (crash recovery copy), the fallback.
+ * Both report the latest record they hold; the consumer keeps the most recent one.
  */
 export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessage) => void): () => void {
-  const file = path.join(activitiesDir, "inProgressActivity.fit");
+  const stopInProgress = watchFitFile(path.join(activitiesDir, "inProgressActivity.fit"), send);
+  let recording: { file: string; stop: () => void } | undefined;
+  const consider = (name: string) => {
+    const file = path.join(activitiesDir, name);
+    if (!isRideFile(name) || file === recording?.file || !isRecording(file)) return;
+    recording?.stop();
+    recording = { file, stop: watchFitFile(file, send) };
+  };
+  let watcher: fs.FSWatcher | undefined;
+  try {
+    watcher = fs.watch(activitiesDir, (_event, name) => {
+      if (typeof name === "string") consider(name);
+    });
+    watcher.on("error", () => undefined);
+  } catch {
+    // Folder missing: only the in-progress copy is watched (it may appear later).
+  }
+  // A ride already under way when the app starts: its file was modified within the last minutes.
+  void fs.promises.readdir(activitiesDir).then(async (names) => {
+    const recent = await Promise.all(
+      names.filter(isRideFile).map(async (name) => {
+        const stat = await fs.promises.stat(path.join(activitiesDir, name)).catch(() => undefined);
+        return { name, mtimeMs: stat?.mtimeMs ?? 0 };
+      }),
+    );
+    const newest = recent.sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
+    if (newest && Date.now() - newest.mtimeMs < 10 * 60_000) consider(newest.name);
+  }, () => undefined);
+  return () => {
+    stopInProgress();
+    recording?.stop();
+    watcher?.close();
+  };
+}
+
+const isRideFile = (name: string) => name.toLowerCase().endsWith(".fit") && name.toLowerCase() !== "inprogressactivity.fit";
+
+/** Reads the first bytes only: a ride file still being recorded has no data size yet. */
+export function isRecording(file: string): boolean {
+  try {
+    const fd = fs.openSync(file, "r");
+    try {
+      const header = Buffer.alloc(12);
+      return fs.readSync(fd, header, 0, 12, 0) === 12 && isRecordingFit(header);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+function watchFitFile(file: string, send: (m: GameProgressMessage) => void): () => void {
   let previousMtimeMs: number | undefined;
   let reading = false;
   let pendingMtimeMs: number | undefined;
@@ -68,8 +122,8 @@ export function watchActivitiesDir(activitiesDir: string, onNewRide: () => void)
   try {
     watcher = fs.watch(activitiesDir, (_eventType, filename) => {
       if (typeof filename !== "string") return;
-      const lower = filename.toLowerCase();
-      if (!lower.endsWith(".fit") || lower === "inprogressactivity.fit") return;
+      // The ride being recorded changes every ~40 s: only a saved ride counts as new.
+      if (!isRideFile(filename) || isRecording(path.join(activitiesDir, filename))) return;
       clearTimeout(timer);
       timer = setTimeout(() => onNewRide(), 1500);
     });

@@ -120,9 +120,14 @@ protocol and results are in [docs/PHASE0.md](docs/PHASE0.md).
 A live session on 6 December 2026 found and fixed two bugs that unit tests had missed: two different clocks
 silently discarded every Bluetooth power sample (so W′ stayed frozen at 100 %), and the manual distance
 calibration relied on a stale game file. It also measured that the game writes its in-progress activity file
-only about every 10 minutes. Live distance now combines that file, as an exact anchor, with the rider positions
-the game logs about every 8 seconds: on the same ride, remaining distance stayed within 0.1–0.2 km of the game
-and the race clock matched it to the second.
+only about every 10 minutes, and the race clock now matches the game to the second.
+
+A second live session the same day replaced that file as the live source. The game also records the ride in its
+dated activity file every ~40 seconds, with a header that only becomes valid once the ride is saved; Borduro now
+reads it while it grows. Between two writes, the distance advances with the rider positions the game logs every
+~8 seconds, corrected for the corners the straight segments cut. A replay benchmark against the game's own
+1 Hz distance (`scripts/live-distance-benchmark.ts`) measured the median error going from 108 m to 2 m
+(95th percentile: 854 m to 23 m), with no more blank readings.
 
 ## Project structure
 

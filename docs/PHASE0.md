@@ -41,7 +41,10 @@ Zwift Ride with a Wahoo KICKR CORE 2 smart trainer, Bluetooth heart-rate strap.
 | Heart-rate strap read by Zwift and the application at the same time | OK (tested by Flavien, Nov 30) |
 | KICKR CORE 2 smart trainer (Zwift Ride) read alongside Zwift | OK (ride of Dec 6): 1 sample/s, same watts as Zwift (129 W / 129 W) |
 | Reading `inProgressActivity.fit` from Electron | OK: read and decoded (ride of Nov 26: 32.2 km) |
-| Write frequency of this file during a ride | Measured on Dec 6: about every 10 min (writes at 10:08:48 then 10:18:49, i.e. 601 s). Lag of the last sample at write time: 0.3 s. Too infrequent to track distance live, so it is complemented by the positions in `Logs/Log.txt` (every ~8 s, in cm), which track the file's distance within 1–3%. Difference from Zwift during a race: 0.1 to 0.2 km, identical race clock |
+| Write frequency of this file during a ride | Measured on Dec 6: about every 10 min (writes at 10:08:48 then 10:18:49, i.e. 601 s). Lag of the last sample at write time: 0.3 s. Too infrequent to track distance live. Identical race clock |
+| Dated activity file (`YYYY-MM-DD-HH-MM-SS.fit`) | Created when the ride starts and rewritten every ~38 s in 4 KB blocks, last record at the write time. Its header declares a data size of 0 until the ride is saved, so a standard parser reads no records; declaring the bytes written so far makes it readable. This is the live anchor |
+| Rider positions in `Logs/Log.txt` | `FPS` lines every ~8 s with x, y, z in cm, padded with spaces to a fixed width (`-120906,  9846`). A parser expecting a single space missed those lines, which looked like gaps of several minutes |
+| Live distance accuracy | Replay of the Dec 6 ride against the game's 1 Hz distance (`scripts/live-distance-benchmark.ts`): median error 108 m → 2 m, 95th percentile 854 m → 23 m, blank readings 3.9 % → 0 % |
 | Reading the sensors alongside Zwift | OK with KICKR CORE + TRACKR HR strap (Dec 6), Zwift paired over Bluetooth to the same sensors |
 | Window above Zwift in full screen | To be tested |
 

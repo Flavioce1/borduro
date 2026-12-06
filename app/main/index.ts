@@ -16,7 +16,7 @@ import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { fetchStravaRecent } from "./stravaClient";
 import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
 import { watchZwiftLog } from "./zwiftLog";
-import { fuseProgress, Odometer } from "../../src/race/zwiftOdometer";
+import { LiveDistance } from "../../src/race/liveDistance";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
@@ -57,26 +57,38 @@ let lastZwiftRoute: ZwiftRouteInfo | undefined;
 let stopWatcher: (() => void) | undefined;
 let stopActivitiesWatcher: (() => void) | undefined;
 let stopLogWatcher: (() => void) | undefined;
+let liveTimer: NodeJS.Timeout | undefined;
 function startWatcher(win: BrowserWindow) {
   stopWatcher?.();
   stopActivitiesWatcher?.();
   stopLogWatcher?.();
+  clearInterval(liveTimer);
   const dir = ridesDir();
   // The FIT file gives the exact distance every ~10 min; the log gives the position every ~8 s.
+  // In between, the live estimate is sent every second so the race screen never waits for a write.
+  let live = new LiveDistance();
   let lastFit: GameProgressMessage | undefined;
-  let odometer: Odometer | undefined;
   const sendGame = (m: GameProgressMessage) => {
     lastGameProgress = m;
     if (!win.isDestroyed()) win.webContents.send("game:progress", m);
   };
-  const fused = (m: GameProgressMessage): GameProgressMessage | undefined => {
-    const live = m.progress && odometer ? fuseProgress(m.progress, odometer) : undefined;
-    return live ? { ...m, progress: live } : undefined;
+  const withEstimate = (m: GameProgressMessage): GameProgressMessage | undefined => {
+    const estimate = live.estimate(Date.now());
+    return estimate ? { ...m, progress: estimate } : undefined;
   };
   stopWatcher = watchGameFile(dir, (m) => {
+    // A new Zwift ride starts from scratch.
+    if (m.progress?.rideStartMs !== undefined && m.progress.rideStartMs !== lastFit?.progress?.rideStartMs) {
+      live = new LiveDistance();
+    }
     lastFit = m;
-    sendGame(fused(m) ?? m);
+    if (m.progress) live.onFit(m.progress);
+    sendGame(withEstimate(m) ?? m);
   });
+  liveTimer = setInterval(() => {
+    const m = lastFit && withEstimate({ ...lastFit, writeIntervalS: undefined });
+    if (m) sendGame(m);
+  }, 1000);
   stopActivitiesWatcher = watchActivitiesDir(dir, () => {
     profileCache = undefined;
     if (!win.isDestroyed()) win.webContents.send("profile:stale");
@@ -88,9 +100,7 @@ function startWatcher(win: BrowserWindow) {
       if (!win.isDestroyed()) win.webContents.send("game:route", route);
     },
     (positions) => {
-      odometer = new Odometer(positions);
-      const live = lastFit && fused({ ...lastFit, writeIntervalS: undefined });
-      if (live) sendGame(live);
+      for (const p of positions) live.onPosition(p);
     },
   );
 }
@@ -178,6 +188,7 @@ function createWindow(): BrowserWindow {
     syncRivalsWatcher(win);
   });
   win.on("closed", () => {
+    clearInterval(liveTimer);
     stopWatcher?.();
     stopActivitiesWatcher?.();
     stopLogWatcher?.();

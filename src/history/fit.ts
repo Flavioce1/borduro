@@ -19,13 +19,34 @@ export async function parseFit(buffer: Buffer | ArrayBuffer): Promise<Sample[]> 
   return (await parseFitDetailed(buffer)).samples;
 }
 
+/**
+ * True for a FIT file still being recorded: Zwift writes the ride to its dated file every ~40 s
+ * but only fills in the header's data size when the ride is saved, so the size reads 0.
+ */
+export function isRecordingFit(header: Uint8Array): boolean {
+  if (header.length < 12) return false;
+  const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+  const isFit = String.fromCharCode(...header.subarray(8, 12)) === ".FIT";
+  return isFit && view.getUint32(4, true) === 0;
+}
+
+/** Declares every byte written so far, so a file still being recorded can be parsed. */
+function readableFit(buffer: Buffer | ArrayBuffer): Buffer | ArrayBuffer {
+  const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : buffer;
+  if (!isRecordingFit(bytes)) return buffer;
+  const headerSize = bytes[0] ?? 0;
+  const copy = Buffer.concat([Buffer.from(bytes), Buffer.alloc(2)]); // + room for the missing CRC
+  copy.writeUInt32LE(bytes.length - headerSize, 4);
+  return copy;
+}
+
 /** Like parseFit, but also returns the absolute time of the first record (Unix epoch ms). */
 export function parseFitDetailed(
   buffer: Buffer | ArrayBuffer,
 ): Promise<{ startMs: number | undefined; samples: Sample[] }> {
   const parser = new FitParser({ force: true, mode: "list" });
   return new Promise((resolve, reject) => {
-    parser.parse(buffer as never, (error: unknown, data: unknown) => {
+    parser.parse(readableFit(buffer) as never, (error: unknown, data: unknown) => {
       if (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
         return;
