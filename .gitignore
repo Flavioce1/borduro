@@ -9,3 +9,6 @@ release/
 .env
 .env.*
 !.env.example
+
+# Donnees personnelles : jamais dans le depot
+*.fit

@@ -1,0 +1,10 @@
+# Jamais de secrets ni de donnees locales dans une image
+**/.env
+**/.env.*
+!**/.env.example
+node_modules
+out
+dist
+release
+.git
+*.fit
