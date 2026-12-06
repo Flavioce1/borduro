@@ -1,46 +1,106 @@
-@import "@fontsource/barlow/latin-400.css";
-@import "@fontsource/barlow/latin-500.css";
-@import "@fontsource/barlow/latin-600.css";
-@import "@fontsource/barlow/latin-700.css";
-@import "@fontsource/barlow-condensed/latin-600.css";
-@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource-variable/archivo/wdth.css";
 @import "tailwindcss";
 
+/* The dark: variant follows the app theme (data-theme), not the system setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Borduro design tokens ("Echelon").
+ * Light theme on :root, dark theme on [data-theme="dark"] (the whole app, or the race window alone).
+ * Every color used by a component comes from here; see docs/DESIGN-SYSTEM.md.
+ */
 :root {
   color-scheme: light;
-  --forest: #0b2d1b;
-  --leaf: #4e7a4a;
+
+  /* Brand: the three blades of the emblem and its tip. */
+  --forest: #0e2f1e;
+  --moss: #4e7a4a;
   --gold: #d9a652;
-  --cream: #eef1d6;
+  --lichen: #eef1d6;
 
-  --background: #ffffff;
-  --foreground: var(--forest);
-  --card: var(--background);
-  --card-foreground: var(--foreground);
+  /* Surfaces and inks */
+  --canvas: #f1f4ee;
+  --surface: #ffffff;
+  --well: #f5f7f2;
+  --raised: #ffffff;
+  --ink: #0c1f15;
+  --ink-soft: #43564a;
+  --ink-faint: #5d6e62;
+  --line: #dce3d9;
+  --line-strong: #7d8d81;
+  --glow: rgb(255 255 255 / 0.9);
+
+  /* shadcn/ui roles */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
   --primary: var(--forest);
-  --primary-foreground: var(--cream);
-  --secondary: color-mix(in srgb, var(--leaf) 14%, var(--background));
+  --primary-hover: #17422b;
+  --primary-foreground: #f3f1df;
+  --secondary: #e2eadf;
   --secondary-foreground: var(--forest);
-  --muted: color-mix(in srgb, var(--leaf) 8%, var(--background));
-  --muted-foreground: color-mix(in srgb, var(--forest) 76%, var(--background));
-  --accent: color-mix(in srgb, var(--cream) 72%, var(--background));
-  --accent-foreground: var(--forest);
-  --border: color-mix(in srgb, var(--leaf) 22%, var(--background));
-  --input: color-mix(in srgb, var(--leaf) 80%, var(--background));
-  --ring: var(--leaf);
-  --radius: 0.65rem;
+  --muted: var(--well);
+  --muted-foreground: var(--ink-soft);
+  --accent: #e8eee4;
+  --accent-foreground: var(--ink);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: #2e6a3d;
+  --radius: 0.625rem;
 
-  --reserve-bg: color-mix(in srgb, var(--gold) 20%, var(--background));
-  --go: var(--forest);
-  --go-soft: var(--secondary);
-  --partial: var(--forest);
-  --partial-soft: color-mix(in srgb, var(--gold) 28%, var(--background));
-  --no: #963726;
-  --no-soft: color-mix(in srgb, var(--no) 8%, var(--background));
+  /* Meaning: reserve (gold) and the three verdicts. Nothing else wears these colors. */
+  --reserve: #b9831f;
+  --reserve-track: #f1e3c4;
+  --gold-ink: #7b5a12;
+  --go: #176b37;
+  --go-soft: #e1f1e3;
+  --partial: #835600;
+  --partial-soft: #f8eccb;
+  --no: #a8301f;
+  --no-soft: #fbe5df;
   --destructive: var(--no);
+  --destructive-foreground: #ffffff;
 
+  /* Data marks */
+  --series: #3f7a45;
+  --series-wash: rgb(63 122 69 / 0.1);
+  --grid: #e6ebe3;
+
+  /* The stage: the dark showroom behind the 3D trainer, the same in both themes. */
+  --stage-top: #1d4a33;
+  --stage-mid: #123222;
+  --stage-bottom: #081a11;
+  --stage-ink: #eef1d6;
+  --stage-ink-soft: #a9bfae;
+  --stage-line: rgb(238 241 214 / 0.16);
+  --stage-gold: #e2b35a;
+
+  /* Elevation: shadows tinted with forest green, never neutral gray. */
+  --shadow-1: 0 1px 2px rgb(9 32 20 / 0.05), 0 4px 14px -6px rgb(9 32 20 / 0.1);
+  --shadow-2: 0 2px 6px rgb(9 32 20 / 0.06), 0 22px 46px -20px rgb(9 32 20 / 0.28);
+  --shadow-press: inset 0 1px 2px rgb(9 32 20 / 0.12);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.75);
+
+  /* Shape */
+  --radius-control: 10px;
+  --radius-panel: 18px;
+  --radius-stage: 22px;
+  /* The echelon: the lean of the emblem's blades. */
+  --lean: -24deg;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: linear(0, 0.36 9%, 0.72 20%, 0.94 31%, 1.04 42%, 1.06 51%, 1.03 66%, 1 100%);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 560ms;
+
+  /* AffectUI badge and spinner */
   --aui-font: var(--font-sans);
-  --aui-subtle: var(--muted);
+  --aui-subtle: var(--accent);
   --aui-success: var(--go);
   --aui-success-soft: var(--go-soft);
   --aui-warning: var(--partial);
@@ -51,38 +111,53 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0b2d1b;
-  --foreground: #eef1d6;
-  --card: #103923;
-  --card-foreground: #eef1d6;
-  --primary: #d9a652;
-  --primary-foreground: #0b2d1b;
-  --secondary: #16472c;
-  --secondary-foreground: #eef1d6;
-  --muted: #133f27;
-  --muted-foreground: #b8ccb9;
-  --accent: #1b5234;
-  --accent-foreground: #eef1d6;
-  --border: #24563a;
-  --input: #4e7a4a;
-  --ring: #d9a652;
 
-  --reserve-bg: #2e341e;
-  --go: #8cc486;
-  --go-soft: #113c24;
-  --partial: #e7ba6a;
-  --partial-soft: #2b2e19;
-  --no: #eb826e;
-  --no-soft: #311d1a;
-  --destructive: var(--no);
+  --canvas: #07130d;
+  --surface: #0d1c14;
+  --well: #0a1710;
+  --raised: #132619;
+  --ink: #e9efe3;
+  --ink-soft: #a5b9a9;
+  --ink-faint: #7d9383;
+  --line: #1c3224;
+  --line-strong: #567862;
+  --glow: rgb(46 106 61 / 0.22);
 
-  --aui-subtle: var(--muted);
-  --aui-success: var(--go);
-  --aui-success-soft: var(--go-soft);
-  --aui-warning: var(--partial);
-  --aui-warning-soft: var(--partial-soft);
-  --aui-danger: var(--no);
-  --aui-danger-soft: var(--no-soft);
+  --primary: #e2b35a;
+  --primary-hover: #ecc377;
+  --primary-foreground: #1c1504;
+  --secondary: #17301f;
+  --secondary-foreground: var(--ink);
+  --accent: #152a1d;
+  --accent-foreground: var(--ink);
+  --ring: #e2b35a;
+
+  --reserve: #e2b35a;
+  --reserve-track: #3a2f14;
+  --gold-ink: #e2b35a;
+  --go: #7fd68c;
+  --go-soft: #0f2a18;
+  --partial: #f3c063;
+  --partial-soft: #2a2310;
+  --no: #f48a75;
+  --no-soft: #33160f;
+  --destructive-foreground: #2a0d07;
+
+  --series: #7fbf7a;
+  --series-wash: rgb(127 191 122 / 0.12);
+  --grid: #18291e;
+
+  --stage-top: #1a4630;
+  --stage-mid: #0f2b1d;
+  --stage-bottom: #06150d;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px -8px rgb(0 0 0 / 0.55);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / 0.4), 0 26px 50px -20px rgb(0 0 0 / 0.75);
+  --shadow-press: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 @theme inline {
@@ -102,13 +177,17 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-faint: var(--ink-faint);
+  --color-raised: var(--raised);
+  --color-well: var(--well);
+  --color-gold-ink: var(--gold-ink);
   --radius-md: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius-panel);
 }
 
 @theme {
-  --font-sans: "Barlow", system-ui, sans-serif;
-  --font-figure: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -116,7 +195,7 @@
 
   html {
     scrollbar-width: thin;
-    scrollbar-color: var(--input) var(--background);
+    scrollbar-color: var(--line-strong) transparent;
   }
 
   body {
@@ -124,8 +203,10 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     font-size: 15px;
-    line-height: 1.4;
+    font-weight: 420;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   * {
@@ -133,8 +214,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  ::selection {
+    background: color-mix(in srgb, var(--gold) 45%, transparent);
+    color: var(--ink);
+  }
+
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
   }
+
+  button, [role="button"], select, summary, label[for] { cursor: pointer; }
+  button:disabled, select:disabled { cursor: not-allowed; }
 }

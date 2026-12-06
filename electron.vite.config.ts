@@ -24,6 +24,8 @@ export default defineConfig({
     root: "app/renderer",
     resolve: { alias: { "@": resolve("app/renderer/src") } },
     build: {
+      // Minified: the 3D scene (three.js, loaded on demand) would otherwise more than double what the window parses.
+      minify: true,
       rolldownOptions: { input: { index: resolve("app/renderer/index.html") } },
     },
     plugins: [react(), tailwindcss()],

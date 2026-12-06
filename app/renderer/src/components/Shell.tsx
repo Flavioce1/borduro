@@ -1,7 +1,6 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { t } from "../../../shared/i18n";
 import type { ThemeMode } from "../../../shared/settings";
 
@@ -65,6 +64,60 @@ const themeLabel = (theme: ThemeMode): string => ({
   dark: t("Theme: dark (click to follow the system)"),
 })[theme];
 
+/** The four pages, with a gold blade under the current one that slides to the next. */
+function MainNav({ page, onNavigate }: { page?: Page; onNavigate: (page: Page) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  const blade = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+
+  const place = (slide: boolean) => {
+    const host = nav.current;
+    const mark = blade.current;
+    if (!host || !mark) return;
+    const current = host.querySelector<HTMLElement>("[aria-current=page]");
+    if (!current || current.offsetWidth === 0) {
+      mark.style.setProperty("--blade-width", "0px");
+      placed.current = false;
+      return;
+    }
+    const inset = Math.min(14, current.offsetWidth * 0.18);
+    // The first placement, or one after a resize, must not slide in from elsewhere.
+    mark.dataset.still = slide && placed.current ? "false" : "true";
+    mark.style.setProperty("--blade-x", `${current.offsetLeft + inset}px`);
+    mark.style.setProperty("--blade-width", `${current.offsetWidth - inset * 2}px`);
+    placed.current = true;
+  };
+
+  useLayoutEffect(() => place(true), [page]);
+  useEffect(() => {
+    if (!nav.current || typeof ResizeObserver === "undefined") return;
+    let first = true;
+    const observer = new ResizeObserver(() => {
+      if (first) first = false;
+      else place(false);
+    });
+    observer.observe(nav.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <nav ref={nav} className="app-nav" aria-label={t("Main navigation")}>
+      {pages.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          className="app-nav-item"
+          aria-current={page === id ? "page" : undefined}
+          onClick={() => onNavigate(id)}
+        >
+          {label()}
+        </button>
+      ))}
+      <span ref={blade} className="nav-blade" aria-hidden />
+    </nav>
+  );
+}
+
 export function Shell({
   page,
   onNavigate,
@@ -81,30 +134,15 @@ export function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-full bg-background text-foreground">
-      <header>
+    <div className="app-shell">
+      <header className="app-bar">
         <div className="app-bar-inner">
-          <span className="wordmark flex items-center gap-2">
+          <span className="wordmark">
             <BrandMark dark={resolvedDark} />
             Borduro
           </span>
-          <div className="flex items-stretch gap-1">
-            {onNavigate && (
-              <nav className="app-nav" aria-label={t("Main navigation")}>
-                {pages.map(([id, label]) => (
-                  <Button
-                    key={id}
-                    type="button"
-                    variant="ghost"
-                    aria-current={page === id ? "page" : undefined}
-                    onClick={() => onNavigate(id)}
-                    className="h-full min-h-11 min-w-0 rounded-none border-x-0 border-t-0 border-b-2 border-transparent aria-[current=page]:border-primary aria-[current=page]:font-semibold max-[520px]:px-1"
-                  >
-                    {label()}
-                  </Button>
-                ))}
-              </nav>
-            )}
+          <div className="app-bar-tools flex items-stretch gap-1">
+            {onNavigate && <MainNav page={page} onNavigate={onNavigate} />}
             {theme && onThemeChange && (
               <div className="flex items-center pl-1">
                 <Button
@@ -123,7 +161,6 @@ export function Shell({
             )}
           </div>
         </div>
-        <Separator />
       </header>
       <main className="workspace">{children}</main>
     </div>
@@ -139,26 +176,41 @@ export function PageHeading({ title, children, actions }: {
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         <h1 className="page-title">{title}</h1>
-        {children && <div className="mt-1 text-muted-foreground">{children}</div>}
+        {children && <div className="mt-2 max-w-[68ch] text-muted-foreground">{children}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
 
-export function Metric({ label, value, unit, children }: {
+/** A labelled figure: the value in the narrow figure face, its unit beside it. */
+export function Metric({ label, value, unit, children, className }: {
   label: string;
-  value: string;
+  value: ReactNode;
   unit?: string;
   children?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0">
-      <p className="text-sm leading-tight text-muted-foreground">{label}</p>
+    <div className={className ? `min-w-0 ${className}` : "min-w-0"}>
+      <p className="metric-label">{label}</p>
       <p className="metric-value">
-        {value}{unit && <span className="ml-1 align-baseline font-sans text-sm font-medium text-muted-foreground">{unit}</span>}
+        {value}{unit && <span className="metric-unit">{unit}</span>}
       </p>
       {children}
     </div>
+  );
+}
+
+/** A group of related content on its own surface. */
+export function Panel({ className, style, children, ...rest }: {
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+} & Omit<React.ComponentProps<"section">, "className" | "style" | "children">) {
+  return (
+    <section className={className ? `panel panel-pad ${className}` : "panel panel-pad"} style={style} {...rest}>
+      {children}
+    </section>
   );
 }

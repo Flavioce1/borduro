@@ -34,6 +34,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- A full redesign of the interface, on every screen and in both themes: new design tokens (color, type, shape,
+  elevation, motion), the Archivo variable typeface in place of Barlow, and a dark stage with an original 3D home
+  trainer (an aero road bike on a direct-drive trainer, built in code with three.js, turning at the live cadence)
+  on the start screen and in the first-launch setup. Motion follows the system's reduced-motion setting, and the 3D
+  scene loads on demand, pauses when hidden, never runs in the race window and falls back to a flat drawing without
+  WebGL. Quiet interface sounds, synthesized in the app, mark buttons, sensor connections, the start of a race and
+  each verdict; they stop when the coach speaks and can be turned off or adjusted in Settings. Behavior is
+  unchanged. See [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
+
 - The Strava access token pasted by hand is replaced by the Strava sign-in; the old token is ignored.
 
 - The app UI, the coach and the documentation are now in English: question parsing, spoken answers, the model

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { t } from "../../../shared/i18n";
 import { AI_MODES, SAVED_KEY_MASK, type AiMode, type Settings } from "../../../shared/settings";
+import { playSfx } from "../sfx/sfx";
 
 /** The settings that say who phrases the coach's answers. */
 export type AiFields = Pick<
@@ -68,8 +69,10 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
       const result = await onTest();
       setMessage(result.message);
       if (result.models) setModels(result.models);
+      playSfx(result.ok ? "confirm" : "error");
     } catch {
       setMessage(t("Could not run the test."));
+      playSfx("error");
     } finally {
       setTesting(false);
     }
@@ -123,7 +126,7 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
   );
 
   return (
-    <FieldGroup className="gap-4">
+    <FieldGroup className="gap-[18px]">
       <Field className="gap-2">
         <FieldLabel htmlFor={id("mode")}>{t("Who phrases the answers")}</FieldLabel>
         <NativeSelect

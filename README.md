@@ -9,10 +9,18 @@
 and get a spoken answer in one or two sentences, grounded in your live power, your fatigue and the distance left.
 
 <p align="center">
-  <img src="docs/images/prepare.jpg" alt="Race setup screen: sensors, target distance and power profile" width="62%">
+  <img src="docs/images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, sensors, target distance and the start button" width="62%">
   &nbsp;
-  <img src="docs/images/race.jpg" alt="Floating race window: W' reserve, 30 s power and the coach's answer" width="27%">
+  <img src="docs/images/race.jpg" alt="Floating race window: the coach's verdict, W' reserve, 30 s power and the question shortcuts" width="29%">
 </p>
+<p align="center">
+  <img src="docs/images/setup.jpg" alt="First-time setup, light theme: nine steps beside the 3D home trainer" width="32%">
+  &nbsp;
+  <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve and the best-efforts curve" width="32%">
+  &nbsp;
+  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: each piece of advice with its verdict and a usefulness rating" width="32%">
+</p>
+<p align="center"><sub>Screenshots use a made-up rider and synthetic rides.</sub></p>
 
 ## Why this project
 
@@ -78,6 +86,10 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
+- A designed interface in light and dark themes ([design system](docs/DESIGN-SYSTEM.md)): an original 3D home trainer
+  on the start screen (an aero road bike on a direct-drive trainer, built in code, turning at your live cadence),
+  motion that answers what you do and stands still when the system asks for reduced motion, and quiet interface
+  sounds synthesized in the app, which stop when the coach speaks and can be turned off in Settings.
 - Bring your own AI: in Settings, use your own Anthropic or OpenAI-compatible API key (stored encrypted, never shown
   again), or a local model through Ollama or LM Studio, with no server and nothing leaving the computer.
 
@@ -108,7 +120,8 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
    automatically), weight and safety margin, Strava (optional), sensors, coach AI (server, own key or local model) with a test question, voice (spoken answers,
    on-device speech model) and race options, then a summary. **Settings → Run setup again** reopens it.
-2. On the start screen, connect a power sensor or start a Zwift ride, enter the target distance and start.
+2. On the start screen, connect a power sensor or start a Zwift ride, enter the target distance and start. The 3D
+   trainer pedals at your cadence once a sensor is connected, and the lamp on its flywheel guard shows the sensor state.
 3. During the race (floating window, light or dark theme):
    - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`);
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);
@@ -117,6 +130,12 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
    - answers are read aloud (one click turns the voice off).
 4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
+
+**Sound, motion and 3D.** Short interface sounds mark buttons, a sensor connecting, the start of a race and each
+verdict. They are quiet, never play over the coach's voice, and **Settings → Interface sounds** turns them off or
+sets their volume (the first-time setup offers the same switch). Animations follow the system's "reduce motion"
+setting: with it on, screens change at once and the 3D trainer is a still image. The 3D scene pauses when its
+window is hidden, never runs in the race window, and is replaced by a flat drawing on a computer without WebGL.
 
 ### Connect Strava (optional)
 

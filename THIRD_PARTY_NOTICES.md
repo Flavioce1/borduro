@@ -15,8 +15,7 @@ the linked repositories.
 
 | Package | Version | License |
 | --- | --- | --- |
-| [`@fontsource/barlow`](https://github.com/fontsource/font-files) (Barlow font) | 5.3.0 | OFL-1.1 |
-| [`@fontsource/barlow-condensed`](https://github.com/fontsource/font-files) (Barlow Condensed font) | 5.3.0 | OFL-1.1 |
+| [`@fontsource-variable/archivo`](https://github.com/fontsource/font-files) ([Archivo](https://github.com/Omnibus-Type/Archivo) variable font) | 5.3.1 | OFL-1.1 |
 | [`@radix-ui/react-*`](https://github.com/radix-ui/primitives) (collapsible, label, progress, separator, slot, switch, tabs, toggle, toggle-group) | 1.x–2.x | MIT |
 | [`class-variance-authority`](https://github.com/joe-bell/cva) | 0.7.1 | Apache-2.0 |
 | [`clsx`](https://github.com/lukeed/clsx) | 2.1.1 | MIT |
@@ -24,9 +23,18 @@ the linked repositories.
 | [`lucide-react`](https://github.com/lucide-icons/lucide) | 1.85.0 | ISC |
 | [`react`, `react-dom`](https://github.com/facebook/react) | 19.3.1 | MIT |
 | [`tailwind-merge`](https://github.com/dcastil/tailwind-merge) | 3.7.2 | MIT |
+| [`three`](https://github.com/mrdoob/three.js) (3D rendering of the home trainer) | 0.187.0 | MIT |
 
 The desktop app is built on [Electron](https://github.com/electron/electron) (MIT), which bundles Chromium and
 Node.js under their own licenses.
+
+## Original assets
+
+The 3D home trainer (an aero road bike on a direct-drive trainer), its flat fallback drawing and the interface sounds
+are original work made for Borduro and covered by the project's MIT License. The model is built in code
+(`app/renderer/src/three/`) and the sounds are synthesized at runtime (`app/renderer/src/sfx/`): the repository
+contains no third-party 3D model, texture, HDRI or audio file. The bike follows the general proportions of a modern
+race bike and reproduces no manufacturer's design, name or logo.
 
 ## Optional components fetched at runtime
 

@@ -1,13 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/affectui/badge";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Item, ItemGroup, ItemHeader } from "@/components/ui/item";
-import { Separator } from "@/components/ui/separator";
 import { isReplaySource, type RaceJournal } from "../../../shared/api";
 import { locale, t } from "../../../shared/i18n";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
@@ -77,82 +74,84 @@ export function RaceReport({
   );
   const { avgPower } = summary;
 
+  const seconds = (ms: number) => fmtDecimal(ms / 1000);
+
   return (
-    <div className="grid gap-4">
-      <Separator />
-      <section aria-label={t("Race measures")} className="grid gap-3">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <div className="stagger grid gap-5">
+      <section aria-label={t("Race measures")} className="panel panel-pad grid gap-4">
+        <div className="figure-strip" data-columns="4">
           <Metric label={t("Measured time")} value={fmtClock(summary.durationS)} />
-          <Metric label={t("Average power")} value={avgPower === undefined ? "—" : fmtInt(avgPower)} unit="W" />
-          <Metric label={t("Lowest reserve")} value={avgPower === undefined ? "—" : fmtInt(summary.minBalancePercent)} unit="%" />
-          <Metric label={t("Slowest response")} value={slowest === undefined ? "—" : fmtDecimal(slowest / 1000)} unit="s" />
+          <Metric label={t("Average power")} value={<AnimatedNumber value={avgPower} format={fmtInt} from={0} durationMs={900} />} unit="W" />
+          <Metric label={t("Lowest reserve")} value={<AnimatedNumber value={avgPower === undefined ? undefined : summary.minBalancePercent} format={fmtInt} from={100} durationMs={900} />} unit="%" />
+          <Metric label={t("Slowest response")} value={<AnimatedNumber value={slowest} format={seconds} from={0} durationMs={900} />} unit="s" />
         </div>
         {summary.gapS > 0 && (
           <p className="text-sm text-muted-foreground">{t("Power dropped out for {duration}. The reserve was frozen during those gaps.", { duration: fmtDuration(summary.gapS) })}</p>
         )}
         {onBonked ? (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <span className="text-sm text-muted-foreground">{t("Did the coach make you blow up?")}</span>
-            <ButtonGroup aria-label={t("Did the coach make you blow up?")}>
-              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === false} onClick={() => onBonked(false)}>{t("No")}</Button>
-              <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={race.bonked === true} onClick={() => onBonked(true)}>{t("Yes")}</Button>
-            </ButtonGroup>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
+            <span className="font-[560]">{t("Did the coach make you blow up?")}</span>
+            <div role="group" aria-label={t("Did the coach make you blow up?")} className="flex gap-1.5">
+              <button type="button" className="chip" aria-pressed={race.bonked === false} onClick={() => onBonked(false)}>{t("No")}</button>
+              <button type="button" className="chip" aria-pressed={race.bonked === true} onClick={() => onBonked(true)}>{t("Yes")}</button>
+            </div>
           </div>
         ) : race.bonked !== undefined && (
-          <p className="text-sm text-muted-foreground">
+          <p className="border-t pt-4 text-sm text-muted-foreground">
             {race.bonked ? t("Blow-up reported in this race.") : t("Well-managed finish (no blow-up).")}
           </p>
         )}
       </section>
-      <Separator />
-      <section className="min-w-0" aria-labelledby="report-advice">
+
+      <section className="panel panel-pad min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="section-title" id="report-advice">{t("Coach advice")}</h2>
           {judged.length > 0 && <p className="text-sm text-muted-foreground">{t("{useful} of {total} rated useful", { useful, total: judged.length })}</p>}
         </div>
         {exchanges.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t("No questions asked during this race.")}</p>}
-        <ItemGroup>
-          {exchanges.map((exchange, index) => (
-            <Item key={index} role="listitem" className="grid gap-2 rounded-none border-x-0 border-t-0 border-b-border px-0 py-4 wrap-anywhere">
-              <ItemHeader className="justify-start gap-3">
-                <time dateTime={`PT${exchange.atS}S`} className="text-muted-foreground">{fmtClock(exchange.atS)}</time>
-                <ExchangeBadge exchange={exchange} />
-              </ItemHeader>
-              <p className="text-muted-foreground">{t("“{question}”", { question: exchange.question })}</p>
-              <p className="exchange-answer text-base">{exchange.text ?? exchange.quickText}</p>
-              {exchange.text && exchange.quickText !== exchange.text && (
-                <Collapsible>
-                  <CollapsibleTrigger asChild>
-                    <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180">
-                      {t("Show calculation")}<ChevronDown aria-hidden />
-                    </Button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
-                </Collapsible>
-              )}
-              {onJudge && !exchange.refused ? (
-                <ButtonGroup aria-label={t("Was this advice useful?")}>
-                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === true} onClick={() => onJudge(index, true)}>{t("Useful")}</Button>
-                  <Button type="button" variant="outline" size="sm" className="aria-pressed:bg-secondary" aria-pressed={exchange.useful === false} onClick={() => onJudge(index, false)}>{t("Not useful")}</Button>
-                </ButtonGroup>
-              ) : exchange.useful !== undefined && (
-                <p className="text-sm text-muted-foreground">{exchange.useful ? t("Useful") : t("Not useful")}</p>
-              )}
-            </Item>
-          ))}
-        </ItemGroup>
+        {exchanges.length > 0 && (
+          <ol className="mt-1">
+            {exchanges.map((exchange, index) => (
+              <li key={index} className="advice-item">
+                <div className="flex items-center gap-3">
+                  <time dateTime={`PT${exchange.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(exchange.atS)}</time>
+                  <ExchangeTag exchange={exchange} />
+                </div>
+                <p className="text-muted-foreground">{t("“{question}”", { question: exchange.question })}</p>
+                <p className="max-w-[72ch] text-base">{exchange.text ?? exchange.quickText}</p>
+                {exchange.text && exchange.quickText !== exchange.text && (
+                  <Collapsible>
+                    <CollapsibleTrigger asChild>
+                      <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">
+                        {t("Show calculation")}<ChevronDown aria-hidden />
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="max-w-[72ch] pt-1 text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
+                  </Collapsible>
+                )}
+                {onJudge && !exchange.refused ? (
+                  <div role="group" aria-label={t("Was this advice useful?")} className="flex gap-1.5">
+                    <button type="button" className="chip" aria-pressed={exchange.useful === true} onClick={() => onJudge(index, true)}>{t("Useful")}</button>
+                    <button type="button" className="chip" aria-pressed={exchange.useful === false} onClick={() => onJudge(index, false)}>{t("Not useful")}</button>
+                  </div>
+                ) : exchange.useful !== undefined && (
+                  <p className="text-sm text-muted-foreground">{exchange.useful ? t("Useful") : t("Not useful")}</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
     </div>
   );
 }
 
-const verdictTones = { go: "success", partial: "warning", no: "danger" } as const;
-
-function ExchangeBadge({ exchange }: { exchange: RaceJournal["exchanges"][number] }) {
-  if (exchange.refused) return <Badge size="md">{t("Not enough data")}</Badge>;
+/** The verdict of an answer, in the color of that verdict. */
+function ExchangeTag({ exchange }: { exchange: RaceJournal["exchanges"][number] }) {
+  if (exchange.refused) return <span className="verdict-tag">{t("Not enough data")}</span>;
   const { verdict } = exchange;
   if (verdict === "go" || verdict === "partial" || verdict === "no") {
-    return <Badge size="md" tone={verdictTones[verdict]}>{verdictWord(verdict)}</Badge>;
+    return <span className="verdict-tag" data-verdict={verdict}>{verdictWord(verdict)}</span>;
   }
-  return <Badge size="md">{t("Status")}</Badge>;
+  return <span className="verdict-tag">{t("Status")}</span>;
 }

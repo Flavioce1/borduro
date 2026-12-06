@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Spinner } from "@/components/affectui/spinner";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -7,7 +7,6 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLab
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
@@ -18,6 +17,7 @@ import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings, ThemeMode } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
+import { configureSfx, playSfx } from "../sfx/sfx";
 
 export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange }: {
   settings: Settings;
@@ -39,6 +39,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
   const [voiceEnabled, setVoiceEnabled] = useState(settings.voiceEnabled);
   const [voiceName, setVoiceName] = useState(settings.voiceName);
+  const [sfxEnabled, setSfxEnabled] = useState(settings.sfxEnabled);
+  const [sfxVolume, setSfxVolume] = useState(settings.sfxVolume);
   const [raceDark, setRaceDark] = useState(settings.raceDark);
   const [autoStartRace, setAutoStartRace] = useState(settings.autoStartRace);
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
@@ -95,8 +97,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     try {
       await store();
       setMessage(t("Settings saved."));
+      playSfx("confirm");
     } catch {
       setMessage(t("Could not save settings."));
+      playSfx("error");
     } finally {
       setBusy(false);
     }
@@ -118,6 +122,17 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     } catch {
       setSauceMessage(t("Could not test Sauce for Zwift."));
     }
+  };
+
+  // Like the language and the theme, interface sounds apply and are saved at once.
+  const toggleSfx = (on: boolean) => {
+    setSfxEnabled(on);
+    void window.coach.setSettings({ sfxEnabled: on }).then(onSaved, () => undefined);
+  };
+  const changeSfxVolume = (volume: number) => {
+    setSfxVolume(volume);
+    configureSfx({ enabled: true, volume });
+    void window.coach.setSettings({ sfxVolume: volume }).then(onSaved, () => undefined);
   };
 
   const useStravaWeight = async (kg: number) => {
@@ -169,16 +184,16 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
       <PageHeading title={t("Settings")} actions={
         <>
           <Button type="button" variant="outline" className="min-h-11" onClick={onRunSetup}>{t("Run setup again")}</Button>
-          <Button type="submit" className="min-h-11" disabled={!valid || busy}>{t("Save")}</Button>
+          <Button type="submit" className="min-h-11" disabled={!valid || busy} data-sfx="none">{t("Save")}</Button>
         </>
       }>
         {message && <p role="status" className="flex items-center gap-2">{busy && <Spinner />}{message}</p>}
       </PageHeading>
-      <div className="workspace-grid">
-        <div className="grid gap-6">
-          <section aria-labelledby="profile-settings">
+      <div className="workspace-grid settings-grid stagger">
+        <div className="grid min-w-0 gap-5">
+          <section className="panel panel-pad" aria-labelledby="profile-settings">
             <h2 className="section-title mb-4" id="profile-settings">{t("Profile and effort")}</h2>
-            <FieldGroup className="gap-4">
+            <FieldGroup className="field-rows gap-0">
               <Field orientation="horizontal" className="items-center gap-2">
                 <FieldContent className="min-w-0">
                   <FieldTitle className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Rides folder")}</FieldTitle>
@@ -201,7 +216,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   value={String(profileDays)}
                   onValueChange={(value) => { if (value === "90" || value === "0") setProfileDays(Number(value)); }}
                   aria-labelledby="profile-window-label"
-                  className="w-fit"
+                  className="w-fit!"
                 >
                   <ToggleGroupItem value="90">{t("90 days")}</ToggleGroupItem>
                   <ToggleGroupItem value="0">{t("All time")}</ToggleGroupItem>
@@ -237,10 +252,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               </Field>
             </FieldGroup>
           </section>
-          <Separator />
-          <section aria-labelledby="sensor-settings">
+          <section className="panel panel-pad" aria-labelledby="sensor-settings">
             <h2 className="section-title mb-4" id="sensor-settings">{t("Saved sensors")}</h2>
-            <FieldGroup className="gap-3">
+            <FieldGroup className="field-rows gap-0">
               {(["power", "hr"] as const).map((kind) => (
                 <Field key={kind} orientation="horizontal">
                   <FieldContent className="min-w-0">
@@ -256,14 +270,14 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 </Field>
               ))}
             </FieldGroup>
-            <Button type="button" variant="outline" className="mt-4" onClick={onDiagnostic}>{t("Sensor diagnostics")}</Button>
+            <Button type="button" variant="outline" className="mt-5" onClick={onDiagnostic}>{t("Sensor diagnostics")}</Button>
           </section>
         </div>
 
-        <div className="grid gap-6">
-          <section aria-labelledby="race-settings">
+        <div className="grid min-w-0 gap-5">
+          <section className="panel panel-pad" aria-labelledby="race-settings">
             <h2 className="section-title mb-4" id="race-settings">{t("Appearance and racing")}</h2>
-            <FieldGroup className="gap-4">
+            <FieldGroup className="field-rows gap-0">
               <Field className="gap-2">
                 <FieldTitle id="language-label">{t("Language")}</FieldTitle>
                 <ToggleGroup
@@ -277,7 +291,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                     }
                   }}
                   aria-labelledby="language-label"
-                  className="w-fit"
+                  className="w-fit!"
                 >
                   {LANGUAGES.map(({ code, label }) => (
                     <ToggleGroupItem key={code} value={code} lang={code}>{label}</ToggleGroupItem>
@@ -297,7 +311,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                     }
                   }}
                   aria-labelledby="theme-mode-label"
-                  className="w-fit"
+                  className="w-fit!"
                 >
                   <ToggleGroupItem value="system">{t("System")}</ToggleGroupItem>
                   <ToggleGroupItem value="light">{t("Light")}</ToggleGroupItem>
@@ -314,6 +328,35 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               {voiceEnabled && <VoicePicker id="voice-name" language={language} value={voiceName} onChange={setVoiceName} />}
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
+                  <FieldLabel htmlFor="sfx-enabled">{t("Interface sounds")}</FieldLabel>
+                  <FieldDescription>{t("Quiet sounds for buttons, the start of a race and each verdict. They stop when the coach speaks.")}</FieldDescription>
+                </FieldContent>
+                <Switch id="sfx-enabled" checked={sfxEnabled} onCheckedChange={toggleSfx} />
+              </Field>
+              {sfxEnabled && (
+                <Field className="gap-2">
+                  <FieldLabel htmlFor="sfx-volume">{t("Sound volume")}</FieldLabel>
+                  <div className="flex items-center gap-3">
+                    <input
+                      id="sfx-volume"
+                      type="range"
+                      className="slider"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(sfxVolume * 100)}
+                      style={{ "--fill": `${Math.round(sfxVolume * 100)}%` } as CSSProperties}
+                      aria-valuetext={`${Math.round(sfxVolume * 100)} %`}
+                      onChange={(event) => changeSfxVolume(Number(event.target.value) / 100)}
+                      onPointerUp={() => playSfx("confirm")}
+                      onKeyUp={(event) => { if (/^(Arrow|Page|Home|End)/.test(event.key)) playSfx("confirm"); }}
+                    />
+                    <output htmlFor="sfx-volume" className="w-10 text-sm font-[600] text-muted-foreground [font-stretch:86%]">{Math.round(sfxVolume * 100)} %</output>
+                  </div>
+                </Field>
+              )}
+              <Field orientation="horizontal" className="items-center justify-between gap-3">
+                <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="race-dark">{t("Force dark theme during races")}</FieldLabel>
                   <FieldDescription>{t("Useful when the app is in light mode but you want a dark race window.")}</FieldDescription>
                 </FieldContent>
@@ -327,8 +370,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 <Switch id="auto-start" checked={autoStartRace} onCheckedChange={setAutoStartRace} />
               </Field>
               {whisper && (
-                <div className="grid gap-2 pt-1">
-                  <p className="text-sm font-medium">{t("Voice input (local Whisper)")}</p>
+                <div className="grid gap-2">
+                  <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
                   <p className="text-xs text-muted-foreground" role="status">{whisper.message}</p>
                   {downloading !== undefined ? (
                     <Progress className="h-1.5" value={downloading} aria-label={t("Downloading the speech model")} />
@@ -341,10 +384,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               )}
             </FieldGroup>
           </section>
-          <Separator />
-          <section aria-labelledby="rivals-settings">
+          <section className="panel panel-pad" aria-labelledby="rivals-settings">
             <h2 className="section-title mb-4 flex items-center gap-1.5" id="rivals-settings"><ZwiftMark />{t("Live rivals (Sauce for Zwift)")}</h2>
-            <FieldGroup className="gap-4">
+            <FieldGroup className="field-rows gap-0">
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="rivals-enabled">{t("Read nearby riders")}</FieldLabel>
@@ -364,7 +406,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   </Field>
                   <Collapsible>
                     <CollapsibleTrigger asChild>
-                      <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180">
+                      <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">
                         {t("How to set it up in 3 steps")}<ChevronDown aria-hidden />
                       </Button>
                     </CollapsibleTrigger>
@@ -378,16 +420,14 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               )}
             </FieldGroup>
           </section>
-          <Separator />
-          <section aria-labelledby="strava-settings">
+          <section className="panel panel-pad" aria-labelledby="strava-settings">
             <h2 className="section-title mb-4 flex items-center gap-1.5" id="strava-settings"><StravaMark />{t("Strava (optional)")}</h2>
             <StravaPanel status={strava} onChange={onStravaChange} weightKg={settings.weightKg} onUseWeight={(kg) => void useStravaWeight(kg)} />
           </section>
-          <Separator />
-          <section aria-labelledby="server-settings">
+          <section className="panel panel-pad" aria-labelledby="server-settings">
             <h2 className="section-title mb-4" id="server-settings">{t("Coach AI")}</h2>
             <CoachAiPanel idPrefix="settings-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={testCoach} />
-            <p className="mt-3 text-xs text-muted-foreground">{t("Your FIT rides, raw power data and voice recordings stay on this computer.")}</p>
+            <p className="mt-4 border-t pt-3 text-[13px] text-muted-foreground">{t("Your FIT rides, raw power data and voice recordings stay on this computer.")}</p>
           </section>
         </div>
       </div>
