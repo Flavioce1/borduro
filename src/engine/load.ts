@@ -1,0 +1,88 @@
+/**
+ * Training load and freshness, from power only.
+ *
+ * Method (stated so it can be checked):
+ * - Load of a ride = hours × (NP / CP)² × 100: the TSS formula, with critical power standing in for FTP
+ *   (CP is usually a few percent above FTP, so the load reads a little low). NP is the normalized power;
+ *   when only the average power is known (older Strava summaries), the average is used, which under-counts
+ *   variable rides. A ride without measured power has no load: it is counted in time and distance only.
+ * - Fitness (chronic load) and fatigue (acute load) are exponentially weighted daily averages over 42 and 7 days
+ *   (Banister's impulse-response model, as popularized by the Performance Manager Chart).
+ * - Freshness = fitness − fatigue. It is reported only when the history is long enough (42 days) and most of the
+ *   recent riding has a power-based load; otherwise the coach is not told anything about freshness.
+ * Heart rate plays no part in the load: no heart-rate load is mixed in.
+ */
+
+export interface LoadInput {
+  startMs: number;
+  durationS: number;
+  npW?: number;
+  avgPowerW?: number;
+}
+
+const DAY_MS = 86_400_000;
+const CHRONIC_DAYS = 42;
+const ACUTE_DAYS = 7;
+
+/** Load of one ride (TSS-like points), or undefined without power. */
+export function rideLoad(ride: LoadInput, cp: number): number | undefined {
+  const power = ride.npW ?? ride.avgPowerW;
+  if (power === undefined || !(power > 0) || !(cp > 0) || !(ride.durationS > 0)) return undefined;
+  const intensity = power / cp;
+  return (ride.durationS / 3600) * intensity * intensity * 100;
+}
+
+/** Intensity factor: normalized (or average) power over critical power. */
+export function intensityFactor(ride: LoadInput, cp: number): number | undefined {
+  const power = ride.npW ?? ride.avgPowerW;
+  return power !== undefined && power > 0 && cp > 0 ? power / cp : undefined;
+}
+
+export type Form = "fresh" | "normal" | "tired" | "very-tired";
+
+/**
+ * Freshness band. The thresholds follow the usual reading of the Performance Manager Chart:
+ * above +10 rested, −10 to +10 neutral, −25 to −10 productive fatigue, below −25 deep fatigue.
+ */
+export function formOf(freshness: number): Form {
+  if (freshness >= 10) return "fresh";
+  if (freshness >= -10) return "normal";
+  if (freshness >= -25) return "tired";
+  return "very-tired";
+}
+
+export interface TrainingLoad {
+  /** Chronic load (fitness), points per day. */
+  chronic: number;
+  /** Acute load (fatigue), points per day. */
+  acute: number;
+  /** chronic − acute. */
+  freshness: number;
+}
+
+/**
+ * Runs the two exponential averages day by day, from the first ride to `nowMs` (the day of `nowMs` included).
+ * Days are counted in UTC: a ride late in the evening may land on the next day, which does not change the trend.
+ */
+export function trainingLoad(rides: readonly { startMs: number; load: number }[], nowMs: number): TrainingLoad | undefined {
+  if (rides.length === 0) return undefined;
+  const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
+  const today = dayOf(nowMs);
+  const first = Math.min(...rides.map((r) => dayOf(r.startMs)));
+  if (first > today) return undefined;
+  const daily = new Map<number, number>();
+  for (const r of rides) {
+    const d = dayOf(r.startMs);
+    if (d <= today) daily.set(d, (daily.get(d) ?? 0) + r.load);
+  }
+  let chronic = 0;
+  let acute = 0;
+  for (let d = first; d <= today; d++) {
+    const load = daily.get(d) ?? 0;
+    chronic += (load - chronic) / CHRONIC_DAYS;
+    acute += (load - acute) / ACUTE_DAYS;
+  }
+  return { chronic, acute, freshness: chronic - acute };
+}
+
+export const LOAD_HISTORY_DAYS = CHRONIC_DAYS;
