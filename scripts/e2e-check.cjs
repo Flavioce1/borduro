@@ -9,6 +9,8 @@ const { app, BrowserWindow, ipcMain } = require("electron");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stamp = "2026-01-03T16:39:44.000Z";
 let phraseRequests = 0;
+/** Requests received by the coach server, to check what leaves the computer. */
+const phrased = [];
 
 const server = http.createServer(async (req, res) => {
   if (req.headers.authorization !== "Bearer ui-test") {
@@ -21,6 +23,7 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) raw += chunk;
     const message = JSON.parse(raw);
     assert.ok(message.facts);
+    phrased.push(message);
     phraseRequests++;
     if ((req.headers.accept || "").includes("text/event-stream")) {
       res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
@@ -287,6 +290,42 @@ async function run() {
     await until(() => phraseRequests === 4, "four phrasings (peloton + attack + rivals + duration)");
     await until(() => win.getBounds().width === 1060, "size restored");
     assert.ok(!win.isAlwaysOnTop());
+    // Every question carries the rider and the ride; the race questions say it is a race.
+    assert.ok(phrased.every((m) => m.rider && m.live && m.mode === "race"), "rider and live context sent with race questions");
+
+    // 4b. Ride: no finish line, so no target distance; the ride's own questions and a free question
+    assert.ok(await button("New race"));
+    await waitText("Target distance");
+    assert.ok(await button("Ride"));
+    await waitText("Prepare a ride");
+    assert.ok(!(await evaluate('!!document.querySelector("#race-distance")')), "no target distance in a ride");
+    await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "ride ready");
+    assert.ok(await button("Start the ride"));
+    await waitText("Demo ×60");
+    await until(() => win.getBounds().width === 352, "floating window (ride)");
+    assert.ok(!(await evaluate('!!document.querySelector(".race-progress")')), "no progress bar in a ride");
+    await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "distance ridden");
+    assert.ok(await button("Keep going?"));
+    await until(() => phraseRequests === 5, "ride question sent");
+    assert.deepEqual([phrased[4].kind, phrased[4].mode], ["hold", "ride"]);
+    assert.equal(phrased[4].live.remainingKm, undefined, "no distance to go in a ride");
+    assert.ok(await button("Other"));
+    await until(() => evaluate('document.activeElement?.id === "question"'), "focus on the question (ride)");
+    await evaluate(`{
+      const input = document.querySelector("#question");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "should I eat something now?");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }`);
+    await until(() => button("Send"), "free question");
+    await until(() => phraseRequests === 6, "free question sent");
+    assert.deepEqual([phrased[5].kind, phrased[5].facts.question], ["free", "should I eat something now?"]);
+    await checkFit("ride", true);
+    assert.ok(await button("Finish"));
+    await waitText("Confirm");
+    assert.ok(await button("Confirm"));
+    await waitText("Ride review");
+    await waitText("Ride, no finish line");
+    await until(() => win.getBounds().width === 1060, "size restored (ride)");
 
     // 5. History: only races ridden live (the demo and the old replay journal stay out),
     // 5-race summary, export, deletion with confirmation
@@ -337,7 +376,7 @@ async function run() {
     assert.ok(await button("Retry"));
     await waitText("No races saved yet");
 
-    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, 5-race tracking, dark theme, responsive 300–1060 px.");
+    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, ride mode and free question, 5-race tracking, dark theme, responsive 300–1060 px.");
   } finally {
     server.close();
     localModel.close();
