@@ -356,6 +356,11 @@ like "power is back"), never two within 20 s, never while the coach is answering
 records a question, or in the 15 s after an answer. A candidate that falls in its cooldown is dropped, not queued:
 an old alert is worse than none. An alert never encourages a harder effort when a warning sign is on.
 
+In a race, the power to hold to the finish in the reserve and milestone alerts is worked out exactly as for a
+question: on a known, trusted course profile it is the highest power the rider can hold to the line ridden on the
+road ahead (`maxPowerOnCourse`, see [Time to the finish](#time-to-the-finish-srcracetimetofinishts)); otherwise it comes from distance ÷ recent
+speed. A climbing finish therefore lowers the figure an alert gives, as it lowers the one an answer gives.
+
 Alerts are saved in the race journal (time, rule, text) and rated like answers in the race review, so the
 thresholds can be tuned from real rides. Adding a rule (for example a climb ahead, once a course profile is known)
 means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a unit test shows how.
