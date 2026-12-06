@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parseLogPositions, type PositionPoint } from "../../src/race/zwiftOdometer";
 
 export interface ZwiftLogRoute {
   /** Distance totale du parcours (parcours + lead-in), en metres. */
@@ -53,6 +54,7 @@ export function zwiftLogPath(activitiesDir: string): string {
 export function watchZwiftLog(
   activitiesDir: string,
   onRoute: (route: ZwiftLogRoute | undefined) => void,
+  onPositions?: (positions: PositionPoint[]) => void,
 ): () => void {
   const file = zwiftLogPath(activitiesDir);
   let lastMtimeMs = 0;
@@ -65,6 +67,7 @@ export function watchZwiftLog(
       const content = await fs.promises.readFile(file, "utf8");
       if (stopped) return;
       onRoute(parseZwiftLogRoute(content, mtimeMs));
+      onPositions?.(parseLogPositions(content, Date.now()));
     } catch {
       if (!stopped) onRoute(undefined);
     }

@@ -17,6 +17,7 @@ describe("progressFromSamples", () => {
       speedKmh: 36,
       trendSpeedKmh: 36,
       lastSampleMs: 1_000_000 + 600_000,
+      rideStartMs: 1_000_000,
       lastPowerW: 250,
     });
   });

@@ -86,8 +86,10 @@ simulated model, the full round trip took 0.3 s.
 - **No output check yet.** Nothing verifies automatically that the numbers in the model's answer match the
   facts. The prompt and the facts-only input reduce the risk; they do not remove it.
 - **French only** for question parsing and answers.
-- **Distance remaining** depends on the game: its in-progress activity file is written only about every
-  10 minutes (measured on 6 December 2026), so it cannot drive live distance on its own.
+- **Distance remaining** depends on the game. Its in-progress activity file is exact but written only about
+  every 10 minutes; between writes, the distance advances with the positions in the game log (every ~8 s),
+  measured within 0.1–0.2 km of the game on 6 December 2026. If the game stops logging positions, the display
+  falls back to "—" after 90 seconds rather than guessing.
 - **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
   of fitness since the profiled rides.
 

@@ -17,7 +17,14 @@ import { liveReadings, onPower } from "./liveSensors";
  * distance restante, rivaux proches en memoire, questions et reponses (streaming inclus).
  */
 
-export type RaceSource = { kind: "sensors" } | { kind: "replay"; file: string; samples: Sample[]; speed: number };
+/**
+ * - sensors : course en direct. `fromRideStart` : on rejoint une sortie Zwift deja commencee, la distance
+ *   cible et le chrono comptent depuis le debut de la sortie (et non depuis le clic).
+ * - replay : rejeu d'un fichier FIT.
+ */
+export type RaceSource =
+  | { kind: "sensors"; fromRideStart?: boolean }
+  | { kind: "replay"; file: string; samples: Sample[]; speed: number };
 
 export interface Exchange {
   /** Instant de la question en temps de course (s). */
@@ -84,6 +91,7 @@ export class RaceEngine {
     /** Volume des 7 derniers jours (Strava), en km, pour contextualiser la fatigue. */
     private readonly recentWeekKm?: number,
   ) {
+    if (source.kind === "sensors" && source.fromRideStart) this.startDistanceM = 0;
     this.session = new RaceSession(model);
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
   }
@@ -287,10 +295,18 @@ export class RaceEngine {
     return undefined;
   }
 
+  /** Vitesse dans le jeu sur les 30 dernieres secondes (km/h), undefined si la source est trop ancienne. */
+  liveSpeedKmh(): number | undefined {
+    if (this.source.kind === "replay") return this.replayRecent.length > 1 ? averageSpeed(this.replayRecent, 30) : undefined;
+    if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
+    return this.game.speedKmh;
+  }
+
   /** Temps de course ecoule, en secondes (temps du fichier en rejeu). */
   elapsedS(): number {
     if (this.source.kind === "replay") return this.replayLast?.t ?? 0;
-    return (Date.now() - this.startedAt) / 1000;
+    const rideStartMs = this.source.fromRideStart ? this.game?.rideStartMs : undefined;
+    return (Date.now() - (rideStartMs ?? this.startedAt)) / 1000;
   }
 
   /** Journal a enregistrer sur l'ordinateur (resume + questions, aucune serie de mesures). */

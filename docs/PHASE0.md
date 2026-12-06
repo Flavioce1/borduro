@@ -41,7 +41,7 @@ Zwift Ride avec home-trainer Wahoo KICKR CORE 2, ceinture cardio Bluetooth.
 | Ceinture cardio lue en même temps par Zwift et par l'application | OK (test de Flavien, 30/11) |
 | Home-trainer KICKR CORE 2 (Zwift Ride) lu en même temps que Zwift | OK (sortie du 06/12) : 1 mesure/s, watts identiques à ceux de Zwift (129 W / 129 W) |
 | Lecture du fichier `inProgressActivity.fit` depuis Electron | OK : lu et décodé (sortie du 26/11 : 32,2 km) |
-| Fréquence d'écriture de ce fichier pendant une sortie | Mesurée le 06/12 : environ toutes les 10 min (écritures à 10:08:48 puis 10:18:49, soit 601 s). Retard de la dernière mesure au moment de l'écriture : 0,3 s. Trop rare pour suivre la distance en direct |
+| Fréquence d'écriture de ce fichier pendant une sortie | Mesurée le 06/12 : environ toutes les 10 min (écritures à 10:08:48 puis 10:18:49, soit 601 s). Retard de la dernière mesure au moment de l'écriture : 0,3 s. Trop rare pour suivre la distance en direct : complété par les positions de `Logs/Log.txt` (toutes les ~8 s, en cm), qui suivent la distance du fichier à 1–3 % près. Écart avec Zwift en course : 0,1 à 0,2 km, chrono identique |
 | Lecture des capteurs en même temps que Zwift | OK avec KICKR CORE + ceinture TRACKR HR (06/12), Zwift appairé en Bluetooth sur les mêmes capteurs |
 | Fenêtre au-dessus de Zwift en plein écran | À tester |
 

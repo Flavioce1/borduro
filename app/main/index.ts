@@ -16,6 +16,7 @@ import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { fetchStravaRecent } from "./stravaClient";
 import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
 import { watchZwiftLog } from "./zwiftLog";
+import { fuseProgress, Odometer } from "../../src/race/zwiftOdometer";
 
 // Outil de developpement : COACH_USER_DATA isole les reglages (tests automatises).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
@@ -58,18 +59,37 @@ function startWatcher(win: BrowserWindow) {
   stopActivitiesWatcher?.();
   stopLogWatcher?.();
   const dir = ridesDir();
-  stopWatcher = watchGameFile(dir, (m) => {
+  // Le fichier FIT donne la distance exacte toutes les ~10 min ; le journal donne la position toutes les ~8 s.
+  let lastFit: GameProgressMessage | undefined;
+  let odometer: Odometer | undefined;
+  const sendGame = (m: GameProgressMessage) => {
     lastGameProgress = m;
     if (!win.isDestroyed()) win.webContents.send("game:progress", m);
+  };
+  const fused = (m: GameProgressMessage): GameProgressMessage | undefined => {
+    const live = m.progress && odometer ? fuseProgress(m.progress, odometer) : undefined;
+    return live ? { ...m, progress: live } : undefined;
+  };
+  stopWatcher = watchGameFile(dir, (m) => {
+    lastFit = m;
+    sendGame(fused(m) ?? m);
   });
   stopActivitiesWatcher = watchActivitiesDir(dir, () => {
     profileCache = undefined;
     if (!win.isDestroyed()) win.webContents.send("profile:stale");
   });
-  stopLogWatcher = watchZwiftLog(dir, (route) => {
-    lastZwiftRoute = route;
-    if (!win.isDestroyed()) win.webContents.send("game:route", route);
-  });
+  stopLogWatcher = watchZwiftLog(
+    dir,
+    (route) => {
+      lastZwiftRoute = route;
+      if (!win.isDestroyed()) win.webContents.send("game:route", route);
+    },
+    (positions) => {
+      odometer = new Odometer(positions);
+      const live = lastFit && fused({ ...lastFit, writeIntervalS: undefined });
+      if (live) sendGame(live);
+    },
+  );
 }
 
 let stopRivals: (() => void) | undefined;

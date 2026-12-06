@@ -106,7 +106,9 @@ protocol and results are in [docs/PHASE0.md](docs/PHASE0.md).
 A live session on 6 December 2026 found and fixed two bugs that unit tests had missed: two different clocks
 silently discarded every Bluetooth power sample (so W′ stayed frozen at 100 %), and the manual distance
 calibration relied on a stale game file. It also measured that the game writes its in-progress activity file
-only about every 10 minutes, which rules that file out as a live distance source.
+only about every 10 minutes. Live distance now combines that file, as an exact anchor, with the rider positions
+the game logs about every 8 seconds: on the same ride, remaining distance stayed within 0.1–0.2 km of the game
+and the race clock matched it to the second.
 
 ## Project structure
 

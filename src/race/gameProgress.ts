@@ -15,6 +15,8 @@ export interface GameProgress {
   trendSpeedKmh: number;
   /** Heure absolue (ms) de la derniere mesure du fichier. */
   lastSampleMs: number;
+  /** Heure absolue (ms) du debut de la sortie Zwift (premiere mesure du fichier) : sert au chrono. */
+  rideStartMs?: number;
   /** Dernieres mesures lues dans le fichier (secours automatique si le capteur Bluetooth est absent). */
   lastPowerW?: number;
   lastHr?: number;
@@ -45,6 +47,7 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
     speedKmh: averageSpeed(withDistance, SPEED_WINDOW_S),
     trendSpeedKmh: averageSpeed(withDistance, TREND_WINDOW_S),
     lastSampleMs: startMs + last.t * 1000,
+    rideStartMs: startMs,
     ...(typeof last.power === "number" && Number.isFinite(last.power) && { lastPowerW: Math.round(last.power) }),
     ...(typeof last.hr === "number" && Number.isFinite(last.hr) && { lastHr: Math.round(last.hr) }),
     ...(typeof last.cadence === "number" && Number.isFinite(last.cadence) && { lastCadence: Math.round(last.cadence) }),

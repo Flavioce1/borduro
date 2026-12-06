@@ -89,6 +89,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
   const sourceReady = isLive ? power.state === "connected" || zwiftActive : replay !== undefined;
   const ready = profile?.ok === true && validDistance && sourceReady;
 
+  /** Rejoindre une sortie Zwift deja commencee : distance et chrono comptent depuis son debut. */
+  const join = () => {
+    if (ready && isLive) onStart({ kind: "sensors", fromRideStart: true }, meters);
+  };
+
   const start = () => {
     if (!ready) return;
     if (isLive) onStart({ kind: "sensors" }, meters);
@@ -149,7 +154,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
                       <span>{zwiftSummary}</span>
                     </AlertDescription>
                     {ready && (
-                      <Button type="button" size="sm" onClick={start}>Rejoindre</Button>
+                      <Button type="button" size="sm" onClick={join}>Rejoindre</Button>
                     )}
                   </Alert>
                 )}
