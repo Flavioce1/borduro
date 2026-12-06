@@ -400,6 +400,7 @@ export class RaceEngine {
     });
     const pending = this.exchanges[0] !== undefined && this.exchanges[0].ms === undefined;
     const progress = this.progress();
+    const course = this.courseContext();
     const alert = this.monitor.tick(
       {
         nowS: nowMs / 1000,
@@ -410,6 +411,7 @@ export class RaceEngine {
         live,
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
+        ...(course && { course }),
       },
       {
         busy: pending || this.listening || isSpeaking(),
