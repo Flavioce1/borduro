@@ -2,8 +2,12 @@ import type { BridgeFacts } from "../rivals/assessBridge";
 import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import type { RivalFacts } from "../rivals/assessRival";
 import type { CoachFacts } from "./decide";
+import type { FreeFacts } from "./free";
+import type { HoldFacts } from "./hold";
 import type { Language } from "./language";
-import type { CoachRequest } from "./request";
+import { cautions, effortPower, stopCaution, zoneName, zoneOf, type LiveFacts, type ZoneFacts } from "./live";
+import type { CoachRequest, Mode } from "./request";
+import type { RiderFacts } from "./rider";
 import type { StatusFacts } from "./status";
 
 const ANSWER_LANGUAGE: Record<Language, string> = {
@@ -28,13 +32,17 @@ const TONE_EXAMPLE: Record<Language, string> = {
  */
 export function systemPrompt(language: Language = "en"): string {
   return [
-    `You are the rider's coach, speaking in their earpiece during a bike race. ${ANSWER_LANGUAGE[language]}`,
+    `You are the rider's coach, speaking in their earpiece during a bike race or a training ride. ${ANSWER_LANGUAGE[language]}`,
     "Sound like a calm, confident person, not a report: give the decision first, then the one reason that matters, then what to do.",
     "One to three short sentences, 35 words at most.",
     "Your words are read aloud: write units in full (watts, minutes, seconds, percent, kilometers), no symbols, abbreviations or brackets.",
     "Use two numbers at most. Say durations the way people do (about seven minutes, a minute and a half, just over an hour) and never give seconds beyond two minutes; quote powers, percentages and distances exactly.",
     "You receive FACTS that are already computed. You do not recompute anything and you never invent a number: every number you say comes from the facts (rounding a duration is fine).",
-    "Never say verdict, partial, CP or W prime; call W prime the reserve.",
+    "The facts also describe the rider (best efforts, recent training, usual heart rate) and the ride right now. Use at most one of these, the one that changes the advice: a comparison with their best efforts, their freshness, or their heart rate against what is usual for them.",
+    "A CAUTION line overrides everything: tell the rider to ease off first and never encourage a harder effort. A lost signal is unknown: never give a number for it.",
+    "In a ride there is no finish line: talk about time and intensity, not the finish.",
+    "For a free question, answer from the facts only; if they do not cover it, say so in a few words; if it is not about the ride, say you only coach the ride.",
+    "Never say verdict, partial, CP, W prime or zone numbers alone; call W prime the reserve and name zones by their name.",
     "Do not repeat the question, do not greet, do not hedge, and do not start every answer the same way.",
     "No lists, no markdown, no emoji.",
     TONE_EXAMPLE[language],
@@ -145,11 +153,213 @@ export function buildPelotonMessage(f: PelotonFormFacts): string {
   return lines.join("\n");
 }
 
-/** Message sent to the model, depending on the question type. */
+/** Message for "how long can I hold this?" and "how hard can I keep going?". */
+export function buildHoldMessage(f: HoldFacts): string {
+  const lines: string[] = [];
+  if (f.maxPowerW !== undefined && f.durationS !== undefined) {
+    lines.push(
+      `Question: how hard can I keep going${f.durationAssumed ? "" : ` for ${fmtDuration(f.durationS)}`}?`,
+      `Highest power sustainable for ${fmtDuration(f.durationS)}${f.durationAssumed ? " (horizon chosen by the coach)" : ""}: ${f.maxPowerW} W`,
+      `Current effort (30 s): ${f.powerW} W`,
+      `Computed verdict: ${f.verdict} (go = the current effort fits, partial = slightly too hard, no = too hard)`,
+    );
+  } else {
+    lines.push(
+      f.current ? `Question: how long can I hold my current effort (${f.powerW} W over 30 s)?` : `Question: how long can I hold ${f.powerW} W?`,
+      `Computed verdict: ${f.verdict} (go = 20 minutes or more, partial = for a limited time, no = under 30 seconds)`,
+    );
+  }
+  lines.push(
+    f.holdS === undefined
+      ? `At ${f.powerW} W the reserve does not run down: the limit is fatigue and fueling, not the reserve`
+      : `Time until the reserve is empty at ${f.powerW} W: ${fmtDuration(f.holdS)}`,
+  );
+  return lines.join("\n");
+}
+
+/** Message for "am I in the right zone?". */
+export function buildZoneMessage(f: ZoneFacts): string {
+  const lines = [
+    "Question: am I in the right zone?",
+    `Current effort: ${f.powerW} W, zone ${f.zone} (${zoneName(f.zone)})`,
+  ];
+  if (f.targetZone !== undefined) {
+    const range = f.targetToW !== undefined ? `${f.targetFromW} to ${f.targetToW} W` : `above ${f.targetFromW} W`;
+    lines.push(`Zone asked about: zone ${f.targetZone} (${zoneName(f.targetZone)}), ${range}`);
+    if (f.verdict) lines.push(`Computed verdict: ${f.verdict} (go = in that zone, partial = one zone off, no = further off)`);
+  }
+  lines.push("Zones are Coggan's, relative to critical power.");
+  return lines.join("\n");
+}
+
+/** Message for a question the rules do not recognize: the rider's words, and numbers computed for any answer. */
+export function buildFreeMessage(f: FreeFacts): string {
+  const lines = [
+    `Question (the rider's own words): "${f.question}"`,
+    `Highest power from the current reserve: ${f.maxPower1minW} W for 1 min, ${f.maxPower5minW} W for 5 min, ${f.maxPower20minW} W for 20 min`,
+  ];
+  if (f.maxPowerToFinishW !== undefined) lines.push(`Maximum power sustainable to the finish: ${f.maxPowerToFinishW} W`);
+  if (f.holdCurrentS !== undefined) lines.push(`Time until the reserve is empty at the current effort: ${fmtDuration(f.holdCurrentS)}`);
+  return lines.join("\n");
+}
+
+const FORM_TEXT: Record<NonNullable<RiderFacts["form"]>, string> = {
+  fresh: "fresh (rested compared with the usual training)",
+  normal: "normal",
+  tired: "tired (recent training heavier than usual)",
+  "very-tired": "very tired (much heavier training than usual lately)",
+};
+
+const pct = (part: number, whole: number) => Math.round((part / whole) * 100);
+
+/** "320 W: above your 5 min best (311 W), below your 1 min best (420 W)". Computed here, never by the model. */
+export function compareWithBests(powerW: number, r: RiderFacts): string | undefined {
+  const all: [string, number | undefined][] = [
+    ["20 min", r.best20minW],
+    ["5 min", r.best5minW],
+    ["1 min", r.best1minW],
+    ["5 s", r.best5sW],
+  ];
+  // Longest duration first: the best powers go up as the duration goes down.
+  const bests = all.filter((b): b is [string, number] => b[1] !== undefined && b[1] > 0);
+  if (bests.length === 0) return undefined;
+  const near = bests.find(([, w]) => Math.abs(powerW - w) <= 0.03 * w);
+  if (near) return `${powerW} W is your ${near[0]} best (${near[1]} W)`;
+  const below = bests.filter(([, w]) => w > powerW).at(0);
+  const above = [...bests].reverse().find(([, w]) => w < powerW);
+  const parts = [
+    above && `above your ${above[0]} best (${above[1]} W)`,
+    below && `below your ${below[0]} best (${below[1]} W)`,
+  ].filter(Boolean);
+  return parts.length > 0 ? `${powerW} W is ${parts.join(", ")}` : undefined;
+}
+
+const CAUTION_TEXT = {
+  "hr-high-for-power": "heart rate as high as at critical power while riding easy: a sign of heat, dehydration, illness or deep fatigue",
+  "hr-near-max": "heart rate at the highest seen in the rider's history",
+  "cardiac-drift": "heart rate drifting up for the same power since the start (heat or dehydration)",
+} as const;
+
+/** The power the question is about, to compare with the rider's bests. */
+function questionPower(r: CoachRequest): number | undefined {
+  if (r.kind === "attack") return r.facts.targetPower;
+  if (r.kind === "hold") return r.facts.maxPowerW ?? r.facts.powerW;
+  if (r.kind === "zone") return r.facts.powerW;
+  return undefined;
+}
+
+/**
+ * The context block: the rider and the ride right now. Lines that rarely change the advice for a given question are
+ * left out, to keep the message short (and the answer fast): races for a rival question, training for a bridge.
+ */
+export function buildContext(r: CoachRequest): string[] {
+  const mode: Mode = r.mode ?? "race";
+  const { rider, live } = r;
+  const broad = r.kind === "status" || r.kind === "free" || r.kind === "zone" || r.kind === "hold";
+  const lines: string[] = [mode === "ride" ? "Session: a ride, no finish line." : "Session: a race."];
+  if (rider) {
+    const wkg = rider.weightKg ? ` (${(rider.cpW / rider.weightKg).toFixed(1)} W/kg)` : "";
+    const bests = [
+      rider.best5sW !== undefined && `5 s ${rider.best5sW} W`,
+      rider.best1minW !== undefined && `1 min ${rider.best1minW} W`,
+      rider.best5minW !== undefined && `5 min ${rider.best5minW} W`,
+      rider.best20minW !== undefined && `20 min ${rider.best20minW} W`,
+    ].filter(Boolean);
+    lines.push(`Rider: critical power ${rider.cpW} W${wkg}, reserve ${rider.wPrimeKJ} kJ${bests.length ? `; best efforts ${bests.join(", ")}` : ""}.`);
+    if (rider.profileRides < 5 || (rider.newestRideDays ?? 0) > 60) {
+      lines.push(`Note: the profile rests on ${rider.profileRides} rides${rider.newestRideDays !== undefined ? `, the newest ${rider.newestRideDays} days old` : ""}: it may be off.`);
+    }
+    const training = [
+      rider.form && rider.form !== "normal" && `freshness ${FORM_TEXT[rider.form]}`,
+      rider.daysSinceHard !== undefined && rider.daysSinceHard <= 2 && `last hard ride ${rider.daysSinceHard === 0 ? "today" : `${rider.daysSinceHard} day${rider.daysSinceHard > 1 ? "s" : ""} ago`}`,
+    ].filter(Boolean);
+    if (broad) {
+      lines.push(
+        `Training: last 7 days ${rider.weekRides} rides, ${rider.weekHours} h, ${rider.weekKm} km; last 28 days ${rider.monthHours} h` +
+          `${rider.daysSinceHard !== undefined ? `; last hard ride ${rider.daysSinceHard} days ago` : ""}${rider.form ? `; freshness ${FORM_TEXT[rider.form]}` : ""}.`,
+      );
+    } else if (training.length > 0 && r.kind !== "rival" && r.kind !== "peloton") {
+      lines.push(`Training: ${training.join("; ")}.`);
+    }
+    if (rider.races && (broad || r.kind === "attack") && mode === "race") {
+      lines.push(
+        `Races ridden with the coach: ${rider.races}, typically ${rider.raceMin ?? "?"} min` +
+          `${rider.raceKm !== undefined ? ` and ${rider.raceKm} km` : ""}; reserve emptied in ${rider.racesEmptied ?? 0}, blew up in ${rider.racesBlewUp ?? 0}.`,
+      );
+    }
+  }
+  if (live) {
+    const now: string[] = [];
+    if (live.powerW !== undefined) now.push(`${live.powerW} W now`);
+    if (live.avg30sW !== undefined) now.push(`30 s ${live.avg30sW} W`);
+    if (live.avg3minW !== undefined) now.push(`3 min ${live.avg3minW} W`);
+    const effort = effortPower(live);
+    if (rider && effort !== undefined) {
+      const zone = zoneOf(effort, rider.cpW);
+      now.push(`zone ${zone} ${zoneName(zone)}, ${pct(effort, rider.cpW)}% of critical power`);
+    }
+    const trend =
+      live.balanceTrend === undefined || Math.abs(live.balanceTrend) < 1
+        ? ""
+        : `, ${live.balanceTrend < 0 ? "falling" : "refilling"} ${Math.abs(live.balanceTrend)} points a minute`;
+    now.push(`reserve ${live.balancePercent}%${trend}`);
+    lines.push(`Now: ${now.join("; ")}.`);
+    if (live.hr !== undefined) {
+      const hr = [`${live.hr} bpm`];
+      if (rider?.hrAtCp) hr.push(`${pct(live.hr, rider.hrAtCp)}% of the ${rider.hrAtCp} bpm usual at critical power`);
+      if (rider?.maxHrSeen) hr.push(`highest ever seen ${rider.maxHrSeen} bpm`);
+      if (live.hrDriftPct !== undefined) hr.push(`drift ${live.hrDriftPct >= 0 ? "+" : ""}${live.hrDriftPct}% since minutes 5 to 10`);
+      lines.push(`Heart rate: ${hr.join("; ")}.`);
+    }
+    const ride = [
+      live.cadenceRpm !== undefined && `cadence ${live.cadenceRpm} rpm`,
+      live.speedKmh !== undefined && `speed ${live.speedKmh} km/h`,
+      live.gradePct !== undefined && `gradient ${live.gradePct}% over the last 200 m`,
+      live.elapsedS !== undefined && `${fmtDuration(live.elapsedS)} ridden`,
+      live.doneKm !== undefined && `${live.doneKm} km done`,
+      mode === "race" && live.remainingKm !== undefined && `${live.remainingKm} km to go`,
+      mode === "race" && live.remainingS !== undefined && `about ${fmtDuration(live.remainingS)} to go`,
+    ].filter(Boolean);
+    if (ride.length > 0) lines.push(`Ride: ${ride.join(", ")}.`);
+    if (live.lost?.length) {
+      const names = { power: "power", hr: "heart rate", cadence: "cadence" } as const;
+      lines.push(`Lost signals (unknown, do not guess): ${live.lost.map((s) => names[s]).join(", ")}.`);
+    }
+  }
+  const power = questionPower(r);
+  const comparison = rider && power !== undefined ? compareWithBests(power, rider) : undefined;
+  if (comparison) lines.push(`Comparison: ${comparison}.`);
+  const list = cautions(live, rider);
+  const stop = stopCaution(list, mode);
+  if (stop) lines.push(`CAUTION: ${CAUTION_TEXT[stop]}. The rider must ease off.`);
+  for (const c of list.filter((c) => c !== stop)) lines.push(`Note: ${CAUTION_TEXT[c]}.`);
+  return lines;
+}
+
+function questionMessage(r: CoachRequest): string {
+  switch (r.kind) {
+    case "attack":
+      return buildUserMessage(r.facts);
+    case "status":
+      return buildStatusMessage(r.facts);
+    case "bridge":
+      return buildBridgeMessage(r.facts);
+    case "peloton":
+      return buildPelotonMessage(r.facts);
+    case "rival":
+      return buildRivalMessage(r.facts);
+    case "hold":
+      return buildHoldMessage(r.facts);
+    case "zone":
+      return buildZoneMessage(r.facts);
+    case "free":
+      return buildFreeMessage(r.facts);
+  }
+}
+
+/** Message sent to the model: the question's facts, then what is known about the rider and the ride. */
 export function buildMessage(r: CoachRequest): string {
-  if (r.kind === "attack") return buildUserMessage(r.facts);
-  if (r.kind === "status") return buildStatusMessage(r.facts);
-  if (r.kind === "bridge") return buildBridgeMessage(r.facts);
-  if (r.kind === "peloton") return buildPelotonMessage(r.facts);
-  return buildRivalMessage(r.facts);
+  const question = questionMessage(r);
+  if (!r.rider && !r.live && !r.mode) return question;
+  return [question, "", "Context:", ...buildContext(r)].join("\n");
 }

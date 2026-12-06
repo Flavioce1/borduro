@@ -155,3 +155,41 @@ export function buildLiveFacts(input: {
   if (lost.length > 0) facts.lost = lost;
   return facts;
 }
+
+/** "Am I in the right zone?": the zone of the current effort, and of the zone asked about, if any. */
+export interface ZoneFacts {
+  /** Effort power (3-minute average when available) and its zone. */
+  powerW: number;
+  zone: number;
+  /** Zone named in the question ("zone 2", "endurance") and its range in watts. */
+  targetZone?: number;
+  targetFromW?: number;
+  targetToW?: number;
+  /** In the target zone: go; one zone off: partial; further: no. Absent without a target. */
+  verdict?: "go" | "partial" | "no";
+}
+
+export function decideZone(powerW: number, cpW: number, targetZone?: number): ZoneFacts {
+  const zone = zoneOf(powerW, cpW);
+  const facts: ZoneFacts = { powerW: Math.round(powerW), zone };
+  if (targetZone !== undefined) {
+    const range = zoneRange(targetZone, cpW);
+    const off = Math.abs(zone - targetZone);
+    facts.targetZone = targetZone;
+    facts.targetFromW = range.fromW;
+    if (range.toW !== undefined) facts.targetToW = range.toW;
+    facts.verdict = off === 0 ? "go" : off === 1 ? "partial" : "no";
+  }
+  return facts;
+}
+
+/**
+ * The cautions that override a decision to push. A heart rate too high for an easy effort is a warning sign
+ * (heat, illness, dehydration) anywhere. A heart rate at the highest ever seen is expected in a race finale,
+ * so it only overrides in a ride, where there is no reason to ride at the limit.
+ */
+export function stopCaution(list: readonly Caution[], mode: "race" | "ride"): Caution | undefined {
+  if (list.includes("hr-high-for-power")) return "hr-high-for-power";
+  if (mode === "ride" && list.includes("hr-near-max")) return "hr-near-max";
+  return undefined;
+}

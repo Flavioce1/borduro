@@ -37,8 +37,12 @@ describe("coach in French", () => {
     expect(r.request.language).toBe("fr");
   });
 
-  it("refuses in French", () => {
-    const r = prepareAnswer("quelle heure est-il ?", { ...ctx, language: "fr" });
+  it("passes a free question on in French, and refuses an empty one in French", () => {
+    const free = prepareAnswer("je mange quelque chose ?", { ...ctx, language: "fr" });
+    expect(free).toMatchObject({ kind: "ready", request: { kind: "free", language: "fr" } });
+    if (free.kind !== "ready") throw new Error();
+    expect(free.quickText).toMatch(/^Réserve \d+ % · /);
+    const r = prepareAnswer("@@@", { ...ctx, language: "fr" });
     expect(r).toMatchObject({ kind: "refuse" });
     if (r.kind !== "refuse") throw new Error();
     expect(r.text).toMatch(/^Je réponds à/);

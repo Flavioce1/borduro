@@ -4,7 +4,7 @@
  * English and French are both understood whatever the language setting: a rider may mix them.
  */
 
-export type Intent = "attack" | "status" | "bridge" | "rival" | "peloton" | "unknown";
+export type Intent = "attack" | "status" | "bridge" | "rival" | "peloton" | "hold" | "zone" | "unknown";
 
 export interface ParsedQuestion {
   intent: Intent;
@@ -16,6 +16,10 @@ export interface ParsedQuestion {
   remainingKm?: number;
   /** Target effort duration: "for 2 min", "90 s", "2 min 30", "pendant 2 min". */
   durationS?: number;
+  /** Zone named in the question: "zone 2", "endurance", "seuil" (1 to 6, see src/coach/live.ts). */
+  zone?: number;
+  /** A hold question about power rather than time: "how hard can I keep going?", "quelle puissance je peux tenir ?". */
+  horizon?: boolean;
 }
 
 // Checked in this order; the first match wins (English or French). Each pattern stays narrow so that
@@ -28,6 +32,12 @@ const RIVAL =
   /\b(?:(?:rider|guy|one|wheel)\s+(?:ahead|in\s+front)|rival|opponent|who(?:'s|\s+is)\s+(?:ahead|in\s+front)|how\s+(?:strong|good|fast|fit|fresh)\s+is|is\s+(?:he|she|they)\s+(?:strong|stronger|weaker|fresh|tired|fading)|stronger\s+than\s+me|(?:his|her|their)\s+form|form\s+of)\b/i;
 const ATTACK =
   /\b(?:attack\w*|sprint\w*|accelerat\w*|kick\w*|surg(?:e|ing)|launch\w*|jump\w*|push\w*|hold\w*|keep\s+(?:it|this|that)\s+up|go\s+(?:now|for\s+it|hard|harder|long|solo|early|all\s+in)|time\s+to\s+go|(?:can|could|should|shall)\s+i\s+(?:still\s+|now\s+|really\s+|just\s+)?(?:go|keep|make\s+it|last|ride|try|up|lift|raise|increase|dig|step))\b/i;
+// "How long can I hold this?", "how hard can I keep going?": a ride's questions, with or without a finish line.
+const HOLD =
+  /\b(?:how\s+long\s+(?:can|could)\s+i\s+(?:hold|keep|sustain|last|ride|stay|go\s+on)|how\s+(?:hard|much\s+harder|much)\s+can\s+i\s+(?:keep|go|ride|push|sustain|hold)|how\s+much\s+longer|what\s+(?:power|pace|watts?)\s+can\s+i\s+(?:hold|keep|sustain|ride))\b/i;
+const HORIZON = /\b(?:how\s+(?:hard|much(?!\s+longer))|what\s+(?:power|pace|watts?))\b/i;
+const ZONE =
+  /\b(?:zones?|right\s+(?:pace|intensity|effort)|too\s+(?:hard|easy|fast|slow)|(?:endurance|tempo|threshold|recovery|sweet\s*spot)\s+(?:pace|effort|ride|zone)|easy\s+enough)\b/i;
 const STATUS =
   /\b(?:how\s+am\s+i|how\s+i'?m|how\s+i\s+am|status|reserve|battery|tank|gauge|energy|fuel|legs|matches|w'?\s*bal(?:ance)?|w\s*prime|my\s+form|how\s+much\s+(?:is\s+|do\s+i\s+have\s+|have\s+i\s+got\s+)?left)\b/i;
 
@@ -40,6 +50,11 @@ const RIVAL_FR =
   /(?<!\p{L})(?:celui\s+devant|coureur\s+devant|rival|adversaire|qui\s+est\s+devant|devant\s+est(?:-il)?\s+fort|niveau\s+devant|forme\s+de\s+)/iu;
 const ATTACK_FR =
   /(?<!\p{L})(?:attaqu|sprint|acc[eé]l|relanc|saut|part(?:ir|e)(?!\p{L})|tenir|tiens|peux|puis-je|je\s+pousse|monter)/iu;
+const HOLD_FR =
+  /(?<!\p{L})(?:combien\s+de\s+temps\s+(?:je\s+)?(?:peux|vais|tiens|tenir)|je\s+tiens\s+combien|quelle\s+puissance\s+(?:je\s+)?(?:peux|tenir|tiens)|jusqu['’]o[uù]\s+je\s+(?:peux|tiens)|combien\s+(?:je\s+)?(?:peux|tiens)\s+(?:encore|tenir))/iu;
+const HORIZON_FR = /(?<!\p{L})(?:quelle\s+puissance|jusqu['’]o[uù])/iu;
+const ZONE_FR =
+  /(?<!\p{L})(?:zones?(?!\p{L})|trop\s+(?:fort|vite|facile|doucement|dur)|bonne\s+intensit|bon\s+rythme|allure\s+(?:d['’])?endurance)/iu;
 const STATUS_FR =
   /(?<!\p{L})(?:comment|r[eé]serve|[eé]tat(?!\p{L})|formes?(?!\p{L})|jauge|batterie|o[uù]\s+j['’]en\s+suis|[cç]a\s+va)/iu;
 
@@ -51,6 +66,11 @@ function parseDurationS(q: string): number | undefined {
   if (clock?.[1] && clock[2]) {
     const total = Number(clock[1]) * 60 + Number(clock[2]);
     if (total > 0) return total;
+  }
+  const hours = q.match(/(?<!\p{L})(\d+(?:[.,]\d+)?|an|one|une)\s*(?:hours?|hrs?|heures?)(?!\p{L})/iu);
+  if (hours?.[1]) {
+    const n = /^\d/.test(hours[1]) ? decimal(hours[1]) : 1;
+    if (n > 0) return Math.round(n * 3600);
   }
   const minSec = q.match(
     /(\d{1,3})\s*(?:min(?:ute)?s?|mn|m)\s*(?:(?:and|et)\s+)?(\d{1,2})(?!\d|\s*(?:km|kilom|k\b|w\b|watts?))(?:\s*(?:sec(?:onde?)?s?|s))?\b/i,
@@ -72,13 +92,29 @@ function parseDurationS(q: string): number | undefined {
   return undefined;
 }
 
+const ZONE_NAMES: readonly [RegExp, number][] = [
+  [/(?<!\p{L})(?:recovery|r[eé]cup[eé]ration|r[eé]cup)(?!\p{L})/iu, 1],
+  [/(?<!\p{L})endurance(?!\p{L})/iu, 2],
+  [/(?<!\p{L})tempo(?!\p{L})/iu, 3],
+  [/(?<!\p{L})(?:threshold|seuil|sweet\s*spot)(?!\p{L})/iu, 4],
+  [/(?<!\p{L})(?:vo2(?:\s*max)?|pma)(?!\p{L})/iu, 5],
+  [/(?<!\p{L})(?:anaerobic|ana[eé]robie)(?!\p{L})/iu, 6],
+];
+
+/** "zone 2", "Z3", "endurance", "seuil": the zone named in a question (1 to 6). */
+function parseZone(q: string): number | undefined {
+  const numbered = q.match(/(?<!\p{L})(?:zone\s*|z)([1-6])(?!\d)/iu);
+  if (numbered?.[1]) return Number(numbered[1]);
+  return ZONE_NAMES.find(([pattern]) => pattern.test(q))?.[1];
+}
+
 export function parseQuestion(text: string): ParsedQuestion {
   // Speech recognition and phone keyboards often produce curly apostrophes.
   const q = text.trim().replace(/[‘’]/g, "'");
   const out: ParsedQuestion = { intent: "unknown" };
 
   const km =
-    q.match(/(\d+(?:[.,]\d+)?)\s*(?:km|kilom[eè]t(?:er|re)s?)\b/i) ??
+    q.match(/(\d+(?:[.,]\d+)?)\s*(?:km|kilom[eè]t(?:er|re)s?)\b(?!\s*(?:\/\s*h|par\s+heure|per\s+hour|an\s+hour))/i) ??
     q.match(/(\d+(?:[.,]\d+)?)\s*k\s+(?:to\s+go|left|remaining)\b/i);
   if (km?.[1]) out.remainingKm = decimal(km[1]);
 
@@ -93,11 +129,20 @@ export function parseQuestion(text: string): ParsedQuestion {
   if (delta?.[1]) out.deltaPower = Number(delta[1]);
   else if (target?.[1]) out.targetPower = Number(target[1]);
 
-  if (out.targetPower !== undefined || out.deltaPower !== undefined) out.intent = "attack";
+  const zone = parseZone(q);
+  if (zone !== undefined) out.zone = zone;
+
+  const hold = HOLD.test(q) || HOLD_FR.test(q);
+  // "How long can I hold 300 W?" is a hold question; "can I hold 300 W for 20 min?" is an attack with a duration.
+  if (hold && out.durationS === undefined && out.deltaPower === undefined) out.intent = "hold";
+  else if (out.targetPower !== undefined || out.deltaPower !== undefined) out.intent = "attack";
+  else if (hold) out.intent = "hold";
   else if (BRIDGE.test(q) || BRIDGE_FR.test(q)) out.intent = "bridge";
   else if (PELOTON.test(q) || PELOTON_FR.test(q)) out.intent = "peloton";
   else if (RIVAL.test(q) || RIVAL_FR.test(q)) out.intent = "rival";
+  else if (out.zone !== undefined || ZONE.test(q) || ZONE_FR.test(q)) out.intent = "zone";
   else if (ATTACK.test(q) || ATTACK_FR.test(q)) out.intent = "attack";
   else if (STATUS.test(q) || STATUS_FR.test(q)) out.intent = "status";
+  if (out.intent === "hold" && (HORIZON.test(q) || HORIZON_FR.test(q))) out.horizon = true;
   return out;
 }
