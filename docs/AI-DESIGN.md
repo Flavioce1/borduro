@@ -48,7 +48,8 @@ balance is allowed and reported, because it means the profile underestimates the
 ### Decision
 
 Given a target power, the engine computes how long that power can be held before W′ is empty, compares it with
-the estimated time to the finish (or the duration asked for), and returns:
+the estimated time to the finish (or the duration asked for; see [The road ahead](#the-road-ahead) for how that
+time is estimated), and returns:
 
 - `go`: the effort can be held to the finish;
 - `partial`: it can be held for a limited time, at least 30 seconds;
@@ -127,13 +128,15 @@ they add up to 10 minutes. Without enough steady riding near CP there is no valu
 | `cadenceRpm`, `speedKmh` | | 0–250 rpm, 0–150 km/h |
 | `elapsedS`, `doneKm` | Time and distance since the start | up to a day, 0–2000 km |
 | `remainingKm`, `remainingS` | Race only: to the finish | 0–2000 km, up to a day |
+| `finishBasis` | How `remainingS` was estimated: `course` (ridden on the known profile) or `speed` (distance ÷ recent speed); also on the attack facts | one of the two |
+| `climbInKm`, `climbKm`, `climbPct` | The next climb on a known route (before the finish in a race): distance to its start (0 on it), length, average grade | 0–100 km, 0–100 km, 0–40 % |
 | `gradePct` | Gradient of the last 200 m ridden, from the altitude in the game's activity file | −40 to 40 % |
 | `lost` | Signals that were there and went stale or implausible: power, heart rate, cadence | at most the three |
 
 A signal that is stale or implausible is listed in `lost` and its value left out, never carried forward or
 interpolated; without fresh power the averages and the reserve trend are left out too. The gradient describes the
-road behind, not ahead: the game writes no gradient ahead that the app can read, so the coach does not get one. It
-is passed on for a minute after the file record it comes from.
+road behind; it is passed on for a minute after the file record it comes from. The road ahead comes from the
+course profile, below.
 
 ### What the model sees
 
@@ -141,6 +144,95 @@ The context is written as a few lines after the question's facts, and lines that
 given question are left out to keep the message short: the full training line for status, zone, hold and free
 questions, but only an unusual freshness or a recent hard ride for an attack; races only in race mode. Comparisons
 are computed in code: "320 W is above your 20 min best (280 W), below your 5 min best (330 W)".
+
+## The road ahead
+
+Until this version every time to the finish was distance left ÷ recent speed, which is wrong before a climb or a
+descent: on a finish that climbs, the rider takes far longer than the flat speed says, and the coach allowed too
+hard an attack. The game writes no profile of the road ahead, so the app builds one.
+
+### The course profile ([`src/race/course.ts`](../src/race/course.ts))
+
+**Source: the rider's own rides.** Every activity file holds the virtual altitude and distance of each second, and
+the game's log names the route of each ride ([`src/race/routeLog.ts`](../src/race/routeLog.ts)): name, world,
+length of a lap and lead-in, at the time the route was set. A ride file is matched to the route set within 90 s of
+its start (its file name is its local start time), provided no other route was set during the ride. The main
+process keeps an index of every saved ride with its route and altitude (`course-index.json` in the app's data
+folder, on this computer only), so a ride stays usable once the game has rotated its log away
+([`app/main/course.ts`](../app/main/course.ts)).
+
+**Matching by name, not by shape.** Two routes are the same when their name, world and lap length (within 0.5 %)
+agree; the lead-in can differ (a free ride and an event start in different places). Altitude alone is not enough:
+two different routes can share their first kilometres.
+
+**Building it.** Each ride is resampled every 20 m and smoothed over 100 m (the file rounds altitude to 0.2 m),
+then cut into laps after its own lead-in. The profile of a lap is the median of every pass known: the laps already
+ridden in the ride under way, and those of earlier rides. An earlier ride is laid on the altitude already ridden,
+shifted by up to ±400 m if that fits better (a lead-in logged slightly off), and checked: kept when its RMS
+difference is at most 2.5 m over at least 1 km with some relief, left out above 5 m (not the same road).
+
+**Confidence.** `high`: passes from the ride under way, or earlier passes checked against it; `medium`: earlier
+passes that cannot be checked yet (before the start, or on a flat first kilometre); `low`: passes that disagree
+by more than 6 m RMS (a road that changes between laps, as a climb portal does). A low profile is never used.
+
+**Laps, lead-in and race distance.** A lap whose ends meet (within 3 m) and that is fully known is a loop and is
+chained for any number of laps. The lead-in is known only if this ride, or one with the same lead-in, rode it.
+The finish is where the race distance falls in ride metres, whatever the lap length. Where nothing is known the
+altitude is unknown, never flat, and the coach falls back to the old estimate.
+
+**No open catalogue.** zwift-data (MIT) lists Zwift routes with altitude streams, but those streams are copied from
+Strava segments and its metadata gathered from several fan sites: the MIT licence of the repository cannot grant
+rights to that data, and the route identifiers do not match the game's log. Nothing is vendored and nothing is
+fetched at run time.
+
+### Time to the finish ([`src/race/timeToFinish.ts`](../src/race/timeToFinish.ts))
+
+The remaining profile is ridden in 20 m steps at the steady speed of the road-cycling model
+([`src/game/virtualSpeed.ts`](../src/game/virtualSpeed.ts)) for the rider's weight (Settings) and an 8 kg bike, on
+each step's grade. One ratio calibrates it to the game: the model's time over the road actually ridden, at the
+30-second power actually ridden, divided by the time it took, over the last 30 minutes of the ride (at least
+3 minutes of riding, stops left out, a ratio outside 0.6–2 rejected). The ratio absorbs draft, the game's bike and
+the model's error, and is applied evenly to the road ahead; inertia is left out. Draft helps less on a climb than
+on the flat, so in a group the estimate stays a little optimistic on a climbing finish.
+
+The decision needs the time at the power considered, and the highest power that lasts to the finish depends on
+the time it takes: `P = CP + W′bal / time(P)`, solved by bisection. The attack verdict compares the target power's
+hold time with the time to the finish at that power. This replaces distance ÷ speed when the profile is trusted
+and known all the way to the finish and the ride is calibrated; otherwise the old estimate stays. Either way the
+facts say which (`finishBasis`), and the answer says "about".
+
+**Measured.** [`scripts/course-benchmark.ts`](../scripts/course-benchmark.ts) times the finish from 10, 5, 3, 2 and
+1 km out and compares it with the time actually taken. On synthetic rides (a 10 km loop with a 5 % climb and a
+flat route whose last 2 km climb at 4 %, ridden by the hidden game physics of the tests): distance ÷ 5-minute speed
+is off by a median of 22.9 % (31.2 % before a rising finish, always too short); the course method by 0.5 % (0.8 %).
+Real rides add draft, changes of pace and rider weight; the script runs on a Zwift folder and prints aggregate
+figures only.
+
+### What's ahead ([`src/race/ahead.ts`](../src/race/ahead.ts), [`src/coach/ahead.ts`](../src/coach/ahead.ts))
+
+`featuresAhead(course, fromM, withinM, { untilM, powerW, road })` is a pure function that lists the climbs and
+descents ahead, with their distance, length, average grade, the rest of a climb the rider is on, and the time each
+takes at a power; an alert rule can call it on its own. Detection reads the altitude every 20 m, keeps turning
+points that move by at least 3 m, merges two rises separated by a short shallow dip, trims flat ends, and keeps
+climbs of at least 15 m, 300 m and 2 %.
+
+"What's ahead?" / "qu'est-ce qui arrive ?" sends:
+
+| Fact | Meaning | Bounds |
+| --- | --- | --- |
+| `withinKm` | How far the profile was read: to the finish, 10 km, or where the known road ends | 0–100 km |
+| `features` | At most three, each `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort | at most 3; 0–100 km, −40 to 40 %, up to a day |
+| `finishInKm` | Race: the finish, when it lies within `withinKm` | 0–100 km |
+| `powerW` | The effort the times are estimated at | 0–3000 W |
+
+On an unknown route the app answers itself that the road ahead is unknown. Before a race the start screen gives
+the course in one line, from the profile only ("21 km · 2 climbs · the finish rises 2 km at 4%"). In a ride, which
+has no finish, only "what's ahead?" and the next-climb line apply.
+
+**Cost in tokens.** The prompt gains one sentence ("Times ahead are estimates: say about. Mention the road ahead
+only if it changes the advice.") and the context one line when a climb is known. Over the twelve earlier
+scenarios (qwen2.5-coder:3b tokenizer), the median prompt goes from 827 to 842 tokens and the largest from 885 to
+910 (+19 to +31 each). "What's ahead?" in a ride takes 739 tokens.
 
 ### Why rules for intent detection
 
@@ -169,7 +261,7 @@ The model receives a short list of facts, for example (a made-up rider):
 Question: can I attack at 320 W?
 Computed verdict: go (go = sustainable, partial = sustainable for a limited time, no = not sustainable)
 Recommended attack duration: 3 min 0 s
-Estimated time remaining: 3 min 0 s
+Estimated time remaining: about 3 min 0 s (at the current speed)
 Energy reserve: 70%
 Maximum power sustainable to the finish: 330 W
 Heart rate: 158 bpm
@@ -180,7 +272,7 @@ Rider: critical power 260 W (3.6 W/kg), reserve 18 kJ; best efforts 5 s 950 W, 1
 Races ridden with the coach: 8, typically 50 min and 32 km; reserve emptied in 5, blew up in 2.
 Now: 262 W now; 30 s 262 W; 3 min 255 W; zone 4 threshold, 98% of critical power; reserve 70%, falling 1 point a minute.
 Heart rate: 158 bpm; 95% of the 166 bpm usual at critical power; highest ever seen 191 bpm; drift +2% since minutes 5 to 10.
-Ride: cadence 92 rpm, speed 40 km/h, 40 min 0 s ridden, 28 km done, 2 km to go, about 3 min 0 s to go.
+Ride: cadence 92 rpm, speed 40 km/h, 40 min 0 s ridden, 28 km done, 2 km to go, about 3 min 0 s (at the current speed) to go.
 Comparison: 320 W is above your 20 min best (280 W), below your 5 min best (330 W).
 ```
 
@@ -246,7 +338,10 @@ well within the server's 4 kB limit.
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
   sensor in the history; without it the cautions stay silent.
-- **No gradient ahead.** Only the gradient of the last 200 m is known, up to a minute old.
+- **The road ahead comes from earlier rides.** On a route the rider has never ridden, the coach knows nothing
+  ahead until the first lap is done (on a loop). The profile assumes the game's road does not change between
+  rides; a climb portal or a route edit by the game shows as disagreeing passes and turns the profile off. The
+  time on the road uses one speed ratio for the whole remaining road and leaves out inertia.
 - **Distance remaining** depends on the game. Its dated activity file is exact and written every ~40 s while
   recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
   the bend correction learned from the file. Replayed against the game's 1 Hz distance on 6 December 2026: median
@@ -265,9 +360,9 @@ well within the server's 4 kB limit.
 ## Evaluation
 
 1. **Decision accuracy.** Race and ride situations with expected verdicts, checked against the engine in unit tests.
-2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): twelve
+2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): fourteen
    made-up situations, race and ride, English and French, with a caution, a lost signal, a thin profile, free and
-   off-topic questions. `npm test` checks, for each, what the code decides, the context lines the model receives,
+   off-topic questions, an attack before a climbing finish and "what's ahead?". `npm test` checks, for each, what the code decides, the context lines the model receives,
    that the request survives the server's validation unchanged, and that the instant answer says no number the
    facts lack ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
 3. **Faithfulness and latency of a model.** `npx tsx scripts/coach-eval/run.ts <model>` sends the same scenarios to
@@ -279,6 +374,8 @@ well within the server's 4 kB limit.
    | qwen2.5-coder:3b | 0.14 s | 0.43 s | 11/12 | 9/12 | 12/12 |
    | qwen3:8b, thinking off | 0.31 s | 1.1 s | 12/12 | 7/12 | 12/12 |
 
+   On the fourteen scenarios, qwen2.5-coder:3b: 11/14 within 35 words, 9/14 within two numbers, no invented number;
+   it mentioned the climb in "what's ahead?" but not before the climbing finish.
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.
 4. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps

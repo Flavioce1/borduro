@@ -57,6 +57,12 @@ All notable changes to this project are documented here. The format follows
 - The trainer's Fitness Machine Status (FTMS 0x2ADA) is read when offered: the grade the game sends the trainer,
   shown in the sensor diagnostics with its age. Not yet field-tested (protocol in docs/FIELD-TESTS.md).
 - Altitude is read from FIT files.
+- A coach that knows the road: the course profile of the route ridden, built from the rider's own earlier rides on
+  it (the game's log names the route of each ride; laps, lead-ins and a race distance other than one lap are
+  handled; disagreeing passes turn it off). The time to the finish is ridden on that profile with the road-cycling
+  model, calibrated on the ride's own speed, instead of distance ÷ speed; the facts say which basis was used.
+  A new question, "what's ahead?" / "qu'est-ce qui arrive ?", and a pure `featuresAhead` function for alert rules.
+  The start screen sums the course up in one line. Benchmark: `scripts/course-benchmark.ts`.
 
 ### Changed
 
@@ -111,6 +117,7 @@ All notable changes to this project are documented here. The format follows
   through gaps (shown with "≈") and is refreshed every second. Median error 108 m → 2 m on a replayed ride.
 - Live speed reacts faster: last ~16 s of positions instead of 30 s.
 - Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
+- Route length: a "Route stats" line written with a comma before the ascent was skipped.
 
 ## [0.1.0] - 2026-11-30
 
