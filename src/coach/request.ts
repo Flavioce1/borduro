@@ -2,13 +2,21 @@ import type { BridgeFacts, BridgeVerdict } from "../rivals/assessBridge";
 import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import { riderLabel, type RivalFacts, type RivalLevel } from "../rivals/assessRival";
 import type { RiderCategory } from "../rivals/types";
+import type { Form } from "../engine/load";
 import type { CoachFacts, Verdict } from "./decide";
+import { cleanQuestion, MAX_QUESTION_LENGTH, type FreeFacts } from "./free";
+import type { HoldFacts } from "./hold";
 import { isLanguage, type Language } from "./language";
+import { SIGNALS, type LiveFacts, type Signal, type ZoneFacts } from "./live";
+import type { RiderFacts } from "./rider";
 import type { StatusFacts } from "./status";
+
+export type Mode = "race" | "ride";
 
 /**
  * What the app sends to the server: computed facts only.
- * Never a FIT file, never a power series, never a rival's personal name.
+ * Never a FIT file, never a power series, never a date or a place, never a rival's personal name.
+ * The only text is the rider's own free question, cleaned and capped (see src/coach/free.ts).
  */
 export type CoachRequest = (
   | { kind: "attack"; facts: CoachFacts }
@@ -16,15 +24,26 @@ export type CoachRequest = (
   | { kind: "bridge"; facts: BridgeFacts }
   | { kind: "rival"; facts: RivalFacts }
   | { kind: "peloton"; facts: PelotonFormFacts }
+  | { kind: "hold"; facts: HoldFacts }
+  | { kind: "zone"; facts: ZoneFacts }
+  | { kind: "free"; facts: FreeFacts }
 ) & {
   /** Language of the answer. Absent from older clients, which means English. */
   language?: Language;
+  /** Race (a finish line) or ride (none). Absent from older clients, which means a race. */
+  mode?: Mode;
+  /** The rider's profile and history, and the ride right now. Absent from older clients. */
+  rider?: RiderFacts;
+  live?: LiveFacts;
 };
 
 const VERDICTS: readonly Verdict[] = ["go", "partial", "no"];
 const BRIDGE_VERDICTS: readonly BridgeVerdict[] = ["bridge", "wait", "stay"];
 const RIVAL_LEVELS: readonly RivalLevel[] = ["stronger", "similar", "weaker", "unknown"];
 const CATEGORIES: readonly RiderCategory[] = ["A+", "A", "B", "C", "D"];
+const MODES: readonly Mode[] = ["race", "ride"];
+const FORMS: readonly Form[] = ["fresh", "normal", "tired", "very-tired"];
+const DAY = 86_400;
 
 function num(o: Record<string, unknown>, key: string, min: number, max: number): number {
   const v = o[key];
@@ -43,18 +62,114 @@ function bool(o: Record<string, unknown>, key: string): boolean {
   return o[key] as boolean;
 }
 
+function optBool(o: Record<string, unknown>, key: string): boolean | undefined {
+  return o[key] === undefined ? undefined : bool(o, key);
+}
+
+/** Copies the optional numeric fields that are present, each within its bounds; other keys are dropped. */
+function optionalNumbers<T>(o: Record<string, unknown>, bounds: Record<string, readonly [number, number]>): Partial<T> {
+  const out: Record<string, number> = {};
+  for (const [key, [min, max]] of Object.entries(bounds)) {
+    const v = optNum(o, key, min, max);
+    if (v !== undefined) out[key] = v;
+  }
+  return out as Partial<T>;
+}
+
+function record(value: unknown, name: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`Invalid field: ${name}`);
+  return value as Record<string, unknown>;
+}
+
+/** Bounds of the rider facts: wide enough for any real rider, narrow enough to stop nonsense. */
+const RIDER_BOUNDS = {
+  weightKg: [25, 250],
+  best5sW: [0, 3000],
+  best1minW: [0, 3000],
+  best5minW: [0, 3000],
+  best20minW: [0, 3000],
+  newestRideDays: [0, 36_500],
+  daysSinceHard: [0, 36_500],
+  hrAtCp: [60, 230],
+  maxHrSeen: [80, 240],
+  races: [0, 1000],
+  raceMin: [1, 1440],
+  raceKm: [0, 1000],
+  racesEmptied: [0, 1000],
+  racesBlewUp: [0, 1000],
+} as const;
+
+export function validateRiderFacts(input: unknown): RiderFacts {
+  const f = record(input, "rider");
+  const form = f.form;
+  if (form !== undefined && !FORMS.includes(form as Form)) throw new Error("Invalid field: form");
+  return {
+    cpW: num(f, "cpW", 1, 1000),
+    wPrimeKJ: num(f, "wPrimeKJ", 0.1, 100),
+    profileRides: num(f, "profileRides", 0, 100_000),
+    weekRides: num(f, "weekRides", 0, 100),
+    weekHours: num(f, "weekHours", 0, 168),
+    weekKm: num(f, "weekKm", 0, 10_000),
+    monthHours: num(f, "monthHours", 0, 672),
+    monthKm: num(f, "monthKm", 0, 40_000),
+    ...optionalNumbers<RiderFacts>(f, RIDER_BOUNDS),
+    ...(form !== undefined && { form: form as Form }),
+  };
+}
+
+const LIVE_BOUNDS = {
+  powerW: [0, 3000],
+  avg30sW: [0, 3000],
+  avg3minW: [0, 3000],
+  avg5minW: [0, 3000],
+  balanceTrend: [-1000, 200],
+  hr: [30, 250],
+  hrDriftPct: [-100, 200],
+  cadenceRpm: [0, 250],
+  speedKmh: [0, 150],
+  elapsedS: [0, DAY],
+  doneKm: [0, 2000],
+  remainingKm: [0, 2000],
+  remainingS: [0, DAY],
+  gradePct: [-40, 40],
+} as const;
+
+export function validateLiveFacts(input: unknown): LiveFacts {
+  const f = record(input, "live");
+  const lost = f.lost;
+  if (
+    lost !== undefined &&
+    (!Array.isArray(lost) || lost.length > SIGNALS.length || new Set(lost).size !== lost.length || !lost.every((s) => SIGNALS.includes(s as Signal)))
+  ) {
+    throw new Error("Invalid field: lost");
+  }
+  return {
+    balancePercent: num(f, "balancePercent", -1000, 100),
+    ...optionalNumbers<LiveFacts>(f, LIVE_BOUNDS),
+    ...(lost !== undefined && lost.length > 0 && { lost: [...(lost as Signal[])] }),
+  };
+}
+
 /**
  * Validates a received request (server side) and rebuilds it field by field:
  * unknown fields are dropped, out-of-range values are rejected.
  */
 export function validateCoachRequest(input: unknown): CoachRequest {
   if (typeof input !== "object" || input === null) throw new Error("Invalid request.");
-  const { kind, facts, language: rawLanguage } = input as { kind?: unknown; facts?: unknown; language?: unknown };
+  const { kind, facts, language: rawLanguage, mode, rider, live } = input as Record<string, unknown>;
   if (typeof facts !== "object" || facts === null) throw new Error("Missing facts.");
   if (rawLanguage !== undefined && !isLanguage(rawLanguage)) throw new Error("Invalid field: language");
-  const language: Language = rawLanguage ?? "en";
-  const f = facts as Record<string, unknown>;
-  const DAY = 86_400;
+  if (mode !== undefined && !MODES.includes(mode as Mode)) throw new Error("Invalid field: mode");
+  const context = {
+    ...(mode !== undefined && { mode: mode as Mode }),
+    ...(rider !== undefined && { rider: validateRiderFacts(rider) }),
+    ...(live !== undefined && { live: validateLiveFacts(live) }),
+  };
+  const request = validateFacts(kind, facts as Record<string, unknown>, rawLanguage ?? "en");
+  return { ...request, ...context };
+}
+
+function validateFacts(kind: unknown, f: Record<string, unknown>, language: Language): CoachRequest {
 
   if (kind === "attack") {
     if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
@@ -178,6 +293,58 @@ export function validateCoachRequest(input: unknown): CoachRequest {
         myCpW: num(f, "myCpW", 1, 1000),
         ...(myCpWkg !== undefined && { myCpWkg }),
         balancePercent: num(f, "balancePercent", -1000, 100),
+      },
+    };
+  }
+  if (kind === "hold") {
+    if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
+    const durationAssumed = optBool(f, "durationAssumed");
+    return {
+      kind,
+      language,
+      facts: {
+        verdict: f.verdict as Verdict,
+        powerW: num(f, "powerW", 0, 3000),
+        current: bool(f, "current"),
+        ...optionalNumbers<HoldFacts>(f, { holdS: [0, DAY], durationS: [1, DAY], maxPowerW: [0, 3000] }),
+        ...(durationAssumed !== undefined && { durationAssumed }),
+      },
+    };
+  }
+  if (kind === "zone") {
+    const verdict = f.verdict;
+    if (verdict !== undefined && !VERDICTS.includes(verdict as Verdict)) throw new Error("Invalid field: verdict");
+    const zone = num(f, "zone", 1, 6);
+    if (!Number.isInteger(zone)) throw new Error("Invalid field: zone");
+    const target = optNum(f, "targetZone", 1, 6);
+    if (target !== undefined && !Number.isInteger(target)) throw new Error("Invalid field: targetZone");
+    return {
+      kind,
+      language,
+      facts: {
+        powerW: num(f, "powerW", 0, 3000),
+        zone,
+        ...(target !== undefined && { targetZone: target }),
+        ...optionalNumbers<ZoneFacts>(f, { targetFromW: [0, 3000], targetToW: [0, 3000] }),
+        ...(verdict !== undefined && { verdict: verdict as Verdict }),
+      },
+    };
+  }
+  if (kind === "free") {
+    const question = f.question;
+    // The text must already be clean: anything the cleaning would change is refused rather than repaired.
+    if (typeof question !== "string" || question.length === 0 || question.length > MAX_QUESTION_LENGTH || cleanQuestion(question) !== question) {
+      throw new Error("Invalid field: question");
+    }
+    return {
+      kind,
+      language,
+      facts: {
+        question,
+        maxPower1minW: num(f, "maxPower1minW", 0, 3000),
+        maxPower5minW: num(f, "maxPower5minW", 0, 3000),
+        maxPower20minW: num(f, "maxPower20minW", 0, 3000),
+        ...optionalNumbers<FreeFacts>(f, { maxPowerToFinishW: [0, 3000], holdCurrentS: [0, DAY] }),
       },
     };
   }

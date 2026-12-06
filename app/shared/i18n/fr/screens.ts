@@ -200,6 +200,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Loading history…": "Lecture du journal…",
   "No races saved yet": "Aucune course enregistrée",
   "Prepare a race": "Préparer une course",
+  "Prepare a ride": "Préparer une sortie",
   "Validation summary": "Bilan de validation",
   "Races": "Courses",
   "Useful tips": "Conseils utiles",

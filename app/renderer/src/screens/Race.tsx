@@ -106,7 +106,8 @@ export function Race({
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => window.coach.onShortcutAsk((text) => void engine.ask(text)), [engine]);
+  // The global shortcuts ask the race questions; in a ride, the same keys ask the ride's questions.
+  useEffect(() => window.coach.onShortcutAsk((text) => void engine.ask(engine.mode === "ride" ? rideQuestion(text) : text)), [engine]);
   useEffect(() => window.coach.onShortcutVoice(() => void toggleVoiceCapture()), [toggleVoiceCapture]);
   useEffect(() => window.coach.onShortcutWarning((failed) => setShortcutWarning(failed.length > 0)), []);
   useEffect(() => () => {
@@ -151,8 +152,10 @@ export function Race({
   const ageMs = last ? Math.max(0, now - last.atMs) : 0;
   const fresh = ageMs < FRESH_MS;
   const pending = last !== undefined && last.ms === undefined;
+  const ride = engine.mode === "ride";
   const progress = engine.progress();
-  const completed = progress ? 1 - progress.remainingM / engine.raceDistanceM : 0;
+  const completed = progress && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
+  const doneM = ride ? engine.doneM() : undefined;
   const { power, hr, cadence } = engine.readings.snapshot(now);
   const speed = engine.liveSpeedKmh();
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
@@ -246,11 +249,13 @@ export function Race({
             </div>
           </div>
           <div className="flex items-end justify-between gap-2">
-            <Metric label={t("Remaining")} value={progress ? `${progress.estimated ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />
+            {ride
+              ? <Metric label={t("Distance")} value={doneM !== undefined ? fmtKm(doneM) : "—"} unit="km" />
+              : <Metric label={t("Remaining")} value={progress ? `${progress.estimated ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
         </header>
-        <div className="race-progress" aria-hidden><i style={{ "--value": clampPercent(completed * 100) / 100 } as CSSProperties} /></div>
+        {!ride && <div className="race-progress" aria-hidden><i style={{ "--value": clampPercent(completed * 100) / 100 } as CSSProperties} /></div>}
 
         <section
           role="region"
@@ -326,7 +331,13 @@ export function Race({
               </InputGroup>
               <Button type="button" variant="outline" size="icon" className="size-11" aria-label={t("Close question")} onClick={closeQuestion}><X aria-hidden /></Button>
             </form>
-            {engine.hasFreshRivals && (
+            {ride && (
+              <div className="flex flex-wrap gap-1.5">
+                <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("how long can I hold this?")); }}>{t("How long?")}</Button>
+                <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("how am I doing?")); }}>{t("Status?")}</Button>
+              </div>
+            )}
+            {!ride && engine.hasFreshRivals && (
               <div className="flex flex-wrap gap-1.5">
                 <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("stay here or bridge?")); }}>{t("Bridge?")}</Button>
                 <Button type="button" variant="outline" size="xs" data-sfx="none" onClick={() => { closeQuestion(); void engine.ask(t("is the rider ahead strong?")); }}>{t("Rider ahead?")}</Button>
@@ -336,8 +347,17 @@ export function Race({
           </div>
         ) : (
           <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto_auto] items-stretch gap-1.5 px-3 pt-1 pb-3">
-            <AskButton primary label={t("Attack?")} hint={shortcutLabel("A")} onClick={() => void engine.ask(t("can I attack?"))} />
-            <AskButton label={t("Status?")} hint={shortcutLabel("E")} onClick={() => void engine.ask(t("how am I doing?"))} />
+            {ride ? (
+              <>
+                <AskButton primary label={t("Keep going?")} hint={shortcutLabel("A")} onClick={() => void engine.ask(t("how hard can I keep going?"))} />
+                <AskButton label={t("Zone?")} hint={shortcutLabel("E")} onClick={() => void engine.ask(t("am I in the right zone?"))} />
+              </>
+            ) : (
+              <>
+                <AskButton primary label={t("Attack?")} hint={shortcutLabel("A")} onClick={() => void engine.ask(t("can I attack?"))} />
+                <AskButton label={t("Status?")} hint={shortcutLabel("E")} onClick={() => void engine.ask(t("how am I doing?"))} />
+              </>
+            )}
             <Button
               type="button"
               variant={voiceState === "recording" ? "destructive" : "outline"}
@@ -364,14 +384,14 @@ export function Race({
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-2.5 px-2 pt-1 pb-2">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd>
+                  {!ride && <><dt className="text-muted-foreground">{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd></>}
                   {groupAhead && <><dt className="text-muted-foreground">{t("Group ahead")}</dt><dd>{groupAhead}</dd></>}
                   {!demo && progress && progress.lagS >= 20 && (
                     <><dt className="text-muted-foreground">{t("Zwift lag")}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
                   )}
                   {responseTime && <><dt className="text-muted-foreground">{t("Response")}</dt><dd>{responseTime} s{last?.error ? ` · ${t("computed locally")}` : ""}</dd></>}
                 </dl>
-                {!demo && (
+                {!demo && !ride && (
                   <form className="flex items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); applyRecalibration(); }}>
                     <FieldLabel className="sr-only" htmlFor="recal-km">{t("Correct the remaining distance (km)")}</FieldLabel>
                     <InputGroup className="h-8.5 max-w-40">
@@ -558,6 +578,13 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
       </TableCell>
     </TableRow>
   );
+}
+
+/** The ride's question asked by a race shortcut: attack becomes "how hard can I keep going?", status the zone. */
+function rideQuestion(text: string): string {
+  if (text === t("can I attack?")) return t("how hard can I keep going?");
+  if (text === t("how am I doing?")) return t("am I in the right zone?");
+  return text;
 }
 
 function AskButton({ label, hint, onClick, primary = false }: { label: string; hint: string; onClick: () => void; primary?: boolean }) {

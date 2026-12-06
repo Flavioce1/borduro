@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deleteRace, listRaces, saveRace } from "../app/main/raceJournal";
+import { deleteRace, listRaces, raceRecords, saveRace } from "../app/main/raceJournal";
 import { isReplaySource, type RaceJournal } from "../app/shared/api";
 
 const race: RaceJournal = {
@@ -69,6 +69,23 @@ describe("local journal", () => {
 
     await expect(deleteRace(dir, race.date)).resolves.toBe(true);
     await expect(listRaces(dir)).resolves.toEqual([other]);
+  });
+});
+
+describe("race history for the coach", () => {
+  it("keeps the races, leaves the rides out and reads old journals as races", async () => {
+    const ride: RaceJournal = { ...race, date: "2026-11-28T10:00:00.000Z", mode: "ride", raceDistanceM: 0 };
+    const newRace: RaceJournal = { ...race, date: "2026-11-27T10:00:00.000Z", mode: "race", bonked: true };
+    await saveRace(dir, race);
+    await saveRace(dir, ride);
+    await saveRace(dir, newRace);
+    await fs.writeFile(path.join(dir, "bad-mode.json"), JSON.stringify({ ...race, date: "2026-11-26T10:00:00.000Z", mode: "sprint" }));
+    const journals = await listRaces(dir);
+    expect(journals).toHaveLength(3);
+    expect(raceRecords(journals)).toEqual([
+      { durationS: 3000, distanceM: 32000, minBalancePercent: 18 },
+      { durationS: 3000, distanceM: 32000, minBalancePercent: 18, bonked: true },
+    ]);
   });
 });
 

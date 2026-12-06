@@ -1,0 +1,71 @@
+import type { CriticalPowerModel } from "../engine/criticalPower";
+import type { Verdict } from "./decide";
+
+/**
+ * "How long can I hold this?" and "how hard can I keep going?": the questions of a ride without a finish line
+ * (and of a race too). Everything is computed from the CP model and the current W′ balance.
+ */
+export interface HoldFacts {
+  verdict: Verdict;
+  /** Power assessed, in watts: the current effort, or a power named in the question. */
+  powerW: number;
+  /** True when powerW is the rider's current effort (30-second average). */
+  current: boolean;
+  /** Seconds until the reserve is empty at powerW; absent at or below CP, where the reserve does not limit. */
+  holdS?: number;
+  /** Duration asked about, or assumed (time to the finish in a race, 20 minutes in a ride). */
+  durationS?: number;
+  durationAssumed?: boolean;
+  /** Highest power sustainable for durationS from the current reserve. */
+  maxPowerW?: number;
+}
+
+/** Holding a power this long counts as "you can keep it". */
+export const LONG_HOLD_S = 20 * 60;
+/** Default horizon of "how hard can I keep going?" in a ride. */
+export const RIDE_HORIZON_S = 20 * 60;
+const MIN_USEFUL_S = 30;
+
+/** Seconds until the reserve is empty at `powerW`; Infinity at or below CP. */
+export function holdSeconds(model: CriticalPowerModel, balanceJ: number, powerW: number): number {
+  const over = powerW - model.cp;
+  return over <= 0 ? Number.POSITIVE_INFINITY : Math.max(balanceJ, 0) / over;
+}
+
+/** How long a power can be held: "go" for 20 minutes or more, "partial" from 30 seconds, "no" below. */
+export function decideHold(model: CriticalPowerModel, balanceJ: number, powerW: number, current: boolean): HoldFacts {
+  const hold = holdSeconds(model, balanceJ, powerW);
+  const verdict: Verdict = hold >= LONG_HOLD_S ? "go" : hold >= MIN_USEFUL_S ? "partial" : "no";
+  return {
+    verdict,
+    powerW: Math.round(powerW),
+    current,
+    ...(Number.isFinite(hold) && { holdS: Math.round(hold) }),
+  };
+}
+
+/**
+ * The highest power for a duration, compared with the current effort: "go" when the rider is at or under it,
+ * "partial" when within 10 % over it, "no" beyond.
+ */
+export function decideHorizon(
+  model: CriticalPowerModel,
+  balanceJ: number,
+  currentW: number,
+  durationS: number,
+  assumed: boolean,
+): HoldFacts {
+  if (!(durationS > 0)) throw new Error("Duration must be positive.");
+  const maxPowerW = model.cp + Math.max(balanceJ, 0) / durationS;
+  const verdict: Verdict = currentW <= maxPowerW ? "go" : currentW <= 1.1 * maxPowerW ? "partial" : "no";
+  const hold = holdSeconds(model, balanceJ, currentW);
+  return {
+    verdict,
+    powerW: Math.round(currentW),
+    current: true,
+    ...(Number.isFinite(hold) && { holdS: Math.round(hold) }),
+    durationS: Math.round(durationS),
+    ...(assumed && { durationAssumed: true }),
+    maxPowerW: Math.round(maxPowerW),
+  };
+}

@@ -12,7 +12,7 @@ export interface Sample {
   speedKmh?: number;
   /** Distance covered in metres. */
   distanceM?: number;
-  /** Altitude in metres (in-game altitude for a virtual ride). */
+  /** Altitude in metres (the game's virtual altitude in a Zwift file). */
   altitudeM?: number;
 }
 

@@ -51,6 +51,32 @@ describe("coach server", () => {
     expect((await post({ kind: "status", facts })).status).toBe(429);
   });
 
+  it("phrases a free question with the rider and the ride, and rejects a bad context", async () => {
+    const other = createCoachServer({ llm, tokens: new Set(["ctx"]), perHour: 10 });
+    await new Promise<void>((r) => other.listen(0, "127.0.0.1", r));
+    const otherUrl = `http://127.0.0.1:${(other.address() as AddressInfo).port}/v1/phrase`;
+    const send = (body: unknown) =>
+      fetch(otherUrl, { method: "POST", headers: { authorization: "Bearer ctx" }, body: JSON.stringify(body) });
+    const request = {
+      kind: "free",
+      language: "fr",
+      mode: "ride",
+      facts: { question: "je mange maintenant ?", maxPower1minW: 500, maxPower5minW: 300, maxPower20minW: 263 },
+      rider: { cpW: 250, wPrimeKJ: 20, profileRides: 40, weekRides: 4, weekHours: 6, weekKm: 180, monthHours: 22, monthKm: 650, hrAtCp: 165 },
+      live: { balancePercent: 70, powerW: 180, avg30sW: 182, hr: 140, elapsedS: 5400, doneKm: 50 },
+    };
+    try {
+      expect((await send(request)).status).toBe(200);
+      expect(received).toContain('Question (the rider\'s own words): "je mange maintenant ?"');
+      expect(received).toContain("Session: a ride, no finish line.");
+      expect(received).toContain("Heart rate: 140 bpm; 85% of the 165 bpm usual at critical power.");
+      expect((await send({ ...request, live: { ...request.live, hr: 999 } })).status).toBe(400);
+      expect((await send({ ...request, facts: { ...request.facts, question: "<b>hi</b>" } })).status).toBe(400);
+    } finally {
+      await new Promise<void>((r) => other.close(() => r()));
+    }
+  });
+
   it("rejects a body that is too large in UTF-8 bytes", async () => {
     const bigServer = createCoachServer({ llm, tokens: new Set(["big"]), perHour: 10 });
     await new Promise<void>((r) => bigServer.listen(0, "127.0.0.1", r));

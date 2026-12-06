@@ -10,7 +10,6 @@ describe("parseQuestion", () => {
     expect(parseQuestion("Should I go now?")).toEqual({ intent: "attack" });
     expect(parseQuestion("can I go?")).toEqual({ intent: "attack" });
     expect(parseQuestion("time to sprint?")).toEqual({ intent: "attack" });
-    expect(parseQuestion("how long can I hold this?")).toEqual({ intent: "attack" });
     expect(parseQuestion("can I make it to the line?")).toEqual({ intent: "attack" });
     expect(parseQuestion("is it time to go?")).toEqual({ intent: "attack" });
     expect(parseQuestion("Can I go at 350 W?")).toEqual({ intent: "attack", targetPower: 350 });
@@ -23,6 +22,33 @@ describe("parseQuestion", () => {
       deltaPower: 100,
       remainingKm: 4.5,
     });
+  });
+
+  it("understands how long or how hard the rider can keep going", () => {
+    expect(parseQuestion("how long can I hold this?")).toEqual({ intent: "hold" });
+    expect(parseQuestion("How long can I keep this up?")).toEqual({ intent: "hold" });
+    expect(parseQuestion("how long can I hold 300 W?")).toEqual({ intent: "hold", targetPower: 300 });
+    expect(parseQuestion("how hard can I keep going?")).toEqual({ intent: "hold", horizon: true });
+    expect(parseQuestion("how hard can I go for 3 min?")).toEqual({ intent: "hold", durationS: 180, horizon: true });
+    expect(parseQuestion("what power can I hold for an hour?")).toEqual({ intent: "hold", durationS: 3600, horizon: true });
+    expect(parseQuestion("how much longer can I keep this?")).toEqual({ intent: "hold" });
+    expect(parseQuestion("I'm at 38 km/h, can I attack?").remainingKm).toBeUndefined();
+    expect(parseQuestion("combien de temps je peux tenir ?")).toEqual({ intent: "hold" });
+    expect(parseQuestion("je tiens combien à 280 W ?")).toEqual({ intent: "hold", targetPower: 280 });
+    expect(parseQuestion("quelle puissance je peux tenir pendant 20 min ?")).toEqual({ intent: "hold", durationS: 1200, horizon: true });
+    expect(parseQuestion("jusqu'où je peux pousser pendant une heure ?")).toEqual({ intent: "hold", durationS: 3600, horizon: true });
+    // With a power and a duration, it stays an attack question: the answer is a yes or no.
+    expect(parseQuestion("can I hold 300 W for 20 min?")).toEqual({ intent: "attack", targetPower: 300, durationS: 1200 });
+  });
+
+  it("understands zone questions", () => {
+    expect(parseQuestion("am I in the right zone?")).toEqual({ intent: "zone" });
+    expect(parseQuestion("am I in zone 2?")).toEqual({ intent: "zone", zone: 2 });
+    expect(parseQuestion("is this endurance pace?")).toEqual({ intent: "zone", zone: 2 });
+    expect(parseQuestion("am I going too hard?")).toEqual({ intent: "zone" });
+    expect(parseQuestion("est-ce que je suis au seuil ?")).toEqual({ intent: "zone", zone: 4 });
+    expect(parseQuestion("je roule trop fort ?")).toEqual({ intent: "zone" });
+    expect(parseQuestion("Z3?")).toEqual({ intent: "zone", zone: 3 });
   });
 
   it("reads a power increase in several forms", () => {
@@ -131,8 +157,15 @@ describe("prepareAnswer", () => {
     expect(r.kind).toBe("refuse");
   });
 
-  it("refuses an unknown question with examples that it understands", () => {
-    const r = prepareAnswer("what time is it?", ctx);
+  it("sends a question it does not recognize to the model as a free question", () => {
+    const r = prepareAnswer("should I eat something now?", ctx);
+    if (r.kind !== "ready" || r.request.kind !== "free") throw new Error();
+    expect(r.request.facts.question).toBe("should I eat something now?");
+    expect(r.request.facts.maxPower20minW).toBeGreaterThan(200);
+  });
+
+  it("answers an empty question with examples that it understands", () => {
+    const r = prepareAnswer("@@@", ctx);
     if (r.kind !== "refuse") throw new Error();
     const examples = [...r.text.matchAll(/“([^”]+)”/g)].map((m) => m[1]!);
     expect(examples.length).toBe(4);
@@ -156,14 +189,15 @@ describe("prepareAnswer", () => {
     expect(buildMessage(r.request)).toContain("for 2 min 0 s");
   });
 
-  it("passes a valid heart rate and the Strava 7-day volume in the facts", () => {
-    const r = prepareAnswer("how am I doing?", { ...ctx, hr: { status: "ok", value: 174.4 }, recentWeekKm: 185.4 });
+  it("passes a valid heart rate in the facts and the rider's week in the context", () => {
+    const rider = { cpW: 250, wPrimeKJ: 20, profileRides: 30, weekRides: 4, weekHours: 6.5, weekKm: 185, monthHours: 20, monthKm: 600 };
+    const r = prepareAnswer("how am I doing?", { ...ctx, hr: { status: "ok", value: 174.4 }, rider });
     if (r.kind !== "ready" || r.request.kind !== "status") throw new Error();
     expect(r.request.facts.hr).toBe(174);
-    expect(r.request.facts.recentWeekKm).toBe(185);
+    expect(r.request.live?.hr).toBe(174);
     const msg = buildMessage(validateCoachRequest(JSON.parse(JSON.stringify(r.request))));
     expect(msg).toContain("Heart rate: 174 bpm");
-    expect(msg).toContain("Volume over the last 7 days (Strava): 185 km");
+    expect(msg).toContain("185 km");
   });
 });
 

@@ -55,6 +55,8 @@ export interface Settings {
   sauceUrl: string;
   /** Opens the race window automatically as soon as an active Zwift ride is detected. */
   autoStartRace: boolean;
+  /** Last start mode chosen: a race to a finish line, or a ride without one. */
+  startMode: "race" | "ride";
   /** Who phrases the coach's answer (see AiMode). */
   aiMode: AiMode;
   serverUrl: string;
@@ -100,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rivalsEnabled: true,
   sauceUrl: "http://127.0.0.1:1080",
   autoStartRace: false,
+  startMode: "race",
   aiMode: "server",
   serverUrl: "http://127.0.0.1:8787",
   token: "dev-token",
@@ -189,6 +192,7 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     rivalsEnabled: typeof r.rivalsEnabled === "boolean" ? r.rivalsEnabled : DEFAULT_SETTINGS.rivalsEnabled,
     sauceUrl: /^https?:\/\/[^\s]+$/.test(sauce) ? sauce.replace(/\/+$/, "") : DEFAULT_SETTINGS.sauceUrl,
     autoStartRace: typeof r.autoStartRace === "boolean" ? r.autoStartRace : DEFAULT_SETTINGS.autoStartRace,
+    startMode: r.startMode === "ride" ? "ride" : "race",
     aiMode: AI_MODES.includes(r.aiMode as AiMode) ? (r.aiMode as AiMode) : DEFAULT_SETTINGS.aiMode,
     serverUrl: /^https?:\/\/[^\s]+$/.test(url) ? url.replace(/\/+$/, "") : DEFAULT_SETTINGS.serverUrl,
     // "jeton-de-dev" was the fake server's token before the English rename.

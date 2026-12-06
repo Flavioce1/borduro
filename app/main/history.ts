@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/criticalPower";
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
-import { parseFit } from "../../src/history/fit";
+import { parseFit, parseFitDetailed } from "../../src/history/fit";
+import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
 import { profileFromCurve } from "../../src/profile";
-import { withoutLocalDuplicates } from "../../src/strava/activities";
+import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
 import type { Sample } from "../../src/types";
 import { t, tn } from "../shared/i18n";
 import { isRecording } from "./gameFile";
@@ -54,6 +55,8 @@ export interface ProfileResult {
   windowDays: number;
   /** True if the computation had to fall back to the full history for lack of recent data. */
   usedAllHistory: boolean;
+  /** Aggregates of every ride known (whole history, a Zwift ride also on Strava counted once), for the coach. */
+  rideStats: RideStats[];
 }
 
 export interface ComputeProfileOptions {
@@ -64,8 +67,8 @@ export interface ComputeProfileOptions {
   extraDirs?: string[];
   /** JSON cache of per-ride curves (avoids re-reading every FIT file on each launch). */
   cacheFile?: string;
-  /** Power curves read from Strava, with their local start time. */
-  stravaRides?: readonly { startLocalMs: number; curve: PowerCurvePoint[] }[];
+  /** Rides read from Strava: their power curve completes the profile, their summary the training history. */
+  stravaRides?: readonly StravaRide[];
   nowMs?: number;
 }
 
@@ -73,6 +76,8 @@ interface CacheEntry {
   sizeBytes: number;
   mtimeMs: number;
   curve: PowerCurvePoint[];
+  /** Ride aggregates; absent from caches written before the coach used the history (the file is read again). */
+  stats?: RideStats;
 }
 
 type CurveCache = Record<string, CacheEntry>;
@@ -140,25 +145,37 @@ export async function computeProfile(
 
   type Source = "local" | "imported" | "strava";
   const parsed: { startMs: number; source: Source; curve: PowerCurvePoint[] }[] = [];
+  const rideStats: RideStats[] = [];
   let skipped = 0;
 
   for (const entry of allEntries) {
     const { dir: sourceDir, ride, imported } = entry;
     const key = `${sourceDir}:${ride.file}`;
+    const source: Source = imported ? "imported" : "local";
     const hit = cache[key];
-    if (hit && hit.sizeBytes === ride.sizeBytes && hit.mtimeMs === ride.mtimeMs && Array.isArray(hit.curve)) {
-      nextCache[key] = hit;
-      parsed.push({ startMs: rideTimestampMs(ride), source: imported ? "imported" : "local", curve: hit.curve });
+    const cached = hit && hit.sizeBytes === ride.sizeBytes && hit.mtimeMs === ride.mtimeMs && Array.isArray(hit.curve) ? hit : undefined;
+    if (cached?.stats) {
+      nextCache[key] = cached;
+      parsed.push({ startMs: rideTimestampMs(ride), source, curve: cached.curve });
+      rideStats.push(cached.stats);
       continue;
     }
     try {
-      const samples = await parseFit(await fs.promises.readFile(path.join(sourceDir, ride.file)));
-      const curve = powerCurve(toPerSecondPower(samples));
-      nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve };
+      const { startMs, samples } = await parseFitDetailed(await fs.promises.readFile(path.join(sourceDir, ride.file)));
+      const stats = rideStatsFromSamples(samples, startMs ?? rideTimestampMs(ride));
+      // A cached curve whose file no longer yields samples is kept: the profile does not lose a ride it had.
+      const curve = stats?.curve ?? (cached?.curve.length ? cached.curve : powerCurve(toPerSecondPower(samples)));
+      nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve, ...(stats && { stats }) };
       cacheDirty = true;
-      parsed.push({ startMs: rideTimestampMs(ride), source: imported ? "imported" : "local", curve });
+      parsed.push({ startMs: rideTimestampMs(ride), source, curve });
+      if (stats) rideStats.push(stats);
     } catch {
-      skipped += 1;
+      if (cached) {
+        nextCache[key] = cached;
+        parsed.push({ startMs: rideTimestampMs(ride), source, curve: cached.curve });
+      } else {
+        skipped += 1;
+      }
     }
   }
 
@@ -170,6 +187,7 @@ export async function computeProfile(
   const localStarts = parsed.map((item) => item.startMs);
   for (const ride of withoutLocalDuplicates(opts.stravaRides ?? [], localStarts)) {
     if (ride.curve.length > 0) parsed.push({ startMs: ride.startLocalMs, source: "strava", curve: ride.curve });
+    rideStats.push(stravaRideStats(ride));
   }
 
   if (parsed.length === 0) {
@@ -192,17 +210,17 @@ export async function computeProfile(
     if (recent.length > 0) {
       try {
         const result = buildFrom(recent);
-        return { ...result, safety, skipped, windowDays, usedAllHistory: false };
+        return { ...result, safety, skipped, windowDays, usedAllHistory: false, rideStats };
       } catch {
         // Not enough recent efforts (e.g. no ride over 20 min): fall back to the full history.
       }
     }
     const fallback = buildFrom(parsed);
-    return { ...fallback, safety, skipped, windowDays, usedAllHistory: true };
+    return { ...fallback, safety, skipped, windowDays, usedAllHistory: true, rideStats };
   }
 
   const result = buildFrom(parsed);
-  return { ...result, safety, skipped, windowDays: 0, usedAllHistory: false };
+  return { ...result, safety, skipped, windowDays: 0, usedAllHistory: false, rideStats };
 }
 
 /** Copies external .fit files (Garmin Connect, Strava export...) into the local import folder. */
