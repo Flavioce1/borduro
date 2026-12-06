@@ -95,3 +95,18 @@ To fill in afterwards:
    there can be no conflict with Zwift. TypeScript library `incyclist-ant-plus`.
 3. **Zwift's file only**: `inProgressActivity.fit` also contains power, heart rate and cadence,
    delayed by its write interval. Enough for the W′ reserve, not for live use.
+
+## Course profile in a live ride (not yet run)
+
+**Status: not yet run in the app.** The route matching and the time to the finish were measured offline on saved
+rides (`scripts/course-benchmark.ts`); the live path (Log.txt, the ride file being recorded, the race screen) has
+not been checked on a ride.
+
+1. Pick a route ridden before (its ride file still in the Activities folder) and start Borduro before Zwift.
+2. On the start screen, after choosing the route in Zwift: the line "Course from your earlier rides: …" should
+   appear; note whether its distance and climbs match the route.
+3. During the ride, ask "what's ahead?" before a known climb; compare the distance, length and grade with the
+   game's own route profile, and the time given with the time the climb took.
+4. In a race on that route, ask "can I attack?" 5 km and 2 km out; note the time to go given and the time it took.
+5. On a route never ridden, check that "what's ahead?" says the road is unknown.
+
