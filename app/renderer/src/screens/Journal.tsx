@@ -8,7 +8,7 @@ import { t, tn } from "../../../shared/i18n";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtInt } from "../format";
-import { RaceReport, raceDate, raceLabel } from "./After";
+import { RaceReport, raceDate, raceLabel, ratedAdvice } from "./After";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
   const lines = [`# ${t("Borduro race history")}`, ""];
@@ -21,11 +21,16 @@ function formatJournalMarkdown(races: RaceJournal[]): string {
     ];
     if (r.bonked !== undefined) facts.push(t("Bonked: {answer}", { answer: r.bonked ? t("Yes") : t("No") }));
     lines.push(`- ${facts.join(" · ")}`);
-    for (const ex of r.exchanges) {
-      const verdict = ex.verdict ? ` [${ex.verdict}]` : "";
-      const feedback = ex.useful === undefined ? "" : ` (${ex.useful ? t("useful") : t("not useful")})`;
-      lines.push(`  - ${fmtClock(ex.atS)}${verdict} ${t("“{question}”", { question: ex.question })} → ${ex.text ?? ex.quickText}${feedback}`);
-    }
+    const feedback = (useful: boolean | undefined) => useful === undefined ? "" : ` (${useful ? t("useful") : t("not useful")})`;
+    const said = [
+      ...r.exchanges.map((ex) => ({
+        atS: ex.atS,
+        line: `${ex.verdict ? ` [${ex.verdict}]` : ""} ${t("“{question}”", { question: ex.question })} → ${ex.text ?? ex.quickText}${feedback(ex.useful)}`,
+      })),
+      // Alerts carry the rule that spoke, to tune the thresholds from the export.
+      ...(r.alerts ?? []).map((alert) => ({ atS: alert.atS, line: ` [${t("alert")} ${alert.rule}] ${alert.text}${feedback(alert.useful)}` })),
+    ].sort((a, b) => a.atS - b.atS);
+    for (const { atS, line } of said) lines.push(`  - ${fmtClock(atS)}${line}`);
     lines.push("");
   }
   return lines.join("\n");
@@ -75,6 +80,14 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       i === index ? { ...ex, useful: ex.useful === value ? undefined : value } : ex,
     );
     updateSelected({ ...selected, exchanges });
+  };
+
+  const judgeAlertSelected = (index: number, value: boolean) => {
+    if (!selected?.alerts) return;
+    const alerts = selected.alerts.map((alert, i) =>
+      i === index ? { ...alert, useful: alert.useful === value ? undefined : value } : alert,
+    );
+    updateSelected({ ...selected, alerts });
   };
 
   const bonkSelected = (value: boolean) => {
@@ -128,7 +141,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
           <p>{raceLabel(selected)}</p>
         </PageHeading>
         {actionError && <Alert variant="destructive" className="mb-4"><AlertDescription>{actionError}</AlertDescription></Alert>}
-        <RaceReport race={selected} onJudge={judgeSelected} onBonked={bonkSelected} />
+        <RaceReport race={selected} onJudge={judgeSelected} onJudgeAlert={judgeAlertSelected} onBonked={bonkSelected} />
       </div>
     );
   }
@@ -136,7 +149,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
   // Phase 3 criteria summary
   const evaluated = races ?? [];
   const allAnswered = evaluated.flatMap((r) => r.exchanges.filter((e) => !e.refused));
-  const judged = allAnswered.filter((e) => e.useful !== undefined);
+  const judged = evaluated.flatMap(ratedAdvice).filter((e) => e.useful !== undefined);
   const usefulCount = judged.filter((e) => e.useful).length;
   const slowestMs = allAnswered.reduce<number | undefined>((max, e) => e.ms === undefined ? max : Math.max(max ?? 0, e.ms), undefined);
   const bonkedCount = evaluated.filter((r) => r.bonked === true).length;
@@ -212,6 +225,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
                       <p className="text-xs text-muted-foreground sm:text-sm">
                         {raceLabel(race)}
                         {race.exchanges.length > 0 ? ` · ${tn(race.exchanges.length, "{n} tip", "{n} tips")}` : ""}
+                        {race.alerts?.length ? ` · ${tn(race.alerts.length, "{n} alert", "{n} alerts")}` : ""}
                         {race.bonked === false ? " · OK" : race.bonked === true ? ` · ${t("Bonked")}` : ""}
                       </p>
                     </TableCell>

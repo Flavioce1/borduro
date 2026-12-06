@@ -64,3 +64,22 @@ describe("migration from the French build", () => {
     expect(normalizeSettings({ token: "my-token" }).token).toBe("my-token");
   });
 });
+
+describe("coach alerts and handlebar remote", () => {
+  it("has alerts on and no remote key by default, also for settings saved before they existed", () => {
+    expect(normalizeSettings({ voiceEnabled: true, setupDone: true })).toMatchObject({ alertsEnabled: true, remoteVoiceKey: "", remoteStatusKey: "" });
+  });
+
+  it("keeps the choices, in Electron's spelling", () => {
+    const s = normalizeSettings({ alertsEnabled: false, remoteVoiceKey: "mediaplaypause", remoteStatusKey: "shift+ctrl+f13" });
+    expect(s).toMatchObject({ alertsEnabled: false, remoteVoiceKey: "MediaPlayPause", remoteStatusKey: "Control+Shift+F13" });
+  });
+
+  it("drops a key that is not one, and a status key that repeats the voice key", () => {
+    expect(normalizeSettings({ alertsEnabled: "no", remoteVoiceKey: "Hyper+Q", remoteStatusKey: 42 })).toMatchObject({
+      alertsEnabled: true, remoteVoiceKey: "", remoteStatusKey: "",
+    });
+    expect(normalizeSettings({ remoteVoiceKey: "VolumeUp", remoteStatusKey: "volumeup" })).toMatchObject({ remoteVoiceKey: "VolumeUp", remoteStatusKey: "" });
+    expect(normalizeSettings({ remoteStatusKey: "F19" })).toMatchObject({ remoteVoiceKey: "", remoteStatusKey: "F19" });
+  });
+});

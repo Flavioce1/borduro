@@ -95,7 +95,7 @@ function isNumber(value: unknown): value is number {
 
 function isJournal(value: unknown): value is RaceJournal {
   if (!isRecord(value) || !isRecord(value.summary)) return false;
-  const { date, source, mode, raceDistanceM, summary, exchanges, bonked, note } = value;
+  const { date, source, mode, raceDistanceM, summary, exchanges, alerts, bonked, note } = value;
   return typeof date === "string" && Number.isFinite(Date.parse(date)) &&
     typeof source === "string" && isNumber(raceDistanceM) &&
     (mode === undefined || mode === "race" || mode === "ride") &&
@@ -103,7 +103,15 @@ function isJournal(value: unknown): value is RaceJournal {
     (summary.avgPower === undefined || isNumber(summary.avgPower)) &&
     (bonked === undefined || typeof bonked === "boolean") &&
     (note === undefined || typeof note === "string") &&
-    Array.isArray(exchanges) && exchanges.every(isExchange);
+    Array.isArray(exchanges) && exchanges.every(isExchange) &&
+    // Journals saved before the coach spoke first have no alerts.
+    (alerts === undefined || (Array.isArray(alerts) && alerts.every(isAlert)));
+}
+
+function isAlert(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return isNumber(value.atS) && typeof value.rule === "string" && typeof value.text === "string" &&
+    (value.useful === undefined || typeof value.useful === "boolean");
 }
 
 function isExchange(value: unknown): boolean {

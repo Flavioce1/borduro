@@ -237,6 +237,37 @@ context. On the same Mac, with a warm model, the first words still arrive in a m
 and 0.33 s (qwen3:8b, thinking off), far under the 4-second target. A request with full context is about 0.8 kB,
 well within the server's 4 kB limit.
 
+## The coach speaks first
+
+With **Settings → The coach speaks first** on (the default), the coach also speaks without being asked
+([`src/coach/alerts.ts`](../src/coach/alerts.ts)). Alerts are fully deterministic: a fixed rule decides, a fixed
+template in the rider's language says it, and **no language model is involved**, so an alert is instant, works
+offline, sends nothing anywhere, and can only say numbers the engine computed. The rules read the same live facts as
+a question ([`src/coach/live.ts`](../src/coach/live.ts)): a stale or implausible signal has no value, so no rule
+can speak from it, and the reserve rules stay silent without fresh power.
+
+The race window runs the rules every 500 ms. Each rule keeps its own hysteresis; the monitor then picks the most
+urgent candidate and applies the limits:
+
+| Rule (priority) | Says | When | Hysteresis, cooldown |
+| --- | --- | --- | --- |
+| Warning sign (100) | The same caution as a question would get (`stopCaution`: heart rate high for the power, or at its highest in a ride) | Sign present for 20 s | Said again only after it was gone 60 s; 5 min cooldown |
+| Signal lost (90) | Power or heart rate lost: the numbers are paused | Lost for 5 s | Needs the signal back for 5 s to re-arm; 2 min cooldown |
+| Reserve 10 % (80), 50 % and 25 % (70) | "Reserve under 25%. Stay under 260 W to the finish." In a ride: the most for the next 20 minutes. "Reserve empty." at 0 | Reserve falls under the level | One alert when falling through several levels; a level re-arms 10 points above it; 3 min cooldown |
+| Milestone (60) | "5 km to go: you can hold 282 W to the line." (power left out without fresh power or speed, or with a warning sign) | 5, 2 and 1 km to go, race only | Once each; skipped when passed at the start, more than 25 % late, or on an estimated distance |
+| Signal back (50) | Power or heart rate back | Within 30 s of a return, only after a "lost" that was said | May follow its "lost" inside the global cap |
+| Reserve back (40) | "Reserve back to 60%: you can go again." | Back to 60 % after dipping under 35 % | Never while a warning sign is on; 3 min cooldown |
+| Over CP (30) | "Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more." | Ride only: 30 s power above CP for 5 min | Re-arms after 60 s under CP; 10 min cooldown |
+
+Global limits: at most one alert every 90 s unless a more urgent one comes up (or the one that closes the last,
+like "power is back"), never two within 20 s, never while the coach is answering or speaking, while the rider
+records a question, or in the 15 s after an answer. A candidate that falls in its cooldown is dropped, not queued:
+an old alert is worse than none. An alert never encourages a harder effort when a warning sign is on.
+
+Alerts are saved in the race journal (time, rule, text) and rated like answers in the race review, so the
+thresholds can be tuned from real rides. Adding a rule (for example a climb ahead, once a course profile is known)
+means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a unit test shows how.
+
 ## Limitations
 
 - **No output check in the app.** The offline evaluation checks the model's numbers against the facts, but the app
@@ -247,6 +278,8 @@ well within the server's 4 kB limit.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
   sensor in the history; without it the cautions stay silent.
 - **No gradient ahead.** Only the gradient of the last 200 m is known, up to a minute old.
+- **Alert thresholds are first guesses.** The levels, delays and cooldowns above were chosen from the model, not
+  from rides; the ratings in the journal are there to tune them. Alerts are not yet field-tested.
 - **Distance remaining** depends on the game. Its dated activity file is exact and written every ~40 s while
   recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
   the bend correction learned from the file. Replayed against the game's 1 Hz distance on 6 December 2026: median

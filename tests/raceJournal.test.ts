@@ -62,6 +62,27 @@ describe("local journal", () => {
     expect(await fs.readdir(dir)).toHaveLength(3);
   });
 
+  it("keeps the coach's alerts and their ratings, and still reads journals saved before alerts", async () => {
+    const withAlerts: RaceJournal = {
+      ...race,
+      alerts: [
+        { atS: 900, rule: "reserve-below-50", text: "Reserve under 50%. Stay under 262 W to the finish.", useful: true },
+        { atS: 1500, rule: "to-go-5km", text: "5 km to go: you can hold 270 W to the line." },
+      ],
+    };
+    const before = { ...race, date: "2026-11-29T11:00:00.000Z" };
+    await saveRace(dir, withAlerts);
+    await fs.writeFile(path.join(dir, "before-alerts.json"), JSON.stringify(before));
+
+    await expect(listRaces(dir)).resolves.toEqual([withAlerts, before]);
+  });
+
+  it("skips a journal whose alerts are damaged, like one with a damaged exchange", async () => {
+    await fs.writeFile(path.join(dir, "bad-alert.json"), JSON.stringify({ ...race, alerts: [{ atS: "soon", rule: "x", text: "y" }] }));
+    await fs.writeFile(path.join(dir, "bad-alerts.json"), JSON.stringify({ ...race, date: "2026-11-28T10:00:00.000Z", alerts: "none" }));
+    await expect(listRaces(dir)).resolves.toEqual([]);
+  });
+
   it("deletes the chosen race without touching the others", async () => {
     const other = { ...race, date: "2026-11-28T10:00:00.000Z", exchanges: [] };
     await saveRace(dir, race);

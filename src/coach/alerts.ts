@@ -1,0 +1,453 @@
+import type { CriticalPowerModel } from "../engine/criticalPower";
+import { cautionText } from "./answer";
+import { holdSeconds, RIDE_HORIZON_S } from "./hold";
+import type { Language } from "./language";
+import { cautions, stopCaution, type Caution, type LiveFacts } from "./live";
+import type { Mode } from "./request";
+import type { RiderFacts } from "./rider";
+
+/**
+ * The coach speaks first: short spoken alerts during a race or a ride, without being asked.
+ *
+ * Every alert is decided by a fixed rule from data the app already trusts, and said with a fixed template in the
+ * rider's language. No language model is involved, so an alert is instant and can only say numbers the engine
+ * computed. A rule never reads the value of a lost signal: the live facts leave those values out (see live.ts).
+ *
+ * Each rule keeps its own hysteresis, so a value hovering around a threshold does not flicker; the monitor adds a
+ * cooldown per alert, a global cap and silence while the rider asks or listens.
+ *
+ * Adding a rule (for example "climb ahead", fed by a course profile) means writing one more AlertRule and adding it
+ * to defaultAlertRules(): give AlertInput the field it needs, check it, return a candidate.
+ */
+
+/** What the rules see, every half second or so. */
+export interface AlertInput {
+  /** A steady clock, in seconds: hysteresis, cooldowns and the cap are measured on it. */
+  nowS: number;
+  mode: Mode;
+  language: Language;
+  model: CriticalPowerModel;
+  /** W′ balance in joules. Only read while power is fresh: without power the balance is frozen, not current. */
+  balanceJ: number;
+  /** The ride right now, as the coach sees it: stale or implausible signals are in `lost` and their values left out. */
+  live: LiveFacts;
+  rider?: RiderFacts;
+  /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
+  progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
+}
+
+/** When the monitor must stay silent. */
+export interface AlertGate {
+  /** The coach is speaking, the rider is recording or a question is waiting for its answer. */
+  busy: boolean;
+  /** When the last answer to the rider's question arrived, on the same clock as AlertInput.nowS. */
+  lastAnswerS?: number;
+}
+
+/** An alert a rule would like to say now. */
+export interface AlertCandidate {
+  /** Stable name of this alert, kept in the race journal ("reserve-below-25", "power-lost"…). */
+  id: string;
+  /** Higher is more urgent. */
+  priority: number;
+  /** The same alert is not said again within this many seconds. */
+  cooldownS: number;
+  text: string;
+  /** The alert this one closes ("power-back" closes "power-lost"): it may follow it within the cap. */
+  closes?: string;
+}
+
+/** What the rules share on one tick: the input, plus what is worked out once for all of them. */
+export interface AlertFrame extends AlertInput {
+  /** True when power is fresh, so the balance and the power averages describe now. */
+  powerFresh: boolean;
+  balancePercent: number;
+  /** A warning sign that overrides any push (see stopCaution): no alert may then encourage a harder effort. */
+  caution?: Caution;
+}
+
+export interface AlertRule {
+  /**
+   * Looks at the frame and returns the alert it wants said now, if any. Called on every tick, even while the monitor
+   * is silent, so the rule's hysteresis follows the ride; it keeps returning its candidate until it is handled.
+   */
+  check(frame: AlertFrame): AlertCandidate | undefined;
+  /** The candidate was said (`spoken`), or dropped by its cooldown: either way it is handled. */
+  handled(candidate: AlertCandidate, nowS: number, spoken: boolean): void;
+}
+
+/** An alert that was said. */
+export interface CoachAlert {
+  /** The candidate's id. */
+  rule: string;
+  priority: number;
+  text: string;
+}
+
+/** At most one alert in this window, unless a more urgent one comes up. */
+export const ALERT_CAP_S = 90;
+/** Even an urgent alert waits this long after the previous one, so two alerts never run into each other. */
+export const ALERT_MIN_GAP_S = 20;
+/** After the coach answered the rider, it lets the answer sink in before speaking up. */
+export const QUIET_AFTER_ANSWER_S = 15;
+
+export const PRIORITY = {
+  caution: 100,
+  signalLost: 90,
+  reserveCritical: 80,
+  reserveLow: 70,
+  milestone: 60,
+  signalBack: 50,
+  reserveBack: 40,
+  overCp: 30,
+} as const;
+
+/** Reserve levels announced on the way down, in percent of W′, and how far back up the reserve must go to re-arm. */
+export const RESERVE_LEVELS = [50, 25, 10] as const;
+export const RESERVE_REARM_POINTS = 10;
+const RESERVE_COOLDOWN_S = 180;
+/** "Reserve back": after dipping under this level, the reserve climbed back to that one. */
+export const RESERVE_DIP = 35;
+export const RESERVE_BACK = 60;
+const RESERVE_BACK_COOLDOWN_S = 180;
+/** A warning sign must last this long to be said, and be gone this long before it can be said again. */
+export const CAUTION_CONFIRM_S = 20;
+export const CAUTION_CLEAR_S = 60;
+const CAUTION_COOLDOWN_S = 300;
+/** A signal must be lost (or back) this long before it is said; "back" is only worth saying shortly after. */
+export const SIGNAL_CONFIRM_S = 5;
+const SIGNAL_BACK_WINDOW_S = 30;
+const SIGNAL_COOLDOWN_S = 120;
+/** Race milestones, in km to go. A milestone seen more than 25 % past its distance is no longer news. */
+export const MILESTONES_KM = [5, 2, 1] as const;
+const MILESTONE_LATE_SHARE = 0.25;
+/** Ride: the 30-second power above CP this long, then under it this long before it can be said again. */
+export const OVER_CP_AFTER_S = 300;
+export const OVER_CP_CLEAR_S = 60;
+const OVER_CP_COOLDOWN_S = 600;
+
+/** Decides when to speak: the rules propose, the monitor picks the most urgent alert and applies the limits. */
+export class AlertMonitor {
+  private readonly heard = new Map<string, number>();
+  private last: { atS: number; priority: number; id: string } | undefined;
+
+  constructor(private readonly rules: readonly AlertRule[] = defaultAlertRules()) {}
+
+  tick(input: AlertInput, gate: AlertGate): CoachAlert | undefined {
+    const frame = toFrame(input);
+    const open: { rule: AlertRule; candidate: AlertCandidate }[] = [];
+    for (const rule of this.rules) {
+      const candidate = rule.check(frame);
+      if (!candidate) continue;
+      const heardAt = this.heard.get(candidate.id);
+      // Said a moment ago: let it go quietly rather than repeat it, or say it late.
+      if (heardAt !== undefined && input.nowS - heardAt < candidate.cooldownS) rule.handled(candidate, input.nowS, false);
+      else open.push({ rule, candidate });
+    }
+    const best = open.reduce<(typeof open)[number] | undefined>(
+      (top, item) => (!top || item.candidate.priority > top.candidate.priority ? item : top),
+      undefined,
+    );
+    if (!best || !this.maySpeak(best.candidate, input.nowS, gate)) return undefined;
+    best.rule.handled(best.candidate, input.nowS, true);
+    this.heard.set(best.candidate.id, input.nowS);
+    this.last = { atS: input.nowS, priority: best.candidate.priority, id: best.candidate.id };
+    return { rule: best.candidate.id, priority: best.candidate.priority, text: best.candidate.text };
+  }
+
+  /**
+   * Never over the rider, never right after an answer, at most one alert per cap unless a more urgent one (or the
+   * one that closes the last alert).
+   */
+  private maySpeak(candidate: AlertCandidate, nowS: number, gate: AlertGate): boolean {
+    if (gate.busy) return false;
+    if (gate.lastAnswerS !== undefined && nowS - gate.lastAnswerS < QUIET_AFTER_ANSWER_S) return false;
+    if (!this.last) return true;
+    const gap = nowS - this.last.atS;
+    if (gap < ALERT_MIN_GAP_S) return false;
+    return gap >= ALERT_CAP_S || candidate.priority > this.last.priority || candidate.closes === this.last.id;
+  }
+}
+
+function toFrame(input: AlertInput): AlertFrame {
+  const caution = stopCaution(cautions(input.live, input.rider), input.mode);
+  return {
+    ...input,
+    powerFresh: input.live.powerW !== undefined,
+    balancePercent: (input.balanceJ / input.model.wPrime) * 100,
+    ...(caution && { caution }),
+  };
+}
+
+/** The rules of this version, most urgent first. */
+export function defaultAlertRules(): AlertRule[] {
+  return [
+    cautionRule(),
+    signalRule("power"),
+    signalRule("hr"),
+    reserveLowRule(),
+    milestoneRule(),
+    reserveBackRule(),
+    overCpRule(),
+  ];
+}
+
+/** Seconds to the finish at the recent speed, when the race progress allows it. */
+function secondsToFinish(f: AlertFrame): number | undefined {
+  const p = f.progress;
+  if (f.mode !== "race" || !p || !(p.speedKmh > 0) || !(p.remainingM > 0)) return undefined;
+  return p.remainingM / (p.speedKmh / 3.6);
+}
+
+/** The highest power over a duration from the current reserve (as in hold.ts and status.ts). */
+function maxPowerFor(f: AlertFrame, durationS: number): number {
+  return Math.round(f.model.cp + Math.max(f.balanceJ, 0) / durationS);
+}
+
+/** Reserve 50, 25 and 10 % on the way down, with what to hold: to the finish in a race, for 20 minutes otherwise. */
+export function reserveLowRule(levels: readonly number[] = RESERVE_LEVELS): AlertRule {
+  const armed = new Map<number, boolean>(levels.map((level) => [level, true]));
+  let percent = 100;
+  return {
+    check(f) {
+      if (!f.powerFresh) return undefined;
+      percent = f.balancePercent;
+      for (const level of levels) if (percent >= level + RESERVE_REARM_POINTS) armed.set(level, true);
+      const crossed = levels.filter((level) => armed.get(level) && percent < level);
+      if (crossed.length === 0) return undefined;
+      const level = Math.min(...crossed);
+      return {
+        id: `reserve-below-${level}`,
+        priority: level <= 10 ? PRIORITY.reserveCritical : PRIORITY.reserveLow,
+        cooldownS: RESERVE_COOLDOWN_S,
+        text: reserveLowText(f, level),
+      };
+    },
+    handled() {
+      // Every level above the reserve is now behind: one alert for a fall through several of them.
+      for (const level of levels) if (percent < level) armed.set(level, false);
+    },
+  };
+}
+
+function reserveLowText(f: AlertFrame, level: number): string {
+  const fr = f.language === "fr";
+  const head = f.balancePercent <= 0
+    ? fr ? "Réserve vide." : "Reserve empty."
+    : fr ? `Réserve sous ${level} %.` : `Reserve under ${level}%.`;
+  const finishS = secondsToFinish(f);
+  if (finishS !== undefined) {
+    const watts = maxPowerFor(f, finishS);
+    return fr ? `${head} Reste sous ${watts} W jusqu’à l’arrivée.` : `${head} Stay under ${watts} W to the finish.`;
+  }
+  const watts = maxPowerFor(f, RIDE_HORIZON_S);
+  const minutes = RIDE_HORIZON_S / 60;
+  return fr ? `${head} ${watts} W max sur les ${minutes} prochaines minutes.` : `${head} ${watts} W max for the next ${minutes} minutes.`;
+}
+
+/** The reserve climbed back after a hard effort: the rider can go again. Never while a warning sign is on. */
+export function reserveBackRule(): AlertRule {
+  let dipped = false;
+  return {
+    check(f) {
+      if (!f.powerFresh) return undefined;
+      if (f.balancePercent < RESERVE_DIP) dipped = true;
+      if (!dipped || f.balancePercent < RESERVE_BACK || f.caution) return undefined;
+      return {
+        id: `reserve-back-${RESERVE_BACK}`,
+        priority: PRIORITY.reserveBack,
+        cooldownS: RESERVE_BACK_COOLDOWN_S,
+        text: f.language === "fr"
+          ? `Réserve remontée à ${RESERVE_BACK} % : tu peux relancer.`
+          : `Reserve back to ${RESERVE_BACK}%: you can go again.`,
+      };
+    },
+    handled() {
+      dipped = false;
+    },
+  };
+}
+
+/** The warning signs of live.ts that override a push (heart rate too high for the power, or at its highest in a ride). */
+export function cautionRule(): AlertRule {
+  let current: Caution | undefined;
+  let since = 0;
+  let said = false;
+  let clearSince: number | undefined;
+  return {
+    check(f) {
+      if (!f.caution) {
+        current = undefined;
+        if (said) {
+          clearSince ??= f.nowS;
+          if (f.nowS - clearSince >= CAUTION_CLEAR_S) said = false;
+        }
+        return undefined;
+      }
+      clearSince = undefined;
+      if (f.caution !== current) {
+        current = f.caution;
+        since = f.nowS;
+      }
+      if (said || f.nowS - since < CAUTION_CONFIRM_S) return undefined;
+      const sentence = cautionText(f.caution, f.language);
+      return {
+        id: `caution-${f.caution}`,
+        priority: PRIORITY.caution,
+        cooldownS: CAUTION_COOLDOWN_S,
+        text: sentence.charAt(0).toLocaleUpperCase(f.language) + sentence.slice(1),
+      };
+    },
+    handled() {
+      said = true;
+    },
+  };
+}
+
+const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back", Record<Language, string>>> = {
+  power: {
+    lost: { en: "Power signal lost: the numbers are paused.", fr: "Signal de puissance perdu : les chiffres sont en pause." },
+    back: { en: "Power is back: the numbers are live again.", fr: "La puissance est revenue : les chiffres repartent." },
+  },
+  hr: {
+    lost: { en: "Heart rate signal lost.", fr: "Signal cardio perdu." },
+    back: { en: "Heart rate is back.", fr: "Le cardio est revenu." },
+  },
+};
+
+/**
+ * A signal that was there went stale or implausible, so the numbers built on it are paused; then it came back.
+ * "Back" is only said after a "lost" that was said, and only shortly after the return.
+ */
+export function signalRule(signal: "power" | "hr"): AlertRule {
+  let lostSince: number | undefined;
+  let okSince: number | undefined;
+  let lostHandled = false;
+  let lostSaid = false;
+  return {
+    check(f) {
+      const lost = f.live.lost?.includes(signal) ?? false;
+      const ok = signal === "power" ? f.live.powerW !== undefined : f.live.hr !== undefined;
+      if (lost) {
+        okSince = undefined;
+        lostSince ??= f.nowS;
+        if (lostHandled || f.nowS - lostSince < SIGNAL_CONFIRM_S) return undefined;
+        return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal].lost[f.language] };
+      }
+      lostSince = undefined;
+      if (!ok) return undefined;
+      okSince ??= f.nowS;
+      const okFor = f.nowS - okSince;
+      if (okFor < SIGNAL_CONFIRM_S) return undefined;
+      // Back for good: a new loss can be said again.
+      lostHandled = false;
+      if (!lostSaid) return undefined;
+      if (okFor > SIGNAL_CONFIRM_S + SIGNAL_BACK_WINDOW_S) {
+        lostSaid = false;
+        return undefined;
+      }
+      return {
+        id: `${signal}-back`,
+        priority: PRIORITY.signalBack,
+        cooldownS: SIGNAL_COOLDOWN_S,
+        text: SIGNAL_TEXT[signal].back[f.language],
+        closes: `${signal}-lost`,
+      };
+    },
+    handled(candidate, _nowS, spoken) {
+      if (candidate.id.endsWith("-lost")) {
+        lostHandled = true;
+        lostSaid = spoken;
+      } else {
+        lostSaid = false;
+      }
+    },
+  };
+}
+
+/**
+ * Race milestones: 5, 2 and 1 km to go, with the power the rider can hold to the line. Never in a ride, never on an
+ * estimated distance, and never a milestone the race started past.
+ */
+export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): AlertRule {
+  const passed = new Set<number>();
+  let seen = false;
+  return {
+    check(f) {
+      if (f.mode !== "race" || !f.progress || f.progress.estimated) return undefined;
+      const km = f.progress.remainingM / 1000;
+      if (!seen) {
+        seen = true;
+        for (const level of levelsKm) if (km <= level) passed.add(level);
+        return undefined;
+      }
+      const crossed = levelsKm.filter((level) => !passed.has(level) && km <= level);
+      if (crossed.length === 0) return undefined;
+      const level = Math.min(...crossed);
+      for (const other of crossed) if (other !== level) passed.add(other);
+      if (km < level * (1 - MILESTONE_LATE_SHARE)) {
+        passed.add(level);
+        return undefined;
+      }
+      return { id: `to-go-${level}km`, priority: PRIORITY.milestone, cooldownS: 0, text: milestoneText(f, level) };
+    },
+    handled(candidate) {
+      const level = Number(/^to-go-([\d.]+)km$/.exec(candidate.id)?.[1]);
+      if (Number.isFinite(level)) passed.add(level);
+    },
+  };
+}
+
+function milestoneText(f: AlertFrame, km: number): string {
+  const fr = f.language === "fr";
+  const head = fr ? `Plus que ${km} km` : `${km} km to go`;
+  const finishS = secondsToFinish(f);
+  // The power to the line needs a current reserve, and is never offered while a warning sign says to ease off.
+  if (!f.powerFresh || finishS === undefined || f.caution) return `${head}.`;
+  const watts = maxPowerFor(f, finishS);
+  return fr ? `${head} : tu peux tenir ${watts} W jusqu’à la ligne.` : `${head}: you can hold ${watts} W to the line.`;
+}
+
+/** Ride: the 30-second power has stayed above critical power for 5 minutes; how long the reserve lasts at this pace. */
+export function overCpRule(): AlertRule {
+  let overSince: number | undefined;
+  let underSince: number | undefined;
+  let said = false;
+  return {
+    check(f) {
+      if (f.mode !== "ride") return undefined;
+      const power = f.live.avg30sW;
+      // Without a fresh 30-second power the stretch is broken: it starts again rather than being guessed.
+      if (power === undefined) {
+        overSince = undefined;
+        return undefined;
+      }
+      if (power <= f.model.cp) {
+        overSince = undefined;
+        if (said) {
+          underSince ??= f.nowS;
+          if (f.nowS - underSince >= OVER_CP_CLEAR_S) said = false;
+        }
+        return undefined;
+      }
+      underSince = undefined;
+      overSince ??= f.nowS;
+      if (said || f.nowS - overSince < OVER_CP_AFTER_S) return undefined;
+      return { id: "over-cp", priority: PRIORITY.overCp, cooldownS: OVER_CP_COOLDOWN_S, text: overCpText(f, holdSeconds(f.model, f.balanceJ, power)) };
+    },
+    handled() {
+      said = true;
+    },
+  };
+}
+
+function overCpText(f: AlertFrame, holdS: number): string {
+  const fr = f.language === "fr";
+  const minutes = OVER_CP_AFTER_S / 60;
+  const lasts = holdS < 60
+    ? fr ? "moins d’une minute" : "less than a minute"
+    : fr ? `environ ${Math.round(holdS / 60)} min` : `about ${Math.round(holdS / 60)} min`;
+  return fr
+    ? `Au-dessus de ta puissance critique depuis ${minutes} minutes : à ce rythme, ta réserve tient encore ${lasts}.`
+    : `Above your critical power for ${minutes} minutes: at this pace your reserve lasts ${lasts} more.`;
+}
