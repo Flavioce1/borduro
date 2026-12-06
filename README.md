@@ -98,7 +98,9 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Using the app
 
-1. On first launch, **First-time setup** detects your Zwift rides folder, your sensors and your coach server.
+1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
+   automatically), weight and safety margin, Strava (optional), sensors, coach server test, voice (spoken answers,
+   on-device speech model) and race options, then a summary. **Settings → Run setup again** reopens it.
 2. On the start screen, pick **Zwift live** or **FIT replay**, enter the target distance and start.
 3. During the race (floating window, light or dark theme):
    - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`);
