@@ -5,6 +5,7 @@ import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from 
 import { parseFit } from "../../src/history/fit";
 import { profileFromCurve } from "../../src/profile";
 import type { Sample } from "../../src/types";
+import { isRecording } from "./gameFile";
 
 /** Folder where Zwift stores rides (same relative path on Mac and Windows). */
 export const activitiesDir = (documents: string) => path.join(documents, "Zwift", "Activities");
@@ -16,7 +17,7 @@ export interface RideInfo {
   mtimeMs: number;
 }
 
-/** Finished rides: skips the in-progress file and empty files (under 10 KB). */
+/** Finished rides: skips the ride being recorded, the in-progress copy and empty files (under 10 KB). */
 export function listRides(dir: string): RideInfo[] {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -27,7 +28,7 @@ export function listRides(dir: string): RideInfo[] {
         const stat = fs.statSync(path.join(dir, file));
         if (!stat.isFile()) return [];
         const sizeKb = Math.round(stat.size / 1024);
-        if (sizeKb < 10) return [];
+        if (sizeKb < 10 || isRecording(path.join(dir, file))) return [];
         return [{ file, sizeKb, sizeBytes: stat.size, mtimeMs: stat.mtimeMs }];
       } catch {
         return [];

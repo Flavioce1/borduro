@@ -41,6 +41,10 @@ All notable changes to this project are documented here. The format follows
 - Live race: Bluetooth power samples were discarded after a fallback sample used a different clock,
   which froze the W′ reserve at 100 % and left the 30 s average empty.
 - Live race: recalibrating the remaining distance relied on a stale game file and showed no distance.
+- Live distance: position lines with space-padded coordinates were skipped, leaving gaps of several minutes;
+  the distance now uses the dated activity file the game rewrites every ~40 s, corrects for corners, keeps moving
+  through gaps (shown with "≈") and is refreshed every second. Median error 108 m → 2 m on a replayed ride.
+- Live speed reacts faster: last ~16 s of positions instead of 30 s.
 
 ## [0.1.0] - 2026-11-30
 
