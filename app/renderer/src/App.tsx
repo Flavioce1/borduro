@@ -143,6 +143,7 @@ export function App() {
       settings.weightKg,
       profile.rider,
       mode,
+      settings.alertsEnabled,
     );
     race.start();
     playSfx("countdown");
