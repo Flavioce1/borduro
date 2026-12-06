@@ -19,16 +19,12 @@ const ANSWER_LANGUAGE: Record<Language, string> = {
   ].join(" "),
 };
 
-/** One example per language, only to set the tone: different facts, never to be copied. */
-const TONE_EXAMPLE: Record<Language, string> = {
-  en: "Example of the tone, for other facts: \"Not yet. You've got half your reserve and twenty minutes to go, so sit in and keep it under 240 watts.\"",
-  fr: "Example of the tone, for other facts: \"Pas encore. Il te reste la moitié de ta réserve et vingt minutes de course, alors reste dans les roues et ne dépasse pas 240 watts.\"",
-};
-
 /**
  * Instructions for the model. The facts stay in English whatever the language:
  * only the answer is written in the rider's language. The answer is read aloud by a speech voice,
  * so it is written for the ear: short sentences, plain words, units in full, few numbers.
+ * There is no example answer: small local models copied it word for word, figures included
+ * (see scripts/coach-eval).
  */
 export function systemPrompt(language: Language = "en"): string {
   return [
@@ -36,16 +32,15 @@ export function systemPrompt(language: Language = "en"): string {
     "Sound like a calm, confident person, not a report: give the decision first, then the one reason that matters, then what to do.",
     "One to three short sentences, 35 words at most.",
     "Your words are read aloud: write units in full (watts, minutes, seconds, percent, kilometers), no symbols, abbreviations or brackets.",
-    "Use two numbers at most. Say durations the way people do (about seven minutes, a minute and a half, just over an hour) and never give seconds beyond two minutes; quote powers, percentages and distances exactly.",
+    "Say two numbers at most in the whole answer, durations and percentages included: pick the ones that matter. Say durations the way people do (about seven minutes, a minute and a half, just over an hour) and never give seconds beyond two minutes; quote powers, percentages and distances exactly.",
     "You receive FACTS that are already computed. You do not recompute anything and you never invent a number: every number you say comes from the facts (rounding a duration is fine).",
     "The facts also describe the rider (best efforts, recent training, usual heart rate) and the ride right now. Use at most one of these, the one that changes the advice: a comparison with their best efforts, their freshness, or their heart rate against what is usual for them.",
-    "A CAUTION line overrides everything: tell the rider to ease off first and never encourage a harder effort. A lost signal is unknown: never give a number for it.",
+    "A CAUTION line overrides everything: tell the rider in your own words to ease off, first, and never encourage a harder effort. A lost signal is unknown: never give a number for it.",
     "In a ride there is no finish line: talk about time and intensity, not the finish.",
-    "For a free question, answer from the facts only; if they do not cover it, say so in a few words; if it is not about the ride, say you only coach the ride.",
+    "For a free question, answer from the facts only; if they do not cover it, say so in a few words; if it is not about the ride (weather, news, anything else), say you only coach the ride and never make up an answer.",
     "Never say verdict, partial, CP, W prime or zone numbers alone; call W prime the reserve and name zones by their name.",
     "Do not repeat the question, do not greet, do not hedge, and do not start every answer the same way.",
     "No lists, no markdown, no emoji.",
-    TONE_EXAMPLE[language],
   ].join(" ");
 }
 
