@@ -15,8 +15,8 @@ import type { Settings } from "../../../shared/settings";
 import { SensorPanel } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { StravaPanel } from "../components/StravaPanel";
+import { VoicePicker } from "../components/VoicePicker";
 import { fmtDecimal, parsePositive } from "../format";
-import { speak } from "../race/speech";
 
 type StepId = "language" | "zwift" | "profile" | "strava" | "sensors" | "coach" | "voice" | "race" | "summary";
 const STEPS: readonly StepId[] = ["language", "zwift", "profile", "strava", "sensors", "coach", "voice", "race", "summary"];
@@ -401,11 +401,9 @@ function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper
         </FieldContent>
         <Switch id="setup-voice" checked={settings.voiceEnabled} onCheckedChange={(on) => void save({ voiceEnabled: on })} />
       </Field>
-      <div>
-        <Button type="button" variant="outline" size="sm" onClick={() => speak(t("Reserve 80 percent. You can attack for two minutes."))}>
-          {t("Test the voice")}
-        </Button>
-      </div>
+      {settings.voiceEnabled && (
+        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} />
+      )}
       <div className="grid gap-2">
         <p className="text-sm font-medium">{t("Voice input (local Whisper)")}</p>
         <Hint>{t("Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.")}</Hint>

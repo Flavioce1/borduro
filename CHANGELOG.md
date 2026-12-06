@@ -34,6 +34,10 @@ All notable changes to this project are documented here. The format follows
 
 - The app UI, the coach and the documentation are now in English: question parsing, spoken answers, the model
   prompt, speech recognition (whisper.cpp with `-l en`) and the text-to-speech voice.
+- A more natural coach voice: the model speaks like a coach on the team radio (decision first, short sentences,
+  units in full, at most two numbers); every answer is rewritten for the ear before speech ("230 watts", not
+  "230 W"); the most natural system voice is picked automatically, never a novelty one, and can be changed and
+  tested in Settings and in the first-launch setup.
 
 ### Removed
 

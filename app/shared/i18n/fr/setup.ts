@@ -29,7 +29,11 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "Facultatif : connecte ton capteur de puissance ou ton home trainer, et ta ceinture cardio. Borduro les lit seulement, en parallèle de Zwift.",
   "The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.":
     "Le serveur du coach transforme les chiffres calculés en une phrase courte. Sans lui, le coach répond quand même avec les chiffres.",
-  "Reserve 80 percent. You can attack for two minutes.": "Réserve à 80 pour cent. Tu peux attaquer pendant deux minutes.",
+  "You've still got 80 percent in the tank. Go now, but keep it to two minutes.": "Il te reste 80 pour cent de réserve. Tu peux y aller, mais pas plus de deux minutes.",
+  "Automatic ({voice})": "Automatique ({voice})",
+  "Automatic": "Automatique",
+  "For a more natural voice, download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Then pick it here.": "Pour une voix plus naturelle, télécharge une voix améliorée ou Premium : Réglages Système → Accessibilité → Contenu énoncé → Voix du système → Gérer les voix. Choisis-la ensuite ici.",
+  "For a more natural voice, add a voice in Windows Settings → Time & language → Speech. Then pick it here.": "Pour une voix plus naturelle, ajoute une voix dans Paramètres Windows → Heure et langue → Voix. Choisis-la ensuite ici.",
   "Test the voice": "Tester la voix",
   "Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.":
     "Pose tes questions à voix haute pendant la course. La parole est transcrite sur cet ordinateur et l’enregistrement est supprimé aussitôt.",
