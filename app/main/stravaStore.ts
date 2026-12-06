@@ -1,8 +1,7 @@
 import fs from "node:fs";
-import path from "node:path";
 import type { StravaRide } from "../../src/strava/activities";
 import type { StravaAccount } from "./stravaAuth";
-import { openSecrets, sealSecrets, type SecretCodec } from "./settingsStore";
+import { BackgroundWriter, openSecrets, sealSecrets, type SecretCodec } from "./settingsStore";
 
 /** What is kept between launches: the API application, the tokens and the rides already read. */
 export interface StravaState {
@@ -23,54 +22,81 @@ const ACCOUNT_SECRETS = ["clientSecret", "accessToken", "refreshToken"] as const
  * Only summaries and power curves are stored, never the raw streams.
  */
 export class StravaStore {
-  private state: StravaState;
+  private readonly writer: BackgroundWriter;
 
-  constructor(
-    private readonly file: string,
-    private readonly secret?: SecretCodec,
+  private constructor(
+    file: string,
+    private state: StravaState,
+    private readonly secret: SecretCodec | undefined,
   ) {
-    this.state = this.read();
+    this.writer = new BackgroundWriter(file, async () =>
+      JSON.stringify({
+        ...(await sealSecrets(this.state, SECRETS, this.secret)),
+        ...(this.state.account && { account: await sealSecrets(this.state.account, ACCOUNT_SECRETS, this.secret) }),
+      }),
+    );
+  }
+
+  /** Reads the file once; the keychain is only reachable asynchronously. */
+  static async load(file: string, secret?: SecretCodec): Promise<StravaStore> {
+    const { state, reseal } = await readState(file, secret);
+    const store = new StravaStore(file, state, secret);
+    if (reseal) store.writer.schedule();
+    return store;
   }
 
   get(): StravaState {
     return this.state;
   }
 
+  /** Applies the change at once; the file is written in the background (see `flush`). */
   update(patch: Partial<StravaState>): StravaState {
     this.state = { ...this.state, ...patch };
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const sealed = {
-      ...sealSecrets(this.state, SECRETS, this.secret),
-      ...(this.state.account && { account: sealSecrets(this.state.account, ACCOUNT_SECRETS, this.secret) }),
-    };
-    fs.writeFileSync(this.file, JSON.stringify(sealed), { mode: 0o600 });
+    this.writer.schedule();
     return this.state;
   }
 
-  private read(): StravaState {
-    let raw: Record<string, unknown> = {};
-    try {
-      const parsed = JSON.parse(fs.readFileSync(this.file, "utf8")) as unknown;
-      if (typeof parsed === "object" && parsed !== null) raw = openSecrets(parsed, SECRETS, this.secret) as Record<string, unknown>;
-    } catch {
-      // First launch or damaged file: nothing connected.
+  get saving(): boolean {
+    return this.writer.busy;
+  }
+
+  flush(): Promise<void> {
+    return this.writer.flush();
+  }
+}
+
+async function readState(file: string, secret?: SecretCodec): Promise<{ state: StravaState; reseal: boolean }> {
+  let raw: Record<string, unknown> = {};
+  let reseal = false;
+  try {
+    const parsed = JSON.parse(await fs.promises.readFile(file, "utf8")) as unknown;
+    if (typeof parsed === "object" && parsed !== null) {
+      const opened = await openSecrets(parsed, SECRETS, secret);
+      raw = opened.value as Record<string, unknown>;
+      reseal = opened.reseal;
     }
-    const account = openSecrets(raw.account, ACCOUNT_SECRETS, this.secret) as Partial<StravaAccount> | undefined;
-    const validAccount =
-      account &&
-      typeof account.clientId === "string" &&
-      typeof account.clientSecret === "string" && account.clientSecret &&
-      typeof account.accessToken === "string" && account.accessToken &&
-      typeof account.refreshToken === "string" && account.refreshToken &&
-      typeof account.expiresAt === "number"
-        ? (account as StravaAccount)
-        : undefined;
-    return {
+  } catch {
+    // First launch or damaged file: nothing connected.
+  }
+  const openedAccount = await openSecrets(raw.account, ACCOUNT_SECRETS, secret);
+  const account = openedAccount.value as Partial<StravaAccount> | undefined;
+  const validAccount =
+    account &&
+    typeof account.clientId === "string" &&
+    typeof account.clientSecret === "string" && account.clientSecret &&
+    typeof account.accessToken === "string" && account.accessToken &&
+    typeof account.refreshToken === "string" && account.refreshToken &&
+    typeof account.expiresAt === "number"
+      ? (account as StravaAccount)
+      : undefined;
+  return {
+    reseal: reseal || (validAccount !== undefined && openedAccount.reseal),
+    state: {
       clientId: typeof raw.clientId === "string" ? raw.clientId : "",
       clientSecret: typeof raw.clientSecret === "string" ? raw.clientSecret : "",
       ...(validAccount && { account: validAccount }),
       ...(typeof raw.lastSyncMs === "number" && { lastSyncMs: raw.lastSyncMs }),
       rides: Array.isArray(raw.rides) ? (raw.rides as StravaRide[]).filter((r) => typeof r?.id === "string" && Array.isArray(r.curve)) : [],
-    };
-  }
+    },
+  };
 }
