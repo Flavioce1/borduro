@@ -8,13 +8,15 @@ This document sets out the data protection principles and the usage limits of Bo
   - `.fit` activity files (read-only).
   - Raw power, heart rate and cadence series.
   - Voice recordings (transcribed locally with `whisper.cpp`, then deleted from the temporary folder immediately).
+  - Course index (`userData/course-index.json`): for each saved ride, its file name, the game route the logs give it (name, world, lap length, lead-in) and its virtual altitude every 20 m, used to know the road ahead. Built from the game's files, never sent.
   - Race journal (`userData/courses/`) and settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; the keys are never sent back to the interface).
 - **On our minimal server (`server/`):**
   - Receives only **aggregated facts that are already computed**, filtered field by field by `validateCoachRequest`, each within numeric bounds:
     - the question's facts (e.g. verdict, target watts, reserve percentage, time left);
     - the ride mode (race or ride);
     - the rider's profile and history as rounded aggregates: critical power, W′, weight, best 5 s / 1 / 5 / 20 min powers, number of rides in the profile and age of the newest in days, rides, hours and kilometres of the last 7 and 28 days, days since the last hard ride, a freshness band, usual heart rate at critical power, highest heart rate seen, and a summary of the races ridden with the coach (count, median duration and distance, how many emptied the reserve or ended in a blow-up). No date, place, ride name or data series;
-    - the ride right now: power and its 30 s / 3 / 5 min averages, reserve and its trend, heart rate and its drift, cadence, speed, elapsed time, distance done and (in a race) to go, gradient of the last 200 m, and which signals were lost.
+    - the ride right now: power and its 30 s / 3 / 5 min averages, reserve and its trend, heart rate and its drift, cadence, speed, elapsed time, distance done and (in a race) to go, gradient of the last 200 m, whether the time to go was estimated on the known course or from the speed, the distance, length and grade of the next climb when the route is known, and which signals were lost;
+    - for "what's ahead?": up to three climbs or descents ahead (distance, length, grade, estimated time), the distance read, the distance to the finish and the power the times are estimated at. No route name, no altitude series.
   - **Free questions** (typed with *Other* or spoken): the text of the question is sent, after removing email and web addresses, numbers of eight digits or more, every character outside letters, digits and punctuation, and the names of the riders around; it is capped at 160 characters. The server rejects a question that was not cleaned this way. Avoid saying anything personal in a free question.
   - Stores no race history, no FIT profiles, no audio data and no names of other riders.
   - Keeps only the question count per access token, in memory, for the hourly quota.

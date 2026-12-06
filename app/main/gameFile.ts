@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isRecordingFit, parseFitDetailed } from "../../src/history/fit";
 import { progressFromSamples } from "../../src/race/gameProgress";
+import type { Sample } from "../../src/types";
 import type { GameProgressMessage } from "../shared/api";
 
 /**
@@ -10,14 +11,19 @@ import type { GameProgressMessage } from "../shared/api";
  * - inProgressActivity.fit, rewritten only every ~10 min (crash recovery copy), the fallback.
  * Both report the latest record they hold; the consumer keeps the most recent one.
  */
-export function watchGameFile(activitiesDir: string, send: (m: GameProgressMessage) => void): () => void {
+export function watchGameFile(
+  activitiesDir: string,
+  send: (m: GameProgressMessage) => void,
+  /** The samples of the dated ride file, on each read (the course profile uses the road ridden so far). */
+  onRide?: (file: string, startMs: number | undefined, samples: Sample[]) => void,
+): () => void {
   const stopInProgress = watchFitFile(path.join(activitiesDir, "inProgressActivity.fit"), send);
   let recording: { file: string; stop: () => void } | undefined;
   const consider = (name: string) => {
     const file = path.join(activitiesDir, name);
     if (!isRideFile(name) || file === recording?.file || !isRecording(file)) return;
     recording?.stop();
-    recording = { file, stop: watchFitFile(file, send) };
+    recording = { file, stop: watchFitFile(file, send, onRide) };
   };
   let watcher: fs.FSWatcher | undefined;
   try {
@@ -63,7 +69,11 @@ export function isRecording(file: string): boolean {
   }
 }
 
-function watchFitFile(file: string, send: (m: GameProgressMessage) => void): () => void {
+function watchFitFile(
+  file: string,
+  send: (m: GameProgressMessage) => void,
+  onRide?: (file: string, startMs: number | undefined, samples: Sample[]) => void,
+): () => void {
   let previousMtimeMs: number | undefined;
   let reading = false;
   let pendingMtimeMs: number | undefined;
@@ -83,6 +93,7 @@ function watchFitFile(file: string, send: (m: GameProgressMessage) => void): () 
       if (stopped) return;
       const progress = startMs === undefined ? undefined : progressFromSamples(startMs, samples);
       send({ progress, fileMtimeMs: mtimeMs, writeIntervalS });
+      onRide?.(file, startMs, samples);
     } catch (e) {
       if (!stopped) {
         // Zwift is still writing the file: report it and retry on the next write.

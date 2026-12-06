@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { courseBrief, rideBriefEndM } from "../../../../src/race/brief";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import type { DemoRide, GameProgressMessage, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
-import { t } from "../../../shared/i18n";
+import type { CourseMessage, DemoRide, GameProgressMessage, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
+import { t, tn } from "../../../shared/i18n";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
@@ -9,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { PageHeading, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
-import { fmtInt, fmtKm, parsePositive } from "../format";
+import { fmtDecimal, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceSource } from "../race/engine";
 import { ProfilePreview } from "./Profile";
 
@@ -32,23 +33,27 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
   const [liveGame, setLiveGame] = useState<GameProgressMessage>();
   const [liveRivals, setLiveRivals] = useState<RivalsSnapshot>();
   const [zwiftRoute, setZwiftRoute] = useState<ZwiftRouteInfo>();
+  const [course, setCourse] = useState<CourseMessage>();
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    void window.coach.getLiveGame().then(({ game, rivals, route }) => {
+    void window.coach.getLiveGame().then(({ game, rivals, route, course: known }) => {
       if (game) setLiveGame(game);
       if (rivals) setLiveRivals(rivals);
       if (route) setZwiftRoute(route);
+      if (known) setCourse(known);
     }, () => undefined);
     const stopGame = window.coach.onGameProgress(setLiveGame);
     const stopRivals = window.coach.onRivals(setLiveRivals);
     const stopRoute = window.coach.onZwiftRoute(setZwiftRoute);
+    const stopCourse = window.coach.onCourse(setCourse);
     void window.coach.demoRide().then((ride) => { if (ride) setDemo(ride); }, () => undefined);
     const tick = setInterval(() => setNow(Date.now()), 5000);
     return () => {
       stopGame();
       stopRivals();
       stopRoute();
+      stopCourse();
       clearInterval(tick);
     };
   }, []);
@@ -116,6 +121,15 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
         ? `${t("Zwift route detected · {km} km", { km: fmtKm(freshLogRoute.totalDistanceM) })}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
         : undefined;
 
+  // Before the ride only: the course from its start to the finish (one lap in a ride), from the rider's earlier rides.
+  const brief = course?.profile && !freshFit && (ride || meters > 0) ? courseBrief(course.profile, ride ? rideBriefEndM(course.profile) : meters) : undefined;
+  const briefText = brief && [
+    `${fmtKm(brief.km * 1000)} km`,
+    brief.climbs > 0 ? tn(brief.climbs, "{n} climb", "{n} climbs") : t("no climb"),
+    brief.finishClimb && t("the finish rises {km} km at {pct}%", { km: fmtKm(brief.finishClimb.lengthKm * 1000), pct: fmtDecimal(brief.finishClimb.gradePct) }),
+    brief.knownKm < brief.km && t("profile known for the first {km} km", { km: fmtKm(brief.knownKm * 1000) }),
+  ].filter(Boolean).join(" · ");
+
   return (
     <>
       <PageHeading title={ride ? t("Prepare a ride") : t("Prepare a race")} />
@@ -132,6 +146,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
               </p>
               {ready && liveReady && (
                 <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>
+              )}
+              {briefText && (
+                <p className="w-full text-sm text-muted-foreground" data-testid="course-brief">
+                  {t("Course from your earlier rides: {brief}", { brief: briefText })}
+                </p>
               )}
             </div>
           )}

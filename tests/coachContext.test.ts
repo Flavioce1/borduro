@@ -133,7 +133,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(r.request.rider).toEqual(rider);
     expect(r.request.live).toEqual({
       powerW: 240, avg30sW: 240, avg3minW: 235, avg5minW: 230, balancePercent: 75, balanceTrend: -2, hr: 150, cadenceRpm: 90,
-      speedKmh: 36, elapsedS: 1800, doneKm: 18, remainingKm: 9, remainingS: 900,
+      speedKmh: 36, elapsedS: 1800, doneKm: 18, remainingKm: 9, remainingS: 900, finishBasis: "speed",
     });
     expect(roundTrip(r.request)).toEqual(r.request);
   });
@@ -320,7 +320,7 @@ describe("prompt context", () => {
     expect(lines).toContain("Training: last 7 days 4 rides, 6 h, 180 km; last 28 days 22 h; last hard ride 3 days ago; freshness normal.");
     expect(lines).toContain("Now: 240 W now; 30 s 240 W; 3 min 235 W; zone 4 threshold, 94% of critical power; reserve 75%, falling 2 points a minute.");
     expect(lines).toContain("Heart rate: 150 bpm; 91% of the 165 bpm usual at critical power; highest ever seen 190 bpm; drift +3% since minutes 5 to 10.");
-    expect(lines).toContain("Ride: cadence 90 rpm, speed 36 km/h, gradient 4.2% over the last 200 m, 30 min 0 s ridden, 18 km done, 9 km to go, about 15 min 0 s to go.");
+    expect(lines).toContain("Ride: cadence 90 rpm, speed 36 km/h, gradient 4.2% over the last 200 m, 30 min 0 s ridden, 18 km done, 9 km to go, about 15 min 0 s (at the current speed) to go.");
   });
 
   it("keeps the context short for narrow questions", () => {
