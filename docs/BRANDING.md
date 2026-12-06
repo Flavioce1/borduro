@@ -24,3 +24,18 @@ No software, cycling app or active tech brand was found under the name **Borduro
   2. Relay / counter-attack (`#4E7A4A` → `#659860`)
   3. Attack at the front (`#D9A652` + `#EEF1D6` tip)
 - **Application ID:** `com.borduro.app` ([electron-builder.yml](../electron-builder.yml)).
+
+## The brand in the interface
+
+- **Colors:** forest `#0E2F1E`, moss `#4E7A4A`, gold `#D9A652` and lichen `#EEF1D6`, the four colors of the emblem. In the app,
+  forest is the primary action of the light theme and gold the primary action of the dark theme; gold also marks the W′ reserve.
+- **Typeface:** Archivo (SIL Open Font License), the only family of the app: a wide heavy cut for the wordmark and the
+  titles, a condensed cut with tabular numerals for measurements.
+- **The echelon:** the lean of the blades (−24°) is the app's one decorative gesture: the light on the stage, the
+  navigation marker, the segments of the reserve gauge.
+- **The stage:** a dark forest-green showroom with an original 3D aero road bike on a direct-drive trainer, drawn
+  without any manufacturer's shapes, names or logos.
+- **Voice:** plain verbs, sentence case, numbers with their unit. The coach speaks like a sports director on the radio:
+  one or two sentences, the verdict first.
+
+The tokens, the motion rules and the sound rules are in [the design system](DESIGN-SYSTEM.md).
