@@ -17,6 +17,8 @@ export interface GameProgress {
   lastSampleMs: number;
   /** Absolute time (ms) the Zwift ride started (the file's first record): drives the clock. */
   rideStartMs?: number;
+  /** True while Zwift logs no position and the distance moves on at the recent speed. */
+  estimated?: boolean;
   /** Latest readings from the file (automatic fallback when no Bluetooth sensor is connected). */
   lastPowerW?: number;
   lastHr?: number;

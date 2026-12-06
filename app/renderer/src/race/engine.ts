@@ -53,6 +53,8 @@ export interface Progress {
   speedKmh: number;
   /** Lag of the distance source, in seconds (game file). */
   lagS: number;
+  /** Zwift is logging no position: the distance moves on at the recent speed. */
+  estimated?: boolean;
 }
 
 export class RaceEngine {
@@ -287,7 +289,9 @@ export class RaceEngine {
     }
     if (this.game && this.startDistanceM !== undefined) {
       const r = estimateRemaining(this.raceDistanceM, this.startDistanceM, this.game, now);
-      if (r) return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS };
+      if (r) {
+        return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS, ...(this.game.estimated && { estimated: true }) };
+      }
     }
     if (this.manualRemainingM !== undefined) {
       return { remainingM: this.manualRemainingM, speedKmh: self?.speedKmh ?? this.game?.trendSpeedKmh ?? 0, lagS: 0 };
@@ -295,7 +299,7 @@ export class RaceEngine {
     return undefined;
   }
 
-  /** In-game speed over the last 30 seconds (km/h), undefined when the source is too old. */
+  /** Recent in-game speed (km/h; last ~16 s live, 30 s in replay), undefined when the source is too old. */
   liveSpeedKmh(): number | undefined {
     if (this.source.kind === "replay") return this.replayRecent.length > 1 ? averageSpeed(this.replayRecent, 30) : undefined;
     if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;

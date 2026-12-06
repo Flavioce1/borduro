@@ -86,10 +86,12 @@ simulated model, the full round trip took 0.3 s.
 - **No output check yet.** Nothing verifies automatically that the numbers in the model's answer match the
   facts. The prompt and the facts-only input reduce the risk; they do not remove it.
 - **English only** for question parsing and answers.
-- **Distance remaining** depends on the game. Its in-progress activity file is exact but written only about
-  every 10 minutes; between writes, the distance advances with the positions in the game log (every ~8 s),
-  measured within 0.1–0.2 km of the game on 6 December 2026. If the game stops logging positions, the display
-  falls back to "—" after 90 seconds rather than guessing.
+- **Distance remaining** depends on the game. Its dated activity file is exact and written every ~40 s while
+  recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
+  the bend correction learned from the file. Replayed against the game's 1 Hz distance on 6 December 2026: median
+  error 2 m, 95th percentile 23 m. If the game stops logging positions, the distance keeps moving at the recent
+  speed, marked "≈", for up to 15 minutes. Speed comes from positions 8 s apart, so it lags the game by a few
+  seconds (median error 1.8 km/h).
 - **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
   of fitness since the profiled rides.
 
