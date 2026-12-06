@@ -125,3 +125,17 @@ describe("coachClient (HTTP robustness)", () => {
     }
   });
 });
+
+describe("SettingsStore (own AI keys)", () => {
+  it("encrypts the API keys on disk", async () => {
+    const file = await tempFile();
+    const store = await SettingsStore.load(file, codec);
+    store.update({ aiMode: "openai", anthropicKey: "sk-ant-key-1", openaiKey: "sk-openai-key-2" });
+    await store.flush();
+    const onDisk = await fs.readFile(file, "utf8");
+    expect(onDisk).not.toContain("sk-ant-key-1");
+    expect(onDisk).not.toContain("sk-openai-key-2");
+    const reloaded = (await SettingsStore.load(file, codec)).get();
+    expect([reloaded.aiMode, reloaded.anthropicKey, reloaded.openaiKey]).toEqual(["openai", "sk-ant-key-1", "sk-openai-key-2"]);
+  });
+});

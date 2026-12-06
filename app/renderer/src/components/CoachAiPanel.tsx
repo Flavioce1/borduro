@@ -1,0 +1,187 @@
+import { useState } from "react";
+import { Spinner } from "@/components/affectui/spinner";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { t } from "../../../shared/i18n";
+import { AI_MODES, SAVED_KEY_MASK, type AiMode, type Settings } from "../../../shared/settings";
+
+/** The settings that say who phrases the coach's answers. */
+export type AiFields = Pick<
+  Settings,
+  "aiMode" | "serverUrl" | "token" | "anthropicKey" | "anthropicModel" | "openaiBaseUrl" | "openaiKey" | "openaiModel" | "localBaseUrl" | "localModel"
+>;
+
+export const aiFieldsOf = (s: Settings): AiFields => ({
+  aiMode: s.aiMode,
+  serverUrl: s.serverUrl,
+  token: s.token,
+  anthropicKey: s.anthropicKey,
+  anthropicModel: s.anthropicModel,
+  openaiBaseUrl: s.openaiBaseUrl,
+  openaiKey: s.openaiKey,
+  openaiModel: s.openaiModel,
+  localBaseUrl: s.localBaseUrl,
+  localModel: s.localModel,
+});
+
+export type CoachCheck = { ok: boolean; message: string; models?: string[] };
+
+const modeLabel = (mode: AiMode): string =>
+  ({
+    server: t("Borduro server"),
+    anthropic: t("Claude, with your API key"),
+    openai: t("OpenAI-compatible API, with your key"),
+    local: t("Local AI (Ollama, LM Studio)"),
+  })[mode];
+
+const modeHint = (mode: AiMode): string =>
+  ({
+    server: t("The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures."),
+    anthropic: t("Your key stays on this computer, encrypted, and only goes to Anthropic. Create one in the Claude Console (console.anthropic.com)."),
+    openai: t("For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address."),
+    local: t("The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model without a thinking mode (such as llama3.2): it answers in about a second."),
+  })[mode];
+
+/**
+ * Choice of who phrases the coach's answers: the Borduro server, Claude or an OpenAI-compatible API with the
+ * rider's own key, or a model running on this computer. Controlled by the parent, which saves the fields;
+ * `onTest` saves them and asks the chosen AI a sample question.
+ */
+export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
+  idPrefix: string;
+  value: AiFields;
+  onChange: (patch: Partial<AiFields>) => void;
+  onTest: () => Promise<CoachCheck>;
+}) {
+  const [message, setMessage] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const id = (name: string) => `${idPrefix}-${name}`;
+  const mode = value.aiMode;
+
+  const test = async () => {
+    setTesting(true);
+    setMessage(mode === "server" ? t("Testing the server…") : t("Asking the model a sample question…"));
+    try {
+      const result = await onTest();
+      setMessage(result.message);
+      if (result.models) setModels(result.models);
+    } catch {
+      setMessage(t("Could not run the test."));
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const keyField = (field: "anthropicKey" | "openaiKey") => (
+    <Field className="gap-2">
+      <FieldLabel htmlFor={id("key")}>{t("API key")}</FieldLabel>
+      <Input
+        id={id("key")}
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        value={value[field]}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => onChange({ [field]: event.target.value })}
+      />
+      {value[field] === SAVED_KEY_MASK && <FieldDescription>{t("Key saved. Paste a new one to replace it.")}</FieldDescription>}
+    </Field>
+  );
+
+  const modelField = (field: "anthropicModel" | "openaiModel" | "localModel", placeholder: string) => (
+    <Field className="gap-2">
+      <FieldLabel htmlFor={id("model")}>{t("Model")}</FieldLabel>
+      <Input
+        id={id("model")}
+        list={models.length > 0 ? id("models") : undefined}
+        spellCheck={false}
+        placeholder={placeholder}
+        value={value[field]}
+        onChange={(event) => onChange({ [field]: event.target.value })}
+      />
+      {models.length > 0 && (
+        <datalist id={id("models")}>
+          {models.map((name) => <option key={name} value={name} />)}
+        </datalist>
+      )}
+      <FieldDescription>
+        {models.length > 0
+          ? t("{count} models available: start typing to pick one.", { count: models.length })
+          : t("The test lists the models available.")}
+      </FieldDescription>
+    </Field>
+  );
+
+  const urlField = (field: "openaiBaseUrl" | "localBaseUrl", label: string) => (
+    <Field className="gap-2">
+      <FieldLabel htmlFor={id("base-url")}>{label}</FieldLabel>
+      <Input id={id("base-url")} spellCheck={false} value={value[field]} onChange={(event) => onChange({ [field]: event.target.value })} />
+    </Field>
+  );
+
+  return (
+    <FieldGroup className="gap-4">
+      <Field className="gap-2">
+        <FieldLabel htmlFor={id("mode")}>{t("Who phrases the answers")}</FieldLabel>
+        <NativeSelect
+          id={id("mode")}
+          className="min-h-9"
+          value={mode}
+          onChange={(event) => {
+            const next = event.target.value as AiMode;
+            if (!AI_MODES.includes(next)) return;
+            onChange({ aiMode: next });
+            setMessage("");
+            setModels([]);
+          }}
+        >
+          {AI_MODES.map((m) => <NativeSelectOption key={m} value={m}>{modeLabel(m)}</NativeSelectOption>)}
+        </NativeSelect>
+        <FieldDescription>{modeHint(mode)}</FieldDescription>
+      </Field>
+
+      {mode === "server" && (
+        <>
+          <Field className="gap-2">
+            <FieldLabel htmlFor={id("server-url")}>{t("Server URL")}</FieldLabel>
+            <Input id={id("server-url")} value={value.serverUrl} onChange={(event) => onChange({ serverUrl: event.target.value })} />
+          </Field>
+          <Field className="gap-2">
+            <FieldLabel htmlFor={id("token")}>{t("Access token")}</FieldLabel>
+            <Input id={id("token")} type="password" autoComplete="off" value={value.token} onChange={(event) => onChange({ token: event.target.value })} />
+          </Field>
+        </>
+      )}
+      {mode === "anthropic" && (
+        <>
+          {keyField("anthropicKey")}
+          {modelField("anthropicModel", "claude-haiku-4-5")}
+        </>
+      )}
+      {mode === "openai" && (
+        <>
+          {urlField("openaiBaseUrl", t("API address"))}
+          {keyField("openaiKey")}
+          {modelField("openaiModel", t("Model name"))}
+        </>
+      )}
+      {mode === "local" && (
+        <>
+          {urlField("localBaseUrl", t("Local server address"))}
+          {modelField("localModel", t("Model name"))}
+        </>
+      )}
+
+      <div>
+        <Button type="button" variant="outline" onClick={() => void test()} disabled={testing}>
+          {testing && <Spinner />}
+          {mode === "server" ? t("Save and test") : t("Save and ask a test question")}
+        </Button>
+      </div>
+      {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
+    </FieldGroup>
+  );
+}

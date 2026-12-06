@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
+import { aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
@@ -45,8 +46,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [sauceMessage, setSauceMessage] = useState("");
   const [whisper, setWhisper] = useState<WhisperStatusMessage>();
   const [downloading, setDownloading] = useState<number | undefined>();
-  const [serverUrl, setServerUrl] = useState(settings.serverUrl);
-  const [token, setToken] = useState(settings.token);
+  const [ai, setAi] = useState(() => aiFieldsOf(settings));
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -64,36 +64,49 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const invalidDelta = delta === undefined || delta < 10 || delta > 500;
   const valid = !invalidMargin && !invalidDelta && !invalidWeight;
 
-  const save = async (testServer: boolean) => {
+  /** Saves the whole form; true when it was saved. */
+  const store = async (): Promise<boolean> => {
+    if (margin === undefined || delta === undefined) return false;
+    const updated = await window.coach.setSettings({
+      activitiesDir: dir,
+      profileDays,
+      weightKg: weight,
+      safety: 1 - margin / 100,
+      attackDeltaW: delta,
+      theme,
+      voiceEnabled,
+      voiceName,
+      raceDark,
+      autoStartRace,
+      rivalsEnabled,
+      sauceUrl,
+      ...ai,
+    });
+    setAi(aiFieldsOf(updated));
+    setSauceUrl(updated.sauceUrl);
+    onSaved(updated);
+    return true;
+  };
+
+  const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
-    setMessage(testServer ? t("Testing the server…") : t("Saving…"));
+    setMessage(t("Saving…"));
     try {
-      const updated = await window.coach.setSettings({
-        activitiesDir: dir,
-        profileDays,
-        weightKg: weight,
-        safety: 1 - margin / 100,
-        attackDeltaW: delta,
-        theme,
-        voiceEnabled,
-        voiceName,
-        raceDark,
-        autoStartRace,
-        rivalsEnabled,
-        sauceUrl,
-        serverUrl,
-        token,
-      });
-      setServerUrl(updated.serverUrl);
-      setSauceUrl(updated.sauceUrl);
-      onSaved(updated);
-      setMessage(testServer ? (await window.coach.checkServer()).message : t("Settings saved."));
+      await store();
+      setMessage(t("Settings saved."));
     } catch {
-      setMessage(testServer ? t("Could not test the server.") : t("Could not save settings."));
+      setMessage(t("Could not save settings."));
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Saves the form, then asks whoever phrases the answers (server or own model) a test question. */
+  const testCoach = async (): Promise<CoachCheck> => {
+    if (!valid) return { ok: false, message: t("Fix the highlighted fields first.") };
+    await store();
+    return window.coach.checkCoach();
   };
 
   const testSauce = async () => {
@@ -152,7 +165,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   };
 
   return (
-    <form onSubmit={(event) => { event.preventDefault(); void save(false); }}>
+    <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <PageHeading title={t("Settings")} actions={
         <>
           <Button type="button" variant="outline" className="min-h-11" onClick={onRunSetup}>{t("Run setup again")}</Button>
@@ -372,18 +385,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           </section>
           <Separator />
           <section aria-labelledby="server-settings">
-            <h2 className="section-title mb-4" id="server-settings">{t("Coach server")}</h2>
-            <FieldGroup className="gap-4">
-              <Field className="gap-2">
-                <FieldLabel htmlFor="server-url">{t("Server URL")}</FieldLabel>
-                <Input id="server-url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} />
-              </Field>
-              <Field className="gap-2">
-                <FieldLabel htmlFor="server-token">{t("Access token")}</FieldLabel>
-                <Input id="server-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
-              </Field>
-            </FieldGroup>
-            <Button type="button" variant="outline" className="mt-4" onClick={() => void save(true)} disabled={!valid || busy}>{t("Save and test")}</Button>
+            <h2 className="section-title mb-4" id="server-settings">{t("Coach AI")}</h2>
+            <CoachAiPanel idPrefix="settings-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={testCoach} />
             <p className="mt-3 text-xs text-muted-foreground">{t("Your FIT rides, raw power data and voice recordings stay on this computer.")}</p>
           </section>
         </div>

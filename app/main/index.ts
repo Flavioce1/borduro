@@ -4,14 +4,15 @@ import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { DemoRide, GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
-import type { Settings } from "../shared/settings";
+import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
+import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
+import { listModels, phraseDirect } from "./directLlm";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
 import { deleteRace, listRaces, saveRace } from "./raceJournal";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
-import { checkServer } from "./serverCheck";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { connectStrava, deauthorize } from "./stravaAuth";
 import { StravaStore } from "./stravaStore";
@@ -276,22 +277,24 @@ ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
 // Validate the request here too: only valid facts leave the computer.
 ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  return phrase(
-    validateCoachRequest(request),
-    getSettingsStore().get(),
+  const settings = getSettingsStore().get();
+  const valid = validateCoachRequest(request);
+  const onDelta =
     requestId && win
-      ? (text) => {
+      ? (text: string) => {
           if (!win.isDestroyed()) win.webContents.send("coach:delta", { requestId, text });
         }
-      : undefined,
-  );
+      : undefined;
+  // The Borduro server, or the rider's own model (API key or local model).
+  return settings.aiMode === "server" ? phrase(valid, settings, onDelta) : phraseDirect(valid, settings.aiMode, settings, onDelta);
 });
 
-ipcMain.handle("settings:get", () => getSettingsStore().get());
+// API keys never go back to the interface: it sees a mask, and sends it back unchanged to keep the key.
+ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   const store = getSettingsStore();
   const before = store.get();
-  const after = store.update(patch);
+  const after = store.update(withoutKeyMasks(patch));
   setLanguage(after.language);
   if (
     before.safety !== after.safety ||
@@ -305,7 +308,7 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   if (win && (before.rivalsEnabled !== after.rivalsEnabled || before.sauceUrl !== after.sauceUrl)) {
     syncRivalsWatcher(win);
   }
-  return after;
+  return withMaskedKeys(after);
 });
 ipcMain.handle("game:live", () => ({
   ...(lastGameProgress && { game: lastGameProgress }),
@@ -354,9 +357,10 @@ ipcMain.handle("journal:export", async (event, markdown: string) => {
   return r.filePath;
 });
 
-ipcMain.handle("server:check", () => {
+ipcMain.handle("coach:check", () => checkCoach(getSettingsStore().get()));
+ipcMain.handle("ai:models", async () => {
   const current = getSettingsStore().get();
-  return checkServer(current.serverUrl, current.token);
+  return current.aiMode === "server" ? [] : (await listModels(current.aiMode, current)).models;
 });
 ipcMain.handle("sauce:check", () => checkSauceServer(getSettingsStore().get().sauceUrl));
 
