@@ -4,6 +4,7 @@ import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/crit
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
 import { parseFit } from "../../src/history/fit";
 import { profileFromCurve } from "../../src/profile";
+import { withoutLocalDuplicates } from "../../src/strava/activities";
 import type { Sample } from "../../src/types";
 import { t, tn } from "../shared/i18n";
 import { isRecording } from "./gameFile";
@@ -45,6 +46,8 @@ export interface ProfileResult {
   rides: number;
   /** Number of imported rides (Garmin / Strava .fit) taken from the extra folders. */
   importedRides: number;
+  /** Number of rides read from Strava (rides already in the local FIT files are not counted twice). */
+  stravaRides: number;
   /** Number of unreadable FIT files skipped. */
   skipped: number;
   /** Requested window in days (0 = full history). */
@@ -61,6 +64,8 @@ export interface ComputeProfileOptions {
   extraDirs?: string[];
   /** JSON cache of per-ride curves (avoids re-reading every FIT file on each launch). */
   cacheFile?: string;
+  /** Power curves read from Strava, with their local start time. */
+  stravaRides?: readonly { startLocalMs: number; curve: PowerCurvePoint[] }[];
   nowMs?: number;
 }
 
@@ -125,13 +130,16 @@ export async function computeProfile(
     listRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
   );
   const allEntries = [...primaryRides, ...extraRides];
-  if (allEntries.length === 0) throw new Error(t("No rides found in {dir}.", { dir }));
+  if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0)) {
+    throw new Error(t("No rides found in {dir}.", { dir }));
+  }
 
   const cache = readCache(opts.cacheFile);
   let cacheDirty = false;
   const nextCache: CurveCache = {};
 
-  const parsed: { ride: RideInfo; imported: boolean; curve: PowerCurvePoint[] }[] = [];
+  type Source = "local" | "imported" | "strava";
+  const parsed: { startMs: number; source: Source; curve: PowerCurvePoint[] }[] = [];
   let skipped = 0;
 
   for (const entry of allEntries) {
@@ -140,7 +148,7 @@ export async function computeProfile(
     const hit = cache[key];
     if (hit && hit.sizeBytes === ride.sizeBytes && hit.mtimeMs === ride.mtimeMs && Array.isArray(hit.curve)) {
       nextCache[key] = hit;
-      parsed.push({ ride, imported, curve: hit.curve });
+      parsed.push({ startMs: rideTimestampMs(ride), source: imported ? "imported" : "local", curve: hit.curve });
       continue;
     }
     try {
@@ -148,7 +156,7 @@ export async function computeProfile(
       const curve = powerCurve(toPerSecondPower(samples));
       nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve };
       cacheDirty = true;
-      parsed.push({ ride, imported, curve });
+      parsed.push({ startMs: rideTimestampMs(ride), source: imported ? "imported" : "local", curve });
     } catch {
       skipped += 1;
     }
@@ -158,22 +166,29 @@ export async function computeProfile(
     await writeCache(opts.cacheFile, nextCache);
   }
 
+  // Strava rides that are not already among the FIT files (a Zwift ride is also on Strava).
+  const localStarts = parsed.map((item) => item.startMs);
+  for (const ride of withoutLocalDuplicates(opts.stravaRides ?? [], localStarts)) {
+    if (ride.curve.length > 0) parsed.push({ startMs: ride.startLocalMs, source: "strava", curve: ride.curve });
+  }
+
   if (parsed.length === 0) {
     throw new Error(
       tn(skipped, "No usable rides in {dir} ({n} unreadable file).", "No usable rides in {dir} ({n} unreadable files).", { dir }),
     );
   }
 
-  const buildFrom = (subset: { ride: RideInfo; imported: boolean; curve: PowerCurvePoint[] }[]) => {
+  const buildFrom = (subset: typeof parsed) => {
     const curve = mergeCurves(subset.map((item) => item.curve));
     const model = fitCriticalPower(profileFromCurve(curve, { safety }));
-    const importedRides = subset.filter((item) => item.imported).length;
-    return { curve, model, rides: subset.length, importedRides };
+    const importedRides = subset.filter((item) => item.source === "imported").length;
+    const stravaRides = subset.filter((item) => item.source === "strava").length;
+    return { curve, model, rides: subset.length, importedRides, stravaRides };
   };
 
   if (windowDays > 0) {
     const cutoff = nowMs - windowDays * 86_400_000;
-    const recent = parsed.filter(({ ride }) => rideTimestampMs(ride) >= cutoff);
+    const recent = parsed.filter((item) => item.startMs >= cutoff);
     if (recent.length > 0) {
       try {
         const result = buildFrom(recent);

@@ -11,16 +11,19 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
+import { StravaPanel } from "../components/StravaPanel";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings, ThemeMode } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
 
-export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic }: {
+export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, strava, onStravaChange }: {
   settings: Settings;
   onSaved: (settings: Settings) => void;
   onProfileReload?: () => void;
   onDiagnostic: () => void;
+  strava?: StravaStatusMessage;
+  onStravaChange: (status: StravaStatusMessage) => void;
 }) {
   const [devices, setDevices] = useState(settings.devices);
   const [dir, setDir] = useState(settings.activitiesDir);
@@ -36,8 +39,6 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
   const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
   const [sauceMessage, setSauceMessage] = useState("");
-  const [stravaToken, setStravaToken] = useState(settings.stravaToken);
-  const [stravaStatus, setStravaStatus] = useState<StravaStatusMessage>();
   const [whisper, setWhisper] = useState<WhisperStatusMessage>();
   const [downloading, setDownloading] = useState<number | undefined>();
   const [serverUrl, setServerUrl] = useState(settings.serverUrl);
@@ -76,7 +77,6 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
         autoStartRace,
         rivalsEnabled,
         sauceUrl,
-        stravaToken,
         serverUrl,
         token,
       });
@@ -102,14 +102,12 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     }
   };
 
-  const testStrava = async () => {
-    setStravaStatus({ ok: false, rides: [], weekKm: 0, weekHours: 0, message: t("Connecting to Strava…") });
+  const useStravaWeight = async (kg: number) => {
+    setWeightText(String(kg));
     try {
-      const updated = await window.coach.setSettings({ stravaToken });
-      onSaved(updated);
-      setStravaStatus(await window.coach.checkStrava());
+      onSaved(await window.coach.setSettings({ weightKg: kg }));
     } catch {
-      setStravaStatus({ ok: false, rides: [], weekKm: 0, weekHours: 0, message: t("Could not reach Strava.") });
+      // The field shows the weight; saving the form saves it again.
     }
   };
 
@@ -361,17 +359,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           <Separator />
           <section aria-labelledby="strava-settings">
             <h2 className="section-title mb-4 flex items-center gap-1.5" id="strava-settings"><StravaMark />{t("Strava (optional)")}</h2>
-            <FieldGroup className="gap-3">
-              <Field className="gap-2">
-                <FieldLabel htmlFor="strava-token">{t("Strava access token")}</FieldLabel>
-                <div className="flex gap-2">
-                  <Input id="strava-token" type="password" autoComplete="off" placeholder={t("OAuth access token")} value={stravaToken} onChange={(event) => setStravaToken(event.target.value)} />
-                  <Button type="button" variant="outline" onClick={() => void testStrava()}>{t("Test")}</Button>
-                </div>
-                <FieldDescription>{t("Reads your own recent Strava rides (the Strava API gives no access to other riders’ rides).")}</FieldDescription>
-              </Field>
-              {stravaStatus && <p className="text-xs text-muted-foreground" role="status">{stravaStatus.message}</p>}
-            </FieldGroup>
+            <StravaPanel status={strava} onChange={onStravaChange} weightKg={settings.weightKg} onUseWeight={(kg) => void useStravaWeight(kg)} />
           </section>
           <Separator />
           <section aria-labelledby="server-settings">

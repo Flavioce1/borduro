@@ -87,18 +87,14 @@ export function App() {
     return window.coach.onProfileStale(() => loadProfile());
   }, [settings?.setupDone]);
 
+  const loadStrava = () => {
+    void window.coach.stravaStatus().then(setStrava, () => undefined);
+  };
   useEffect(() => {
-    if (!settings?.stravaToken) {
-      setStrava(undefined);
-      return;
-    }
-    let active = true;
-    void window.coach.checkStrava().then(
-      (res) => { if (active) setStrava(res); },
-      () => undefined,
-    );
-    return () => { active = false; };
-  }, [settings?.stravaToken]);
+    if (!settings?.setupDone) return;
+    loadStrava();
+    return window.coach.onProfileStale(() => loadStrava());
+  }, [settings?.setupDone]);
 
   const saveRace = (race: RaceEngine) => {
     const id = ++journalRequest.current;
@@ -129,7 +125,7 @@ export function App() {
       },
       settings.attackDeltaW,
       settings.weightKg,
-      strava?.ok ? strava.weekKm : undefined,
+      recentWeekKm(strava),
     );
     race.start();
     setEngine(race);
@@ -194,7 +190,14 @@ export function App() {
       </div>
       {(screen === "settings" || screen === "bench") && (
         <div hidden={screen !== "settings"}>
-          <SettingsScreen settings={settings} onSaved={onSaved} onProfileReload={loadProfile} onDiagnostic={() => setScreen("bench")} />
+          <SettingsScreen
+            settings={settings}
+            onSaved={onSaved}
+            onProfileReload={loadProfile}
+            onDiagnostic={() => setScreen("bench")}
+            strava={strava}
+            onStravaChange={setStrava}
+          />
         </div>
       )}
       {screen === "bench" && <Bench onBack={() => setScreen("settings")} />}
@@ -217,10 +220,17 @@ export function App() {
           profile={profile}
           weightKg={settings.weightKg}
           strava={strava}
+          onStravaChange={setStrava}
           onProfileReload={loadProfile}
           onSettings={() => setScreen("settings")}
         />
       )}
     </Shell>
   );
+}
+
+/** Distance of the last 7 days, only when Strava was read recently enough for it to still be true. */
+function recentWeekKm(strava: StravaStatusMessage | undefined): number | undefined {
+  if (!strava?.connected || strava.lastSyncMs === undefined) return undefined;
+  return Date.now() - strava.lastSyncMs < 2 * 86_400_000 ? strava.weekKm : undefined;
 }

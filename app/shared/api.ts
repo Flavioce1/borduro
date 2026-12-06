@@ -33,6 +33,8 @@ export type ProfileMessage =
       safety: number;
       rides: number;
       importedRides: number;
+      /** Rides read from Strava that are not already among the local FIT files. */
+      stravaRides: number;
       skipped: number;
       windowDays: number;
       usedAllHistory: boolean;
@@ -96,12 +98,43 @@ export interface ZwiftRouteInfo {
   logMtimeMs: number;
 }
 
+/** Recent ride shown on the profile screen. */
+export interface RecentRide {
+  date: string;
+  name: string;
+  distanceKm: number;
+  avgPowerW?: number;
+  avgHr?: number;
+  durationMin: number;
+}
+
 export interface StravaStatusMessage {
-  ok: boolean;
+  /** Signed in to Strava with tokens that can be refreshed. */
+  connected: boolean;
+  /** Client ID of the rider's own Strava API application (kept after a disconnect). */
+  clientId: string;
+  /** A client secret is saved (the secret itself never leaves the main process). */
+  hasClientSecret: boolean;
   athleteName?: string;
-  rides: { date: string; name: string; distanceKm: number; avgPowerW?: number; avgHr?: number; durationMin: number }[];
+  /** Weight from the Strava profile, offered for W/kg. */
+  weightKg?: number;
+  /** Last completed update. */
+  lastSyncMs?: number;
+  /** Rides read from Strava, those with a power curve, and those still waiting for it. */
+  rides: number;
+  ridesWithPower: number;
+  pending: number;
+  recent: RecentRide[];
   weekKm: number;
   weekHours: number;
+}
+
+export interface StravaSyncMessage {
+  ok: boolean;
+  rides: number;
+  added: number;
+  pending: number;
+  rateLimited: boolean;
   message: string;
 }
 
@@ -170,7 +203,14 @@ export interface CoachApi {
   setupStatus(): Promise<SetupStatus>;
   checkServer(): Promise<{ ok: boolean; message: string }>;
   checkSauce(): Promise<{ ok: boolean; count?: number; message: string }>;
-  checkStrava(): Promise<StravaStatusMessage>;
+  stravaStatus(): Promise<StravaStatusMessage>;
+  /** Opens Strava in the browser to grant access; an empty secret reuses the saved one. */
+  connectStrava(clientId: string, clientSecret: string): Promise<StravaStatusMessage>;
+  /** Reads new rides and their power from Strava, then the profile is recomputed. */
+  syncStrava(): Promise<StravaSyncMessage>;
+  onStravaSyncProgress(callback: (progress: { done: number; total: number }) => void): () => void;
+  /** Revokes access on Strava and deletes the Strava data kept on this computer. */
+  disconnectStrava(): Promise<StravaStatusMessage>;
   whisperStatus(): Promise<WhisperStatusMessage>;
   transcribeAudio(wav: Uint8Array): Promise<TranscribeMessage>;
   downloadWhisperModel(preset?: "tiny" | "base"): Promise<{ ok: boolean; modelPath?: string; error?: string }>;

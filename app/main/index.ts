@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, type Rectangle } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import type { Settings } from "../shared/settings";
 import { phrase } from "./coachClient";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
@@ -13,7 +13,10 @@ import { deleteRace, listRaces, saveRace } from "./raceJournal";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { checkServer } from "./serverCheck";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
-import { fetchStravaRecent } from "./stravaClient";
+import { connectStrava, deauthorize } from "./stravaAuth";
+import { StravaStore } from "./stravaStore";
+import { syncStrava, type StravaSyncResult } from "./stravaSync";
+import { weekSummary } from "../../src/strava/activities";
 import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
 import { watchZwiftLog } from "./zwiftLog";
 import { LiveDistance } from "../../src/race/liveDistance";
@@ -49,6 +52,8 @@ const getSettingsStore = () => {
 const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
+let stravaStore: StravaStore | undefined;
+const getStravaStore = () => (stravaStore ??= new StravaStore(path.join(app.getPath("userData"), "strava.json"), secretCodec));
 const whisperConfig = () => {
   const s = getSettingsStore().get();
   return {
@@ -158,6 +163,11 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
+  // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
 
   // Web Bluetooth: Chrome normally shows its own sensor picker. Electron has none,
   // so the list arrives here and is forwarded to the UI, which renders it in our style.
@@ -237,6 +247,7 @@ ipcMain.handle("profile:get", () => {
     windowDays: current.profileDays,
     extraDirs: [importedFitsDir()],
     cacheFile: profileCacheFile(),
+    stravaRides: getStravaStore().get().rides,
   }).then(
     (p) => ({ ok: true as const, ...p }),
     (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }),
@@ -331,7 +342,75 @@ ipcMain.handle("server:check", () => {
   return checkServer(current.serverUrl, current.token);
 });
 ipcMain.handle("sauce:check", () => checkSauceServer(getSettingsStore().get().sauceUrl));
-ipcMain.handle("strava:check", () => fetchStravaRecent(getSettingsStore().get().stravaToken));
+
+function stravaStatus(): StravaStatusMessage {
+  const { clientId, clientSecret, account, lastSyncMs, rides } = getStravaStore().get();
+  return {
+    connected: account !== undefined,
+    clientId: account?.clientId ?? clientId,
+    hasClientSecret: Boolean(account?.clientSecret ?? clientSecret),
+    ...(account?.athleteName && { athleteName: account.athleteName }),
+    ...(account?.weightKg !== undefined && { weightKg: account.weightKg }),
+    ...(lastSyncMs !== undefined && { lastSyncMs }),
+    rides: rides.length,
+    ridesWithPower: rides.filter((r) => r.curve.length > 0).length,
+    pending: rides.filter((r) => !r.complete).length,
+    recent: rides.slice(0, 8).map((r) => ({
+      date: new Date(r.startMs).toISOString(),
+      name: r.name,
+      distanceKm: r.distanceKm,
+      durationMin: r.movingMin,
+      ...(r.avgPowerW !== undefined && { avgPowerW: r.avgPowerW }),
+      ...(r.avgHr !== undefined && { avgHr: r.avgHr }),
+    })),
+    ...weekSummary(rides, Date.now()),
+  };
+}
+
+ipcMain.handle("strava:status", () => stravaStatus());
+ipcMain.handle("strava:connect", async (_event, clientId: string, clientSecret: string) => {
+  const store = getStravaStore();
+  // An empty secret reuses the one saved earlier (the field is never sent back to the screen).
+  const secret = clientSecret.trim() || store.get().clientSecret;
+  const account = await connectStrava({ clientId, clientSecret: secret, open: (url) => shell.openExternal(url) });
+  store.update({ clientId: account.clientId, clientSecret: account.clientSecret, account });
+  return stravaStatus();
+});
+let stravaSyncRun: Promise<StravaSyncResult> | undefined;
+ipcMain.handle("strava:sync", (event) => {
+  const store = getStravaStore();
+  const account = store.get().account;
+  if (!account) return { ok: false, rides: 0, added: 0, pending: 0, rateLimited: false, message: t("Connect Strava first.") };
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const profileDays = getSettingsStore().get().profileDays;
+  stravaSyncRun ??= syncStrava({
+    account,
+    rides: store.get().rides,
+    sinceDays: profileDays > 0 ? Math.max(profileDays, 30) : 365,
+    onAccount: (next) => store.update({ account: next }),
+    onRides: (rides) => store.update({ rides }),
+    onProgress: (done, total) => {
+      if (win && !win.isDestroyed()) win.webContents.send("strava:progress", { done, total });
+    },
+  }).then((result) => {
+    if (result.ok) store.update({ lastSyncMs: Date.now() });
+    profileCache = undefined;
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("profile:stale");
+    return result;
+  }).finally(() => {
+    stravaSyncRun = undefined;
+  });
+  return stravaSyncRun;
+});
+ipcMain.handle("strava:disconnect", async () => {
+  const store = getStravaStore();
+  const account = store.get().account;
+  if (account) await deauthorize(account.accessToken);
+  // The rides read so far are deleted too: Strava data stays only while access is granted.
+  store.update({ account: undefined, rides: [], lastSyncMs: undefined });
+  profileCache = undefined;
+  return stravaStatus();
+});
 
 ipcMain.handle("whisper:status", () => getWhisperStatus(whisperConfig()));
 ipcMain.handle("whisper:transcribe", (_event, wav: Uint8Array) => transcribeWav(wav, whisperConfig()));
