@@ -231,8 +231,8 @@ has no finish, only "what's ahead?" and the next-climb line apply.
 
 **Cost in tokens.** The prompt gains one sentence ("Times ahead are estimates: say about. Mention the road ahead
 only if it changes the advice.") and the context one line when a climb is known. Over the twelve earlier
-scenarios (qwen2.5-coder:3b tokenizer), the median prompt goes from 827 to 842 tokens and the largest from 885 to
-910 (+19 to +31 each). "What's ahead?" in a ride takes 739 tokens.
+scenarios (qwen2.5-coder:3b tokenizer), each prompt grows by 19 to 31 tokens; the largest goes from 885 to 910.
+"What's ahead?" in a ride takes 739 tokens.
 
 ### Why rules for intent detection
 
