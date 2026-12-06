@@ -76,4 +76,13 @@ describe("recordsToSamples", () => {
       { t: 2, power: 200, cadence: 90, distanceM: 50 },
     ]);
   });
+
+  it("reads the altitude, preferring the enhanced field", () => {
+    const samples = recordsToSamples([
+      { timestamp: "2026-11-16T10:00:00Z", power: 100, altitude: 12.4 },
+      { timestamp: "2026-11-16T10:00:01Z", power: 100, altitude: 12.4, enhanced_altitude: 12.6 },
+      { timestamp: "2026-11-16T10:00:02Z", power: 100 },
+    ]);
+    expect(samples.map((s) => s.altitudeM)).toEqual([12.4, 12.6, undefined]);
+  });
 });
