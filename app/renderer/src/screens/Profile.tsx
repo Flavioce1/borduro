@@ -85,10 +85,10 @@ export function Profile({
                 {fmtFixed(strava.weekKm, 1)} km · {fmtFixed(strava.weekHours, 1)} h
               </p>
               {strava.recent.length > 0 && (
-                <ul className="grid text-sm">
+                <ul className="grid min-w-0 text-sm">
                   {strava.recent.slice(0, 4).map((ride, idx) => (
-                    <li key={`${ride.date}-${idx}`} className="flex items-baseline justify-between gap-2 border-b border-border py-2 last:border-b-0">
-                      <span className="truncate">{ride.name}</span>
+                    <li key={`${ride.date}-${idx}`} className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border py-2 last:border-b-0">
+                      <span className="min-w-0 truncate" title={ride.name}>{ride.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         {fmtFixed(ride.distanceKm, 1)} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
                       </span>

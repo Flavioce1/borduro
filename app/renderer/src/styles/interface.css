@@ -155,6 +155,8 @@
   /* ---------- Surfaces ---------- */
 
   .panel {
+    /* A panel never grows past its column: long content (a ride name, a URL) wraps or truncates inside it. */
+    min-width: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     background: var(--card);
