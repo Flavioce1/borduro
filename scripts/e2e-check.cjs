@@ -61,6 +61,7 @@ async function run() {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
       setupDone: false,
+      language: "en",
       activitiesDir: path.join(os.homedir(), "Documents", "Zwift", "Activities"),
       recentKm: [23.5, 42],
       serverUrl: `http://127.0.0.1:${server.address().port}`,
@@ -211,7 +212,7 @@ async function run() {
     // 5. Journal: 5-race summary, export, Live / Replay filter, deletion with confirmation
     assert.ok(await button("Open history"));
     await waitText("Export");
-    await waitText("Bonked");
+    await waitText("Blow-ups");
     await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 2'), "two races");
     await waitText("Zwift live");
     await waitText("FIT replay");

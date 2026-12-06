@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { t } from "../app/shared/i18n";
+import { prepareAnswer } from "../src/coach/answer";
+import { buildMessage, systemPrompt } from "../src/coach/prompt";
+import { parseQuestion } from "../src/coach/questions";
+import { validateCoachRequest } from "../src/coach/request";
+import type { NearbyRider } from "../src/rivals/types";
+
+const model = { cp: 200, wPrime: 20000 };
+const ok = { status: "ok" as const, value: 210 };
+const ctx = { model, power: ok, balanceJ: 16000, avg30s: 200, progress: { remainingM: 8000, speedKmh: 36 } };
+
+const nearby: NearbyRider[] = [
+  { id: "1", name: "Alice", gapS: 4.0, powerW: 300, wkg: 4.5, speedKmh: 42, category: "A", ftpWkg: 4.4 },
+  { id: "2", name: "Bob", gapS: 5.0, powerW: 290, wkg: 4.1, speedKmh: 42, category: "B", ftpWkg: 3.9 },
+];
+
+describe("coach in French", () => {
+  it("understands every quick question of the race screen once translated", () => {
+    expect(parseQuestion(t("can I attack?", undefined, "fr")).intent).toBe("attack");
+    expect(parseQuestion(t("how am I doing?", undefined, "fr")).intent).toBe("status");
+    expect(parseQuestion(t("stay here or bridge?", undefined, "fr")).intent).toBe("bridge");
+    expect(parseQuestion(t("is the rider ahead strong?", undefined, "fr")).intent).toBe("rival");
+    expect(parseQuestion(t("how strong are the riders around me?", undefined, "fr")).intent).toBe("peloton");
+    expect(parseQuestion(t("how strong is {name}?", { name: "Alice" }, "fr")).intent).toBe("rival");
+  });
+
+  it("reads French numbers: decimal comma and spoken durations", () => {
+    expect(parseQuestion("il reste 4,5 km, je peux attaquer ?")).toMatchObject({ intent: "attack", remainingKm: 4.5 });
+    expect(parseQuestion("80 W de plus pendant 2 min ?")).toMatchObject({ intent: "attack", deltaPower: 80, durationS: 120 });
+  });
+
+  it("writes the immediate answer in French, verdict first", () => {
+    const r = prepareAnswer("je peux attaquer ?", { ...ctx, language: "fr" });
+    if (r.kind !== "ready") throw new Error();
+    expect(r.quickText).toBe("Partiel : 300 W pendant 2 min 40 s maximum.");
+    expect(r.request.language).toBe("fr");
+  });
+
+  it("refuses in French", () => {
+    const r = prepareAnswer("quelle heure est-il ?", { ...ctx, language: "fr" });
+    expect(r).toMatchObject({ kind: "refuse" });
+    if (r.kind !== "refuse") throw new Error();
+    expect(r.text).toMatch(/^Je réponds à/);
+  });
+
+  it("uses a decimal comma and a French label for a rival", () => {
+    const now = Date.now();
+    const r = prepareAnswer("celui devant est-il fort ?", {
+      ...ctx,
+      model: { cp: 260, wPrime: 22000 },
+      weightKg: 70,
+      rivals: { updatedAtMs: now, source: "sauce" as const, nearby },
+      nowMs: now,
+      language: "fr",
+    });
+    if (r.kind !== "ready" || r.request.kind !== "rival") throw new Error();
+    expect(r.quickText).toBe("Plus fort que ton seuil (+4 s · 300 W, 4,5 W/kg, cat. A).");
+    expect(r.request.facts.riderLabel).toBe("Coureur devant");
+  });
+});
+
+describe("answer language sent to the server", () => {
+  it("keeps the language through validation and defaults to English", () => {
+    const r = prepareAnswer("comment je suis ?", { ...ctx, language: "fr" });
+    if (r.kind !== "ready") throw new Error();
+    expect(validateCoachRequest(JSON.parse(JSON.stringify(r.request))).language).toBe("fr");
+
+    const { language: _ignored, ...older } = r.request;
+    expect(validateCoachRequest(JSON.parse(JSON.stringify(older))).language).toBe("en");
+  });
+
+  it("rejects an unknown language", () => {
+    const r = prepareAnswer("how am I doing?", ctx);
+    if (r.kind !== "ready") throw new Error();
+    expect(() => validateCoachRequest({ ...r.request, language: "de" })).toThrow(/language/);
+  });
+
+  it("asks the model to answer in the rider's language, from facts written in English", () => {
+    expect(systemPrompt("en")).toContain("You answer in English");
+    expect(systemPrompt("fr")).toContain("You answer in French");
+    const r = prepareAnswer("comment je suis ?", { ...ctx, language: "fr" });
+    if (r.kind !== "ready") throw new Error();
+    expect(buildMessage(r.request)).toContain("Energy reserve: 80%");
+  });
+});

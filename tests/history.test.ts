@@ -3,13 +3,23 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeProfile, importFitFiles } from "../app/main/history";
+import { setLanguage } from "../app/shared/i18n";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  setLanguage("en");
   await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { force: true, recursive: true })));
 });
 
 describe("computeProfile (cache and FIT error tolerance)", () => {
+  it("reports an empty rides folder in the app language", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-empty-"));
+    dirs.push(dir);
+    await expect(computeProfile(dir)).rejects.toThrow(`No rides found in ${dir}.`);
+    setLanguage("fr");
+    await expect(computeProfile(dir)).rejects.toThrow(`Aucune sortie trouvée dans ${dir}.`);
+  });
+
   it("skips a corrupt FIT file when other rides are cached and reports how many were skipped", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-"));
     dirs.push(dir);

@@ -1,8 +1,10 @@
+import type { Language } from "../coach/language";
 import type { NearbyRider, RiderCategory } from "./types";
 
 export type RivalLevel = "stronger" | "similar" | "weaker" | "unknown";
 
 export interface RivalFacts {
+  /** Anonymous label for the model ("Rider ahead"), never the rider's name. */
   riderLabel: string;
   gapS: number;
   level: RivalLevel;
@@ -18,6 +20,12 @@ export interface RivalFacts {
   myCpWkg?: number;
 }
 
+/** Anonymous label of a rider, from the side they are on. */
+export function riderLabel(gapS: number, language: Language = "en"): string {
+  if (language === "fr") return gapS >= 0 ? "Coureur devant" : "Coureur derrière";
+  return gapS >= 0 ? "Rider ahead" : "Rider behind";
+}
+
 /**
  * Assesses a rival from their live power, heart rate and public profile (if known).
  * No personal name is sent to the model: the server only sees anonymous data.
@@ -26,8 +34,9 @@ export function assessRival(input: {
   rider: NearbyRider;
   myCpW: number;
   myWeightKg?: number;
+  language?: Language;
 }): RivalFacts {
-  const { rider, myCpW, myWeightKg } = input;
+  const { rider, myCpW, myWeightKg, language } = input;
   const myCpWkg = myWeightKg && myWeightKg > 0 ? Math.round((myCpW / myWeightKg) * 100) / 100 : undefined;
 
   let level: RivalLevel = "unknown";
@@ -48,7 +57,7 @@ export function assessRival(input: {
       : undefined;
 
   return {
-    riderLabel: rider.gapS >= 0 ? "Rider ahead" : "Rider behind",
+    riderLabel: riderLabel(rider.gapS, language),
     gapS: Math.round(rider.gapS * 10) / 10,
     level,
     ...(rider.powerW !== undefined && { livePowerW: Math.round(rider.powerW) }),

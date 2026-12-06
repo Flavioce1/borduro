@@ -10,6 +10,8 @@ import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import { LiveReadings } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
 import type { RaceJournal } from "../../../shared/api";
+import { getLanguage, t, tn } from "../../../shared/i18n";
+import { fmtDecimal } from "../format";
 import { liveReadings, onPower } from "./liveSensors";
 
 /**
@@ -123,13 +125,13 @@ export class RaceEngine {
   /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). */
   sourceLabel(): string {
     if (this.source.kind === "replay") {
-      return `Replay ×${this.replaySpeed}${this.paused ? " · paused" : ""}`;
+      return this.paused ? t("Replay ×{speed} · paused", { speed: this.replaySpeed }) : t("Replay ×{speed}", { speed: this.replaySpeed });
     }
     const now = Date.now();
-    if (now - this.lastBlePowerMs <= 5000) return "Zwift live";
-    if (now - this.lastSaucePowerMs <= 8000) return "Zwift live · Sauce";
-    if (this.game && now - this.game.lastSampleMs < 90_000) return "Zwift live · file";
-    return "Zwift live";
+    if (now - this.lastBlePowerMs <= 5000) return t("Zwift live");
+    if (now - this.lastSaucePowerMs <= 8000) return t("Zwift live · Sauce");
+    if (this.game && now - this.game.lastSampleMs < 90_000) return t("Zwift live · file");
+    return t("Zwift live");
   }
 
   groupAheadSummary(): string | undefined {
@@ -137,7 +139,7 @@ export class RaceEngine {
     const ahead = clusterRivals(this.rivalsSnapshot.nearby).groupAhead;
     if (!ahead) return undefined;
     const watts = ahead.avgPowerW !== undefined ? ` · ${Math.round(ahead.avgPowerW)} W` : "";
-    return `+${ahead.gapS.toFixed(1)} s (${ahead.size} riders${watts})`;
+    return tn(ahead.size, "+{gap} s ({n} rider{watts})", "+{gap} s ({n} riders{watts})", { gap: fmtDecimal(ahead.gapS), watts });
   }
 
   togglePause(): void {
@@ -353,6 +355,7 @@ export class RaceEngine {
       targetRiderId: options?.targetRiderId,
       nowMs: now,
       defaultDeltaW: this.attackDeltaW,
+      language: getLanguage(),
     });
     const ex: Exchange = {
       at: this.elapsedS(),

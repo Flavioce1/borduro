@@ -1,5 +1,6 @@
 import { countryAlpha2, countryFlag } from "../../src/rivals/country";
 import type { NearbyRider, RiderCategory, RivalsSnapshot, SelfGameTelemetry } from "../../src/rivals/types";
+import { locale, t, tn } from "../shared/i18n";
 
 const VALID_CATEGORIES = new Set<RiderCategory>(["A+", "A", "B", "C", "D"]);
 
@@ -121,7 +122,7 @@ export function parseSaucePayload(payload: unknown): { nearby: NearbyRider[]; se
     const name =
       asString(athlete.sanitizedFullname) ??
       asString(athlete.fullName) ??
-      (fullFromParts || asString(r.name) || "Rider");
+      (fullFromParts || asString(r.name) || t("Rider"));
     const country = countryAlpha2(
       (athlete.countryCode ?? athlete.country ?? r.countryCode ?? r.country) as number | string | undefined,
     );
@@ -177,17 +178,18 @@ export async function checkSauceServer(baseUrl: string): Promise<{ ok: boolean; 
   const clean = baseUrl.replace(/\/+$/, "");
   try {
     const res = await fetch(`${clean}/api/nearby/v1`, { signal: AbortSignal.timeout(2500) });
-    if (!res.ok) return { ok: false, message: `Sauce returned error ${res.status}.` };
+    if (!res.ok) return { ok: false, message: t("Sauce returned error {status}.", { status: res.status }) };
     const data: unknown = await res.json();
     const { nearby, self } = parseSaucePayload(data);
-    const distNote = self?.remainingM ? ` · ${(self.remainingM / 1000).toFixed(1)} km to go` : "";
-    return {
-      ok: true,
-      count: nearby.length,
-      message: `Sauce connected (${nearby.length} nearby rider${nearby.length === 1 ? "" : "s"}${distNote}).`,
-    };
+    const count = nearby.length;
+    const message = self?.remainingM
+      ? tn(count, "Sauce connected ({n} nearby rider · {km} km to go).", "Sauce connected ({n} nearby riders · {km} km to go).", {
+          km: (self.remainingM / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        })
+      : tn(count, "Sauce connected ({n} nearby rider).", "Sauce connected ({n} nearby riders).");
+    return { ok: true, count, message };
   } catch {
-    return { ok: false, message: "Sauce for Zwift is unreachable at this address." };
+    return { ok: false, message: t("Sauce for Zwift is unreachable at this address.") };
   }
 }
 

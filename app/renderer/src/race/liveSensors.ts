@@ -1,4 +1,5 @@
 import { LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
+import { t } from "../../../shared/i18n";
 import { connectSensor, type SensorHandle, type SensorKind } from "../ble/sensors";
 
 /**
@@ -63,7 +64,7 @@ export async function connect(kind: SensorKind): Promise<void> {
     });
     links[kind] = { state: "connected", handle };
   } catch (e) {
-    sensorLog.unshift(`Could not connect: ${e instanceof Error ? e.message : String(e)}`);
+    sensorLog.unshift(t("Could not connect: {error}", { error: e instanceof Error ? e.message : String(e) }));
     links[kind] = { state: "idle" };
   }
   changed();

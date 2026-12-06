@@ -2,15 +2,29 @@ import type { BridgeFacts } from "../rivals/assessBridge";
 import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import type { RivalFacts } from "../rivals/assessRival";
 import type { CoachFacts } from "./decide";
+import type { Language } from "./language";
 import type { CoachRequest } from "./request";
 import type { StatusFacts } from "./status";
 
-export const SYSTEM_PROMPT = [
-  "You are a bike race coach. You answer in English, out loud, in one or two short sentences.",
-  "You receive FACTS that are already computed. You do not recompute anything and you never invent a number.",
-  "You only quote numbers that appear in the facts.",
-  "No lists, no markdown, no emoji.",
-].join(" ");
+const ANSWER_LANGUAGE: Record<Language, string> = {
+  en: "You answer in English",
+  fr: "You answer in French, addressing the rider as \"tu\", with the words French cyclists use (réserve, relance, boucher le trou, cramer)",
+};
+
+/**
+ * Instructions for the model. The facts stay in English whatever the language:
+ * only the answer is written in the rider's language.
+ */
+export function systemPrompt(language: Language = "en"): string {
+  return [
+    `You are a bike race coach. ${ANSWER_LANGUAGE[language]}, out loud, in one or two short sentences.`,
+    "You receive FACTS that are already computed. You do not recompute anything and you never invent a number.",
+    "You only quote numbers that appear in the facts.",
+    "No lists, no markdown, no emoji.",
+  ].join(" ");
+}
+
+export const SYSTEM_PROMPT = systemPrompt("en");
 
 const fmtDuration = (s: number) => {
   const m = Math.floor(s / 60);

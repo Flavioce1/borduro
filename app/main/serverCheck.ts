@@ -1,3 +1,5 @@
+import { t } from "../shared/i18n";
+
 /** Checks that the server responds and accepts the access token. */
 export async function checkServer(serverUrl: string, token: string): Promise<{ ok: boolean; message: string }> {
   try {
@@ -6,20 +8,25 @@ export async function checkServer(serverUrl: string, token: string): Promise<{ o
       signal: AbortSignal.timeout(3000),
     });
     if (res.ok) {
-      let detail = "";
       try {
         const data = (await res.json()) as { remainingThisHour?: number; perHour?: number };
         if (typeof data.remainingThisHour === "number" && typeof data.perHour === "number") {
-          detail = ` (${data.remainingThisHour}/${data.perHour} questions left this hour)`;
+          return {
+            ok: true,
+            message: t("Server reachable, token accepted ({remaining}/{perHour} questions left this hour).", {
+              remaining: data.remainingThisHour,
+              perHour: data.perHour,
+            }),
+          };
         }
       } catch {
         // Older server without details
       }
-      return { ok: true, message: `Server reachable, token accepted${detail}.` };
+      return { ok: true, message: t("Server reachable, token accepted.") };
     }
-    if (res.status === 401) return { ok: false, message: "Server reachable, but the access token was rejected." };
-    return { ok: false, message: `The server returned error ${res.status}.` };
+    if (res.status === 401) return { ok: false, message: t("Server reachable, but the access token was rejected.") };
+    return { ok: false, message: t("The server returned error {status}.", { status: res.status }) };
   } catch {
-    return { ok: false, message: "Server unreachable. Is it running (npm run server)?" };
+    return { ok: false, message: t("Server unreachable. Is it running (npm run server)?") };
   }
 }

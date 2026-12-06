@@ -1,10 +1,16 @@
+import fs from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLanguage } from "../app/shared/i18n";
 import { checkSauceServer, parseSauceNearby, parseSaucePayload, watchSauceRivals } from "../app/main/rivalsClient";
 import { fetchStravaRecent } from "../app/main/stravaClient";
-import { cleanWhisperOutput } from "../app/main/whisper";
+import { cleanWhisperOutput, transcribeWav } from "../app/main/whisper";
 import { encodeWav16k } from "../app/renderer/src/race/recorder";
+
+afterEach(() => setLanguage("en"));
 
 describe("local voice (encodeWav16k + whisper)", () => {
   it("encodes an audio signal as valid 16 kHz mono PCM WAV", () => {
@@ -25,6 +31,33 @@ describe("local voice (encodeWav16k + whisper)", () => {
   it("strips whisper.cpp timestamps and silence markers", () => {
     expect(cleanWhisperOutput(" [00:00:00.000 --> 00:00:02.000]  Can I attack? [BLANK_AUDIO] ")).toBe("Can I attack?");
     expect(cleanWhisperOutput("(background noise)   ")).toBe("");
+  });
+
+  it("rejects a recording that is too short, in the app language", async () => {
+    const config = { userDataDir: os.tmpdir() };
+    expect((await transcribeWav(new Uint8Array(10), config)).error).toBe("Recording too short.");
+    setLanguage("fr");
+    expect((await transcribeWav(new Uint8Array(10), config)).error).toBe("Enregistrement trop court.");
+  });
+
+  it.skipIf(process.platform === "win32")("asks whisper.cpp for the app language", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-whisper-"));
+    try {
+      // Stand-in binary that prints its arguments as the transcript.
+      const binaryPath = path.join(dir, "whisper-cli");
+      await fs.writeFile(binaryPath, '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
+      const modelPath = path.join(dir, "ggml-tiny.bin");
+      await fs.writeFile(modelPath, "model");
+      const wav = encodeWav16k(new Float32Array(4800), 48_000);
+      const config = { binaryPath, modelPath, userDataDir: dir };
+
+      expect((await transcribeWav(wav, config)).text).toContain("-l en");
+      setLanguage("fr");
+      expect((await transcribeWav(wav, config)).text).toContain("-l fr");
+      expect((await transcribeWav(wav, { ...config, language: "en" })).text).toContain("-l en");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -111,6 +144,10 @@ describe("Sauce for Zwift (phase 4)", () => {
       const check = await checkSauceServer(url);
       expect(check.ok).toBe(true);
       expect(check.count).toBe(1);
+      expect(check.message).toBe("Sauce connected (1 nearby rider).");
+      setLanguage("fr");
+      expect((await checkSauceServer(url)).message).toBe("Sauce connecté (1 coureur proche).");
+      setLanguage("en");
 
       const snapshot = await new Promise<ReturnType<typeof parseSauceNearby>>((resolve) => {
         const stop = watchSauceRivals(url, (snap) => {

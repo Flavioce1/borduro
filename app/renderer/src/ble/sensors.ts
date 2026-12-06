@@ -2,6 +2,7 @@ import { CadenceFromCrank, parseCyclingPower } from "../../../../src/sensors/cyc
 import { parseHeartRate } from "../../../../src/sensors/heartRate";
 import { parseIndoorBikeData } from "../../../../src/sensors/indoorBike";
 import type { Metric } from "../../../../src/sensors/liveReadings";
+import { t } from "../../../shared/i18n";
 
 /**
  * Sensor connections over Web Bluetooth (a browser standard, built into Electron).
@@ -34,11 +35,11 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
     filters: FILTERS[kind],
     optionalServices: ["cycling_power", "fitness_machine", "heart_rate"],
   });
-  const name = device.name ?? "Unnamed sensor";
+  const name = device.name ?? t("Unnamed sensor");
   let wanted = true;
 
   const subscribe = async () => {
-    if (!device.gatt) throw new Error("This sensor does not accept connections.");
+    if (!device.gatt) throw new Error(t("This sensor does not accept connections."));
     const server = await device.gatt.connect();
     if (kind === "hr") await subscribeHeartRate(server, events);
     else await subscribePower(server, events);
@@ -47,23 +48,23 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
 
   device.addEventListener("gattserverdisconnected", async () => {
     if (!wanted) return;
-    events.onLog(`${name}: connection lost`);
+    events.onLog(t("{name}: connection lost", { name }));
     events.onState("reconnecting");
     for (let i = 1; i <= RECONNECT_TRIES && wanted; i++) {
       await new Promise((r) => setTimeout(r, 1000 * i));
       try {
         await subscribe();
-        events.onLog(`${name}: reconnected (attempt ${i})`);
+        events.onLog(t("{name}: reconnected (attempt {attempt})", { name, attempt: i }));
         return;
       } catch {
-        events.onLog(`${name}: reconnection attempt ${i} failed`);
+        events.onLog(t("{name}: reconnection attempt {attempt} failed", { name, attempt: i }));
       }
     }
     events.onState("lost");
   });
 
   await subscribe();
-  events.onLog(`${name}: connected`);
+  events.onLog(t("{name}: connected", { name }));
   return {
     name,
     disconnect: () => {
@@ -80,10 +81,10 @@ async function subscribeHeartRate(server: BluetoothRemoteGATTServer, events: Sen
     if (!ch.value) return;
     try {
       const m = parseHeartRate(ch.value);
-      if (m.contact === false) events.onLog("Heart rate monitor: poor skin contact");
+      if (m.contact === false) events.onLog(t("Heart rate monitor: poor skin contact"));
       events.onValue("hr", m.bpm);
     } catch (e) {
-      events.onLog(`Unreadable heart rate data: ${String(e)}`);
+      events.onLog(t("Unreadable heart rate data: {error}", { error: String(e) }));
     }
   });
   await ch.startNotifications();
@@ -109,14 +110,14 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: SensorE
           if (rpm !== undefined) events.onValue("cadence", rpm);
         }
       } catch (e) {
-        events.onLog(`Unreadable power data: ${String(e)}`);
+        events.onLog(t("Unreadable power data: {error}", { error: String(e) }));
       }
     });
     await ch.startNotifications();
     powerFromCps = true;
-    events.onLog("Cycling Power profile active");
+    events.onLog(t("Cycling Power profile active"));
   } catch {
-    events.onLog("No Cycling Power profile on this sensor");
+    events.onLog(t("No Cycling Power profile on this sensor"));
   }
 
   // 2. Fitness Machine profile (smart trainer): fills in cadence, or power if needed.
@@ -130,12 +131,12 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: SensorE
         if (!powerFromCps && d.power !== undefined) events.onValue("power", d.power);
         if (!cadenceFromCps && d.cadence !== undefined) events.onValue("cadence", d.cadence);
       } catch (e) {
-        events.onLog(`Unreadable trainer data: ${String(e)}`);
+        events.onLog(t("Unreadable trainer data: {error}", { error: String(e) }));
       }
     });
     await ch.startNotifications();
-    events.onLog("Fitness Machine profile active");
+    events.onLog(t("Fitness Machine profile active"));
   } catch {
-    if (!powerFromCps) throw new Error("This sensor sends neither Cycling Power nor Fitness Machine data.");
+    if (!powerFromCps) throw new Error(t("This sensor sends neither Cycling Power nor Fitness Machine data."));
   }
 }

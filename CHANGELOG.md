@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   about every 8 seconds; the activity file stays the exact reference.
 - Race clock aligned on the start of the game ride when joining a ride in progress.
 - Heart rate, cadence and speed always visible in the race window.
+- English and French interface, chosen in Settings (the system language by default). The coach answers,
+  speaks and transcribes in the chosen language, and understands questions in both.
 
 ### Changed
 

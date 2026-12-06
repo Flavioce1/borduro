@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Language } from "../shared/i18n";
 import { normalizeSettings, type Settings } from "../shared/settings";
 
 export interface SecretCodec {
@@ -17,6 +18,8 @@ export class SettingsStore {
   constructor(
     private readonly file: string,
     private readonly secret?: SecretCodec,
+    /** Language used when the file has none (the system language). */
+    private readonly systemLanguage?: Language,
   ) {
     let raw: unknown;
     try {
@@ -24,7 +27,7 @@ export class SettingsStore {
     } catch {
       raw = undefined; // first launch or corrupted file: default settings
     }
-    this.current = normalizeSettings(this.decodeToken(raw));
+    this.current = normalizeSettings(this.decodeToken(raw), this.systemLanguage);
   }
 
   get(): Settings {
@@ -32,7 +35,7 @@ export class SettingsStore {
   }
 
   update(patch: Partial<Settings>): Settings {
-    this.current = normalizeSettings({ ...this.current, ...patch });
+    this.current = normalizeSettings({ ...this.current, ...patch }, this.systemLanguage);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const persisted = this.encodeForDisk(this.current);
     fs.writeFileSync(this.file, JSON.stringify(persisted, null, 2), { mode: 0o600 });
