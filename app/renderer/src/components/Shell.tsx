@@ -2,13 +2,14 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { t } from "../../../shared/i18n";
 import type { ThemeMode } from "../../../shared/settings";
 
 const pages = [
-  ["before", "Start"],
-  ["profile", "Profile"],
-  ["journal", "History"],
-  ["settings", "Settings"],
+  ["before", () => t("Start")],
+  ["profile", () => t("Profile")],
+  ["journal", () => t("History")],
+  ["settings", () => t("Settings")],
 ] as const;
 
 export type Page = (typeof pages)[number][0];
@@ -58,11 +59,11 @@ export function StravaMark({ size = 16 }: { size?: number }) {
 }
 
 const nextTheme: Record<ThemeMode, ThemeMode> = { system: "light", light: "dark", dark: "system" };
-const themeLabel: Record<ThemeMode, string> = {
-  system: "Theme: system (click for light)",
-  light: "Theme: light (click for dark)",
-  dark: "Theme: dark (click to follow the system)",
-};
+const themeLabel = (theme: ThemeMode): string => ({
+  system: t("Theme: system (click for light)"),
+  light: t("Theme: light (click for dark)"),
+  dark: t("Theme: dark (click to follow the system)"),
+})[theme];
 
 export function Shell({
   page,
@@ -89,7 +90,7 @@ export function Shell({
           </span>
           <div className="flex items-stretch gap-1">
             {onNavigate && (
-              <nav className="app-nav" aria-label="Main navigation">
+              <nav className="app-nav" aria-label={t("Main navigation")}>
                 {pages.map(([id, label]) => (
                   <Button
                     key={id}
@@ -99,7 +100,7 @@ export function Shell({
                     onClick={() => onNavigate(id)}
                     className="h-full min-h-11 min-w-0 rounded-none border-x-0 border-t-0 border-b-2 border-transparent aria-[current=page]:border-primary aria-[current=page]:font-semibold max-[520px]:px-1"
                   >
-                    {label}
+                    {label()}
                   </Button>
                 ))}
               </nav>
@@ -111,8 +112,8 @@ export function Shell({
                   variant="ghost"
                   size="icon-sm"
                   onClick={() => onThemeChange(nextTheme[theme])}
-                  aria-label={themeLabel[theme]}
-                  title={themeLabel[theme]}
+                  aria-label={themeLabel(theme)}
+                  title={themeLabel(theme)}
                 >
                   {theme === "system" ? <Monitor className="size-4" aria-hidden />
                     : theme === "dark" ? <Moon className="size-4" aria-hidden />

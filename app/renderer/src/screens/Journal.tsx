@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { isReplaySource, type RaceJournal } from "../../../shared/api";
+import { locale, t, tn } from "../../../shared/i18n";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtInt, fmtKm } from "../format";
 import { RaceReport, raceDate, raceLabel } from "./After";
@@ -13,18 +14,20 @@ import { RaceReport, raceDate, raceLabel } from "./After";
 type Filter = "all" | "live" | "replay";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
-  const lines = ["# Borduro race history", ""];
+  const lines = [`# ${t("Borduro race history")}`, ""];
   for (const r of races) {
     lines.push(`## ${raceDate(r)} — ${raceLabel(r)}`);
-    lines.push(
-      `- Duration: ${fmtClock(r.summary.durationS)} · Avg power: ${r.summary.avgPower ?? "—"} W · Min reserve: ${r.summary.minBalancePercent}%${
-        r.bonked !== undefined ? ` · Bonked: ${r.bonked ? "Yes" : "No"}` : ""
-      }`,
-    );
+    const facts = [
+      t("Duration: {duration}", { duration: fmtClock(r.summary.durationS) }),
+      t("Avg power: {power} W", { power: r.summary.avgPower ?? "—" }),
+      t("Min reserve: {percent}%", { percent: r.summary.minBalancePercent }),
+    ];
+    if (r.bonked !== undefined) facts.push(t("Bonked: {answer}", { answer: r.bonked ? t("Yes") : t("No") }));
+    lines.push(`- ${facts.join(" · ")}`);
     for (const ex of r.exchanges) {
       const verdict = ex.verdict ? ` [${ex.verdict}]` : "";
-      const feedback = ex.useful === undefined ? "" : ex.useful ? " (useful)" : " (not useful)";
-      lines.push(`  - ${fmtClock(ex.atS)}${verdict} “${ex.question}” → ${ex.text ?? ex.quickText}${feedback}`);
+      const feedback = ex.useful === undefined ? "" : ` (${ex.useful ? t("useful") : t("not useful")})`;
+      lines.push(`  - ${fmtClock(ex.atS)}${verdict} ${t("“{question}”", { question: ex.question })} → ${ex.text ?? ex.quickText}${feedback}`);
     }
     lines.push("");
   }
@@ -66,7 +69,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
     setRaces((items) => items?.map((item) => (item.date === updated.date ? updated : item)));
     setActionError("");
     void window.coach.saveRace(updated).catch(() => {
-      setActionError("Could not save the changes.");
+      setActionError(t("Could not save the changes."));
     });
   };
 
@@ -93,7 +96,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       setConfirmDelete(false);
       setActionError("");
     } catch {
-      setActionError("Could not delete this race.");
+      setActionError(t("Could not delete this race."));
     }
   };
 
@@ -102,9 +105,9 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
     setExportMessage("");
     try {
       const saved = await window.coach.exportJournal(formatJournalMarkdown(races));
-      if (saved) setExportMessage("History exported.");
+      if (saved) setExportMessage(t("History exported."));
     } catch {
-      setExportMessage("Could not export the history.");
+      setExportMessage(t("Could not export the history."));
     }
   };
 
@@ -115,14 +118,14 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
           setSelectedDate(undefined);
           setConfirmDelete(false);
           setActionError("");
-        }}>← Back to history</Button>
+        }}>{t("← Back to history")}</Button>
         <PageHeading
           title={raceDate(selected)}
           actions={
             confirmDelete ? (
-              <Button type="button" variant="destructive" size="sm" onClick={() => void removeSelected()}>Confirm delete</Button>
+              <Button type="button" variant="destructive" size="sm" onClick={() => void removeSelected()}>{t("Confirm delete")}</Button>
             ) : (
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>Delete</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>{t("Delete")}</Button>
             )
           }
         >
@@ -154,7 +157,7 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
   return (
     <>
       <PageHeading
-        title="Race history"
+        title={t("Race history")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {showFilters && (
@@ -164,15 +167,15 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
                 size="sm"
                 value={filter}
                 onValueChange={(value) => { if (value === "all" || value === "live" || value === "replay") setFilter(value); }}
-                aria-label="Filter by mode"
+                aria-label={t("Filter by mode")}
               >
-                <ToggleGroupItem value="all">All</ToggleGroupItem>
-                <ToggleGroupItem value="live">Zwift live</ToggleGroupItem>
-                <ToggleGroupItem value="replay">FIT replay</ToggleGroupItem>
+                <ToggleGroupItem value="all">{t("All")}</ToggleGroupItem>
+                <ToggleGroupItem value="live">{t("Zwift live")}</ToggleGroupItem>
+                <ToggleGroupItem value="replay">{t("FIT replay")}</ToggleGroupItem>
               </ToggleGroup>
             )}
             {!!races?.length && (
-              <Button type="button" variant="outline" size="sm" onClick={() => void exportAll()}>Export</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void exportAll()}>{t("Export")}</Button>
             )}
           </div>
         }
@@ -182,38 +185,38 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
       {error && (
         <Alert variant="destructive">
           <AlertDescription className="gap-2">
-            <p>Could not open the local history.</p>
+            <p>{t("Could not open the local history.")}</p>
             <Button type="button" variant="outline" size="sm" onClick={() => {
               setError(false);
               setRetry((attempt) => attempt + 1);
-            }}>Retry</Button>
+            }}>{t("Retry")}</Button>
           </AlertDescription>
         </Alert>
       )}
-      {!error && !races && <p className="text-sm text-muted-foreground" role="status">Loading history…</p>}
+      {!error && !races && <p className="text-sm text-muted-foreground" role="status">{t("Loading history…")}</p>}
       {races?.length === 0 && (
         <Empty className="items-start gap-3 p-0 md:p-0">
-          <EmptyHeader className="items-start"><EmptyTitle>No races saved yet</EmptyTitle></EmptyHeader>
+          <EmptyHeader className="items-start"><EmptyTitle>{t("No races saved yet")}</EmptyTitle></EmptyHeader>
           <EmptyContent className="w-auto items-start">
-            <Button type="button" variant="outline" onClick={onNew}>Prepare a race</Button>
+            <Button type="button" variant="outline" onClick={onNew}>{t("Prepare a race")}</Button>
           </EmptyContent>
         </Empty>
       )}
       {!!visible?.length && (
         <div className="grid gap-5">
-          <section aria-label="Validation summary" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Metric label="Races" value={`${visible.length}`} unit="/ 5" />
-            <Metric label="Useful tips" value={judged.length ? `${Math.round((usefulCount / judged.length) * 100)}` : "—"} unit={judged.length ? "%" : undefined} />
-            <Metric label="Slowest answer" value={slowestMs === undefined ? "—" : (slowestMs / 1000).toFixed(1)} unit={slowestMs === undefined ? undefined : "s"} />
-            <Metric label="Bonked" value={`${bonkedCount}`} />
+          <section aria-label={t("Validation summary")} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Metric label={t("Races")} value={`${visible.length}`} unit="/ 5" />
+            <Metric label={t("Useful tips")} value={judged.length ? `${Math.round((usefulCount / judged.length) * 100)}` : "—"} unit={judged.length ? "%" : undefined} />
+            <Metric label={t("Slowest answer")} value={slowestMs === undefined ? "—" : (slowestMs / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit={slowestMs === undefined ? undefined : "s"} />
+            <Metric label={t("Blow-ups")} value={`${bonkedCount}`} />
           </section>
           <Separator />
-          <Table aria-label="Saved races" className="table-fixed">
+          <Table aria-label={t("Saved races")} className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Race</TableHead>
-                <TableHead scope="col" className="w-16 text-right sm:w-24">Duration</TableHead>
-                <TableHead scope="col" className="w-20 text-right sm:w-36">Avg (W)</TableHead>
+                <TableHead scope="col">{t("Race")}</TableHead>
+                <TableHead scope="col" className="w-16 text-right sm:w-24">{t("Duration")}</TableHead>
+                <TableHead scope="col" className="w-20 text-right sm:w-36">{t("Avg (W)")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -225,8 +228,8 @@ export function Journal({ version, onNew, onDeleted }: { version: number; onNew:
                     </Button>
                     <p className="text-xs text-muted-foreground sm:text-sm">
                       {raceLabel(race)}
-                      {race.exchanges.length > 0 ? ` · ${race.exchanges.length} tip${race.exchanges.length > 1 ? "s" : ""}` : ""}
-                      {race.bonked === false ? " · OK" : race.bonked === true ? " · Bonked" : ""}
+                      {race.exchanges.length > 0 ? ` · ${tn(race.exchanges.length, "{n} tip", "{n} tips")}` : ""}
+                      {race.bonked === false ? " · OK" : race.bonked === true ? ` · ${t("Bonked")}` : ""}
                     </p>
                   </TableCell>
                   <TableCell className="text-right">{fmtClock(race.summary.durationS)}</TableCell>

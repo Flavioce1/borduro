@@ -71,7 +71,8 @@ describe("i18n", () => {
     expect(tn(1, "{n} ride", "{n} rides", undefined, "en")).toBe("1 ride");
     // In French, 0 takes the singular (the form is picked before translation).
     setLanguage("en");
-    expect(tn(0, "{n} ride", "{n} rides", undefined, "fr")).toBe("0 ride");
+    expect(tn(0, "{n} ride", "{n} rides", undefined, "fr")).toBe("0 sortie");
+    expect(tn(2, "{n} ride", "{n} rides", undefined, "fr")).toBe("2 sorties");
   });
 
   it("reads the language from a system locale", () => {

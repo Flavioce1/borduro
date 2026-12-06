@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import type { Sample } from "../../../../src/types";
 import type { GameProgressMessage, ProfileMessage, ZwiftRouteInfo } from "../../../shared/api";
+import { locale, t } from "../../../shared/i18n";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -115,36 +116,36 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
     setReplayKm(first !== undefined && last !== undefined && last > first ? fmtKm(last - first) : "");
   };
 
-  const reason = !profile ? "Computing your profile…"
-    : !profile.ok ? "Check your rides folder in Settings."
-    : !sourceReady ? isLive ? "Connect a power sensor or start a Zwift ride." : "Select a FIT ride."
-    : !validDistance ? "Enter the target distance." : "";
+  const reason = !profile ? t("Computing your profile…")
+    : !profile.ok ? t("Check your rides folder in Settings.")
+    : !sourceReady ? isLive ? t("Connect a power sensor or start a Zwift ride.") : t("Select a FIT ride.")
+    : !validDistance ? t("Enter the target distance.") : "";
 
   const zwiftSummary = freshSauceSelf
-    ? `${freshSauceSelf.eventName ? `Zwift race detected (${freshSauceSelf.eventName})` : "Zwift ride detected"}${
-        freshSauceSelf.remainingM ? ` · ${fmtKm(freshSauceSelf.remainingM)} km to go`
-        : freshSauceSelf.distanceM ? ` · ${fmtKm(freshSauceSelf.distanceM)} km ridden` : ""
+    ? `${freshSauceSelf.eventName ? t("Zwift race detected ({event})", { event: freshSauceSelf.eventName }) : t("Zwift ride detected")}${
+        freshSauceSelf.remainingM ? ` · ${t("{km} km to go", { km: fmtKm(freshSauceSelf.remainingM) })}`
+        : freshSauceSelf.distanceM ? ` · ${t("{km} km ridden", { km: fmtKm(freshSauceSelf.distanceM) })}` : ""
       }`
     : freshFit
-      ? `Zwift ride in progress · ${fmtKm(freshFit.distanceM)} km ridden${
-          freshLogRoute ? ` of ${fmtKm(freshLogRoute.totalDistanceM)} km` : ""
-        }`
+      ? freshLogRoute
+        ? t("Zwift ride in progress · {km} km ridden of {total} km", { km: fmtKm(freshFit.distanceM), total: fmtKm(freshLogRoute.totalDistanceM) })
+        : t("Zwift ride in progress · {km} km ridden", { km: fmtKm(freshFit.distanceM) })
       : freshLogRoute
-        ? `Zwift route detected · ${fmtKm(freshLogRoute.totalDistanceM)} km${freshLogRoute.ascentM > 0 ? ` · ${fmtInt(freshLogRoute.ascentM)} m climbing` : ""}`
+        ? `${t("Zwift route detected · {km} km", { km: fmtKm(freshLogRoute.totalDistanceM) })}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
         : undefined;
 
   return (
     <>
-      <PageHeading title="Prepare a race" />
+      <PageHeading title={t("Prepare a race")} />
       <div className="workspace-grid">
         <form onSubmit={(event) => { event.preventDefault(); start(); }}>
           <FieldGroup className="gap-5">
             <Tabs activationMode="manual" value={mode} onValueChange={(value) => {
               if (value === "sensors" || value === "replay") setMode(value);
             }}>
-              <TabsList variant="line" aria-label="Race mode" className="mb-2 gap-3">
-                <TabsTrigger value="sensors" className="min-h-10 gap-1.5 transition-none"><ZwiftMark size={14} />Zwift live</TabsTrigger>
-                <TabsTrigger value="replay" className="min-h-10 transition-none">FIT replay</TabsTrigger>
+              <TabsList variant="line" aria-label={t("Race mode")} className="mb-2 gap-3">
+                <TabsTrigger value="sensors" className="min-h-10 gap-1.5 transition-none"><ZwiftMark size={14} />{t("Zwift live")}</TabsTrigger>
+                <TabsTrigger value="replay" className="min-h-10 transition-none">{t("FIT replay")}</TabsTrigger>
               </TabsList>
               <TabsContent value="sensors" className="grid gap-3">
                 {zwiftSummary && (
@@ -154,7 +155,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
                       <span>{zwiftSummary}</span>
                     </AlertDescription>
                     {ready && (
-                      <Button type="button" size="sm" onClick={join}>Join</Button>
+                      <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>
                     )}
                   </Alert>
                 )}
@@ -166,7 +167,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
             </Tabs>
             <Separator />
             <Field className="max-w-64 gap-2">
-              <FieldLabel htmlFor="race-distance">Target distance</FieldLabel>
+              <FieldLabel htmlFor="race-distance">{t("Target distance")}</FieldLabel>
               <InputGroup className="h-10">
                 <InputGroupInput id="race-distance" aria-describedby="race-distance-unit" inputMode="decimal" value={km} onChange={(event) => setKm(event.target.value)} />
                 <InputGroupAddon align="inline-end">
@@ -174,7 +175,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
                 </InputGroupAddon>
               </InputGroup>
               {isLive && recentKm.length > 0 && (
-                <ButtonGroup aria-label="Recent distances" className="w-full flex-wrap gap-y-1">
+                <ButtonGroup aria-label={t("Recent distances")} className="w-full flex-wrap gap-y-1">
                   {recentKm.map((recent) => (
                     <Button key={recent} type="button" size="sm" variant="outline" aria-pressed={distance === recent} className="aria-pressed:bg-secondary" onClick={() => setKm(fmtKm(recent * 1000))}>
                       {fmtKm(recent * 1000)} km
@@ -185,7 +186,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, onS
             </Field>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button type="submit" className="min-h-11" disabled={!ready}>
-                {isLive ? "Start the race" : "Start the replay"}
+                {isLive ? t("Start the race") : t("Start the replay")}
               </Button>
               {reason && <p className="text-sm text-muted-foreground" role="status">{reason}</p>}
             </div>
@@ -212,7 +213,7 @@ function ReplayPicker({ replay, onPick, speed, onSpeed }: {
     let active = true;
     void window.coach.listRides().then(
       (items) => { if (active) setRides(items); },
-      () => { if (active) setMessage("Could not read the list of rides."); },
+      () => { if (active) setMessage(t("Could not read the list of rides.")); },
     );
     return () => { active = false; request.current += 1; };
   }, []);
@@ -221,36 +222,36 @@ function ReplayPicker({ replay, onPick, speed, onSpeed }: {
     const id = ++request.current;
     setFile(choice);
     onPick();
-    setMessage(choice ? "Reading the ride…" : "");
+    setMessage(choice ? t("Reading the ride…") : "");
     if (!choice) return;
     try {
       const samples = await window.coach.loadRide(choice);
       if (id !== request.current) return;
       if (samples.length < 2) {
-        setMessage("This ride does not have enough data.");
+        setMessage(t("This ride does not have enough data."));
         return;
       }
       onPick({ file: choice, samples });
       setMessage("");
     } catch {
-      if (id === request.current) setMessage("Could not read this FIT ride.");
+      if (id === request.current) setMessage(t("Could not read this FIT ride."));
     }
   };
 
   return (
     <FieldGroup className="gap-4">
       <Field className="gap-2">
-        <FieldLabel htmlFor="replay-ride">Ride to replay</FieldLabel>
+        <FieldLabel htmlFor="replay-ride">{t("Ride to replay")}</FieldLabel>
         <NativeSelect className="min-h-10" id="replay-ride" value={file} onChange={(event) => void pick(event.target.value)}>
-          <NativeSelectOption value="">{rides?.length === 0 ? "No rides available" : "Choose a ride…"}</NativeSelectOption>
+          <NativeSelectOption value="">{rides?.length === 0 ? t("No rides available") : t("Choose a ride…")}</NativeSelectOption>
           {rides?.map(({ file: ride }) => <NativeSelectOption key={ride} value={ride}>{rideLabel(ride)}</NativeSelectOption>)}
         </NativeSelect>
         {(message || replay) && (
-          <FieldDescription role="status">{message || `${fmtInt((replay?.samples.at(-1)?.t ?? 0) / 60)} min ride`}</FieldDescription>
+          <FieldDescription role="status">{message || t("{min} min ride", { min: fmtInt((replay?.samples.at(-1)?.t ?? 0) / 60) })}</FieldDescription>
         )}
       </Field>
       <Field orientation="horizontal" className="flex-wrap">
-        <FieldTitle id="replay-speed">Playback speed</FieldTitle>
+        <FieldTitle id="replay-speed">{t("Playback speed")}</FieldTitle>
         <ToggleGroup
           variant="outline"
           type="single"
@@ -267,11 +268,9 @@ function ReplayPicker({ replay, onPick, speed, onSpeed }: {
   );
 }
 
-const rideDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
-
 function rideLabel(file: string): string {
   const match = file.match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})/);
   if (!match) return file.replace(/\.fit$/i, "");
   const [year = 0, month = 1, day = 1, hour = 0, minute = 0] = match.slice(1).map(Number);
-  return rideDate.format(new Date(year, month - 1, day, hour, minute));
+  return new Date(year, month - 1, day, hour, minute).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
 }

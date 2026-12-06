@@ -2,6 +2,8 @@
  * Local voice recorder (Web Audio API -> 16 kHz mono PCM WAV, no dependencies).
  * The microphone is open only while recording, then released immediately.
  */
+import { t } from "../../../shared/i18n";
+
 export const TARGET_SAMPLE_RATE = 16_000;
 export const MAX_RECORDING_MS = 12_000;
 
@@ -62,7 +64,7 @@ export class VoiceRecorder {
   async start(): Promise<void> {
     if (this.active) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Microphone unavailable on this device.");
+      throw new Error(t("Microphone unavailable on this device."));
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
