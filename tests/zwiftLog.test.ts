@@ -18,6 +18,11 @@ describe("parseZwiftLogRoute", () => {
     });
   });
 
+  it("reads the stats line written with a comma before the ascent", () => {
+    const line = "[18:00:00] INFO LEVEL: [Route] Route stats: 1000000.00cm long with 50000.00cm leadin, 12000.00cm ascent";
+    expect(parseZwiftLogRoute(line, 1000)).toMatchObject({ totalDistanceM: 10_500, leadinM: 500, ascentM: 120 });
+  });
+
   it("returns undefined when there is no Route stats line", () => {
     expect(parseZwiftLogRoute("[18:00:00] INFO: startup", 1000)).toBeUndefined();
   });

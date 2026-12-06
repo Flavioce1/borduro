@@ -16,7 +16,7 @@ export interface ZwiftLogRoute {
 }
 
 const ROUTE_STATS_RE =
-  /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin\s+and\s+([\d.]+)cm\s+ascent/g;
+  /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent/g;
 
 /** Parses the last "Route stats" line of a Zwift Log.txt file. */
 export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLogRoute | undefined {
