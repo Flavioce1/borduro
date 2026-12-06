@@ -17,11 +17,13 @@ import type { Settings, ThemeMode } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
 
-export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, strava, onStravaChange }: {
+export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange }: {
   settings: Settings;
   onSaved: (settings: Settings) => void;
   onProfileReload?: () => void;
   onDiagnostic: () => void;
+  /** Reopens the first-launch setup with the current values. */
+  onRunSetup: () => void;
   strava?: StravaStatusMessage;
   onStravaChange: (status: StravaStatusMessage) => void;
 }) {
@@ -149,7 +151,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   return (
     <form onSubmit={(event) => { event.preventDefault(); void save(false); }}>
       <PageHeading title={t("Settings")} actions={
-        <Button type="submit" className="min-h-11" disabled={!valid || busy}>{t("Save")}</Button>
+        <>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onRunSetup}>{t("Run setup again")}</Button>
+          <Button type="submit" className="min-h-11" disabled={!valid || busy}>{t("Save")}</Button>
+        </>
       }>
         {message && <p role="status" className="flex items-center gap-2">{busy && <Spinner />}{message}</p>}
       </PageHeading>

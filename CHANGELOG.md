@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   about every 8 seconds; the activity file stays the exact reference.
 - Race clock aligned on the start of the game ride when joining a ride in progress.
 - Heart rate, cadence and speed always visible in the race window.
+- First-launch setup in nine steps (language, Zwift folder, profile, Strava, sensors, coach server, voice, race
+  options, summary), saved as it goes and available again from Settings.
 - Strava connection with the rider's own API application: sign-in in the browser, first import right after, then
   "Update from Strava" on demand. Rides with a power meter complete the power profile (a Zwift ride also on Strava
   counts once); the Strava weight can be used for W/kg. Reads stop short of Strava's rate limit and resume later.

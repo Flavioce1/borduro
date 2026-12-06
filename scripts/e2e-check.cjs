@@ -99,9 +99,26 @@ async function run() {
       if (checkHeight) assert.ok(size.content <= size.height + 2, `${label} overflows vertically: ${JSON.stringify(size)}`);
     };
 
-    // 1. Setup
+    // 1. Setup wizard: the language applies at once, the Zwift folder is found, then every step up to the summary
     await waitText("First-time setup");
+    await waitText("Step 1 of 9");
+    assert.ok(await button("Français"));
+    await waitText("Première installation");
+    assert.ok(await button("English"));
+    await waitText("First-time setup");
+    assert.ok(await button("Continue"));
+    await waitText("Step 2 of 9");
     await until(() => evaluate('/[0-9]+ FIT rides?/.test(document.querySelector("main [role=status]")?.textContent ?? "")'), "FIT folder");
+    for (let step = 3; step <= 9; step++) {
+      assert.ok(await button("Continue"), `continue to step ${step}`);
+      await waitText(`Step ${step} of 9`);
+      if (step === 6) {
+        assert.ok(await button("Test server"));
+        await until(() => evaluate('!document.body.innerText.includes("Testing the server")'), "server test");
+      }
+    }
+    await waitText("Server reachable");
+    await checkFit("setup summary");
     assert.ok(await button("Build my profile"));
     await waitText("Critical power");
     await checkFit("start", true);
