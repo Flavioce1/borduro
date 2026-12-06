@@ -282,7 +282,8 @@ describe("Strava data on disk", () => {
     new StravaStore(file, codec).update({ clientId: "123", clientSecret: "s3cret", account: account(), lastSyncMs: 42, rides: [] });
     const onDisk = fs.readFileSync(file, "utf8");
     expect(onDisk).not.toMatch(/s3cret|access-0|refresh-0/);
-    expect((fs.statSync(file).mode & 0o777).toString(8)).toBe("600");
+    // Windows has no POSIX permissions: the file lives in the user's own profile folder there.
+    if (process.platform !== "win32") expect((fs.statSync(file).mode & 0o777).toString(8)).toBe("600");
     const read = new StravaStore(file, codec).get();
     expect(read).toMatchObject({ clientId: "123", clientSecret: "s3cret", lastSyncMs: 42 });
     expect(read.account).toMatchObject({ accessToken: "access-0", refreshToken: "refresh-0" });
