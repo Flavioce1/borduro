@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
 import { StravaPanel } from "../components/StravaPanel";
+import { VoicePicker } from "../components/VoicePicker";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings, ThemeMode } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
@@ -36,6 +37,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [language, setLanguageChoice] = useState(settings.language);
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
   const [voiceEnabled, setVoiceEnabled] = useState(settings.voiceEnabled);
+  const [voiceName, setVoiceName] = useState(settings.voiceName);
   const [raceDark, setRaceDark] = useState(settings.raceDark);
   const [autoStartRace, setAutoStartRace] = useState(settings.autoStartRace);
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
@@ -75,6 +77,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
         attackDeltaW: delta,
         theme,
         voiceEnabled,
+        voiceName,
         raceDark,
         autoStartRace,
         rivalsEnabled,
@@ -295,6 +298,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 </FieldContent>
                 <Switch id="voice-enabled" checked={voiceEnabled} onCheckedChange={setVoiceEnabled} />
               </Field>
+              {voiceEnabled && <VoicePicker id="voice-name" language={language} value={voiceName} onChange={setVoiceName} />}
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="race-dark">{t("Force dark theme during races")}</FieldLabel>

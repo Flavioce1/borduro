@@ -79,6 +79,9 @@ describe("answer language sent to the server", () => {
   it("asks the model to answer in the rider's language, from facts written in English", () => {
     expect(systemPrompt("en")).toContain("You answer in English");
     expect(systemPrompt("fr")).toContain("You answer in French");
+    // Written for the ear: units in full and no invented numbers.
+    expect(systemPrompt("en")).toContain("write units in full");
+    expect(systemPrompt("fr")).toContain("never invent a number");
     const r = prepareAnswer("comment je suis ?", { ...ctx, language: "fr" });
     if (r.kind !== "ready") throw new Error();
     expect(buildMessage(r.request)).toContain("Energy reserve: 80%");

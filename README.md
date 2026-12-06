@@ -71,7 +71,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs
 - Bluetooth reading of standard profiles: Cycling Power (0x1818), Fitness Machine (0x1826, read-only) and Heart Rate (0x180D).
 - Power profile (CP, W′) computed from local FIT files and, optionally, your Strava rides, with a configurable safety margin.
 - Live W′ balance, 30 s and 5 min power, sensor drop-out detection.
-- Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud.
+- Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
+  radio, with the most natural system voice (selectable in Settings).
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).

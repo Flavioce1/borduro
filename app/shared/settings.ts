@@ -23,6 +23,8 @@ export interface Settings {
   theme: ThemeMode;
   /** Reads the coach's advice aloud during the race. */
   voiceEnabled: boolean;
+  /** Name of the system voice chosen for the coach (empty = the most natural one available). */
+  voiceName: string;
   /** Uses the dark theme for the floating window during the race. */
   raceDark: boolean;
   /** Optional path to the whisper-cli binary (empty = auto-detect). */
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   attackDeltaW: 100,
   theme: "system",
   voiceEnabled: true,
+  voiceName: "",
   raceDark: false,
   whisperBinaryPath: "",
   whisperModelPath: "",
@@ -127,6 +130,7 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
       : DEFAULT_SETTINGS.attackDeltaW,
     theme: THEME_MODES.includes(r.theme as ThemeMode) ? (r.theme as ThemeMode) : DEFAULT_SETTINGS.theme,
     voiceEnabled: typeof r.voiceEnabled === "boolean" ? r.voiceEnabled : DEFAULT_SETTINGS.voiceEnabled,
+    voiceName: str("voiceName", DEFAULT_SETTINGS.voiceName).slice(0, 200),
     raceDark: typeof r.raceDark === "boolean" ? r.raceDark : DEFAULT_SETTINGS.raceDark,
     whisperBinaryPath: str("whisperBinaryPath", DEFAULT_SETTINGS.whisperBinaryPath),
     whisperModelPath: str("whisperModelPath", DEFAULT_SETTINGS.whisperModelPath),
