@@ -42,10 +42,14 @@ flowchart LR
   subgraph Local["Rider's computer (all raw data stays here)"]
     BLE["Bluetooth sensors<br/>power · heart rate · cadence"] --> LIVE["Live session<br/>W′ balance and trend, power averages,<br/>heart-rate drift"]
     FIT["Local FIT history"] --> PROFILE["Power profile and history<br/>CP, W′, best efforts, training load,<br/>heart rate at CP"]
+    GAME["Game files<br/>activity file · route in the log"] --> COURSE["Course profile<br/>from earlier rides on the route"]
     MIC["Voice question"] --> STT["whisper.cpp<br/>on-device speech-to-text"]
     STT --> PARSE["Question parser<br/>(attack, status, hold, zone, bridge, rival,<br/>or a free question)"]
     PROFILE --> DECIDE
+    COURSE --> DECIDE
     LIVE --> DECIDE["Decision engine<br/>go / partial / no + numbers"]
+    LIVE --> ALERTS["Alert rules<br/>reserve · heart rate · sensors · last km"]
+    COURSE --> ALERTS
     PARSE --> DECIDE
     DECIDE --> QUICK["Deterministic answer<br/>(shown instantly)"]
   end
@@ -53,6 +57,7 @@ flowchart LR
   DECIDE -. "or: your own key / a local model" .-> LLM
   SERVER --> LLM["LLM<br/>rephrases in 1–2 sentences"]
   LLM -- "streamed text" --> TTS["Spoken answer"]
+  ALERTS -- "fixed template, no model" --> TTS
 ```
 
 1. **Physiology model.** A two-parameter critical power model (CP, W′) is fitted from the rider's best
@@ -73,11 +78,16 @@ flowchart LR
    which blocks prompt injection through data and accidental leaks of personal data (rival names are replaced by
    neutral labels). The only text is a free question, cleaned of addresses, long numbers and riders' names. The
    system prompt forbids computing or inventing numbers ([`src/coach/prompt.ts`](src/coach/prompt.ts)).
-6. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
+6. **Alerts without a model.** The coach also speaks first: reserve thresholds, a heart rate too high for the
+   power, a lost sensor, the last kilometres. Each alert is decided by a fixed rule and said from a template, so it is
+   instant and can only say numbers the engine computed ([`src/coach/alerts.ts`](src/coach/alerts.ts)). Cooldowns
+   and a cap of one every 90 s keep it quiet, and it never talks over the rider.
+7. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
    interpolated; when the facts are insufficient, the coach says so.
-7. **Swappable model.** The rider chooses who phrases the answers: the Borduro server, Claude or any
+8. **Swappable model.** The rider chooses who phrases the answers: the Borduro server, Claude or any
    OpenAI-compatible API with their own key, or a model running on their computer (Ollama, LM Studio). Every
    path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
+   Reasoning models work too: their thinking is never shown or read aloud, only the answer.
 
 More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 
@@ -87,6 +97,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
   trainer's status notifications) and Heart Rate (0x180D).
 - Power profile (CP, W′) computed from local FIT files and, optionally, your Strava rides, with a configurable safety margin.
 - Live W′ balance and its trend, 30 s, 3 min and 5 min power, heart-rate drift, sensor drop-out detection.
+- No sensor connected? On Zwift, the power, heart rate and cadence the game records in its activity file are used
+  as a last resort, as long as the file's last record is under 90 s old.
 - Race or ride: a race has a finish line and a target distance; a ride has neither, and its own questions (*"how
   hard can I keep going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*).
 - A coach that knows the rider: best efforts, training load and freshness over the last weeks, usual heart rate at
@@ -97,7 +109,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
   *"what's ahead?"* lists the next climbs and descents, and the start screen sums the course up in one line.
 - The coach speaks first (on by default): short spoken alerts without a question, decided by fixed rules with no
   AI model (reserve under 50, 25 and 10 % with the power to hold, reserve back, heart-rate warning, power or heart
-  rate lost and back, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s.
+  rate lost and back, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s. In a
+  race on a known route, the power to hold to the finish is worked out on the course profile, as in the answers.
 - Handlebar remote: any key, including a cheap Bluetooth media remote's play/pause or track keys, can ask by voice
   and ask "Status?" while the race window is open.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
@@ -129,7 +142,8 @@ The API key lives on the server only and never ships with the desktop app.
 No server? In **Settings → Coach AI**, pick **Claude, with your API key**, **OpenAI-compatible API** (OpenAI,
 Mistral, Groq, OpenRouter…) or **Local AI**. For a local model, install [Ollama](https://ollama.com), run
 `ollama pull llama3.2`, then choose that model in Settings: **Save and ask a test question** checks it and lists
-the installed models.
+the installed models. A small model without a thinking mode answers in about a second; a reasoning model
+(DeepSeek R1, Qwen 3) works too, but is slower, and only its answer is read aloud, never its thinking.
 
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
 details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -147,7 +161,8 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
      **Keep going?** and **Zone?**;
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);
    - **Other**: a question with a duration (*"+80 W for 2 min?"*), about rivals (*"should I stay or bridge?"*,
-     *"is the rider ahead strong?"*), or anything about the ride (*"should I eat now?"*);
+     *"is the rider ahead strong?"*), about the road (*"what's ahead?"*: the next climbs and descents, on a route
+     ridden before), or anything about the ride (*"should I eat now?"*);
    - answers are read aloud (one click turns the voice off);
    - the coach also speaks first, after a short chime: reserve thresholds, heart rate, a lost sensor, the last
      kilometres (**Settings → The coach speaks first** turns it off);
@@ -219,6 +234,7 @@ what it offers (progress, grade, course profile, event, riders nearby, ride hist
 | | Zwift | Sensors only (any game, or none) |
 | --- | --- | --- |
 | Distance and speed | Exact: activity file every ~40 s + positions in the log every ~8 s | Estimated from power with a road-cycling model, always shown with "≈" |
+| Power, heart rate, cadence | From your sensors; else from the activity file (written every ~40 s), ignored past 90 s | From your sensors |
 | Grade | None from the game | The grade the game sends the trainer, if the trainer shares it (**untested**) |
 | Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None |
 | Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance |
@@ -264,19 +280,25 @@ reads it while it grows. Between two writes, the distance advances with the ride
 1 Hz distance (`scripts/live-distance-benchmark.ts`) measured the median error going from 108 m to 2 m
 (95th percentile: 854 m to 23 m), with no more blank readings.
 
+Still to be tried on a real ride, each with its protocol in [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md): the
+trainer's grade alongside the game, the alert thresholds, the course profile on a route ridden twice, and a real
+handlebar remote.
+
 ## Project structure
 
 | Path | Role |
 | --- | --- |
 | [`src/engine`](src/engine) | Power curve, critical power, W′ balance, attack assessment |
-| [`src/coach`](src/coach) | Question parsing, decisions, fact validation, prompts |
+| [`src/coach`](src/coach) | Question parsing, decisions, fact validation, prompts, alert rules, the road ahead |
 | [`src/rivals`](src/rivals) | Peloton clustering, bridge and rival assessment |
-| [`src/sensors`](src/sensors), [`src/live`](src/live), [`src/race`](src/race) | Bluetooth decoding, live session, race progress |
+| [`src/sensors`](src/sensors), [`src/live`](src/live) | Bluetooth decoding, live session |
+| [`src/race`](src/race) | Race progress, live distance, course profile, time to the finish on the road |
 | [`src/game`](src/game) | Game adapters (Zwift, sensors only) and the power-to-speed model |
 | [`src/history`](src/history) | FIT file parsing |
 | [`server/`](server) | Minimal API server: access tokens, fact validation, quotas, streaming (SSE) |
 | [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |
 | [`tests/`](tests) | Unit tests (Vitest) |
+| [`scripts/`](scripts) | End-to-end test, coach evaluation, benchmarks (live distance, virtual speed, course profile) |
 
 ## Privacy
 
@@ -293,6 +315,8 @@ See [docs/LEGAL.md](docs/LEGAL.md).
 - Evaluation set: more situations, and live ratings from the race journal next to the offline scores
   (synthetic scenarios and a local-model script are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
+- An alert before a climb, from the course profile.
+- Rouvy and MyWhoosh adapters, built on the sensors-only base.
 
 ## Contributing
 
