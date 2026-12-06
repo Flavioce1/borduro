@@ -74,7 +74,7 @@ flowchart LR
    OpenAI-compatible API with their own key, or a model running on their computer (Ollama, LM Studio). Every
    path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
 
-More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). Product requirements: [docs/PRD.md](docs/PRD.md).
+More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 
 ## Features
 
@@ -163,7 +163,7 @@ dictionary next to [`app/shared/i18n/fr.ts`](app/shared/i18n/fr.ts); `tests/i18n
 
 The project is tested on real rides, not only in unit tests. Phase 0 checks the technical risks
 (Bluetooth alongside the game, game file timing, overlay window) on a Wahoo KICKR CORE with a heart-rate strap;
-protocol and results are in [docs/PHASE0.md](docs/PHASE0.md).
+protocol and results are in [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md).
 
 A live session on 6 December 2026 found and fixed two bugs that unit tests had missed: two different clocks
 silently discarded every Bluetooth power sample (so W′ stayed frozen at 100 %), and the manual distance
