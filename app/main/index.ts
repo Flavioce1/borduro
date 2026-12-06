@@ -8,7 +8,6 @@ import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settin
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
-import { watchActivitiesDir, watchGameFile } from "./gameFile";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
 import { deleteRace, listRaces, raceRecords, saveRace } from "./raceJournal";
@@ -20,8 +19,7 @@ import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
 import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
-import { watchZwiftLog } from "./zwiftLog";
-import { LiveDistance } from "../../src/race/liveDistance";
+import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { languageFromLocale, setLanguage, t } from "../shared/i18n";
 
@@ -58,7 +56,7 @@ const getSettingsStore = () => {
   return settingsStore;
 };
 
-/** Rides folder: the user's setting, otherwise Documents/Zwift/Activities (Mac & Windows). */
+/** Rides folder: the user's setting, otherwise Zwift's own folder (Documents, or %LOCALAPPDATA% on recent Windows installs). */
 const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
@@ -82,54 +80,22 @@ let lastRivalsSnapshot: RivalsSnapshot | undefined;
 let lastZwiftRoute: ZwiftRouteInfo | undefined;
 
 let stopWatcher: (() => void) | undefined;
-let stopActivitiesWatcher: (() => void) | undefined;
-let stopLogWatcher: (() => void) | undefined;
-let liveTimer: NodeJS.Timeout | undefined;
 function startWatcher(win: BrowserWindow) {
   stopWatcher?.();
-  stopActivitiesWatcher?.();
-  stopLogWatcher?.();
-  clearInterval(liveTimer);
-  const dir = ridesDir();
-  // The FIT file gives the exact distance every ~10 min; the log gives the position every ~8 s.
-  // In between, the live estimate is sent every second so the race screen never waits for a write.
-  let live = new LiveDistance();
-  let lastFit: GameProgressMessage | undefined;
-  const sendGame = (m: GameProgressMessage) => {
-    lastGameProgress = m;
-    if (!win.isDestroyed()) win.webContents.send("game:progress", m);
-  };
-  const withEstimate = (m: GameProgressMessage): GameProgressMessage | undefined => {
-    const estimate = live.estimate(Date.now());
-    return estimate ? { ...m, progress: estimate } : undefined;
-  };
-  stopWatcher = watchGameFile(dir, (m) => {
-    // A new Zwift ride starts from scratch.
-    if (m.progress?.rideStartMs !== undefined && m.progress.rideStartMs !== lastFit?.progress?.rideStartMs) {
-      live = new LiveDistance();
-    }
-    lastFit = m;
-    if (m.progress) live.onFit(m.progress);
-    sendGame(withEstimate(m) ?? m);
-  });
-  liveTimer = setInterval(() => {
-    const m = lastFit && withEstimate({ ...lastFit, writeIntervalS: undefined });
-    if (m) sendGame(m);
-  }, 1000);
-  stopActivitiesWatcher = watchActivitiesDir(dir, () => {
-    profileCache = undefined;
-    if (!win.isDestroyed()) win.webContents.send("profile:stale");
-  });
-  stopLogWatcher = watchZwiftLog(
-    dir,
-    (route) => {
+  stopWatcher = watchZwift(ridesDir(), {
+    onProgress: (m) => {
+      lastGameProgress = m;
+      if (!win.isDestroyed()) win.webContents.send("game:progress", m);
+    },
+    onRoute: (route) => {
       lastZwiftRoute = route;
       if (!win.isDestroyed()) win.webContents.send("game:route", route);
     },
-    (positions) => {
-      for (const p of positions) live.onPosition(p);
+    onNewRide: () => {
+      profileCache = undefined;
+      if (!win.isDestroyed()) win.webContents.send("profile:stale");
     },
-  );
+  });
 }
 
 let stopRivals: (() => void) | undefined;
@@ -225,10 +191,7 @@ function createWindow(): BrowserWindow {
     syncRivalsWatcher(win);
   });
   win.on("closed", () => {
-    clearInterval(liveTimer);
     stopWatcher?.();
-    stopActivitiesWatcher?.();
-    stopLogWatcher?.();
     stopRivals?.();
   });
   return win;

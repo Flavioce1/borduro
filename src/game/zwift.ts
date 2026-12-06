@@ -1,0 +1,82 @@
+import type { GameProgress } from "../race/gameProgress";
+import { LiveDistance } from "../race/liveDistance";
+import type { PositionPoint } from "../race/zwiftOdometer";
+import type { GameAdapter, GameCapabilities, GameLiveState } from "./adapter";
+
+/**
+ * Zwift, read from the files it writes on the rider's computer (no network, no packet capture):
+ * - the dated activity file, rewritten every ~40 s, and inProgressActivity.fit (every ~10 min): exact distance;
+ * - Logs/Log.txt: rider positions every ~8 s (live distance between two file writes) and the route length.
+ * Sauce for Zwift, when the rider runs it, adds riders nearby and the event's remaining distance.
+ */
+export const ZWIFT_CAPABILITIES: GameCapabilities = {
+  progress: [
+    { quality: "exact", typicalLagS: 8, via: "activity file every ~40 s + Log.txt positions every ~8 s" },
+    { quality: "estimated", via: "recent speed, when the game stops logging positions (up to 15 min)" },
+  ],
+  // Zwift writes no live grade. The trainer may report the grade Zwift sends it: see the sensors-only layer.
+  grade: [],
+  // Log.txt gives the route length and total ascent, not an elevation profile.
+  courseProfile: [],
+  event: [
+    { quality: "exact", typicalLagS: 1, via: "Sauce for Zwift (event distance)", optional: true },
+    { quality: "estimated", via: "route length and lead-in from Log.txt" },
+  ],
+  ridersNearby: [{ quality: "exact", typicalLagS: 1, via: "Sauce for Zwift, in memory only", optional: true }],
+  rideHistory: [{ quality: "exact", via: "FIT files in Zwift/Activities, after the ride" }],
+};
+
+/** What the file watcher reports (GameProgressMessage in the app satisfies it). */
+export interface ZwiftFileMessage {
+  progress: GameProgress | undefined;
+  writeIntervalS: number | undefined;
+}
+
+/**
+ * The live Zwift distance: the activity file anchors it, the log positions move it between two writes
+ * (see LiveDistance). Turns each file message into the message the race screen receives.
+ */
+export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> implements GameAdapter {
+  readonly id = "zwift" as const;
+  readonly capabilities = ZWIFT_CAPABILITIES;
+  private distance = new LiveDistance();
+  private lastFit: M | undefined;
+
+  /** A new read of the activity file. Returns the message to send: the live estimate when there is one. */
+  onFile(m: M, nowMs: number): M {
+    // A new Zwift ride starts from scratch.
+    if (m.progress?.rideStartMs !== undefined && m.progress.rideStartMs !== this.lastFit?.progress?.rideStartMs) {
+      this.distance = new LiveDistance();
+    }
+    this.lastFit = m;
+    if (m.progress) this.distance.onFit(m.progress);
+    return this.withEstimate(m, nowMs) ?? m;
+  }
+
+  /** Rider positions read from Log.txt (the whole log each time; older points are ignored). */
+  onPositions(points: readonly PositionPoint[]): void {
+    for (const p of points) this.distance.onPosition(p);
+  }
+
+  /** Message to send every second between two file writes, or undefined when nothing is recent enough. */
+  tick(nowMs: number): M | undefined {
+    return this.lastFit && this.withEstimate({ ...this.lastFit, writeIntervalS: undefined }, nowMs);
+  }
+
+  live(nowMs: number): GameLiveState {
+    const p = this.distance.estimate(nowMs);
+    if (!p) return {};
+    return {
+      progress: {
+        value: { distanceM: p.distanceM, speedKmh: p.speedKmh },
+        quality: p.estimated ? "estimated" : "exact",
+        atMs: p.lastSampleMs,
+      },
+    };
+  }
+
+  private withEstimate(m: M, nowMs: number): M | undefined {
+    const estimate = this.distance.estimate(nowMs);
+    return estimate ? { ...m, progress: estimate } : undefined;
+  }
+}
