@@ -16,12 +16,12 @@ Once a fix is released, you will be credited in the advisory unless you prefer o
 
 In scope:
 
-- the API server in `server/` (authentication, subscription checks, quotas, Stripe webhooks, fact validation);
+- the API server in `server/` (access tokens, quotas, fact validation);
 - the desktop app in `app/` (preload bridge, inter-process messages, local storage of settings and tokens);
 - leaks of personal data (ride files, audio, rider names) outside the user's computer;
 - prompt injection that makes the coach state numbers that are not in the computed facts.
 
-Out of scope: vulnerabilities in third-party services (the game, the model provider, Stripe) and attacks that
+Out of scope: vulnerabilities in third-party services (the game, the model provider) and attacks that
 need full control of the user's computer.
 
 ## Secrets

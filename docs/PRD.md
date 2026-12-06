@@ -53,20 +53,20 @@ Principe clé : le code calcule, le modèle formule. Un modèle de langage estim
 
 Précision sur Sauce for Zwift (utile à partir de la phase 4, pour les rivaux) : [il se connecte avec un second compte Zwift et se comporte comme un client du jeu](https://zwiftinsider.com/?p=97731). Il ne « capture » donc pas ton écran. Il faut ce second compte (un compte gratuit ou d'essai suffit, selon [Zwift Insider](https://zwiftinsider.com/sauce-for-zwift/)).
 
-## Technologie, installation et abonnement
+## Technologie, installation et serveur
 
 Règle de conception : aucun logiciel tiers entre toi et tes données, et chaque dépendance reste remplaçable derrière une interface à nous.
 
 - **Agent local.** Une application de bureau (Mac et Windows) lit les capteurs et les fichiers FIT, calcule tout et transcrit la voix. Les données de l'utilisateur restent chez lui.
-- **Serveur minimal.** Il vérifie l'abonnement et transmet au modèle les seuls faits calculés (verdict, durées, puissances), jamais les fichiers.
+- **Serveur minimal.** Il vérifie le jeton d'accès et transmet au modèle les seuls faits calculés (verdict, durées, puissances), jamais les fichiers.
 - **Emballage.** Application TypeScript (Electron ou Tauri) pour une installation en un clic. Lecture Bluetooth à valider en phase 0.
 - **Modèle.** Haiku 5.5 via ton serveur pour le MVP. L'interface du modèle est remplaçable : un petit modèle local pourra être testé ensuite.
 - **Limite assumée.** Si Zwift change son fonctionnement, l'accès aux données du jeu peut casser. Les capteurs Bluetooth, basés sur des standards, sont le moins exposés.
 
 * **Technologie.** TypeScript seul. La voix utilise whisper.cpp, livré avec l'application, donc rien à installer côté utilisateur.
-* **Code ouvert.** Dépôt GitHub public sous licence AGPL-3.0 : une version modifiée exploitée en ligne doit publier son code.
+* **Code ouvert.** Projet non commercial, dépôt GitHub public sous licence MIT : chacun peut le reprendre et l'améliorer.
 * **Installation.** Niveau simple : capteurs en Bluetooth, aucun compte supplémentaire. Niveau avancé (phase 4) : Sauce for Zwift et un second compte Zwift pour lire les rivaux.
-* **Abonnement.** Il couvre les appels au modèle. La clé d'API reste sur ton serveur, jamais dans l'application : le serveur vérifie l'abonnement (connexion, Stripe, limites d'usage) avant chaque appel.
+* **Serveur.** La clé d'API reste sur ton serveur, jamais dans l'application : le serveur vérifie un jeton d'accès et un quota horaire avant chaque appel au modèle.
 * **Nom.** Pas de « Zwift » dans le nom du produit. Et surtout un nom qui fait parler et surtout NON utilisé ou pris donc disponible.
 
 ## Données
@@ -160,16 +160,14 @@ Chaque phase a une condition de passage : on n'avance que si la précédente fon
 | 3. Course réelle | Test sur 5 courses, journal des conseils jugés utiles ou non | Critères de réussite atteints |
 | 4. Rivaux | Coureurs proches : lecture des paquets réseau de Zwift par notre propre code (faisabilité à valider, Sauce en dépannage), puis niveau via ZwiftPower | Le coach cite un rival pertinent dans une vraie course |
 | 5. Windows | Port du script et de l'installation | Même test que la phase 2 sur PC |
-| 6. Produit | Interface simple, installation en un clic, abonnement et serveur, cadre légal clarifié | Utilisateurs test hors de ton cercle |
+| 6. Produit | Interface simple, installation en un clic, serveur à héberger soi-même, publication open source | Utilisateurs test hors de ton cercle |
 
-**Mise en œuvre :** la phase 1 est en cours, en TypeScript seul (pas de Python dans le produit). Déjà fait : lecture des fichiers FIT, meilleurs efforts vérifiés contre Strava, puissance critique, réserve d'énergie, décision du coach (39 tests). Reste : lien avec les capteurs, voix, appel réel à Haiku. Ton niveau de code étant débutant, chaque phase reste petite et testable seule.
+**Mise en œuvre :** la phase 1 est en cours, en TypeScript seul (pas de Python dans le produit). Déjà fait : lecture des fichiers FIT, meilleurs efforts vérifiés contre Strava, puissance critique, réserve d'énergie, décision du coach (39 tests). Reste : lien avec les capteurs, voix, appel réel à Haiku. Chaque phase reste petite et testable seule.
 
 ## Questions ouvertes
 
 - [ ] Quel matériel te donne watts, bpm et cadence : home-trainer connecté, capteur de puissance, ceinture cardio ? Cela décide du plan B Bluetooth.
 - [ ] Tu as des écouteurs ou une enceinte pendant les courses, et un micro qui capte ta voix malgré l'effort ?
 - [ ] Pour la phase 4 (rivaux) : es-tu d'accord pour créer un second compte Zwift pour Sauce ?
-- [ ] Quel prix d'abonnement : forfait fixe ou selon l'usage ? Pour la phase 4, un abonnement Sauce de [2 $ par mois](https://zwiftinsider.com/sauce-for-zwift/) était indiqué par Zwift Insider, à vérifier aujourd'hui.
 - [ ] Tu veux garder Haiku 5.5, ou comparer avec un autre modèle rapide pendant la phase 1 ?
-- [ ] Pour la phase 6 : le produit sera vendu par abonnement. Quelle cible : racers ou groupes de club ?
 - [ ] Les capteurs ne donnent pas la distance restante du jeu : la saisir au départ te convient-il, ou veux-tu Sauce en option pour ta propre course ?

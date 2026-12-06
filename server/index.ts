@@ -2,7 +2,6 @@ import fs from "node:fs";
 import type { Llm } from "../src/coach/coach";
 import { AnthropicLlm } from "./anthropicLlm";
 import { createCoachServer } from "./app";
-import { SubscriptionStore } from "./subscriptions";
 
 // Les secrets sont dans server/.env (jamais commite). Voir server/.env.example.
 if (fs.existsSync("server/.env")) process.loadEnvFile("server/.env");
@@ -16,9 +15,8 @@ if (!apiKey && !fake) {
 }
 const tokens = new Set((process.env.COACH_TOKENS ?? "").split(",").map((t) => t.trim()).filter(Boolean));
 if (fake && tokens.size === 0) tokens.add("jeton-de-dev");
-const subscribersFile = process.env.COACH_SUBSCRIBERS_FILE;
-if (tokens.size === 0 && !subscribersFile) {
-  console.error("COACH_TOKENS vide : ajoute au moins un jeton d'abonne ou COACH_SUBSCRIBERS_FILE.");
+if (tokens.size === 0) {
+  console.error("COACH_TOKENS vide : ajoute au moins un jeton d'acces dans server/.env.");
   process.exit(1);
 }
 const host = process.env.HOST ?? "127.0.0.1";
@@ -41,21 +39,10 @@ const fakeLlm: Llm = {
   },
 };
 const llm = fake || !apiKey ? fakeLlm : new AnthropicLlm(apiKey, model);
-const subscriptions = new SubscriptionStore({
-  staticTokens: tokens,
-  file: subscribersFile,
-  defaultPerHour: perHour,
-});
 
 createCoachServer({
   llm,
-  subscriptions,
-  stripe: {
-    secretKey: process.env.STRIPE_SECRET_KEY,
-    priceId: process.env.STRIPE_PRICE_ID,
-    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
-    publicUrl: process.env.PUBLIC_URL,
-  },
+  tokens,
   perHour,
   log: (l) => console.log(new Date().toISOString(), l),
 }).listen(port, host, () =>

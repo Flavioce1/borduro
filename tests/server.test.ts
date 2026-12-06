@@ -24,7 +24,7 @@ const post = (body: unknown, token = "abc") =>
   fetch(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 
 describe("serveur coach", () => {
-  it("refuse un abonne inconnu", async () => {
+  it("refuse un jeton inconnu", async () => {
     expect((await post({ kind: "status", facts }, "pirate")).status).toBe(401);
   });
 
@@ -36,7 +36,7 @@ describe("serveur coach", () => {
     expect(received).not.toContain("1,2,3");
   });
 
-  it("verifie un abonnement sans poser de question", async () => {
+  it("verifie un jeton sans poser de question", async () => {
     const me = (token: string) => fetch(url.replace("/v1/phrase", "/v1/me"), { headers: { authorization: `Bearer ${token}` } });
     expect((await me("abc")).status).toBe(200);
     expect((await me("pirate")).status).toBe(401);

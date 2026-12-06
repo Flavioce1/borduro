@@ -1,16 +1,18 @@
-# Déploiement et distribution (Phase 6)
+# Déploiement et distribution
 
 ## 1. Serveur API (`server/`)
 
-Le serveur est sans état de course : il vérifie les abonnements, applique les quotas horaires et appelle Anthropic en streaming SSE.
+Le serveur est à héberger soi-même et ne garde aucun état de course : il vérifie le jeton d’accès, applique un quota horaire et appelle le modèle en streaming SSE.
 
 ### Configuration (`server/.env`)
 
 Copie `server/.env.example` en `server/.env` et renseigne :
 - `ANTHROPIC_API_KEY` : clé API Anthropic (ne quitte jamais le serveur).
 - `COACH_MODEL` : identifiant du modèle (ex. `claude-haiku-4-5-20251001`).
-- `COACH_SUBSCRIBERS_FILE` : fichier JSON persistant des abonnés (ex. `/data/subscribers.json`).
-- `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, `PUBLIC_URL` : activent les endpoints `/v1/billing/checkout`, `/v1/billing/portal` et `/v1/webhooks/stripe`.
+- `COACH_TOKENS` : jetons d’accès acceptés, séparés par des virgules. Choisis des valeurs longues et aléatoires (`openssl rand -hex 24`) et colle la tienne dans **Réglages → Serveur**.
+- `COACH_PER_HOUR` : nombre de questions maximum par heure et par jeton.
+
+Le fichier `server/.env` est ignoré par Git et par Docker (`.dockerignore`) : la clé ne part ni dans le dépôt ni dans l’image.
 
 ### Déploiement Docker (VPS / Fly.io / Railway)
 
@@ -18,7 +20,6 @@ Copie `server/.env.example` en `server/.env` et renseigne :
 docker build -f server/Dockerfile -t coach-course-server .
 docker run -d --name coach-server \
   -p 8787:8787 \
-  -v coach_data:/app/server/data \
   --env-file server/.env \
   coach-course-server
 ```
@@ -30,11 +31,8 @@ Placer un reverse proxy HTTPS devant le port `8787` (Caddy ou Nginx avec `proxy_
 | Méthode | Route | Rôle |
 | --- | --- | --- |
 | `GET` | `/health` | Sonde de santé |
-| `GET` | `/v1/me` | Vérifie le jeton d’abonné et renvoie le quota restant |
+| `GET` | `/v1/me` | Vérifie le jeton d’accès et renvoie le quota restant |
 | `POST` | `/v1/phrase` | Reformule des faits validés (JSON ou `Accept: text/event-stream`) |
-| `POST` | `/v1/billing/checkout` | Crée une session Stripe Checkout |
-| `POST` | `/v1/billing/portal` | Ouvre le portail client Stripe (jeton actif requis) |
-| `POST` | `/v1/webhooks/stripe` | Active / suspend automatiquement les jetons (HMAC-SHA256 vérifié) |
 
 ## 2. Empaquetage de l’application (macOS & Windows)
 

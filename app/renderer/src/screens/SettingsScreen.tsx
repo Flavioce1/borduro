@@ -360,7 +360,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 <Input id="server-url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} />
               </Field>
               <Field className="gap-2">
-                <FieldLabel htmlFor="server-token">Jeton d’abonné</FieldLabel>
+                <FieldLabel htmlFor="server-token">Jeton d’accès</FieldLabel>
                 <Input id="server-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
               </Field>
             </FieldGroup>

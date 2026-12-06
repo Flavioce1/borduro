@@ -128,7 +128,7 @@ async function run() {
     }`);
     assert.ok(await button("Enregistrer et tester"));
     await until(() => evaluate('!!document.querySelector("main .ui-spn")'), "spinner AffectUI pendant le test du serveur");
-    await waitText("abonnement reconnu");
+    await waitText("jeton reconnu");
     await waitText("118/120");
 
     // Vérifie les W/kg dans le profil

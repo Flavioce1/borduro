@@ -1,6 +1,6 @@
 /**
  * Reglages de l'application, enregistres sur l'ordinateur de l'utilisateur.
- * Le jeton d'abonne identifie l'abonnement ; ce n'est PAS la cle du modele (qui reste sur le serveur).
+ * Le jeton d'acces autorise l'application aupres du serveur ; ce n'est PAS la cle du modele (qui reste sur le serveur).
  */
 export type ThemeMode = "system" | "light" | "dark";
 

@@ -1,4 +1,4 @@
-/** Verifie que le serveur repond et reconnait le jeton d'abonne. */
+/** Verifie que le serveur repond et reconnait le jeton d'acces. */
 export async function checkServer(serverUrl: string, token: string): Promise<{ ok: boolean; message: string }> {
   try {
     const res = await fetch(`${serverUrl}/v1/me`, {
@@ -15,10 +15,9 @@ export async function checkServer(serverUrl: string, token: string): Promise<{ o
       } catch {
         // Ancien serveur sans details
       }
-      return { ok: true, message: `Serveur joignable, abonnement reconnu${detail}.` };
+      return { ok: true, message: `Serveur joignable, jeton reconnu${detail}.` };
     }
-    if (res.status === 401) return { ok: false, message: "Serveur joignable, mais jeton d'abonné refusé." };
-    if (res.status === 402) return { ok: false, message: "Abonnement inactif ou paiement en attente." };
+    if (res.status === 401) return { ok: false, message: "Serveur joignable, mais jeton d'accès refusé." };
     return { ok: false, message: `Le serveur répond avec l'erreur ${res.status}.` };
   } catch {
     return { ok: false, message: "Serveur injoignable. Est-il lancé (npm run server) ?" };

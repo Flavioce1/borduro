@@ -97,7 +97,7 @@ export function Setup({ settings, onDone }: { settings: Settings; onDone: (s: Se
           <section aria-labelledby="setup-server">
             <h2 className="section-title mb-3" id="setup-server">Serveur facultatif</h2>
             <Field className="gap-2">
-              <FieldLabel htmlFor="setup-token">Jeton d’abonné</FieldLabel>
+              <FieldLabel htmlFor="setup-token">Jeton d’accès</FieldLabel>
               <Input id="setup-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
             </Field>
             <Button type="button" variant="outline" className="mt-3" onClick={() => void test()} disabled={testing || finishing}>{testing && <Spinner />}Tester le serveur</Button>

@@ -1,6 +1,6 @@
 # Cadre légal et confidentialité — Coach Course
 
-Ce document pose les principes techniques et juridiques à faire relire avant une ouverture commerciale publique (Phase 6 du PRD).
+Ce document pose les principes de protection des données et les limites d’usage de Borduro, projet open source non commercial.
 
 ## 1. Architecture « données locales d’abord » (RGPD)
 
@@ -12,7 +12,7 @@ Ce document pose les principes techniques et juridiques à faire relire avant un
 - **Sur notre serveur minimal (`server/`) :**
   - Reçoit uniquement des **faits agrégés déjà calculés** (ex. verdict, watts cibles, pourcentage de réserve, temps restant), filtrés champ par champ par `validateCoachRequest`.
   - Ne stocke ni historique de course, ni profils FIT, ni données audio, ni noms de coureurs tiers.
-  - Ne conserve que l’état d’abonnement (identifiant client Stripe, jeton d’accès, quota horaire en mémoire).
+  - Ne conserve que le compteur de questions par jeton d’accès, en mémoire, pour le quota horaire.
 
 ## 2. Capteurs, jeu et rivaux (lecture seule)
 
@@ -21,15 +21,14 @@ Ce document pose les principes techniques et juridiques à faire relire avant un
   - Fonctionnalité désactivée par défaut.
   - Lecture en direct uniquement, **strictement en mémoire vive** pendant la course, effacée à l’arrêt.
   - Aucun nom personnel de rival n’est envoyé au serveur ou au modèle de langage (`riderLabel: "Coureur devant"`).
-  - Avant tout lancement commercial mettant en avant la lecture des rivaux, vérifier la conformité avec les conditions d’utilisation en vigueur de la plateforme de cyclisme virtuel utilisée.
+  - Avant d’utiliser la lecture des rivaux, vérifier la conformité avec les conditions d’utilisation en vigueur de la plateforme de cyclisme virtuel utilisée.
 
 ## 3. Avertissement sportif et santé
 
 Coach Course fournit des estimations mathématiques (puissance critique, modèle W′ de Skiba) à titre indicatif pour l’aide à la gestion d’effort. L’application ne constitue ni un dispositif médical ni un suivi cardiologique. L’utilisateur reste seul responsable de son intensité d’effort et de sa sécurité physique.
 
-## 4. Checklist avant ouverture commerciale
+## 4. Si tu diffuses une version de Borduro
 
-- [ ] Choisir et déposer le nom définitif (sans marque tierce ; voir [BRANDING.md](./BRANDING.md)).
-- [ ] Faire relire les CGV / CGU et la politique de confidentialité par un conseil juridique (droit de rétractation 14 jours UE, renouvellement tacite Stripe, médiateur consommation).
-- [ ] Publier les mentions légales (éditeur, hébergeur du serveur API, contact support/RGPD).
-- [ ] Signer et notariser les binaires macOS (Apple Developer ID) et Windows (certificat EV / Azure Trusted Signing).
+- Ne mets jamais de clé d’API dans l’application : elle reste dans `server/.env`, sur le serveur.
+- Si ton serveur est accessible à d’autres personnes, publie qui l’héberge et comment te contacter, et ne journalise que des faits agrégés.
+- N’utilise pas de marque tierce dans le nom d’une version dérivée (voir [BRANDING.md](./BRANDING.md)).

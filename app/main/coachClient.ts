@@ -2,7 +2,7 @@ import type { CoachRequest } from "../../src/coach/request";
 
 /**
  * Envoie les faits au serveur et recoit la phrase du coach (streaming SSE ou JSON).
- * L'application ne connait que l'adresse du serveur et le jeton d'abonne : jamais la cle du modele.
+ * L'application ne connait que l'adresse du serveur et le jeton d'acces : jamais la cle du modele.
  */
 export interface PhraseResult {
   text?: string;

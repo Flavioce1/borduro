@@ -25,14 +25,14 @@ describe("SettingsStore (chiffrement du jeton)", () => {
     const file = path.join(dir, "settings.json");
 
     const store = new SettingsStore(file, codec);
-    store.update({ token: "secret-abonne-42" });
+    store.update({ token: "secret-jeton-42" });
 
     const onDisk = await fs.readFile(file, "utf8");
-    expect(onDisk).not.toContain("secret-abonne-42");
+    expect(onDisk).not.toContain("secret-jeton-42");
     expect(onDisk).toContain('"enc:');
 
     const reloaded = new SettingsStore(file, codec);
-    expect(reloaded.get().token).toBe("secret-abonne-42");
+    expect(reloaded.get().token).toBe("secret-jeton-42");
   });
 
   it("relit un ancien fichier avec jeton en clair sans perte", async () => {
