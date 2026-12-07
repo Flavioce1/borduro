@@ -109,11 +109,16 @@ export interface JournalAlert {
   useful?: boolean;
 }
 
+/** Voice questions: what is happening, and the one button that fixes it (see app/main/whisper.ts). */
 export interface WhisperStatusMessage {
   ready: boolean;
+  state: "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed";
+  message: string;
+  /** Download progress, 0 to 100, while the speech model downloads. */
+  percent?: number;
+  action?: "download" | "retry" | "upgrade";
   binaryPath?: string;
   modelPath?: string;
-  message: string;
 }
 
 export interface TranscribeMessage {
@@ -271,10 +276,13 @@ export interface CoachApi {
   onStravaSyncProgress(callback: (progress: { done: number; total: number }) => void): () => void;
   /** Revokes access on Strava and deletes the Strava data kept on this computer. */
   disconnectStrava(): Promise<StravaStatusMessage>;
-  whisperStatus(): Promise<WhisperStatusMessage>;
+  /** `recheck` starts the speech engine again to check it, after a failure. */
+  whisperStatus(options?: { recheck?: boolean }): Promise<WhisperStatusMessage>;
   transcribeAudio(wav: Uint8Array): Promise<TranscribeMessage>;
-  downloadWhisperModel(preset?: "tiny" | "base"): Promise<{ ok: boolean; modelPath?: string; error?: string }>;
-  onWhisperDownloadProgress(callback: (percent: number) => void): () => void;
+  /** Downloads the speech model (or joins the download running); resolves with the status once it ends. */
+  downloadWhisperModel(options?: { automatic?: boolean }): Promise<WhisperStatusMessage>;
+  /** Every change of the voice status, in every window (download progress included). */
+  onWhisperStatus(callback: (status: WhisperStatusMessage) => void): () => void;
   /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
   platform: string;
