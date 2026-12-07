@@ -1,5 +1,6 @@
 /** French translations for the main strings (see ../index.ts). */
 export const FR_MAIN: Readonly<Record<string, string>> = {
+  "Download refused ({status}).": "Téléchargement refusé ({status}).",
   // Global shortcuts (app/main/index.ts)
   "can I attack?": "je peux attaquer ?",
   "how am I doing?": "comment je suis ?",
@@ -33,17 +34,31 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
 
   // Local speech recognition (app/main/whisper.ts, app/renderer/src/race/recorder.ts)
-  "Local Whisper ready (100% offline).": "Whisper local prêt (100 % hors ligne).",
-  "Local Whisper not set up: install whisper-cpp (brew install whisper-cpp), then download a model.":
-    "Whisper local non configuré : installe whisper-cpp (brew install whisper-cpp) puis télécharge un modèle.",
-  "Model found, but the whisper-cli binary is missing (install whisper-cpp or set its path).":
-    "Modèle présent, binaire whisper-cli introuvable (installe whisper-cpp ou indique son chemin).",
-  "whisper-cli found. Download a speech model (tiny, ~75 MB) to enable local dictation.":
-    "whisper-cli trouvé. Télécharge un modèle vocal (tiny, ~75 Mo) pour activer la dictée locale.",
+  "Voice questions ready. Speech stays on this computer.": "Questions à la voix prêtes. La parole reste sur cet ordinateur.",
+  "Voice questions ready. A more accurate speech model is available ({size}).":
+    "Questions à la voix prêtes. Un modèle vocal plus précis est disponible ({size}).",
+  "Voice questions need a speech model ({size}, downloaded once).":
+    "Les questions à la voix ont besoin d’un modèle vocal ({size}, téléchargé une seule fois).",
+  "Downloading the speech model, {percent}%.": "Téléchargement du modèle vocal, {percent} %.",
+  "Checking the speech model…": "Vérification du modèle vocal…",
+  "Downloading the speech model first. Ask again in a moment.": "Le modèle vocal se télécharge d’abord. Repose ta question dans un instant.",
+  "The speech model could not be downloaded: {error}.": "Le modèle vocal n’a pas pu être téléchargé : {error}.",
+  "the download stalled": "le téléchargement s’est bloqué",
+  "check your Internet connection": "vérifie ta connexion Internet",
+  "the server answered {status}": "le serveur a répondu {status}",
+  "the file arrived damaged": "le fichier est arrivé abîmé",
+  "unknown error": "erreur inconnue",
+  "{n} MB": "{n} Mo",
+  "The speech engine is missing from this copy of Borduro. Reinstall Borduro to ask by voice.":
+    "Le moteur vocal manque dans cette copie de Borduro. Réinstalle Borduro pour poser tes questions à la voix.",
+  "Speech engine not built yet: run npm run whisper:build, or install whisper-cpp.":
+    "Moteur vocal pas encore compilé : lance npm run whisper:build, ou installe whisper-cpp.",
+  "The speech engine could not start ({error}). Reinstall Borduro; if it still fails, install whisper-cpp.":
+    "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si l’échec continue, installe whisper-cpp.",
+  "unexpected answer": "réponse inattendue",
   "Recording too short.": "Enregistrement trop court.",
   "No speech detected.": "Aucune parole détectée.",
   "Whisper failed: {message}": "Échec Whisper : {message}",
-  "Download refused ({status}).": "Téléchargement refusé ({status}).",
   "Microphone unavailable on this device.": "Micro indisponible sur cet appareil.",
   "Enter your API key first.": "Saisis d’abord ta clé API.",
   "Choose a model first.": "Choisis d’abord un modèle.",
@@ -56,4 +71,18 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The local model returned an error: {error}": "Le modèle local a renvoyé une erreur : {error}",
   "The provider returned an error: {error}": "Le fournisseur a renvoyé une erreur : {error}",
   "The model answered in {seconds} s: “{text}”": "Le modèle a répondu en {seconds} s : « {text} »",
+
+  // Natural voice (app/main/neuralVoice.ts, app/main/voiceModel.ts)
+  "Invalid request.": "Requête invalide.",
+  "The natural voice took too long to start.": "La voix naturelle a mis trop de temps à démarrer.",
+  "Unexpected answer from the natural voice.": "Réponse inattendue de la voix naturelle.",
+  "The natural voice stopped unexpectedly (code {code}).": "La voix naturelle s’est arrêtée de façon inattendue (code {code}).",
+  "Unknown voice.": "Voix inconnue.",
+  "Nothing to say.": "Rien à dire.",
+  "Text too long for one sentence.": "Texte trop long pour une phrase.",
+  "The natural voice is not ready.": "La voix naturelle n’est pas prête.",
+  "The natural voice stopped answering.": "La voix naturelle ne répond plus.",
+  "{file} is larger than expected.": "{file} est plus gros que prévu.",
+  "{file} was cut short.": "{file} est incomplet.",
+  "{file} is damaged (checksum mismatch).": "{file} est endommagé (somme de contrôle différente).",
 };

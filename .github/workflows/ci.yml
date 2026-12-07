@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -22,3 +23,66 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Unsigned installers with the whisper-cli binary inside, so voice questions work without installing anything.
+  package:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+          - os: windows-latest
+            target: --win
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # whisper.cpp takes a few minutes to compile: reuse the binaries until the pinned version or the build
+      # flags change (both live in scripts/whisper). The build script also checks its own fingerprint.
+      - name: Cache whisper-cli
+        uses: actions/cache@v6
+        with:
+          path: resources/whisper
+          key: whisper-cli-${{ runner.os }}-${{ hashFiles('scripts/whisper/build.mjs', 'scripts/whisper/version.mjs') }}
+      - name: Build whisper-cli (macOS arm64 with Metal, x64 cross-built)
+        if: runner.os == 'macOS'
+        run: |
+          npm run whisper:build -- --arch arm64
+          npm run whisper:build -- --arch x64
+      - name: Build whisper-cli (Windows x64)
+        if: runner.os == 'Windows'
+        run: npm run whisper:build
+      - name: Fetch the neural voice runtime (macOS arm64 and x64)
+        if: runner.os == 'macOS'
+        run: node scripts/fetch-tts-runtime.mjs darwin-arm64 darwin-x64
+      - name: Fetch the neural voice runtime (Windows x64)
+        if: runner.os == 'Windows'
+        run: node scripts/fetch-tts-runtime.mjs win-x64
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - name: Check the bundled whisper-cli starts (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dist/mac-arm64/Borduro.app/Contents/Resources/whisper/whisper-cli -h 2>&1 | grep -i "usage:"
+          file dist/mac/Borduro.app/Contents/Resources/whisper/whisper-cli | grep x86_64
+      - name: Check the bundled whisper-cli starts (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: dist/win-unpacked/resources/whisper/whisper-cli.exe -h 2>&1 | grep -i "usage:"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: borduro-${{ runner.os }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe

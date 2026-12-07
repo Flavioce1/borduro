@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, systemPreferences, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
@@ -19,10 +19,15 @@ import { connectStrava, deauthorize } from "./stravaAuth";
 import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
-import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
+import { VoiceInput } from "./voiceInput";
+import { whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
-import { languageFromLocale, setLanguage, t } from "../shared/i18n";
+import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
+import type { WorkerReply } from "./neuralVoiceProtocol";
+import { modelDir } from "./voiceModel";
+import { NEURAL_MODEL, type NeuralSynthesisRequest } from "../shared/neuralVoice";
+import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
@@ -66,16 +71,31 @@ const getStravaStore = () => {
   if (!stravaStore) throw new Error("Strava data read before the app is ready");
   return stravaStore;
 };
+/** whisper-cli shipped with the app: <resources>/whisper once packaged, resources/whisper/<platform>-<arch> in development. */
+const bundledWhisperDir = () =>
+  app.isPackaged
+    ? path.join(process.resourcesPath, "whisper")
+    : path.join(app.getAppPath(), "resources", "whisper", `${process.platform}-${process.arch}`);
 const whisperConfig = () => {
   const s = getSettingsStore().get();
   return {
     binaryPath: s.whisperBinaryPath || undefined,
     modelPath: s.whisperModelPath || undefined,
     userDataDir: app.getPath("userData"),
-    resourcesDir: process.resourcesPath,
+    bundledDir: bundledWhisperDir(),
     language: s.language,
+    threads: whisperThreads(),
   };
 };
+const voiceInput = new VoiceInput({
+  config: whisperConfig,
+  packaged: app.isPackaged,
+  // Automated runs (tests, screenshots) never download the speech model by themselves.
+  autoDownload: !process.env.COACH_USER_DATA,
+  broadcast: (status) => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("whisper:status", status);
+  },
+});
 
 let lastGameProgress: GameProgressMessage | undefined;
 let lastRivalsSnapshot: RivalsSnapshot | undefined;
@@ -448,13 +468,54 @@ ipcMain.handle("strava:disconnect", async () => {
   return stravaStatus();
 });
 
-ipcMain.handle("whisper:status", () => getWhisperStatus(whisperConfig()));
-ipcMain.handle("whisper:transcribe", (_event, wav: Uint8Array) => transcribeWav(wav, whisperConfig()));
-ipcMain.handle("whisper:download", async (event, preset: WhisperModelPreset = "tiny") => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  return downloadWhisperModel(app.getPath("userData"), preset, (percent) => {
-    if (win && !win.isDestroyed()) win.webContents.send("whisper:progress", percent);
-  });
+ipcMain.handle("whisper:status", (_event, options?: { recheck?: boolean }) => voiceInput.status({ recheck: options?.recheck === true }));
+ipcMain.handle("whisper:transcribe", (_event, wav: Uint8Array) => voiceInput.transcribe(wav));
+ipcMain.handle("whisper:download", (_event, options?: { automatic?: boolean }) => voiceInput.download({ automatic: options?.automatic === true }));
+
+/**
+ * The sherpa-onnx native addon that runs the neural voice: shipped in the app's resources by electron-builder
+ * (see scripts/fetch-tts-runtime.mjs), or from node_modules in development. Undefined on a system without one.
+ */
+function sherpaAddonPath(): string | undefined {
+  const target = `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, "tts-runtime", "sherpa-onnx.node")]
+    : [path.join(app.getAppPath(), "node_modules", `sherpa-onnx-${target}`, "sherpa-onnx.node")];
+  return candidates.find((file) => fs.existsSync(file));
+}
+
+/** Runs the neural voice worker in an Electron utility process (a crash there cannot take the app down). */
+function forkVoiceWorker(): WorkerHandle {
+  const child = utilityProcess.fork(path.join(import.meta.dirname, "neuralVoiceWorker.js"), [], { serviceName: "Borduro voice" });
+  return {
+    postMessage: (message) => child.postMessage(message),
+    onMessage: (callback) => child.on("message", (message: WorkerReply) => callback(message)),
+    onExit: (callback) => child.on("exit", callback),
+    kill: () => {
+      child.kill();
+    },
+  };
+}
+
+const neuralVoice = new NeuralVoiceService({
+  modelDir: modelDir(path.join(app.getPath("userData"), "voices"), NEURAL_MODEL),
+  addonPath: sherpaAddonPath(),
+  fork: forkVoiceWorker,
+  onStatus: (status) => {
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
+  },
+});
+void neuralVoice.refresh();
+
+ipcMain.handle("voice:status", () => neuralVoice.refresh());
+ipcMain.handle("voice:download", () => neuralVoice.download());
+ipcMain.handle("voice:reset", () => neuralVoice.resetEngine());
+ipcMain.on("voice:prepare", () => neuralVoice.prepare());
+ipcMain.handle("voice:synthesize", (_event, request: NeuralSynthesisRequest) => {
+  if (typeof request?.text !== "string" || typeof request.voice !== "string" || !isLanguage(request.language)) {
+    return { ok: false, error: t("Invalid request.") };
+  }
+  return neuralVoice.synthesize({ text: request.text, voice: request.voice, language: request.language });
 });
 
 ipcMain.on("window:mode", (event, mode: WindowMode) => {
@@ -530,6 +591,8 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 void app.whenReady().then(async () => {
   await loadStores();
   createWindow();
+  // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
+  if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -548,6 +611,7 @@ app.on("before-quit", (event) => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  neuralVoice.dispose();
   stopRivals?.();
 });
 
