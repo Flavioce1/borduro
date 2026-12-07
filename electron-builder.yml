@@ -16,6 +16,14 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # The neural voice's native runtime (sherpa-onnx and ONNX Runtime), outside the asar archive so it can be
+  # loaded: fetched by scripts/fetch-tts-runtime.mjs for each architecture. The voice model is downloaded at runtime.
+  # whisper-cli for voice questions, one build per architecture (scripts/whisper/build.mjs).
+  extraResources:
+    - from: build/tts-runtime/darwin-${arch}
+      to: tts-runtime
+    - from: resources/whisper/darwin-${arch}
+      to: whisper
   target:
     - target: dmg
       arch:
@@ -25,10 +33,6 @@ mac:
       arch:
         - arm64
         - x64
-  # whisper-cli for voice questions, one build per architecture (scripts/whisper/build.mjs).
-  extraResources:
-    - from: resources/whisper/darwin-${arch}
-      to: whisper
   extendInfo:
     NSBluetoothAlwaysUsageDescription: Borduro reads your power, heart rate and cadence sensors, read-only, during your races.
     NSMicrophoneUsageDescription: Borduro records your question only when you press the microphone button, then transcribes it locally.
@@ -37,6 +41,8 @@ win:
   extraResources:
     - from: resources/whisper/win32-${arch}
       to: whisper
+    - from: build/tts-runtime/win-${arch}
+      to: tts-runtime
   target:
     - target: nsis
       arch:

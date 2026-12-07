@@ -32,7 +32,7 @@ raw data. So the system is hybrid.
 | 6. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
 | 7. Fact validation | Allow-list with bounds, in the app and on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
 | 8. Phrasing | LLM, streamed: the Borduro server ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) or the rider's own model ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) | No |
-| 9. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), then the most natural system voice ([`app/renderer/src/race/voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then system TTS |
+| 9. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), cut into sentences ([`speechChunks.ts`](../src/coach/speechChunks.ts)), figures spelled out ([`numberWords.ts`](../src/coach/numberWords.ts)), then the natural voice on device ([`app/main/neuralVoice.ts`](../app/main/neuralVoice.ts)) or the most natural system voice ([`voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then neural TTS (local) or system TTS |
 
 ### Physiology model
 
@@ -180,6 +180,27 @@ chained for any number of laps. The lead-in is known only if this ride, or one w
 The finish is where the race distance falls in ride metres, whatever the lap length. Where nothing is known the
 altitude is unknown, never flat, and the coach falls back to the old estimate.
 
+**Where the game ends the route** ([`src/race/routeFinish.ts`](../src/race/routeFinish.ts)). A race distance filled
+in from the route is lead-in + length × laps, and the game does not always end the route there: replayed on 8 saved
+rides, its "Route complete" came 15 to 184 m off on most routes, 525 m early on Douce France (whose lead-in runs on
+the loop), and over 3 km late on a climb portal. Laps themselves measure the route length (Kappa Quest repeats every
+9,066 m, the log says 9,086 m). The log also writes "Completed Leadin" and "Hit checkpoint k out of N" along the
+route; checkpoints are unevenly spaced (up to 300 m RMS off an even spacing), so they are used as anchors, never as
+a distance scale, and checkpoint 0 does not tell routes whose finish moves from the others. Each saved ride whose log
+reaches "Route complete" keeps its checkpoints and finish in ride metres in the course index. On the next ride on
+the route, the finish is the last checkpoint hit plus the distance from that checkpoint to the finish on the
+earlier ride, once the spacing since the first shared checkpoint agrees within 150 m + 2 % (another road
+otherwise), and the result lies within 1 km or 5 % of lead-in + length (climb portals are left out). Before any
+checkpoint, earlier rides with the same lead-in (within 20 m, agreeing within 100 m) give it, and also fill in the
+start screen. On a first ride, nothing in the log places the finish before "Route complete": lead-in + length stays.
+The correction of the race distance follows these estimates at 25 m/s at most, ignores changes under 25 m, applies
+only to a race distance made of whole laps of the route (a distance the rider typed is left alone), and stops for
+good once the rider corrects the remaining distance by hand. When the game logs its last lap complete, the race
+window shows the finish line crossed. [`scripts/finish-benchmark.ts`](../scripts/finish-benchmark.ts) replays saved
+rides and their logs: on the 8 rides with a logged finish, the remaining distance at 5, 2 and 1 km to go was off by
+15 to 524 m; laid on an earlier ride's checkpoints it is off by 0 to 1 m (only the same ride replayed was available,
+so this is an upper bound), and by 0 m when the game logs the finish.
+
 **No open catalogue.** zwift-data (MIT) lists Zwift routes with altitude streams, but those streams are copied from
 Strava segments and its metadata gathered from several fan sites: the MIT licence of the repository cannot grant
 rights to that data, and the route identifiers do not match the game's log. Nothing is vendored and nothing is
@@ -310,10 +331,52 @@ the evaluation below, a small local model repeated it word for word, figures inc
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
 read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
-template answer, spoken when the model does not answer. The voice itself is ranked from the system list:
-downloaded premium or neural voices first, then the natural voices of the main region, never the novelty or
-synthetic ones macOS also lists. The rider can pick another one in Settings, with a test sentence and a pointer to
-the system's higher-quality voices.
+template answer, spoken when the model does not answer.
+
+The voice is Borduro's own natural voice when it is downloaded, a system voice otherwise. The system voices are
+ranked from the system list: downloaded premium or neural voices first, then the natural voices of the main region,
+never the novelty or synthetic ones macOS also lists. The rider can pick another voice in Settings, natural voices
+first, with a test sentence and, for a system voice, a pointer to the system's higher-quality voices.
+
+#### The natural voice
+
+The natural voice is [Supertonic 3](https://github.com/supertone-inc/supertonic) (int8), run by
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in an Electron utility process
+([`neuralVoiceWorker.ts`](../app/main/neuralVoiceWorker.ts)): a crash in native code silences the natural voice, never
+the app, and synthesis never holds up the window. The window plays the samples with the Web Audio API. One model of
+about 145 MB reads English and French; it is downloaded once, from a pinned revision, file by file with resume,
+retries and a SHA-256 check ([`voiceModel.ts`](../app/main/voiceModel.ts)), and nothing about the speech leaves the
+computer. If the model is missing, the engine fails or a sentence cannot be synthesized, the best system voice
+reads it without a word to the rider, and Settings say why.
+
+The options compared on an Apple M5 Pro (two threads), for a coach answer of about 30 words:
+
+| Option | First audio | Total | Download | Code / voice licenses | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| Piper (VITS) via sherpa-onnx 1.x, fr `siwis`, en `joe` | 85–120 ms | 0.3–0.4 s | ~67 MB per voice, plus 18 MB phoneme data | Apache-2.0 / CC-BY 4.0, CC0; needs espeak-ng (GPL-3.0) | Fastest, but espeak-ng would make the app GPL; sherpa-onnx 2.x dropped it |
+| Kokoro int8 v1.0 | 1.4–1.7 s | 4.6–5.0 s | ~140 MB | Apache-2.0 | Too slow; without espeak-ng it skips words missing from its lexicon ("340", "minutes") |
+| Pocket TTS int8 | 280 ms (streams) | 1.0 s | ~100 MB | CC-BY-4.0 | English only in sherpa-onnx |
+| Kitten | — | — | small | Apache-2.0 | English only, needs a phonemizer |
+| **Supertonic 3 int8** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~145 MB, both languages** | MIT / OpenRAIL-M | **Chosen**: reads characters (no phonemizer), 31 languages, natural prosody |
+
+Supertonic synthesizes a whole piece before the first sound (real-time factor about 0.13), so the first piece of an
+answer is kept short: its first sentence, or the first clause of a long one ("Partly:", "Yes,"). The next pieces are
+synthesized while the first one plays, and an answer that streams in from the model is read sentence by sentence as
+each one is complete. Over 28 typical answers in both languages (84 runs), the first sound came after a median of
+277 ms (90th percentile 471 ms, worst 497 ms, for a first clause of 13 spoken words), with no gap between pieces. The
+engine starts in 0.7 to 1.5 s (model load and a warm-up sentence), when the race window opens or the voice is first
+tested, so the first answer does not pay for it. Five flow-matching steps: on the first clauses of eight coach
+answers, four steps were as intelligible in English but misread a figure in French ("vingt-cinq"), and three steps
+garbled a quarter of the French words; more threads or the CoreML provider were not faster.
+
+The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
+with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
+evaluation below.
+
+The voices were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
+twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
+French, M2 (sid 6) had 4.5 %, the lowest with F3, and every figure right (12 of 12, against 11 for F3). Both are
+male voices, closer to a sports director on the radio. The other eight styles stay selectable.
 
 ### Latency
 

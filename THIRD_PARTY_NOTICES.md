@@ -1,8 +1,9 @@
 # Third-party notices
 
 Borduro is licensed under the [MIT License](LICENSE). It uses the third-party components below, under their own
-licenses, all permissive and compatible with MIT. The full license texts ship with each package in `node_modules`, or at
-the linked repositories.
+licenses, all permissive and compatible with MIT, with one exception noted below: the weights of the natural voice,
+which are downloaded at runtime and never stored in this repository. The full license texts ship with each package
+in `node_modules`, or at the linked repositories.
 
 ## Code included in this repository
 
@@ -28,6 +29,17 @@ the linked repositories.
 The desktop app is built on [Electron](https://github.com/electron/electron) (MIT), which bundles Chromium and
 Node.js under their own licenses.
 
+## Native components shipped with the app
+
+| Component | Use | License |
+| --- | --- | --- |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (`sherpa-onnx-node` 2.0.3 and its per-platform packages) | Runs the natural voice on the computer | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (bundled in the sherpa-onnx packages) | Neural network runtime for the natural voice | MIT |
+
+These are copied into the installers by `scripts/fetch-tts-runtime.mjs` from the npm registry, at the version and
+integrity recorded in `package-lock.json`. Version 2 of sherpa-onnx no longer includes espeak-ng (GPL-3.0), and the
+voice Borduro uses does not need it.
+
 ## Original assets
 
 The 3D home trainer (an aero road bike on a direct-drive trainer), its flat fallback drawing and the interface sounds
@@ -52,6 +64,13 @@ next to it as `LICENSE-whisper.cpp.txt`.
 | Component | Use | License |
 | --- | --- | --- |
 | [Whisper model weights](https://huggingface.co/ggerganov/whisper.cpp) (`ggml-base-q5_1`, formerly `ggml-tiny`), converted from [OpenAI Whisper](https://github.com/openai/whisper) | Downloaded once, during setup or from Settings | MIT |
+| [Supertonic 3](https://github.com/supertone-inc/supertonic) (Supertone Inc.), code | Text-to-speech model behind the natural voice | MIT |
+| [Supertonic 3 model weights](https://huggingface.co/Supertone/supertonic-3), int8 export for sherpa-onnx ([`csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11`](https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11), pinned revision) | Downloaded on first use of the natural voice, checked against SHA-256 sums in `app/shared/neuralVoice.ts` | [BigScience OpenRAIL-M](https://www.licenses.ai/ai-licenses) |
+
+The OpenRAIL-M license of the voice weights is open and royalty-free, but not an OSI license: it carries
+use-based restrictions (no use to break the law, harm minors, impersonate people without consent, and so on). The
+weights are fetched by each user from Hugging Face, not redistributed by Borduro, and the coach uses them only to
+read its own advice aloud. Anyone who prefers a strictly permissive setup can keep a system voice in Settings.
 
 ## External services
 

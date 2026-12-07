@@ -1,12 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
 import { t, type Language } from "../../../shared/i18n";
+import {
+  DEFAULT_NEURAL_VOICE,
+  isNeuralVoiceId,
+  NEURAL_MODEL_MB,
+  neuralVoice,
+  neuralVoicesFor,
+  type NeuralVoice,
+  type NeuralVoiceStatus,
+} from "../../../shared/neuralVoice";
+import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { onVoicesChanged, resolveVoice, speak, voicesFor } from "../race/speech";
 import { isHighQualityVoice } from "../race/voices";
 
-/** Where to download a more natural voice, by system. */
+/** Where to download a more natural system voice, by system. */
 function upgradeHint(platform: string): string | undefined {
   if (platform === "darwin") {
     return t("For a more natural voice, download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Then pick it here.");
@@ -17,44 +28,135 @@ function upgradeHint(platform: string): string | undefined {
   return undefined;
 }
 
+/** "Natural voice, male 2", with "(recommended)" for the language's default. */
+export function neuralVoiceLabel(voice: NeuralVoice, language: Language): string {
+  const label = voice.gender === "male"
+    ? t("Natural voice, male {number}", { number: voice.number })
+    : t("Natural voice, female {number}", { number: voice.number });
+  return voice.id === DEFAULT_NEURAL_VOICE[language] ? t("{voice} (recommended)", { voice: label }) : label;
+}
+
+/** The state of the natural voice in words, with the action that moves it on. */
+function NeuralVoiceState({ status, usingNeural }: { status: NeuralVoiceStatus; usingNeural: boolean }) {
+  const download = () => void window.coach.downloadNeuralVoice();
+  if (status.engine === "unavailable") {
+    return <FieldDescription role="status">{t("The natural voice is not available on this computer: a system voice speaks.")}</FieldDescription>;
+  }
+  if (status.model === "downloading") {
+    return (
+      <div className="grid gap-1.5">
+        <FieldDescription role="status">{t("Downloading the natural voice: {percent}%. A system voice speaks until it is ready.", { percent: status.percent ?? 0 })}</FieldDescription>
+        <Progress className="h-1.5" value={status.percent ?? 0} aria-label={t("Downloading the natural voice")} />
+      </div>
+    );
+  }
+  if (status.model === "missing") {
+    return (
+      <div className="grid gap-1.5">
+        <FieldDescription role="status">{t("The natural voice is not downloaded yet: a system voice speaks.")}</FieldDescription>
+        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={download}>
+          {t("Download the natural voice ({mb} MB)", { mb: NEURAL_MODEL_MB })}
+        </Button>
+      </div>
+    );
+  }
+  if (status.model === "failed") {
+    return (
+      <div className="grid gap-1.5">
+        <FieldDescription role="status">
+          {t("The download of the natural voice failed: {error} A system voice speaks.", { error: status.downloadError ?? "" })}
+        </FieldDescription>
+        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={download}>{t("Retry the download")}</Button>
+      </div>
+    );
+  }
+  if (status.engine === "failed") {
+    return (
+      <div className="grid gap-1.5">
+        <FieldDescription role="status">
+          {t("The natural voice stopped working: {error} A system voice speaks.", { error: status.engineError ?? "" })}
+        </FieldDescription>
+        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void window.coach.resetNeuralVoice()}>
+          {t("Try the natural voice again")}
+        </Button>
+      </div>
+    );
+  }
+  if (status.engineError && usingNeural) {
+    return <FieldDescription role="status">{t("The natural voice failed on a sentence ({error}); a system voice read it.", { error: status.engineError })}</FieldDescription>;
+  }
+  return usingNeural ? <FieldDescription role="status">{t("Natural voice ready. It speaks on this computer, without the network.")}</FieldDescription> : null;
+}
+
 /**
- * Choice of the coach's voice among the system voices of the language (the most natural one by default),
- * with a sample sentence to hear it.
+ * Choice of the coach's voice: Borduro's natural voices first (downloaded once, synthesized on this computer),
+ * then the system voices of the language. Automatic picks the natural voice when it is ready, the most natural
+ * system voice otherwise. The sample sentence lets the rider hear the choice.
  */
-export function VoicePicker({ id, language, value, onChange }: {
+export function VoicePicker({ id, language, value, onChange, autoDownload = false }: {
   id: string;
   language: Language;
-  /** Chosen voice name; empty for automatic. */
+  /** Chosen voice: a natural voice id, a system voice name, or empty for automatic. */
   value: string;
   onChange: (name: string) => void;
+  /** Starts the natural voice's download as soon as it shows (first-time setup). */
+  autoDownload?: boolean;
 }) {
   const [voices, setVoices] = useState(() => voicesFor(language));
+  const status = useNeuralVoiceStatus();
+  const autoStarted = useRef(false);
 
   useEffect(() => {
     setVoices(voicesFor(language));
     return onVoicesChanged(() => setVoices(voicesFor(language)));
   }, [language]);
 
+  const neuralAvailable = status !== undefined && status.engine !== "unavailable";
+
+  useEffect(() => {
+    if (!autoDownload || autoStarted.current || status?.model !== "missing" || status.engine === "unavailable") return;
+    autoStarted.current = true;
+    void window.coach.downloadNeuralVoice();
+  }, [autoDownload, status?.model, status?.engine]);
+
+  const choose = (next: string) => {
+    onChange(next);
+    if (isNeuralVoiceId(next) && (status?.model === "missing" || status?.model === "failed")) void window.coach.downloadNeuralVoice();
+  };
+
   const current = resolveVoice(language, value);
-  const hint = current && !isHighQualityVoice(current) ? upgradeHint(window.coach.platform) : undefined;
-  const missing = value !== "" && !voices.some((voice) => voice.name === value);
+  const auto = resolveVoice(language, "");
+  const autoName = auto.kind === "neural" ? neuralVoiceLabel(neuralVoice(auto.id)!, language) : auto.name;
+  const currentSystem = current.kind === "system" ? voices.find((voice) => voice.name === current.name) : undefined;
+  const hint = currentSystem && !isHighQualityVoice(currentSystem) ? upgradeHint(window.coach.platform) : undefined;
+  const known = value === "" || (isNeuralVoiceId(value) ? neuralAvailable && !!neuralVoice(value) : voices.some((voice) => voice.name === value));
 
   return (
     <Field className="gap-2">
       <FieldLabel htmlFor={id}>{t("Voice")}</FieldLabel>
       <div className="flex flex-wrap items-center gap-2">
-        <NativeSelect className="min-h-9 max-w-72" id={id} value={missing ? "" : value} onChange={(event) => onChange(event.target.value)}>
-          <NativeSelectOption value="">
-            {voices[0] ? t("Automatic ({voice})", { voice: voices[0].name }) : t("Automatic")}
-          </NativeSelectOption>
-          {voices.map((voice) => (
-            <NativeSelectOption key={voice.voiceURI || voice.name} value={voice.name}>{voice.name}</NativeSelectOption>
-          ))}
+        <NativeSelect className="min-h-9 max-w-72" id={id} value={known ? value : ""} onChange={(event) => choose(event.target.value)}>
+          <NativeSelectOption value="">{autoName ? t("Automatic ({voice})", { voice: autoName }) : t("Automatic")}</NativeSelectOption>
+          {neuralAvailable && (
+            <NativeSelectOptGroup label={t("Natural voices (Borduro)")}>
+              {neuralVoicesFor(language).map((voice) => (
+                <NativeSelectOption key={voice.id} value={voice.id}>{neuralVoiceLabel(voice, language)}</NativeSelectOption>
+              ))}
+            </NativeSelectOptGroup>
+          )}
+          {voices.length > 0 && (
+            <NativeSelectOptGroup label={t("System voices")}>
+              {voices.map((voice) => (
+                <NativeSelectOption key={voice.voiceURI || voice.name} value={voice.name}>{voice.name}</NativeSelectOption>
+              ))}
+            </NativeSelectOptGroup>
+          )}
         </NativeSelect>
         <Button type="button" variant="outline" size="sm" onClick={() => speak(t("You've still got 80 percent in the tank. Go now, but keep it to two minutes."), value)}>
           {t("Test the voice")}
         </Button>
       </div>
+      {status && <NeuralVoiceState status={status} usingNeural={current.kind === "neural"} />}
       {hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
   );

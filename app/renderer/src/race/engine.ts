@@ -8,6 +8,7 @@ import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { averageSpeed, estimateRemaining, fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
+import { FinishLine, type FinishLineState } from "../../../../src/race/routeFinish";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
@@ -82,6 +83,8 @@ export interface Progress {
   lagS: number;
   /** Zwift is logging no position: the distance moves on at the recent speed. */
   estimated?: boolean;
+  /** The game logged the last lap of the route as complete: the finish is reached. */
+  finished?: boolean;
 }
 
 export class RaceEngine {
@@ -101,6 +104,8 @@ export class RaceEngine {
   private game: GameProgress | undefined;
   private startDistanceM: number | undefined;
   private manualRemainingM: number | undefined;
+  /** Where the game puts the finish, from its log (see src/race/routeFinish.ts). */
+  private readonly finishLine = new FinishLine();
   private demoRecent: Sample[] = [];
   private demoLast: Sample | undefined;
   private demoFirstDistance: number | undefined;
@@ -172,12 +177,15 @@ export class RaceEngine {
   calibrateRemainingKm(km: number): void {
     if (!(km > 0) || !Number.isFinite(km)) return;
     const remainingM = km * 1000;
+    // The rider's figure wins over the game's log from now on; the correction already applied stays in it.
+    const correctionM = this.finishState().correctionM;
+    this.finishLine.freeze();
     const fileLagS = this.game ? Math.max(0, (Date.now() - this.game.lastSampleMs) / 1000) : Infinity;
     // Zwift file too old: anchoring to it would give an unusable distance ("—"). Keep the typed value as is.
     if (this.source.kind === "sensors" && this.game && fileLagS <= MAX_FILE_LAG_S) {
       const lagS = fileLagS;
       const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
-      this.startDistanceM = currentM - (this.raceDistanceM - remainingM);
+      this.startDistanceM = currentM - (this.raceDistanceM + correctionM - remainingM);
       this.manualRemainingM = undefined;
     } else {
       this.manualRemainingM = remainingM;
@@ -319,7 +327,9 @@ export class RaceEngine {
       return { remainingM: self.remainingM, speedKmh, lagS: 0 };
     }
     if (this.game && this.startDistanceM !== undefined) {
-      const r = estimateRemaining(this.raceDistanceM, this.startDistanceM, this.game, now);
+      const finish = this.finishState(now);
+      const r = estimateRemaining(Math.max(1, this.raceDistanceM + finish.correctionM), this.startDistanceM, this.game, now);
+      if (finish.finished) return { remainingM: 0, speedKmh: this.game.trendSpeedKmh, lagS: r?.lagS ?? 0, finished: true };
       if (r) {
         return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS, ...(this.game.estimated && { estimated: true }) };
       }
@@ -328,6 +338,19 @@ export class RaceEngine {
       return { remainingM: this.manualRemainingM, speedKmh: self?.speedKmh ?? this.game?.trendSpeedKmh ?? 0, lagS: 0 };
     }
     return undefined;
+  }
+
+  /**
+   * The finish as the game's log places it, for a race on the route being ridden: a correction of the race distance
+   * and whether the game logged the finish. Nothing before the start is aligned with the ride file, or when the
+   * course comes from another ride.
+   */
+  private finishState(now = Date.now()): FinishLineState {
+    const c = this.course;
+    const g = this.game;
+    if (this.mode === "ride" || this.source.kind === "demo" || this.startDistanceM === undefined) return { correctionM: 0, finished: false };
+    if (!c?.finish || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return { correctionM: 0, finished: false };
+    return this.finishLine.update(c.route, c.finish, this.startDistanceM + this.raceDistanceM, now);
   }
 
   /** Recent in-game speed (km/h; last ~16 s live, 30 s in the demo), undefined when the source is too old. */

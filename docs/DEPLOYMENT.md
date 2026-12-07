@@ -42,6 +42,11 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
 - **macOS installer (`.dmg` + `.zip`):** `npm run dist:mac`
   - For Apple notarization: set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and the `Developer ID Application` certificate.
 - **One-click Windows installer (NSIS `.exe` + portable):** `npm run dist:win` (run on Windows or through GitHub Actions `windows-latest`).
+- **Natural voice runtime:** `pack` and `dist:*` first run `scripts/fetch-tts-runtime.mjs`, which puts the sherpa-onnx
+  addon and its ONNX Runtime library for each target architecture in `build/tts-runtime/<platform>-<arch>/` (ignored by
+  git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
+  outside the asar archive. The voice model itself (~145 MB) is never packaged: the app downloads it into
+  `userData/voices/` on first use. Without the runtime, the app falls back to the system voices.
 
 All three first build `whisper-cli` (section 3); packaging stops if the binary for an architecture is missing
 (`scripts/whisper/check-bundled.cjs`). CI builds unsigned installers for every pull request and push to `main` (`package` job in

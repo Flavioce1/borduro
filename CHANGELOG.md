@@ -30,6 +30,11 @@ All notable changes to this project are documented here. The format follows
   `base` quantized, 60 MB, more accurate in French than `tiny`) downloads by itself during setup, with progress,
   three attempts and a SHA-256 check; Settings and the voice button start it when it is missing. The status says
   what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
+- Natural voice: the coach speaks with a neural voice that runs on the computer, offline and free (Supertonic 3
+  through sherpa-onnx, one ~145 MB model for English and French), downloaded in the setup or from Settings with
+  progress, resume, retries and SHA-256 checks. Answers are read sentence by sentence while they stream in, with
+  figures spelled out for the voice. System voices stay as the fallback, used silently whenever the natural voice is
+  missing or fails, with the reason shown in Settings.
 - `npm run screenshots` retakes the README images from the built app with a made-up rider
   ([scripts/screenshots](scripts/screenshots)).
 
@@ -140,6 +145,12 @@ All notable changes to this project are documented here. The format follows
 - Live speed reacts faster: last ~16 s of positions instead of 30 s.
 - Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
 - Route length: a "Route stats" line written with a comma before the ascent was skipped.
+- Race on a route: the finish is no longer taken as lead-in + route length alone, which the game does not always
+  follow (Douce France ends 525 m earlier). Borduro reads the route checkpoints and "Route complete" from Log.txt,
+  keeps where each saved ride's route ended, and lays that finish on the checkpoints of the next ride on the route,
+  moving the remaining distance by 25 m/s at most and never after a manual correction. The race window says the
+  finish line is crossed when the game logs the last lap complete. Replayed on 8 saved rides: off by 15 to 524 m
+  at 5, 2 and 1 km to go before, 0 to 1 m on a route ridden before (climb portals excepted).
 
 ## [0.1.0] - 2026-11-30
 

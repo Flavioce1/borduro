@@ -85,6 +85,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Switch to light theme": "Passer en thème clair",
   "Switch to dark theme": "Passer en thème sombre",
   "Remaining": "Restant",
+  "Finish line crossed": "Ligne d'arrivée franchie",
   "Time": "Chrono",
   "Coach advice": "Conseil du coach",
   "Ask a question during the race.": "Pose une question pendant la course.",

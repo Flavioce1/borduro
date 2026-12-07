@@ -1,6 +1,8 @@
 node_modules
 dist/
 out/
+# Native voice runtime, fetched at packaging time (scripts/fetch-tts-runtime.mjs)
+build/tts-runtime/
 release/
 
 # whisper-cli built by `npm run whisper:build` (CI builds its own before packaging)
