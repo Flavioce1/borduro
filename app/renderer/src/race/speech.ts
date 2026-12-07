@@ -1,41 +1,116 @@
 /**
- * Reads the coach's advice aloud locally (Web Speech API, no dependencies).
- * Cancels the previous sentence when a new question comes in.
+ * Reads the coach's advice aloud, on this computer.
+ *
+ * Borduro's neural voice speaks when its model is downloaded (synthesized in a utility process of the main
+ * process, played here); otherwise, or when it fails, the best system voice (Web Speech API) does, without a
+ * word to the rider: the Settings show why. The order of what is said (one utterance at a time, a new one
+ * cutting the current one, sentences prepared ahead) is in ./speechQueue.ts.
  */
+import { speechChunks, splitSentences } from "../../../../src/coach/speechChunks";
 import { toSpokenText } from "../../../../src/coach/spoken";
 import { getLanguage, type Language } from "../../../shared/i18n";
-import { isRoboticVoice, rankVoices } from "./voices";
+import { neuralUsable } from "../../../shared/neuralVoice";
+import { neuralVoiceStatus, onNeuralVoiceStatus } from "./neuralVoiceState";
+import { playPcm } from "./pcmPlayer";
+import { SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
+import { chooseVoice, isRoboticVoice, rankVoices, type VoiceChoice } from "./voices";
 
 const SPEECH_LANG: Record<Language, string> = { en: "en-US", fr: "fr-FR" };
 /** Close to a calm spoken pace: a touch quicker than the default, which drags on short sentences. */
 const RATE = 1.04;
-
-/** Voice chosen in Settings (its name); empty for the best available one. */
-let preferredVoice = "";
-
-/** The sentence being read, if any: the interface sounds stay silent meanwhile (see sfx/sfx.ts). */
-let current: SpeechSynthesisUtterance | undefined;
-let currentSince = 0;
-const activityListeners = new Set<(speaking: boolean) => void>();
 /** The system voice takes a moment to start: until then `speechSynthesis.speaking` is still false. */
 const START_GRACE_MS = 1500;
 
-function setCurrent(utterance: SpeechSynthesisUtterance | undefined): void {
-  const was = current !== undefined;
-  current = utterance;
-  currentSince = utterance ? Date.now() : 0;
-  if (was !== (utterance !== undefined)) activityListeners.forEach((cb) => cb(utterance !== undefined));
+/** Voice chosen in Settings: a neural voice id, a system voice name, or empty for the best available one. */
+let preferredVoice = "";
+
+const activityListeners = new Set<(speaking: boolean) => void>();
+const available = () => typeof window !== "undefined" && "speechSynthesis" in window;
+const systemVoices = (): SpeechSynthesisVoice[] => (available() ? window.speechSynthesis.getVoices() : []);
+
+/** A system voice reads one piece; `done` also settles if the system loses the end event (it happens when interrupted). */
+function speakWithSystem(text: string, language: Language, voiceName: string | undefined): PlayHandle {
+  const synth = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = SPEECH_LANG[language];
+  utterance.rate = RATE;
+  const voice = voiceName ? synth.getVoices().find((v) => v.name === voiceName) : undefined;
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+  }
+  let settle: () => void = () => undefined;
+  const done = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const started = Date.now();
+  const watchdog = setInterval(() => {
+    if (Date.now() - started > START_GRACE_MS && !synth.speaking && !synth.pending) finish();
+  }, 250);
+  const finish = () => {
+    clearInterval(watchdog);
+    settle();
+  };
+  utterance.onend = finish;
+  utterance.onerror = finish;
+  if (synth.speaking || synth.pending) synth.cancel();
+  synth.speak(utterance);
+  return {
+    done,
+    stop: () => {
+      finish();
+      try {
+        synth.cancel();
+      } catch {
+        // Ignore
+      }
+    },
+  };
 }
 
-/** True while the coach is speaking, or about to. */
+const systemEngine = (language: Language, voiceName: string | undefined): SpeechEngine => ({
+  prepare: async (text) => {
+    if (!available()) throw new Error("No system voice");
+    return () => speakWithSystem(text, language, voiceName);
+  },
+});
+
+const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
+  prepare: async (text) => {
+    if (typeof AudioContext === "undefined") throw new Error("No audio output");
+    const result = await window.coach.synthesizeNeural({ text, language, voice });
+    if (!result.ok) throw new Error(result.error);
+    return () => playPcm(result.samples, result.sampleRate);
+  },
+});
+
+/** The voice that would read a sentence now, for the given setting. */
+export function resolveVoice(language: Language = getLanguage(), setting = preferredVoice): VoiceChoice {
+  return chooseVoice(setting, language, neuralUsable(neuralVoiceStatus()), systemVoices());
+}
+
+function enginesFor(language: Language, setting: string): Engines {
+  const choice = resolveVoice(language, setting);
+  const bestSystem = rankVoices(systemVoices(), language)[0]?.name;
+  if (choice.kind === "neural") return { primary: neuralEngine(language, choice.id), fallback: systemEngine(language, bestSystem) };
+  return { primary: systemEngine(language, choice.name) };
+}
+
+/** The voice of the utterance being started (the Test button names its own). */
+let nextVoice: string | undefined;
+
+const queue = new SpeechQueue({
+  engines: () => {
+    const setting = nextVoice ?? preferredVoice;
+    nextVoice = undefined;
+    return enginesFor(getLanguage(), setting);
+  },
+  onActivity: (speaking) => activityListeners.forEach((cb) => cb(speaking)),
+});
+
+/** True while the coach is speaking, or about to (a sentence being synthesized counts). */
 export function isSpeaking(): boolean {
-  if (!current) return false;
-  if (!available()) return false;
-  const synth = window.speechSynthesis;
-  if (synth.speaking || synth.pending || Date.now() - currentSince < START_GRACE_MS) return true;
-  // The end event was lost (it happens when the system voice is interrupted): forget the sentence.
-  setCurrent(undefined);
-  return false;
+  return queue.speaking;
 }
 
 /** Calls back when the coach starts or stops speaking. */
@@ -44,12 +119,9 @@ export function onSpeechActivity(callback: (speaking: boolean) => void): () => v
   return () => activityListeners.delete(callback);
 }
 
-const available = () => typeof window !== "undefined" && "speechSynthesis" in window;
-
-/** Voices of the language that are worth offering, best first (novelty voices left out). */
+/** System voices of the language that are worth offering, best first (novelty voices left out). */
 export function voicesFor(language: Language = getLanguage()): SpeechSynthesisVoice[] {
-  if (!available()) return [];
-  return rankVoices(window.speechSynthesis.getVoices(), language).filter((voice) => !isRoboticVoice(voice));
+  return rankVoices(systemVoices(), language).filter((voice) => !isRoboticVoice(voice));
 }
 
 /** Calls back when the system voices change (they load asynchronously at startup). */
@@ -63,48 +135,58 @@ export function setPreferredVoice(name: string): void {
   preferredVoice = name;
 }
 
-/** The chosen voice when it exists for the language, otherwise the best one. */
-export function resolveVoice(language: Language = getLanguage(), name = preferredVoice): SpeechSynthesisVoice | undefined {
-  if (!available()) return undefined;
-  const ranked = rankVoices(window.speechSynthesis.getVoices(), language);
-  return (name ? ranked.find((voice) => voice.name === name) : undefined) ?? ranked[0];
+/** Starts the neural voice ahead of the first sentence when it is the one that will speak (the race starts). */
+export function prepareVoice(): void {
+  const prepare = () => {
+    if (resolveVoice().kind === "neural") window.coach.prepareNeuralVoice();
+  };
+  if (neuralVoiceStatus()) {
+    prepare();
+    return;
+  }
+  // The window has just opened: wait for the main process to say whether the model is there.
+  const off = onNeuralVoiceStatus(() => {
+    off();
+    prepare();
+  });
 }
 
-/** Speaks the text; `voiceName` overrides the chosen voice (the "Test" button of the picker). */
-export function speak(text: string, voiceName?: string): void {
-  if (!available()) return;
-  const language = getLanguage();
-  const clean = toSpokenText(text, language);
-  if (!clean) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = SPEECH_LANG[language];
-    utterance.rate = RATE;
-    const voice = resolveVoice(language, voiceName ?? preferredVoice);
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    }
-    const done = () => {
-      if (current === utterance) setCurrent(undefined);
-    };
-    utterance.onend = done;
-    utterance.onerror = done;
-    setCurrent(utterance);
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    setCurrent(undefined);
-    // Speech is optional: never disrupt the race screen.
-  }
+/** An answer read while it is still being written: sentences are added as they arrive. */
+export interface SpokenStream {
+  /** Adds text (whole sentences) to read after what was already added. */
+  add(text: string): void;
+  /** Nothing more will be added. */
+  end(): void;
+}
+
+/** The text as the voice will read it, cut into pieces; only the first piece of an utterance is kept short. */
+function pieces(text: string, first: boolean): string[] {
+  const clean = toSpokenText(text, getLanguage());
+  return first ? speechChunks(clean) : splitSentences(clean);
+}
+
+/** Starts reading an answer that streams in, interrupting what was being said. */
+export function startSpeech(voice?: string): SpokenStream {
+  nextVoice = voice;
+  const utterance: Utterance = queue.start();
+  let first = true;
+  return {
+    add: (text) => {
+      const next = pieces(text, first);
+      if (next.length) first = false;
+      utterance.add(next);
+    },
+    end: () => utterance.end(),
+  };
+}
+
+/** Speaks the text, interrupting what was being said; `voice` overrides the chosen voice (the "Test" button). */
+export function speak(text: string, voice?: string): void {
+  const stream = startSpeech(voice);
+  stream.add(text);
+  stream.end();
 }
 
 export function stopSpeech(): void {
-  setCurrent(undefined);
-  if (!available()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore
-  }
+  queue.stop();
 }

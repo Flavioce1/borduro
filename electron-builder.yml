@@ -14,6 +14,11 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # The neural voice's native runtime (sherpa-onnx and ONNX Runtime), outside the asar archive so it can be
+  # loaded: fetched by scripts/fetch-tts-runtime.mjs for each architecture. The voice model is downloaded at runtime.
+  extraResources:
+    - from: build/tts-runtime/darwin-${arch}
+      to: tts-runtime
   target:
     - target: dmg
       arch:
@@ -28,6 +33,9 @@ mac:
     NSMicrophoneUsageDescription: Borduro records your question only when you press the microphone button, then transcribes it locally.
 win:
   icon: build/icon.png
+  extraResources:
+    - from: build/tts-runtime/win-${arch}
+      to: tts-runtime
   target:
     - target: nsis
       arch:

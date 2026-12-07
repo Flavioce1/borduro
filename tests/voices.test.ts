@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isRoboticVoice, rankVoices, type VoiceInfo } from "../app/renderer/src/race/voices";
+import { chooseVoice, isRoboticVoice, rankVoices, type VoiceInfo } from "../app/renderer/src/race/voices";
+import { DEFAULT_NEURAL_VOICE, NEURAL_VOICES, neuralUsable, neuralVoicesFor } from "../app/shared/neuralVoice";
 
 const voice = (name: string, lang: string, extra: Partial<VoiceInfo> = {}): VoiceInfo => ({
   name,
@@ -50,5 +51,53 @@ describe("voice ranking", () => {
     for (const name of ["Thomas", "Florence", "Samantha", "Audrey (Premium)"]) {
       expect(isRoboticVoice(voice(name, "fr-FR")), name).toBe(false);
     }
+  });
+});
+
+describe("voice choice with the natural voice", () => {
+  const mac = MAC_FR;
+
+  it("speaks with the language's natural voice when it is ready and nothing is chosen", () => {
+    expect(chooseVoice("", "fr", true, mac)).toEqual({ kind: "neural", id: DEFAULT_NEURAL_VOICE.fr });
+    expect(chooseVoice("", "en", true, mac)).toEqual({ kind: "neural", id: DEFAULT_NEURAL_VOICE.en });
+  });
+
+  it("falls back to the best system voice while the natural voice is not ready", () => {
+    expect(chooseVoice("", "fr", false, mac)).toEqual({ kind: "system", name: "Thomas" });
+    expect(chooseVoice("neural:M3", "fr", false, mac)).toEqual({ kind: "system", name: "Thomas" });
+  });
+
+  it("keeps a chosen natural voice, and ignores an unknown one", () => {
+    expect(chooseVoice("neural:F3", "en", true, mac)).toEqual({ kind: "neural", id: "neural:F3" });
+    expect(chooseVoice("neural:Z9", "en", true, mac)).toEqual({ kind: "system", name: "Samantha" });
+  });
+
+  it("keeps a chosen system voice even when the natural voice is ready", () => {
+    expect(chooseVoice("Jacques", "fr", true, mac)).toEqual({ kind: "system", name: "Jacques" });
+  });
+
+  it("treats a system voice that is no longer installed as automatic", () => {
+    expect(chooseVoice("Audrey (Premium)", "fr", true, mac)).toEqual({ kind: "neural", id: DEFAULT_NEURAL_VOICE.fr });
+    expect(chooseVoice("Audrey (Premium)", "fr", false, mac)).toEqual({ kind: "system", name: "Thomas" });
+  });
+
+  it("returns a system choice without a name when the system has no voice for the language", () => {
+    expect(chooseVoice("", "fr", false, [])).toEqual({ kind: "system" });
+  });
+
+  it("lists the language's default natural voice first, then the others", () => {
+    expect(neuralVoicesFor("fr")[0]?.id).toBe(DEFAULT_NEURAL_VOICE.fr);
+    expect(neuralVoicesFor("en")[0]?.id).toBe(DEFAULT_NEURAL_VOICE.en);
+    expect(neuralVoicesFor("en")).toHaveLength(NEURAL_VOICES.length);
+  });
+
+  it("counts the natural voice usable only when downloaded and its engine has not failed", () => {
+    expect(neuralUsable(undefined)).toBe(false);
+    expect(neuralUsable({ model: "ready", engine: "idle" })).toBe(true);
+    expect(neuralUsable({ model: "ready", engine: "ready" })).toBe(true);
+    expect(neuralUsable({ model: "ready", engine: "failed" })).toBe(false);
+    expect(neuralUsable({ model: "ready", engine: "unavailable" })).toBe(false);
+    expect(neuralUsable({ model: "downloading", engine: "idle", percent: 40 })).toBe(false);
+    expect(neuralUsable({ model: "failed", engine: "idle" })).toBe(false);
   });
 });

@@ -1,9 +1,11 @@
 /**
  * Ranks the system voices so the coach sounds as human as possible without any setting:
  * premium or neural voices first, then the regular natural voices of the language,
- * and never the novelty or robotic voices that macOS also lists.
+ * and never the novelty or robotic voices that macOS also lists. Borduro's own neural voice
+ * (app/shared/neuralVoice.ts) comes before all of them when it is downloaded: see chooseVoice.
  */
 import type { Language } from "../../../shared/i18n";
+import { DEFAULT_NEURAL_VOICE, isNeuralVoiceId, neuralVoice } from "../../../shared/neuralVoice";
 
 /** The fields of SpeechSynthesisVoice used here, so the ranking can be tested without a browser. */
 export interface VoiceInfo {
@@ -56,3 +58,27 @@ export const isHighQualityVoice = (voice: VoiceInfo) => HIGH_QUALITY.test(voice.
 
 /** True for a novelty or robotic voice, which the voice picker leaves out. */
 export const isRoboticVoice = (voice: VoiceInfo) => ROBOTIC.test(voice.name);
+
+/** Which voice reads a sentence: a neural voice (by id) or a system voice (by name). */
+export type VoiceChoice = { kind: "neural"; id: string } | { kind: "system"; name?: string };
+
+/**
+ * The voice for a sentence, from the setting and what is available, never failing:
+ * - automatic (empty setting): the language's neural voice when it is ready, otherwise the best system voice;
+ * - a neural voice: itself when ready, otherwise the best system voice (silently, the Settings say why);
+ * - a system voice: itself when it is installed, otherwise as automatic.
+ */
+export function chooseVoice<T extends VoiceInfo>(
+  setting: string,
+  language: Language,
+  neuralReady: boolean,
+  systemVoices: readonly T[],
+): VoiceChoice {
+  const bestSystem = (): VoiceChoice => {
+    const system = rankVoices(systemVoices, language)[0];
+    return system ? { kind: "system", name: system.name } : { kind: "system" };
+  };
+  if (isNeuralVoiceId(setting)) return neuralReady && neuralVoice(setting) ? { kind: "neural", id: setting } : bestSystem();
+  if (setting && systemVoices.some((voice) => voice.name === setting)) return { kind: "system", name: setting };
+  return neuralReady ? { kind: "neural", id: DEFAULT_NEURAL_VOICE[language] } : bestSystem();
+}

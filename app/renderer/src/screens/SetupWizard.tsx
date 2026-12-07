@@ -18,6 +18,7 @@ import { TrainerHero } from "../components/TrainerHero";
 import { aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
+import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { fmtDecimal, parsePositive } from "../format";
 import { playSfx } from "../sfx/sfx";
 
@@ -398,7 +399,7 @@ function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper
         <Switch id="setup-voice" checked={settings.voiceEnabled} onCheckedChange={(on) => void save({ voiceEnabled: on })} />
       </Field>
       {settings.voiceEnabled && (
-        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} />
+        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} autoDownload />
       )}
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
@@ -504,6 +505,11 @@ function SummaryStep({
   onEdit: (step: StepId) => void;
 }) {
   const language = LANGUAGES.find((l) => l.code === settings.language)?.label ?? settings.language;
+  const neural = useNeuralVoiceStatus();
+  const voiceKind =
+    neural?.model === "ready" && neural.engine !== "unavailable" && neural.engine !== "failed" ? t("natural voice")
+    : neural?.model === "downloading" ? t("natural voice downloading ({percent}%)", { percent: neural.percent ?? 0 })
+    : t("system voice");
   const sensors = [settings.devices.power?.name, settings.devices.hr?.name].filter(Boolean).join(", ");
   const rows: { step: StepId; value: string; ok: boolean }[] = [
     { step: "language", value: language, ok: true },
@@ -540,7 +546,7 @@ function SummaryStep({
     {
       step: "voice",
       value: [
-        settings.voiceEnabled ? t("Spoken answers") : t("Silent coach"),
+        settings.voiceEnabled ? `${t("Spoken answers")} (${voiceKind})` : t("Silent coach"),
         whisper?.ready ? t("voice questions ready") : t("no voice questions"),
       ].join(" · "),
       ok: settings.voiceEnabled,

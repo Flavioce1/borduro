@@ -82,4 +82,29 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "Une télécommande au guidon peut aussi poser les questions : choisis ses touches plus tard dans les réglages.",
   "Alerts on": "Alertes activées",
   "Alerts off": "Alertes désactivées",
+
+  // Natural voice (components/VoicePicker.tsx, the setup summary)
+  "Natural voice, male {number}": "Voix naturelle, homme {number}",
+  "Natural voice, female {number}": "Voix naturelle, femme {number}",
+  "{voice} (recommended)": "{voice} (recommandée)",
+  "Natural voices (Borduro)": "Voix naturelles (Borduro)",
+  "System voices": "Voix du système",
+  "The natural voice is not available on this computer: a system voice speaks.":
+    "La voix naturelle n’est pas disponible sur cet ordinateur : une voix du système parle.",
+  "Downloading the natural voice: {percent}%. A system voice speaks until it is ready.":
+    "Téléchargement de la voix naturelle : {percent} %. Une voix du système parle en attendant.",
+  "Downloading the natural voice": "Téléchargement de la voix naturelle",
+  "The natural voice is not downloaded yet: a system voice speaks.": "La voix naturelle n’est pas encore téléchargée : une voix du système parle.",
+  "Download the natural voice ({mb} MB)": "Télécharger la voix naturelle ({mb} Mo)",
+  "The download of the natural voice failed: {error} A system voice speaks.":
+    "Le téléchargement de la voix naturelle a échoué : {error} Une voix du système parle.",
+  "Retry the download": "Relancer le téléchargement",
+  "The natural voice stopped working: {error} A system voice speaks.": "La voix naturelle ne fonctionne plus : {error} Une voix du système parle.",
+  "Try the natural voice again": "Réessayer la voix naturelle",
+  "The natural voice failed on a sentence ({error}); a system voice read it.":
+    "La voix naturelle a échoué sur une phrase ({error}) ; une voix du système l’a lue.",
+  "Natural voice ready. It speaks on this computer, without the network.": "Voix naturelle prête. Elle parle sur cet ordinateur, sans le réseau.",
+  "natural voice": "voix naturelle",
+  "natural voice downloading ({percent}%)": "voix naturelle en téléchargement ({percent} %)",
+  "system voice": "voix du système",
 };
