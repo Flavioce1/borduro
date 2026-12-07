@@ -8,6 +8,8 @@ This document sets out the data protection principles and the usage limits of Bo
   - `.fit` activity files (read-only).
   - Raw power, heart rate and cadence series.
   - Voice recordings (transcribed locally with `whisper.cpp`, then deleted from the temporary folder immediately).
+    The speech model is downloaded once from Hugging Face (a plain file download, checked against its SHA-256);
+    no audio or text is ever sent.
   - Course index (`userData/course-index.json`): for each saved ride, its file name, the game route the logs give it (name, world, lap length, lead-in) and its virtual altitude every 20 m, used to know the road ahead. Built from the game's files, never sent.
   - Race journal (`userData/courses/`) and settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; the keys are never sent back to the interface).
 - **On our minimal server (`server/`):**
