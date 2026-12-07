@@ -32,7 +32,7 @@ raw data. So the system is hybrid.
 | 6. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
 | 7. Fact validation | Allow-list with bounds, in the app and on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
 | 8. Phrasing | LLM, streamed: the Borduro server ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) or the rider's own model ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) | No |
-| 9. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), then the most natural system voice ([`app/renderer/src/race/voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then system TTS |
+| 9. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), cut into sentences ([`speechChunks.ts`](../src/coach/speechChunks.ts)), figures spelled out ([`numberWords.ts`](../src/coach/numberWords.ts)), then the natural voice on device ([`app/main/neuralVoice.ts`](../app/main/neuralVoice.ts)) or the most natural system voice ([`voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then neural TTS (local) or system TTS |
 
 ### Physiology model
 
@@ -310,10 +310,52 @@ the evaluation below, a small local model repeated it word for word, figures inc
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
 read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
-template answer, spoken when the model does not answer. The voice itself is ranked from the system list:
-downloaded premium or neural voices first, then the natural voices of the main region, never the novelty or
-synthetic ones macOS also lists. The rider can pick another one in Settings, with a test sentence and a pointer to
-the system's higher-quality voices.
+template answer, spoken when the model does not answer.
+
+The voice is Borduro's own natural voice when it is downloaded, a system voice otherwise. The system voices are
+ranked from the system list: downloaded premium or neural voices first, then the natural voices of the main region,
+never the novelty or synthetic ones macOS also lists. The rider can pick another voice in Settings, natural voices
+first, with a test sentence and, for a system voice, a pointer to the system's higher-quality voices.
+
+#### The natural voice
+
+The natural voice is [Supertonic 3](https://github.com/supertone-inc/supertonic) (int8), run by
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in an Electron utility process
+([`neuralVoiceWorker.ts`](../app/main/neuralVoiceWorker.ts)): a crash in native code silences the natural voice, never
+the app, and synthesis never holds up the window. The window plays the samples with the Web Audio API. One model of
+about 145 MB reads English and French; it is downloaded once, from a pinned revision, file by file with resume,
+retries and a SHA-256 check ([`voiceModel.ts`](../app/main/voiceModel.ts)), and nothing about the speech leaves the
+computer. If the model is missing, the engine fails or a sentence cannot be synthesized, the best system voice
+reads it without a word to the rider, and Settings say why.
+
+The options compared on an Apple M5 Pro (two threads), for a coach answer of about 30 words:
+
+| Option | First audio | Total | Download | Code / voice licenses | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| Piper (VITS) via sherpa-onnx 1.x, fr `siwis`, en `joe` | 85–120 ms | 0.3–0.4 s | ~67 MB per voice, plus 18 MB phoneme data | Apache-2.0 / CC-BY 4.0, CC0; needs espeak-ng (GPL-3.0) | Fastest, but espeak-ng would make the app GPL; sherpa-onnx 2.x dropped it |
+| Kokoro int8 v1.0 | 1.4–1.7 s | 4.6–5.0 s | ~140 MB | Apache-2.0 | Too slow; without espeak-ng it skips words missing from its lexicon ("340", "minutes") |
+| Pocket TTS int8 | 280 ms (streams) | 1.0 s | ~100 MB | CC-BY-4.0 | English only in sherpa-onnx |
+| Kitten | — | — | small | Apache-2.0 | English only, needs a phonemizer |
+| **Supertonic 3 int8** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~145 MB, both languages** | MIT / OpenRAIL-M | **Chosen**: reads characters (no phonemizer), 31 languages, natural prosody |
+
+Supertonic synthesizes a whole piece before the first sound (real-time factor about 0.13), so the first piece of an
+answer is kept short: its first sentence, or the first clause of a long one ("Partly:", "Yes,"). The next pieces are
+synthesized while the first one plays, and an answer that streams in from the model is read sentence by sentence as
+each one is complete. Over 28 typical answers in both languages (84 runs), the first sound came after a median of
+277 ms (90th percentile 471 ms, worst 497 ms, for a first clause of 13 spoken words), with no gap between pieces. The
+engine starts in 0.7 to 1.5 s (model load and a warm-up sentence), when the race window opens or the voice is first
+tested, so the first answer does not pay for it. Five flow-matching steps: on the first clauses of eight coach
+answers, four steps were as intelligible in English but misread a figure in French ("vingt-cinq"), and three steps
+garbled a quarter of the French words; more threads or the CoreML provider were not faster.
+
+The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
+with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
+evaluation below.
+
+The voices were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
+twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
+French, M2 (sid 6) had 4.5 %, the lowest with F3, and every figure right (12 of 12, against 11 for F3). Both are
+male voices, closer to a sports director on the radio. The other eight styles stay selectable.
 
 ### Latency
 

@@ -1,0 +1,134 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { NeuralModelSpec } from "../app/shared/neuralVoice";
+import { downloadModel, isModelInstalled, type FetchLike } from "../app/main/voiceModel";
+
+const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+const bytes = (n: number, seed: number) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31 + seed) % 256));
+
+const FILES: Record<string, Buffer> = { "a.onnx": bytes(5000, 1), "b.bin": bytes(1200, 2) };
+const SPEC: NeuralModelSpec = {
+  id: "test-model",
+  baseUrl: "https://example.invalid/model/",
+  files: Object.entries(FILES).map(([name, data]) => ({ name, size: data.length, sha256: sha(data) })),
+};
+
+/** A file server: serves FILES, honours Range unless told not to, and lets a test break single requests. */
+function fakeServer(options: { ignoreRange?: boolean; respond?: (name: string, call: number) => Response | undefined } = {}) {
+  const calls: { name: string; range?: string }[] = [];
+  const fetch: FetchLike = async (url, init) => {
+    const name = url.slice(SPEC.baseUrl.length);
+    const range = init?.headers?.Range;
+    calls.push({ name, range });
+    const override = options.respond?.(name, calls.filter((c) => c.name === name).length);
+    if (override) return override;
+    const data = FILES[name];
+    if (!data) return new Response("missing", { status: 404 });
+    const from = range && !options.ignoreRange ? Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0) : 0;
+    return new Response(new Uint8Array(data.subarray(from)), { status: from > 0 ? 206 : 200 });
+  };
+  return { fetch, calls };
+}
+
+let dir: string;
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-voice-"));
+});
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const fast = { attempts: 3, retryDelayMs: 1 };
+
+describe("neural voice download", () => {
+  it("downloads every file, checks it, reports progress and marks the model installed", async () => {
+    const server = fakeServer();
+    const progress: number[] = [];
+    expect(await isModelInstalled(dir, SPEC)).toBe(false);
+    const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch, onProgress: (p) => progress.push(p) });
+    expect(result).toEqual({ ok: true });
+    expect(await isModelInstalled(dir, SPEC)).toBe(true);
+    for (const [name, data] of Object.entries(FILES)) expect(fs.readFileSync(path.join(dir, name)).equals(data)).toBe(true);
+    expect(progress.at(-1)).toBe(100);
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
+    expect(fs.readdirSync(dir).filter((f) => f.endsWith(".part"))).toEqual([]);
+  });
+
+  it("resumes a partial file with a range request", async () => {
+    fs.writeFileSync(path.join(dir, "a.onnx.part"), FILES["a.onnx"]!.subarray(0, 2000));
+    const server = fakeServer();
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch })).toEqual({ ok: true });
+    expect(server.calls.find((c) => c.name === "a.onnx")?.range).toBe("bytes=2000-");
+    expect(fs.readFileSync(path.join(dir, "a.onnx")).equals(FILES["a.onnx"]!)).toBe(true);
+  });
+
+  it("starts the file over when the server ignores the range", async () => {
+    fs.writeFileSync(path.join(dir, "a.onnx.part"), FILES["a.onnx"]!.subarray(0, 2000));
+    const server = fakeServer({ ignoreRange: true });
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch })).toEqual({ ok: true });
+    expect(fs.readFileSync(path.join(dir, "a.onnx")).equals(FILES["a.onnx"]!)).toBe(true);
+  });
+
+  it("retries after a server error and after a connection cut short", async () => {
+    const server = fakeServer({
+      respond: (name, call) => {
+        if (name === "a.onnx" && call === 1) return new Response("busy", { status: 503 });
+        if (name === "b.bin" && call === 1) return new Response(new Uint8Array(FILES["b.bin"]!.subarray(0, 500)), { status: 200 });
+        return undefined;
+      },
+    });
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch })).toEqual({ ok: true });
+    // The cut file was resumed where it stopped.
+    expect(server.calls.filter((c) => c.name === "b.bin").map((c) => c.range)).toEqual([undefined, "bytes=500-"]);
+    expect(await isModelInstalled(dir, SPEC)).toBe(true);
+  });
+
+  it("retries on a network error", async () => {
+    let failures = 0;
+    const server = fakeServer();
+    const flaky: FetchLike = async (url, init) => {
+      if (failures++ === 0) throw new TypeError("fetch failed");
+      return server.fetch(url, init);
+    };
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: flaky })).toEqual({ ok: true });
+  });
+
+  it("refuses a damaged file: retried, then reported, and the model is not installed", async () => {
+    const server = fakeServer({ respond: (name) => (name === "b.bin" ? new Response(new Uint8Array(bytes(1200, 9)), { status: 200 }) : undefined) });
+    const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toMatch(/b\.bin is damaged/);
+    expect(server.calls.filter((c) => c.name === "b.bin")).toHaveLength(3);
+    expect(fs.existsSync(path.join(dir, "b.bin"))).toBe(false);
+    expect(await isModelInstalled(dir, SPEC)).toBe(false);
+  });
+
+  it("does not retry a refusal such as 404", async () => {
+    const server = fakeServer({ respond: (name) => (name === "a.onnx" ? new Response("gone", { status: 404 }) : undefined) });
+    const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });
+    expect(result).toEqual({ ok: false, error: "Download refused (404)." });
+    expect(server.calls).toHaveLength(1);
+  });
+
+  it("refuses a file larger than announced", async () => {
+    const server = fakeServer({ respond: (name) => (name === "b.bin" ? new Response(new Uint8Array(bytes(1300, 2)), { status: 200 }) : undefined) });
+    const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });
+    expect(!result.ok && result.error).toMatch(/b\.bin is larger than expected/);
+  });
+
+  it("keeps files that are already there and valid", async () => {
+    fs.writeFileSync(path.join(dir, "a.onnx"), FILES["a.onnx"]!);
+    const server = fakeServer();
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch })).toEqual({ ok: true });
+    expect(server.calls.map((c) => c.name)).toEqual(["b.bin"]);
+  });
+
+  it("no longer counts the model installed when a file changed size", async () => {
+    await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch });
+    fs.writeFileSync(path.join(dir, "b.bin"), "truncated");
+    expect(await isModelInstalled(dir, SPEC)).toBe(false);
+  });
+});

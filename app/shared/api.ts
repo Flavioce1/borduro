@@ -11,6 +11,7 @@ import type { GameProgress } from "../../src/race/gameProgress";
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { Sample } from "../../src/types";
+import type { NeuralSynthesisRequest, NeuralSynthesisResult, NeuralVoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
 import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
 
@@ -283,6 +284,18 @@ export interface CoachApi {
   downloadWhisperModel(options?: { automatic?: boolean }): Promise<WhisperStatusMessage>;
   /** Every change of the voice status, in every window (download progress included). */
   onWhisperStatus(callback: (status: WhisperStatusMessage) => void): () => void;
+  /** Download and engine state of the neural voice (see app/shared/neuralVoice.ts). */
+  neuralVoiceStatus(): Promise<NeuralVoiceStatus>;
+  /** Every change of the neural voice status, download progress included. */
+  onNeuralVoiceStatus(callback: (status: NeuralVoiceStatus) => void): () => void;
+  /** Downloads the neural voice model (resumed, retried and checked); resolves with the final status. */
+  downloadNeuralVoice(): Promise<NeuralVoiceStatus>;
+  /** Lets the neural voice start again after it failed. */
+  resetNeuralVoice(): Promise<NeuralVoiceStatus>;
+  /** Starts the neural voice ahead of the first sentence. */
+  prepareNeuralVoice(): void;
+  /** Synthesizes one sentence with the neural voice, on this computer. */
+  synthesizeNeural(request: NeuralSynthesisRequest): Promise<NeuralSynthesisResult>;
   /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
   platform: string;

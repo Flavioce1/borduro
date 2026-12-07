@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import { SpeechQueue, type PlayHandle, type SpeechEngine } from "../app/renderer/src/race/speechQueue";
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** An engine that records what it prepares and plays; each piece plays until finish() or stop(). */
+function fakeEngine(name: string, failOn: (text: string) => boolean = () => false) {
+  const prepared: string[] = [];
+  const played: string[] = [];
+  const stopped: string[] = [];
+  const playing = new Map<string, () => void>();
+  const engine: SpeechEngine = {
+    prepare: async (text) => {
+      prepared.push(text);
+      await Promise.resolve();
+      if (failOn(text)) throw new Error(`${name} cannot read ${text}`);
+      return (): PlayHandle => {
+        played.push(text);
+        let settle: () => void = () => undefined;
+        const done = new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+        playing.set(text, () => {
+          playing.delete(text);
+          settle();
+        });
+        return {
+          done,
+          stop: () => {
+            stopped.push(text);
+            playing.get(text)?.();
+          },
+        };
+      };
+    },
+  };
+  /** The piece now playing is heard to its end. */
+  const finish = async (text: string) => {
+    playing.get(text)?.();
+    await flush();
+  };
+  return { engine, prepared, played, stopped, finish };
+}
+
+function queueWith(primary: SpeechEngine, fallback?: SpeechEngine) {
+  const activity: boolean[] = [];
+  const fallbacks: unknown[] = [];
+  const queue = new SpeechQueue({
+    engines: () => ({ primary, fallback }),
+    onActivity: (speaking) => activity.push(speaking),
+    onFallback: (error) => fallbacks.push(error),
+  });
+  return { queue, activity, fallbacks };
+}
+
+describe("speech queue", () => {
+  it("reads the pieces in order and prepares the next one while a piece plays", async () => {
+    const voice = fakeEngine("neural");
+    const { queue, activity } = queueWith(voice.engine);
+    queue.speak(["One.", "Two.", "Three."]);
+    await flush();
+    expect(voice.played).toEqual(["One."]);
+    expect(voice.prepared).toEqual(["One.", "Two."]);
+    await voice.finish("One.");
+    expect(voice.played).toEqual(["One.", "Two."]);
+    expect(voice.prepared).toEqual(["One.", "Two.", "Three."]);
+    await voice.finish("Two.");
+    await voice.finish("Three.");
+    expect(voice.played).toEqual(["One.", "Two.", "Three."]);
+    expect(queue.speaking).toBe(false);
+    expect(activity).toEqual([true, false]);
+  });
+
+  it("counts as speaking while the first piece is still being synthesized", async () => {
+    const voice = fakeEngine("neural");
+    const { queue } = queueWith(voice.engine);
+    queue.speak(["One."]);
+    expect(queue.speaking).toBe(true);
+    await flush();
+    await voice.finish("One.");
+    expect(queue.speaking).toBe(false);
+  });
+
+  it("reads a streamed answer as its sentences arrive, and ends only when told", async () => {
+    const voice = fakeEngine("neural");
+    const { queue, activity } = queueWith(voice.engine);
+    const utterance = queue.start();
+    utterance.add(["First."]);
+    await flush();
+    await voice.finish("First.");
+    // Waiting for the next sentence: still speaking, so alerts and sounds hold back.
+    expect(queue.speaking).toBe(true);
+    utterance.add(["Second."]);
+    await flush();
+    expect(voice.played).toEqual(["First.", "Second."]);
+    utterance.end();
+    await voice.finish("Second.");
+    expect(utterance.finished).toBe(true);
+    expect(queue.speaking).toBe(false);
+    expect(activity).toEqual([true, false]);
+  });
+
+  it("prepares a sentence added while another plays, so there is no gap", async () => {
+    const voice = fakeEngine("neural");
+    const { queue } = queueWith(voice.engine);
+    const utterance = queue.start();
+    utterance.add(["First."]);
+    await flush();
+    utterance.add(["Second."]);
+    await flush();
+    expect(voice.prepared).toEqual(["First.", "Second."]);
+    expect(voice.played).toEqual(["First."]);
+  });
+
+  it("cuts the current utterance when a new one starts, without reporting silence in between", async () => {
+    const voice = fakeEngine("neural");
+    const { queue, activity } = queueWith(voice.engine);
+    queue.speak(["Alert.", "More alert."]);
+    await flush();
+    queue.speak(["Answer."]);
+    await flush();
+    expect(voice.stopped).toEqual(["Alert."]);
+    expect(voice.played).toEqual(["Alert.", "Answer."]);
+    await voice.finish("Answer.");
+    expect(voice.played).not.toContain("More alert.");
+    expect(activity).toEqual([true, false]);
+  });
+
+  it("stops everything on stop(), and ignores what is added afterwards", async () => {
+    const voice = fakeEngine("neural");
+    const { queue, activity } = queueWith(voice.engine);
+    const utterance = queue.start();
+    utterance.add(["One."]);
+    await flush();
+    queue.stop();
+    expect(voice.stopped).toEqual(["One."]);
+    expect(queue.speaking).toBe(false);
+    utterance.add(["Two."]);
+    await flush();
+    expect(voice.played).toEqual(["One."]);
+    expect(activity).toEqual([true, false]);
+  });
+
+  it("hands the rest of the utterance to the fallback voice when the neural voice fails", async () => {
+    const neural = fakeEngine("neural", (text) => text === "Two.");
+    const system = fakeEngine("system");
+    const { queue, fallbacks } = queueWith(neural.engine, system.engine);
+    queue.speak(["One.", "Two.", "Three."]);
+    await flush();
+    await neural.finish("One.");
+    await flush();
+    expect(system.played).toEqual(["Two."]);
+    await system.finish("Two.");
+    await system.finish("Three.");
+    expect(neural.played).toEqual(["One."]);
+    expect(system.played).toEqual(["Two.", "Three."]);
+    expect(fallbacks).toHaveLength(1);
+    expect(queue.speaking).toBe(false);
+  });
+
+  it("falls back from the very first piece, so the rider always hears the coach", async () => {
+    const neural = fakeEngine("neural", () => true);
+    const system = fakeEngine("system");
+    const { queue } = queueWith(neural.engine, system.engine);
+    queue.speak(["Only."]);
+    await flush();
+    await flush();
+    expect(system.played).toEqual(["Only."]);
+  });
+
+  it("skips a piece no engine can read instead of getting stuck", async () => {
+    const neural = fakeEngine("neural", () => true);
+    const { queue } = queueWith(neural.engine);
+    queue.speak(["One.", "Two."]);
+    await flush();
+    await flush();
+    expect(queue.speaking).toBe(false);
+  });
+});

@@ -1,5 +1,6 @@
 /** French translations for the main strings (see ../index.ts). */
 export const FR_MAIN: Readonly<Record<string, string>> = {
+  "Download refused ({status}).": "Téléchargement refusé ({status}).",
   // Global shortcuts (app/main/index.ts)
   "can I attack?": "je peux attaquer ?",
   "how am I doing?": "comment je suis ?",
@@ -70,4 +71,18 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The local model returned an error: {error}": "Le modèle local a renvoyé une erreur : {error}",
   "The provider returned an error: {error}": "Le fournisseur a renvoyé une erreur : {error}",
   "The model answered in {seconds} s: “{text}”": "Le modèle a répondu en {seconds} s : « {text} »",
+
+  // Natural voice (app/main/neuralVoice.ts, app/main/voiceModel.ts)
+  "Invalid request.": "Requête invalide.",
+  "The natural voice took too long to start.": "La voix naturelle a mis trop de temps à démarrer.",
+  "Unexpected answer from the natural voice.": "Réponse inattendue de la voix naturelle.",
+  "The natural voice stopped unexpectedly (code {code}).": "La voix naturelle s’est arrêtée de façon inattendue (code {code}).",
+  "Unknown voice.": "Voix inconnue.",
+  "Nothing to say.": "Rien à dire.",
+  "Text too long for one sentence.": "Texte trop long pour une phrase.",
+  "The natural voice is not ready.": "La voix naturelle n’est pas prête.",
+  "The natural voice stopped answering.": "La voix naturelle ne répond plus.",
+  "{file} is larger than expected.": "{file} est plus gros que prévu.",
+  "{file} was cut short.": "{file} est incomplet.",
+  "{file} is damaged (checksum mismatch).": "{file} est endommagé (somme de contrôle différente).",
 };

@@ -30,6 +30,11 @@ All notable changes to this project are documented here. The format follows
   `base` quantized, 60 MB, more accurate in French than `tiny`) downloads by itself during setup, with progress,
   three attempts and a SHA-256 check; Settings and the voice button start it when it is missing. The status says
   what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
+- Natural voice: the coach speaks with a neural voice that runs on the computer, offline and free (Supertonic 3
+  through sherpa-onnx, one ~145 MB model for English and French), downloaded in the setup or from Settings with
+  progress, resume, retries and SHA-256 checks. Answers are read sentence by sentence while they stream in, with
+  figures spelled out for the voice. System voices stay as the fallback, used silently whenever the natural voice is
+  missing or fails, with the reason shown in Settings.
 - `npm run screenshots` retakes the README images from the built app with a made-up rider
   ([scripts/screenshots](scripts/screenshots)).
 
