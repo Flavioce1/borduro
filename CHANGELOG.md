@@ -80,6 +80,11 @@ All notable changes to this project are documented here. The format follows
   model, calibrated on the ride's own speed, instead of distance ÷ speed; the facts say which basis was used.
   A new question, "what's ahead?" / "qu'est-ce qui arrive ?", and a pure `featuresAhead` function for alert rules.
   The start screen sums the course up in one line. Benchmark: `scripts/course-benchmark.ts`.
+- Sensor log file: connections, drops, reconnection attempts, changes of each reading's status, the strap's skin
+  contact and one line per sensor per minute (notification count, longest gap, min/median/max) are written to
+  `userData/logs/sensors-YYYY-MM-DD.jsonl` (local only, 30 days, 5 MB per file), with a "Show log file" button in
+  the sensor diagnostics. `npx tsx scripts/sensor-log-report.ts` lists each drop-out with its likely cause (link
+  lost, silent with the link up, poor skin contact, out-of-range values) and a verdict per sensor.
 
 ### Changed
 

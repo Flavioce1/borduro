@@ -303,7 +303,7 @@ handlebar remote.
 
 ## Privacy
 
-FIT files, raw power series, Strava data and voice recordings never leave the rider's computer. Speech is transcribed
+FIT files, raw power series, Strava data, voice recordings and the sensor log never leave the rider's computer. Speech is transcribed
 locally and the audio file is deleted right away. The server receives aggregated facts only and stores no
 race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
 leaves the computer. API keys are encrypted with the system keychain and never sent back to the interface.
