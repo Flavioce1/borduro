@@ -48,6 +48,28 @@ Zwift Ride with a Wahoo KICKR CORE 2 smart trainer, Bluetooth heart-rate strap.
 | Reading the sensors alongside Zwift | OK with KICKR CORE + TRACKR HR strap (Dec 6), Zwift paired over Bluetooth to the same sensors |
 | Window above Zwift in full screen | To be tested |
 
+## After a ride: reading the sensor log
+
+Borduro writes what happened to each sensor to `sensors-YYYY-MM-DD.jsonl` in the app's `logs` folder
+(Settings → Sensor diagnostics → **Show log file**), so nothing needs noting during the ride. Then:
+
+```bash
+npx tsx scripts/sensor-log-report.ts "<path to>/logs/sensors-2026-12-07.jsonl"   # or the whole logs folder
+```
+
+For each sensor the report lists every drop-out (start, length, likely cause), each lost connection with the time
+it took to come back, and a one-line verdict. The causes point to different fixes:
+
+| Cause | What the log shows | Usual fix |
+| --- | --- | --- |
+| link lost | `disconnected` during the drop-out, then reconnection attempts | Range or interference: computer or USB Bluetooth adapter closer to the bike, away from Wi-Fi and USB 3 |
+| stale, link up | Readings stop, no `disconnected` | Weak battery or a sensor falling asleep; a notification rate that falls during the ride points to the battery |
+| poor skin contact | The strap's contact flag turns `false` | Moisten the electrodes, tighten or wash the strap |
+| aberrant values | Values outside the plausible range (e.g. 0 bpm) with the link up | Heart rate: contact or interference; power: calibration |
+
+Cadence also stops when coasting: its gaps are listed but not counted in the verdict. Times in the file are UTC
+(`t`) plus milliseconds since the app started (`ms`); the report prints local times.
+
 ## Trainer grade alongside the game (not yet run)
 
 **Status: not yet run.** Nothing below has been checked on real hardware.
