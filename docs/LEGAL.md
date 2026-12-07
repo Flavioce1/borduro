@@ -11,6 +11,7 @@ This document sets out the data protection principles and the usage limits of Bo
     The speech model is downloaded once from Hugging Face (a plain file download, checked against its SHA-256);
     no audio or text is ever sent.
   - Course index (`userData/course-index.json`): for each saved ride, its file name, the game route the logs give it (name, world, lap length, lead-in) and its virtual altitude every 20 m, used to know the road ahead. Built from the game's files, never sent.
+  - Sensor log (`userData/logs/sensors-YYYY-MM-DD.jsonl`): connections and drop-outs of the rider's own Bluetooth sensors (their device id and name), changes of each reading's status with its last value, the heart-rate strap's skin-contact flag, and one line per sensor per minute (notification count, longest gap, min/median/max). No position, no name of other riders, no sample-by-sample series. Files older than 30 days are deleted; never sent.
   - Race journal (`userData/courses/`) and settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; the keys are never sent back to the interface).
 - **On our minimal server (`server/`):**
   - Receives only **aggregated facts that are already computed**, filtered field by field by `validateCoachRequest`, each within numeric bounds:

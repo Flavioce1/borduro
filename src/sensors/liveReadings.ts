@@ -32,6 +32,11 @@ export class LiveReadings {
     this.last.set(metric, { value, atMs: nowMs });
   }
 
+  /** Forgets a metric: it reads as missing until a new value arrives. */
+  clear(metric: Metric): void {
+    this.last.delete(metric);
+  }
+
   get(metric: Metric, nowMs: number): Reading {
     const entry = this.last.get(metric);
     if (!entry) return { status: "missing" };

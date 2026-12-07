@@ -10,6 +10,7 @@ import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
+import type { SensorLogEvent } from "../../src/sensors/sensorLog";
 import type { Sample } from "../../src/types";
 import type { Settings, ThemeMode } from "./settings";
 import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
@@ -205,6 +206,10 @@ export interface CoachApi {
   expectBle(kind: "power" | "hr"): void;
   /** Forgets the remembered sensor: the list is shown again on the next connection. */
   forgetBle(kind: "power" | "hr"): void;
+  /** Appends an event to the sensor log file (userData/logs); fire and forget. */
+  logSensorEvent(event: SensorLogEvent): void;
+  /** Reveals the newest sensor log file (or its folder) in the system file manager. */
+  showSensorLog(): Promise<void>;
   /** Question triggered by a global keyboard shortcut (during the race). */
   onShortcutAsk(callback: (question: string) => void): () => void;
   /** Microphone toggle (push-to-talk) triggered by a global keyboard shortcut. */

@@ -193,6 +193,9 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Diagnostic": "Diagnostic",
   "Always on top": "Toujours visible",
   "Diagnostic log": "Journal du diagnostic",
+  "Show log file": "Afficher le fichier journal",
+  "Connections, drop-outs and a summary per minute are also written to a log file on this computer.":
+    "Connexions, coupures et un résumé par minute sont aussi écrits dans un fichier journal sur cet ordinateur.",
   "No events yet.": "Aucun événement pour le moment.",
   "Bluetooth and Zwift events": "Événements Bluetooth et Zwift",
   "Clock": "Heure",
