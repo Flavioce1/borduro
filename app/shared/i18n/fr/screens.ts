@@ -247,4 +247,32 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
     "Cette touche tape du texte : pendant une course, Zwift et les autres apps ne la recevront plus.",
   "Ready. During a race, music apps will not receive this key.": "Prêt. Pendant une course, les apps de musique ne recevront plus cette touche.",
   "Ready. During a race, this key goes to Borduro only.": "Prêt. Pendant une course, cette touche va à Borduro seulement.",
+
+  // Race in progress (resume after a restart)
+  "Resume the race in progress, {km} km to go": "Reprendre la course en cours, encore {km} km",
+  "Resume the race in progress": "Reprendre la course en cours",
+  "Resume the ride in progress, {km} km ridden": "Reprendre la sortie en cours, {km} km parcourus",
+  "Resume the ride in progress": "Reprendre la sortie en cours",
+  "Started at {time}": "Commencée à {time}",
+  "saved {duration} ago": "enregistrée il y a {duration}",
+  "the game is still recording this ride": "le jeu enregistre toujours cette sortie",
+  "{n} question": "{n} question",
+  "{n} questions": "{n} questions",
+  "Resume": "Reprendre",
+  "Save as finished": "Enregistrer comme terminée",
+  "Discard": "Abandonner",
+  "Confirm discard": "Confirmer l’abandon",
+  "Could not resume the race.": "Impossible de reprendre la course.",
+  "Could not resume the ride.": "Impossible de reprendre la sortie.",
+  "The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.":
+    "La course du {date} s’est arrêtée à la fermeture de Borduro. Elle est enregistrée dans le journal comme interrompue.",
+  "The ride of {date} stopped when Borduro closed. It is saved in the history as interrupted.":
+    "La sortie du {date} s’est arrêtée à la fermeture de Borduro. Elle est enregistrée dans le journal comme interrompue.",
+  "Review it": "La revoir",
+  "Dismiss": "Fermer",
+  "Interrupted": "Interrompue",
+  "Interrupted: Borduro closed before the finish. The summary covers the race up to {time}, as last saved.":
+    "Interrompue : Borduro s’est fermé avant l’arrivée. Le bilan couvre la course jusqu’à {time}, telle qu’enregistrée en dernier.",
+  "Interrupted: Borduro closed before the end of the ride. The summary covers it up to {time}, as last saved.":
+    "Interrompue : Borduro s’est fermé avant la fin de la sortie. Le bilan la couvre jusqu’à {time}, telle qu’enregistrée en dernier.",
 };

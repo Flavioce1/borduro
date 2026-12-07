@@ -274,6 +274,14 @@ export interface FinishLineState {
  * - once the rider corrects the remaining distance by hand, nothing from the log changes it any more;
  * - "Route complete" for the last lap ends the race.
  */
+/** What a FinishLine has learned, to carry on after a restart. */
+export interface FinishLineSnapshot {
+  laps: number | null | undefined;
+  targetM: number;
+  appliedM: number;
+  manual: boolean;
+}
+
 export class FinishLine {
   /** Laps of the race; null when its distance is not made of laps of the route. */
   private laps: number | null | undefined;
@@ -281,6 +289,19 @@ export class FinishLine {
   private appliedM = 0;
   private lastMs: number | undefined;
   private manual = false;
+
+  snapshot(): FinishLineSnapshot {
+    return { laps: this.laps, targetM: this.targetM, appliedM: this.appliedM, manual: this.manual };
+  }
+
+  /** Starts from a saved state: the correction already applied stays, without moving on the first update. */
+  restore(saved: FinishLineSnapshot): void {
+    this.laps = saved.laps;
+    this.targetM = saved.targetM;
+    this.appliedM = saved.appliedM;
+    this.manual = saved.manual;
+    this.lastMs = undefined;
+  }
 
   /** The rider set the remaining distance by hand. */
   freeze(): void {

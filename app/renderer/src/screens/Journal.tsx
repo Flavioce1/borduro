@@ -36,9 +36,15 @@ function formatJournalMarkdown(races: RaceJournal[]): string {
   return lines.join("\n");
 }
 
-export function Journal({ version, onNew, onDeleted }: { version: number; onNew: () => void; onDeleted?: (date: string) => void }) {
+export function Journal({ version, onNew, onDeleted, focusDate }: {
+  version: number;
+  onNew: () => void;
+  onDeleted?: (date: string) => void;
+  /** A race to open straight away (one saved from the start screen, or interrupted). */
+  focusDate?: string;
+}) {
   const [races, setRaces] = useState<RaceJournal[]>();
-  const [selectedDate, setSelectedDate] = useState<string>();
+  const [selectedDate, setSelectedDate] = useState<string | undefined>(focusDate);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState("");
   const [exportMessage, setExportMessage] = useState("");

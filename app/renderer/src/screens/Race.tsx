@@ -17,7 +17,7 @@ import { Metric, ZwiftMark } from "../components/Shell";
 import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
-import type { RaceEngine } from "../race/engine";
+import type { RaceEngine, ResumeReport } from "../race/engine";
 import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
 import { completeSentences } from "../../../../src/coach/speechChunks";
 import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech, type SpokenStream } from "../race/speech";
@@ -31,6 +31,26 @@ export function verdictWord(verdict: Verdict): string {
 const FRESH_MS = 60_000;
 /** The alert's cue plays first; the voice starts once it has rung (speech cuts any interface sound). */
 const ALERT_CUE_MS = 420;
+
+/** After a resume, the race window says how the reserve came back for this long. */
+const RESUME_NOTICE_MS = 60_000;
+
+/** How the reserve was carried over a restart: replayed from the game's file, partly, or not at all (never guessed). */
+export function resumeText(report: ResumeReport, ride: boolean): string {
+  const head = ride ? t("Ride resumed.") : t("Race resumed.");
+  const missing = Math.round(report.missingS);
+  const filled = Math.round(report.filledS);
+  if (filled === 0) {
+    if (report.unavailable === "demo" || missing < 3) return head;
+    const why = report.unavailable === "unreadable" ? t("the game's ride file could not be read") : t("no game ride file covers it");
+    return `${head} ${t("No power for the {duration} the app was closed ({why}): the reserve is as it was.", { duration: fmtDuration(missing), why })}`;
+  }
+  if (missing < 3) return `${head} ${t("Reserve replayed over {duration} from the game's ride file.", { duration: fmtDuration(filled) })}`;
+  return `${head} ${t("Reserve replayed over {filled} from the game's ride file; {missing} without power, the reserve held as it was.", {
+    filled: fmtDuration(filled),
+    missing: fmtDuration(missing),
+  })}`;
+}
 
 /** The headline of an alert, from the rule that spoke. */
 export function alertTitle(rule: string): string {
@@ -167,7 +187,8 @@ export function Race({
   // The answer is read sentence by sentence while it streams in: the coach starts talking as soon as the first
   // sentence is written, and the next ones are synthesized while it speaks.
   useEffect(() => {
-    if (!voiceEnabled || !last) return;
+    // An answer restored with a resumed race was heard before the restart.
+    if (!voiceEnabled || !last || last.restored) return;
     const done = last.ms !== undefined;
     const text = done ? (last.text ?? last.quickText) : last.text;
     if (!text) return;
@@ -222,7 +243,8 @@ export function Race({
 
   const ageMs = alert ? Math.max(0, now - alert.atMs) : last ? Math.max(0, now - last.atMs) : 0;
   const fresh = ageMs < FRESH_MS;
-  const pending = !alert && last !== undefined && last.ms === undefined;
+  const pending = !alert && last !== undefined && last.ms === undefined && !last.restored;
+  const resumeNotice = engine.resumed && now - engine.resumed.toMs < RESUME_NOTICE_MS ? resumeText(engine.resumed, engine.mode === "ride") : "";
   const ride = engine.mode === "ride";
   const progress = engine.progress();
   const completed = progress && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
@@ -370,6 +392,7 @@ export function Race({
               </p>
             )}
             {remoteNotice && <p className="text-xs text-muted-foreground" role="status">{remoteNotice}</p>}
+            {resumeNotice && <p className="text-xs text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
           </div>
         </section>
 

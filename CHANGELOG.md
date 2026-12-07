@@ -90,6 +90,13 @@ All notable changes to this project are documented here. The format follows
   `userData/logs/sensors-YYYY-MM-DD.jsonl` (local only, 30 days, 5 MB per file), with a "Show log file" button in
   the sensor diagnostics. `npx tsx scripts/sensor-log-report.ts` lists each drop-out with its likely cause (link
   lost, silent with the link up, poor skin contact, out-of-range values) and a verdict per sensor.
+- A race survives the app closing: the journal so far and everything needed to carry on (distances, the manual
+  and learned finish corrections, W′ balance, mode, questions and alerts with their ratings, alert cooldowns) are
+  saved to `race-in-progress.json` in the app's data folder, atomically, every 12 s and at once on each question,
+  answer or alert. On the next launch the start screen offers "Resume the race in progress, 14.2 km to go", "Save
+  as finished" or "Discard" when the save is under 10 minutes old or the game is still recording the ride; resuming
+  replays the power the game recorded meanwhile into the reserve, and says so when it cannot. An older race is saved
+  to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 
 ### Changed
 
