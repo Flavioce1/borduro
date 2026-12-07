@@ -12,6 +12,18 @@ import type { RouteKey } from "./course";
  * An event repeats the stats line with its own lead-in; the last one wins. Lines carry the time of day only: the date
  * comes from the "Log Time" header, and a time earlier than the previous one by more than 12 hours is the next day.
  * Times are local, like the activity file names (yyyy-mm-dd-hh-mm-ss.fit).
+ *
+ * While the route is ridden, the game also logs its own progress along it (same game version):
+ *
+ *   [hh:mm:ss] INFO LEVEL: [Route] RouteProgressInfo() Found hit checkpoint 0 while moving, road ID <n> ...
+ *   [hh:mm:ss] INFO LEVEL: [Route] RouteProgressInfo() Found Start Position on Route:   <route name>, <n>
+ *   [hh:mm:ss] INFO LEVEL: [Route] RouteProgressInfo() Completed Leadin:   <route name>, <n>
+ *   [hh:mm:ss] [Route] Hit checkpoint <k> out of <N> on route: "  <route name>"
+ *   [hh:mm:ss] INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)
+ *   [hh:mm:ss] INFO LEVEL: [Route] RouteProgressInfo() Crossed finish line,   <route name>
+ *
+ * Checkpoint 1 is hit where the lead-in ends; "Route complete" comes with checkpoint N, once per lap of a loop. The
+ * checkpoints are not evenly spaced along the road (see routeFinish.ts).
  */
 
 export interface RouteEvent extends RouteKey {
@@ -21,12 +33,27 @@ export interface RouteEvent extends RouteKey {
   ascentM?: number;
 }
 
+export type RouteProgressKind = "checkpoint0" | "start" | "leadin" | "checkpoint" | "complete" | "finish";
+
+/** The game's own progress along the route set, as logged while riding it. */
+export interface RouteProgressEvent {
+  atMs: number;
+  kind: RouteProgressKind;
+  /** checkpoint: the checkpoint hit and how many the route has. */
+  k?: number;
+  n?: number;
+  /** The route named on the line, when it names one. */
+  name?: string;
+}
+
 export interface RouteLog {
   /** First and last time written in the log. */
   startMs: number;
   endMs: number;
   /** Routes set, with their stats (events without a stats line are left out). */
   events: RouteEvent[];
+  /** Progress along the routes, in the order logged. */
+  progress: RouteProgressEvent[];
 }
 
 const HEADER = /Log Time:\s*(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})-(\d{2})-(\d{2})/;
@@ -34,6 +61,12 @@ const TIME = /^\[(\d{1,2}):(\d{2}):(\d{2})\]/;
 const SET = /\[Route\]\s+Setting Route:\s*(.*?)\s*$/;
 const COMPUTER = /\[Route\]\s+RouteComputer route-set routeHash=(\d+)\s+worldId=(\d+)\s+route=\s*(.*?)\s*$/;
 const STATS = /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent/;
+const CHECKPOINT0 = /\[Route\]\s+RouteProgressInfo\(\)\s+Found hit checkpoint 0\b/;
+const START = /\[Route\]\s+RouteProgressInfo\(\)\s+Found Start Position on Route:\s*(.*?),\s*\d+\s*$/;
+const LEADIN = /\[Route\]\s+RouteProgressInfo\(\)\s+Completed Leadin:\s*(.*?),\s*\d+\s*$/;
+const CHECKPOINT = /\[Route\]\s+Hit checkpoint (\d+) out of (\d+) on route:\s*"\s*(.*?)\s*"/;
+const COMPLETE = /\[Route\]\s+Route complete\b/;
+const FINISH = /\[Route\]\s+RouteProgressInfo\(\)\s+Crossed finish line,\s*(.*?)\s*$/;
 const HALF_DAY_MS = 12 * 3_600_000;
 const DAY_MS = 24 * 3_600_000;
 
@@ -47,6 +80,7 @@ export function parseRouteLog(content: string): RouteLog | undefined {
   let startMs: number | undefined;
   let endMs = day0;
   const events: RouteEvent[] = [];
+  const progress: RouteProgressEvent[] = [];
   let pending: { atMs: number; name: string; worldId?: number; routeHash?: number } | undefined;
   for (const line of content.split(/\r?\n/)) {
     const time = line.match(TIME);
@@ -60,6 +94,11 @@ export function parseRouteLog(content: string): RouteLog | undefined {
     startMs ??= atMs;
     endMs = atMs;
     if (!line.includes("[Route]")) continue;
+    const p = routeProgressOf(line, atMs);
+    if (p) {
+      progress.push(p);
+      continue;
+    }
     const computer = line.match(COMPUTER);
     if (computer) {
       pending = { atMs, name: computer[3] as string, worldId: Number(computer[2]), routeHash: Number(computer[1]) };
@@ -83,7 +122,32 @@ export function parseRouteLog(content: string): RouteLog | undefined {
       else events.push(event);
     }
   }
-  return startMs === undefined ? undefined : { startMs, endMs, events };
+  return startMs === undefined ? undefined : { startMs, endMs, events, progress };
+}
+
+function routeProgressOf(line: string, atMs: number): RouteProgressEvent | undefined {
+  const checkpoint = line.match(CHECKPOINT);
+  if (checkpoint) return { atMs, kind: "checkpoint", k: Number(checkpoint[1]), n: Number(checkpoint[2]), name: checkpoint[3] as string };
+  if (CHECKPOINT0.test(line)) return { atMs, kind: "checkpoint0" };
+  const start = line.match(START);
+  if (start) return { atMs, kind: "start", name: (start[1] as string).trim() };
+  const leadin = line.match(LEADIN);
+  if (leadin) return { atMs, kind: "leadin", name: (leadin[1] as string).trim() };
+  if (COMPLETE.test(line)) return { atMs, kind: "complete" };
+  const finish = line.match(FINISH);
+  if (finish) return { atMs, kind: "finish", name: (finish[1] as string).trim() };
+  return undefined;
+}
+
+/**
+ * The progress events of a ride on `route` (as routeOfRide gives it): from the route being set to the end of the
+ * ride, stopping at another route set. Events naming another route are left out.
+ */
+export function progressOfRide(log: RouteLog, route: RouteEvent, endMs: number): RouteProgressEvent[] {
+  const next = log.events.find((e) => e.atMs > route.atMs + 10_000 && e.name.trim() !== route.name.trim());
+  const until = Math.min(endMs, next?.atMs ?? Infinity);
+  const name = route.name.trim();
+  return log.progress.filter((p) => p.atMs >= route.atMs && p.atMs <= until && (p.name === undefined || p.name === name));
 }
 
 /** Tolerance between the ride file's name time and the route being set, both written at the start of the ride. */
@@ -97,7 +161,7 @@ const CHANGE_GRACE_MS = 60_000;
  * route on the way.
  */
 export function routeOfRide(logs: readonly RouteLog[], startMs: number, endMs: number): RouteEvent | undefined {
-  const log = logs.find((l) => l.startMs <= startMs + START_TOLERANCE_MS && l.endMs >= startMs);
+  const log = logOfRide(logs, startMs);
   if (!log) return undefined;
   const before = log.events.filter((e) => e.atMs <= startMs + START_TOLERANCE_MS);
   const route = before[before.length - 1];
@@ -106,6 +170,27 @@ export function routeOfRide(logs: readonly RouteLog[], startMs: number, endMs: n
     (e) => e.atMs > Math.max(route.atMs, startMs) + CHANGE_GRACE_MS && e.atMs < endMs - CHANGE_GRACE_MS && e.name.trim() !== route.name.trim(),
   );
   return changed ? undefined : { ...route, name: route.name.trim() };
+}
+
+/** The log that covers the start of a ride. */
+export function logOfRide(logs: readonly RouteLog[], startMs: number): RouteLog | undefined {
+  return logs.find((l) => l.startMs <= startMs + START_TOLERANCE_MS && l.endMs >= startMs);
+}
+
+/**
+ * The route of a ride and the game's progress along it, from the logs that cover it. `progressEndMs`: end of the ride
+ * by its file's own records, when known (the file name can be minutes earlier than the first record: an event's
+ * warm-up before the start).
+ */
+export function rideOnLog(
+  logs: readonly RouteLog[],
+  startMs: number,
+  endMs: number,
+  progressEndMs = endMs,
+): { route: RouteEvent; progress: RouteProgressEvent[] } | undefined {
+  const log = logOfRide(logs, startMs);
+  const route = log && routeOfRide([log], startMs, endMs);
+  return log && route ? { route, progress: progressOfRide(log, route, Math.max(endMs, progressEndMs)) } : undefined;
 }
 
 /** Local start time from a Zwift activity file name such as 2026-03-14-21-55-30.fit. */

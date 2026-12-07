@@ -130,6 +130,12 @@ All notable changes to this project are documented here. The format follows
 - Live speed reacts faster: last ~16 s of positions instead of 30 s.
 - Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
 - Route length: a "Route stats" line written with a comma before the ascent was skipped.
+- Race on a route: the finish is no longer taken as lead-in + route length alone, which the game does not always
+  follow (Douce France ends 525 m earlier). Borduro reads the route checkpoints and "Route complete" from Log.txt,
+  keeps where each saved ride's route ended, and lays that finish on the checkpoints of the next ride on the route,
+  moving the remaining distance by 25 m/s at most and never after a manual correction. The race window says the
+  finish line is crossed when the game logs the last lap complete. Replayed on 8 saved rides: off by 15 to 524 m
+  at 5, 2 and 1 km to go before, 0 to 1 m on a route ridden before (climb portals excepted).
 
 ## [0.1.0] - 2026-11-30
 

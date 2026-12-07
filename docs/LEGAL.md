@@ -8,7 +8,7 @@ This document sets out the data protection principles and the usage limits of Bo
   - `.fit` activity files (read-only).
   - Raw power, heart rate and cadence series.
   - Voice recordings (transcribed locally with `whisper.cpp`, then deleted from the temporary folder immediately).
-  - Course index (`userData/course-index.json`): for each saved ride, its file name, the game route the logs give it (name, world, lap length, lead-in) and its virtual altitude every 20 m, used to know the road ahead. Built from the game's files, never sent.
+  - Course index (`userData/course-index.json`): for each saved ride, its file name, the game route the logs give it (name, world, lap length, lead-in) and its virtual altitude every 20 m, used to know the road ahead, and where the route's checkpoints and finish fell in the ride (in metres from its start), used to place the finish of the next ride on the route. Built from the game's files, never sent.
   - Race journal (`userData/courses/`) and settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; the keys are never sent back to the interface).
 - **On our minimal server (`server/`):**
   - Receives only **aggregated facts that are already computed**, filtered field by field by `validateCoachRequest`, each within numeric bounds:
