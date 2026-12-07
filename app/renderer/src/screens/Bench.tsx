@@ -117,7 +117,11 @@ export function Bench({ onBack }: { onBack: () => void }) {
           </section>
           <div className="panel px-4 py-1"><SensorPanel /></div>
           <section className="panel panel-pad" aria-labelledby="diagnostic-log">
-            <h2 className="section-title mb-2" id="diagnostic-log">{t("Diagnostic log")}</h2>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="section-title" id="diagnostic-log">{t("Diagnostic log")}</h2>
+              <Button type="button" variant="outline" size="sm" onClick={() => void window.coach.showSensorLog()}>{t("Show log file")}</Button>
+            </div>
+            <p className="mb-2 text-xs text-muted-foreground">{t("Connections, drop-outs and a summary per minute are also written to a log file on this computer.")}</p>
             {allLog.length === 0 ? <p className="text-sm text-muted-foreground">{t("No events yet.")}</p> : (
               <Table className="table-fixed" aria-label={t("Bluetooth and Zwift events")}>
                 <TableHeader>
