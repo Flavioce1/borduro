@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { CourseMessage, DemoRide, GameProgressMessage, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
 import { checkCoach } from "./coachCheck";
@@ -12,6 +12,7 @@ import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
 import { deleteRace, listRaces, raceRecords, saveRace } from "./raceJournal";
+import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
@@ -392,6 +393,46 @@ ipcMain.handle("race:save", (_event, journal: RaceJournal) => {
   return saveRace(raceDir(), journal);
 });
 ipcMain.handle("race:list", () => listRaces(raceDir()));
+
+/**
+ * The race in progress, saved while it goes on so a crash, a quit or a restart does not lose it
+ * (race-in-progress.json in the app's data folder; see src/race/resume.ts).
+ */
+let raceInProgress: RaceInProgressStore | undefined;
+const getRaceInProgress = () =>
+  (raceInProgress ??= new RaceInProgressStore(path.join(app.getPath("userData"), "race-in-progress.json"), async (previous) => {
+    // A new race started while the one left by the last session was never settled: it goes to the journal first.
+    if (await saveInterrupted(previous, raceDir())) profileCache = undefined;
+  }));
+/** Decided once per launch: a reload of the window gets the same answer (an interrupted race is saved only once). */
+let pendingAtLaunch: Promise<PendingRace | undefined> | undefined;
+const settled = () => {
+  pendingAtLaunch = Promise.resolve(undefined);
+};
+ipcMain.handle("race:autosave", (_event, state: unknown) => {
+  if (!isRaceInProgress(state)) throw new Error("Invalid race in progress");
+  settled();
+  return getRaceInProgress().write(state);
+});
+ipcMain.handle("race:clear-progress", (_event, date: unknown) => getRaceInProgress().clear(typeof date === "string" ? date : undefined));
+ipcMain.handle("race:pending", () =>
+  (pendingAtLaunch ??= pendingRace({ store: getRaceInProgress(), journalDir: raceDir(), activitiesDir: ridesDir(), nowMs: Date.now() }).then(
+    (pending) => {
+      if (pending?.kind === "interrupted") profileCache = undefined;
+      return pending;
+    },
+  )));
+ipcMain.handle("race:resume", async () => {
+  const resumed = await resumeRace(getRaceInProgress(), ridesDir());
+  settled();
+  return resumed;
+});
+ipcMain.handle("race:end-pending", async (_event, action: unknown) => {
+  const journal = await endPendingRace(getRaceInProgress(), raceDir(), action === "save" ? "save" : "discard");
+  settled();
+  if (journal) profileCache = undefined;
+  return journal;
+});
 ipcMain.handle("race:delete", (_event, date: string) => {
   profileCache = undefined;
   return deleteRace(raceDir(), date);

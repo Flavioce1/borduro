@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { ProfileMessage, RideMode, StravaStatusMessage } from "../../shared/api";
+import { Button } from "@/components/ui/button";
+import type { CriticalPowerModel } from "../../../src/engine/criticalPower";
+import type { PendingRace, ProfileMessage, ResumeMessage, RideMode, StravaStatusMessage } from "../../shared/api";
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { crossFade } from "./lib/motion";
 import { RaceEngine, type RaceSource } from "./race/engine";
 import { setPreferredVoice } from "./race/speech";
-import { After } from "./screens/After";
+import { After, raceDate } from "./screens/After";
 import { Before } from "./screens/Before";
 import { Bench } from "./screens/Bench";
 import { Journal } from "./screens/Journal";
@@ -28,6 +30,12 @@ export function App() {
   const [startupError, setStartupError] = useState(false);
   const [journalError, setJournalError] = useState(false);
   const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
+  /** The race left by the last session: offered to resume, or saved as interrupted (see src/race/resume.ts). */
+  const [pending, setPending] = useState<PendingRace>();
+  const [resumeError, setResumeError] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  /** A race to open straight away in the history. */
+  const [journalFocus, setJournalFocus] = useState<string>();
   const [systemDark, setSystemDark] = useState(() =>
     typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches,
   );
@@ -101,6 +109,20 @@ export function App() {
     return window.coach.onProfileStale(() => loadProfile());
   }, [settings?.setupDone]);
 
+  useEffect(() => {
+    if (!settings?.setupDone) return;
+    let active = true;
+    void window.coach.pendingRace().then(
+      (found) => {
+        if (!active) return;
+        setPending(found);
+        if (found?.kind === "interrupted") bumpJournal();
+      },
+      () => undefined,
+    );
+    return () => { active = false; };
+  }, [settings?.setupDone]);
+
   const loadStrava = () => {
     void window.coach.stravaStatus().then(setStrava, () => undefined);
   };
@@ -110,17 +132,23 @@ export function App() {
     return window.coach.onProfileStale(() => loadStrava());
   }, [settings?.setupDone]);
 
-  const saveRace = (race: RaceEngine) => {
+  /** Saves the journal of a race; resolves true once it is on disk (always false for the demo). */
+  const saveRace = (race: RaceEngine): Promise<boolean> => {
     // The demo ride drives the automated UI test only: it never belongs in the rider's history.
-    if (race.source.kind === "demo") return;
+    if (race.source.kind === "demo") return Promise.resolve(false);
     const id = ++journalRequest.current;
-    void window.coach.saveRace(race.journal()).then(
+    return window.coach.saveRace(race.journal()).then(
       () => {
-        if (id !== journalRequest.current) return;
-        setJournalError(false);
-        bumpJournal();
+        if (id === journalRequest.current) {
+          setJournalError(false);
+          bumpJournal();
+        }
+        return true;
       },
-      () => { if (id === journalRequest.current) setJournalError(true); },
+      () => {
+        if (id === journalRequest.current) setJournalError(true);
+        return false;
+      },
     );
   };
 
@@ -131,8 +159,20 @@ export function App() {
         .setSettings({ recentKm: pushRecentKm(settings.recentKm, raceDistanceM / 1000) })
         .then(setSettings, () => undefined);
     }
+    // A race left by the last session and not settled is saved as interrupted by the main process before the new
+    // one overwrites it (see RaceInProgressStore).
+    if (pending) {
+      setPending(undefined);
+      setTimeout(bumpJournal, 1000);
+    }
+    launch(source, raceDistanceM, mode, profile.model);
+  };
+
+  /** Starts the race engine and the race window, for a new race or one resumed after a restart. */
+  const launch = (source: RaceSource, raceDistanceM: number, mode: RideMode, model: CriticalPowerModel, resume?: ResumeMessage) => {
+    if (!profile?.ok || !settings) return;
     const race = new RaceEngine(
-      profile.model,
+      model,
       raceDistanceM,
       source,
       () => {
@@ -144,6 +184,7 @@ export function App() {
       profile.rider,
       mode,
       settings.alertsEnabled,
+      resume,
     );
     race.start();
     playSfx("countdown");
@@ -152,11 +193,62 @@ export function App() {
     setScreen("race");
   };
 
+  /** Resumes the race left by the last session, with its reserve replayed from the game's ride file when it can be. */
+  const resume = async () => {
+    if (!profile?.ok || !settings || pending?.kind !== "resumable" || resuming) return;
+    setResuming(true);
+    setResumeError(false);
+    try {
+      const message = await window.coach.resumeRace();
+      if (!message) throw new Error("No race in progress");
+      const saved = message.state.resume;
+      let source: RaceSource;
+      if (saved.source.kind === "demo") {
+        const ride = await window.coach.demoRide();
+        if (!ride || ride.file !== saved.source.file) throw new Error("Demo ride missing");
+        source = { kind: "demo", file: ride.file, samples: ride.samples, speed: saved.source.speed };
+      } else {
+        source = { kind: "sensors", ...(saved.source.fromRideStart && { fromRideStart: true }) };
+      }
+      setPending(undefined);
+      launch(source, saved.raceDistanceM, saved.mode, saved.model, message);
+    } catch {
+      setResumeError(true);
+    } finally {
+      setResuming(false);
+    }
+  };
+
+  /** Ends the race left by the last session without resuming it: saved as finished (then shown), or discarded. */
+  const endPending = async (action: "save" | "discard") => {
+    try {
+      const journal = await window.coach.endPendingRace(action);
+      setPending(undefined);
+      setResumeError(false);
+      if (journal) {
+        bumpJournal();
+        setJournalFocus(journal.date);
+        setScreen("journal");
+      }
+    } catch {
+      setResumeError(true);
+    }
+  };
+
+  const navigate = (page: Page) => {
+    setJournalFocus(undefined);
+    setScreen(page);
+  };
+
   const finish = () => {
     if (!engine) return;
     finished.current = engine;
     engine.stop();
-    saveRace(engine);
+    // The race in progress goes once its journal is on disk; if that fails it stays, to be resumed or saved later.
+    const date = engine.journal().date;
+    void saveRace(engine).then((saved) => {
+      if (saved || engine.source.kind === "demo") void window.coach.clearRaceInProgress(date).catch(() => undefined);
+    });
     playSfx("finish");
     window.coach.setWindowMode("normal");
     setScreen("after");
@@ -211,10 +303,47 @@ export function App() {
 
   const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
-    <Shell page={page} onNavigate={setScreen} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
+    <Shell page={page} onNavigate={navigate} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
       {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>{t("Could not save the race report to the local history.")}</AlertDescription></Alert>}
+      {pending?.kind === "interrupted" && screen === "before" && (
+        <Alert className="mb-4" data-testid="race-interrupted">
+          <AlertDescription className="gap-2">
+            <p>
+              {pending.journal.mode === "ride"
+                ? t("The ride of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })
+                : t("The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => {
+                setJournalFocus(pending.journal.date);
+                setPending(undefined);
+                setScreen("journal");
+              }}>{t("Review it")}</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setPending(undefined)}>{t("Dismiss")}</Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
       <div hidden={screen !== "before"} className="page-enter">
-        <Before key={settings.activitiesDir} profile={profile} weightKg={settings.weightKg} recentKm={settings.recentKm} autoStartRace={settings.autoStartRace} mode={settings.startMode} onModeChange={(startMode) => patchSettings({ startMode })} onStart={start} onProfile={() => setScreen("profile")} />
+        <Before
+          key={settings.activitiesDir}
+          profile={profile}
+          weightKg={settings.weightKg}
+          recentKm={settings.recentKm}
+          autoStartRace={settings.autoStartRace}
+          mode={settings.startMode}
+          onModeChange={(startMode) => patchSettings({ startMode })}
+          onStart={start}
+          onProfile={() => setScreen("profile")}
+          inProgress={pending?.kind === "resumable" ? {
+            race: pending,
+            resuming,
+            error: resumeError,
+            onResume: () => void resume(),
+            onSave: () => void endPending("save"),
+            onDiscard: () => void endPending("discard"),
+          } : undefined}
+        />
       </div>
       {(screen === "settings" || screen === "bench") && (
         <div hidden={screen !== "settings"} className="page-enter">
@@ -232,13 +361,15 @@ export function App() {
       {screen === "bench" && <div className="page-enter"><Bench onBack={() => setScreen("settings")} /></div>}
       {screen === "after" && engine && (
         <div className="page-enter">
-          <After engine={engine} onNew={() => setScreen("before")} onJournal={() => setScreen("journal")} save={() => saveRace(engine)} />
+          <After engine={engine} onNew={() => setScreen("before")} onJournal={() => setScreen("journal")} save={() => void saveRace(engine)} />
         </div>
       )}
       {screen === "journal" && (
         <div className="page-enter">
           <Journal
+            key={journalFocus ?? "history"}
             version={journalVersion}
+            focusDate={journalFocus}
             onNew={() => setScreen("before")}
             onDeleted={(date) => {
               if (finished.current && new Date(finished.current.startedAt).toISOString() === date) {

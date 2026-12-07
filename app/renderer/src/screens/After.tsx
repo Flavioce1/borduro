@@ -58,7 +58,7 @@ export function After({ engine, onNew, onJournal, save }: {
 
 export function raceLabel(race: RaceJournal) {
   const target = race.mode === "ride" ? t("Ride, no finish line") : t("{km} km target", { km: fmtKm(race.raceDistanceM) });
-  return `${isReplaySource(race.source) ? t("Demo") : t("Zwift live")} · ${target}`;
+  return `${isReplaySource(race.source) ? t("Demo") : t("Zwift live")} · ${target}${race.interrupted ? ` · ${t("Interrupted")}` : ""}`;
 }
 
 export const raceDate = (race: RaceJournal) =>
@@ -114,6 +114,13 @@ export function RaceReport({
           <Metric label={t("Lowest reserve")} value={<AnimatedNumber value={avgPower === undefined ? undefined : summary.minBalancePercent} format={fmtInt} from={100} durationMs={900} />} unit="%" />
           <Metric label={t("Slowest response")} value={<AnimatedNumber value={slowest} format={seconds} from={0} durationMs={900} />} unit="s" />
         </div>
+        {race.interrupted && (
+          <p className="text-sm text-muted-foreground" data-testid="interrupted-note">
+            {race.mode === "ride"
+              ? t("Interrupted: Borduro closed before the end of the ride. The summary covers it up to {time}, as last saved.", { time: fmtClock(summary.durationS) })
+              : t("Interrupted: Borduro closed before the finish. The summary covers the race up to {time}, as last saved.", { time: fmtClock(summary.durationS) })}
+          </p>
+        )}
         {summary.gapS > 0 && (
           <p className="text-sm text-muted-foreground">{t("Power dropped out for {duration}. The reserve was frozen during those gaps.", { duration: fmtDuration(summary.gapS) })}</p>
         )}

@@ -6,20 +6,28 @@ import { isReplaySource, type RaceJournal } from "../shared/api";
 
 const pendingWrites = new Map<string, Promise<string>>();
 
+/**
+ * Writes a whole file or nothing: the text goes to a temporary file in the same folder, which then replaces the file
+ * in one rename. A crash or a full disk mid-write leaves the previous version intact.
+ */
+export async function writeFileAtomic(file: string, text: string): Promise<void> {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temp, text);
+    await fs.rename(temp, file);
+  } finally {
+    await fs.rm(temp, { force: true });
+  }
+}
+
 export function saveRace(dir: string, journal: RaceJournal): Promise<string> {
   const file = path.join(dir, `${journal.date.replace(/[^0-9T]/g, "-")}.json`);
   const previous = pendingWrites.get(file);
 
   const write = async () => {
     await previous?.catch(() => undefined);
-    await fs.mkdir(dir, { recursive: true });
-    const temp = `${file}.${randomUUID()}.tmp`;
-    try {
-      await fs.writeFile(temp, JSON.stringify(journal, null, 2));
-      await fs.rename(temp, file);
-    } finally {
-      await fs.rm(temp, { force: true });
-    }
+    await writeFileAtomic(file, JSON.stringify(journal, null, 2));
     return file;
   };
 
@@ -50,10 +58,13 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
   return results.filter((race) => race !== undefined).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
 
-/** The races (not the rides) of the journal, as the coach's race history sees them, newest first. */
+/**
+ * The races (not the rides) of the journal, as the coach's race history sees them, newest first. An interrupted race
+ * stops where the app closed: its duration and lowest reserve would mislead, so it is left out.
+ */
 export function raceRecords(journals: readonly RaceJournal[]): RaceRecord[] {
   return journals
-    .filter((j) => (j.mode ?? "race") === "race")
+    .filter((j) => (j.mode ?? "race") === "race" && j.interrupted !== true)
     .map((j) => ({
       durationS: j.summary.durationS,
       distanceM: j.raceDistanceM,
@@ -93,9 +104,9 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isJournal(value: unknown): value is RaceJournal {
+export function isJournal(value: unknown): value is RaceJournal {
   if (!isRecord(value) || !isRecord(value.summary)) return false;
-  const { date, source, mode, raceDistanceM, summary, exchanges, alerts, bonked, note } = value;
+  const { date, source, mode, raceDistanceM, summary, exchanges, alerts, bonked, note, interrupted } = value;
   return typeof date === "string" && Number.isFinite(Date.parse(date)) &&
     typeof source === "string" && isNumber(raceDistanceM) &&
     (mode === undefined || mode === "race" || mode === "ride") &&
@@ -103,6 +114,7 @@ function isJournal(value: unknown): value is RaceJournal {
     (summary.avgPower === undefined || isNumber(summary.avgPower)) &&
     (bonked === undefined || typeof bonked === "boolean") &&
     (note === undefined || typeof note === "string") &&
+    (interrupted === undefined || typeof interrupted === "boolean") &&
     Array.isArray(exchanges) && exchanges.every(isExchange) &&
     // Journals saved before the coach spoke first have no alerts.
     (alerts === undefined || (Array.isArray(alerts) && alerts.every(isAlert)));

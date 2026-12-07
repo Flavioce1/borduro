@@ -30,6 +30,11 @@ export class WBalanceTracker {
     return this.balance;
   }
 
+  /** Starts again from a balance saved earlier (a race resumed after a restart). */
+  restore(balanceJ: number): void {
+    if (Number.isFinite(balanceJ)) this.balance = Math.min(balanceJ, this.model.wPrime);
+  }
+
   /** Remaining W′ in joules. */
   get remaining(): number {
     return this.balance;
