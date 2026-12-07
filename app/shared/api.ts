@@ -2,13 +2,16 @@
  * What the main process (Node) exposes to the UI, through the preload script.
  * The UI has no direct access to Node: it is safer that way.
  */
+import type { AlertMonitorSnapshot } from "../../src/coach/alerts";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
 import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
+import type { SessionSnapshot } from "../../src/live/session";
 import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
-import type { FinishEstimate } from "../../src/race/routeFinish";
+import type { TimedPower } from "../../src/race/resume";
+import type { FinishEstimate, FinishLineSnapshot } from "../../src/race/routeFinish";
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { Sample } from "../../src/types";
@@ -88,6 +91,11 @@ export interface RaceJournal {
   bonked?: boolean;
   /** Optional free-form note about the race. */
   note?: string;
+  /**
+   * The app closed during the race and it was not resumed: saved from the last state written while it went on.
+   * Its summary stops there, and it is left out of the race history the coach reads.
+   */
+  interrupted?: boolean;
   exchanges: {
     atS: number;
     question: string;
@@ -101,6 +109,74 @@ export interface RaceJournal {
   }[];
   /** What the coach said without being asked (absent from journals saved before alerts, and when none was said). */
   alerts?: JournalAlert[];
+}
+
+/** How a race in progress was started, as saved: the demo also keeps the recorded ride it plays back. */
+export type SavedRaceSource = { kind: "sensors"; fromRideStart?: boolean } | { kind: "demo"; file: string; speed: number };
+
+/** What the race engine needs to carry on a race after a restart (see app/renderer/src/race/engine.ts). */
+export interface RaceResumeState {
+  startedAtMs: number;
+  mode: RideMode;
+  raceDistanceM: number;
+  source: SavedRaceSource;
+  /** The profile the race was coached with: the reserve is in its joules. */
+  model: CriticalPowerModel;
+  session: SessionSnapshot;
+  /** Live race: wall-clock time of the session's last power sample, where the gap to fill begins. */
+  balanceAtMs?: number;
+  /** Demo: file time of the last sample played, and the file distance at the start. */
+  demoT?: number;
+  demoFirstDistanceM?: number;
+  /** The game ride the race is on (first record of its file), when known. */
+  rideStartMs?: number;
+  /** Game distance at the start of the race, in the ride file's metres. */
+  startDistanceM?: number;
+  /** Remaining distance typed by the rider while the game's distance was unknown. */
+  manualRemainingM?: number;
+  /** Where the game puts the finish, as learned from its log. */
+  finishLine?: FinishLineSnapshot;
+  /** Metres added to the race distance by the learned finish when saved. */
+  correctionM: number;
+  /** Shown when the race was saved: distance to go (race), distance ridden (ride). */
+  remainingM?: number;
+  doneM?: number;
+  alerts?: AlertMonitorSnapshot;
+  notes: string[];
+}
+
+/** The race in progress, saved while it goes on and removed at the finish. */
+export interface RaceInProgress {
+  /** An autosave of another format is never resumed, only saved as interrupted when its journal reads. */
+  version: 1;
+  savedAtMs: number;
+  /** The journal as it stands: summary, questions and alerts with their ratings. */
+  journal: RaceJournal;
+  resume: RaceResumeState;
+}
+
+/** Found at launch: a race that can be resumed, or one too old that was saved to the journal as interrupted. */
+export type PendingRace =
+  | {
+      kind: "resumable";
+      journal: RaceJournal;
+      mode: RideMode;
+      reason: "recent" | "game-file-growing";
+      savedAtMs: number;
+      /** Race: distance to go now (from the game's file when it kept recording the ride). */
+      remainingM?: number;
+      /** Ride: distance ridden. */
+      doneM?: number;
+    }
+  | { kind: "interrupted"; journal: RaceJournal };
+
+/** Why the power recorded while the app was closed is not available. */
+export type GapUnavailable = "no-game-file" | "unreadable" | "demo";
+
+export interface ResumeMessage {
+  state: RaceInProgress;
+  /** Power the game recorded after the reserve was saved, or why there is none. */
+  gap: { samples: TimedPower[] } | { unavailable: GapUnavailable };
 }
 
 /** An alert in the race journal: when, which rule, what was said, and the rider's rating. */
@@ -227,6 +303,19 @@ export interface CoachApi {
   listRaces(): Promise<RaceJournal[]>;
   /** Deletes a saved race from the local journal. */
   deleteRace(date: string): Promise<boolean>;
+  /** Saves the race in progress (atomic, the latest state wins); a race already finished is ignored. */
+  autosaveRace(state: RaceInProgress): Promise<void>;
+  /** Removes the race in progress once its journal is saved (Finish). */
+  clearRaceInProgress(date: string): Promise<void>;
+  /**
+   * The race in progress left by the last session: resumable, or saved as interrupted when too old
+   * (see src/race/resume.ts); undefined when there is none.
+   */
+  pendingRace(): Promise<PendingRace | undefined>;
+  /** Reads the race in progress to resume it, with the power the game recorded since its last save. */
+  resumeRace(): Promise<ResumeMessage | undefined>;
+  /** Ends the race in progress without resuming it: saved to the journal as finished, or discarded. */
+  endPendingRace(action: "save" | "discard"): Promise<RaceJournal | undefined>;
   /** Exports the journal as Markdown to a file chosen by the user. */
   exportJournal(markdown: string): Promise<string | undefined>;
   /** Updates from the inProgressActivity.fit file written by Zwift. */

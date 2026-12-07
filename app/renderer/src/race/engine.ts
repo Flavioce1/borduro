@@ -8,13 +8,14 @@ import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { averageSpeed, estimateRemaining, fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
+import { AutosaveThrottle, fillGap, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
 import { FinishLine, type FinishLineState } from "../../../../src/race/routeFinish";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import { LiveReadings } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
-import type { CourseMessage, RaceJournal, RideMode } from "../../../shared/api";
+import type { CourseMessage, GapUnavailable, RaceInProgress, RaceJournal, ResumeMessage, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
 import { fmtDecimal } from "../format";
 import { liveReadings, onValue } from "./liveSensors";
@@ -55,7 +56,12 @@ export interface Exchange {
   ms?: number;
   /** Local Whisper transcription time (voice questions only), in milliseconds. */
   transcribeMs?: number;
+  /** Asked before a restart and restored with the race: never read aloud again, never waited for. */
+  restored?: boolean;
 }
+
+/** How a race came back after a restart: the reserve replayed from the game's file, or why it could not be. */
+export type ResumeReport = GapReport & { unavailable?: GapUnavailable };
 
 /** Something the coach said without being asked (see src/coach/alerts.ts). */
 export interface AlertEntry {
@@ -71,6 +77,8 @@ export interface AlertEntry {
 
 /** The alert rules look at the ride this often. */
 const ALERT_TICK_MS = 500;
+/** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
+const AUTOSAVE_TICK_MS = 1000;
 
 /** A gradient read from the game file is passed on for this long after its record. */
 const GRADE_MAX_AGE_MS = 60_000;
@@ -95,7 +103,9 @@ export class RaceEngine {
   readonly alerts: AlertEntry[] = [];
   /** Set by the race window while the rider records a voice question or it is being transcribed. */
   listening = false;
-  readonly startedAt = Date.now();
+  readonly startedAt: number;
+  /** Set when the race was resumed after a restart. */
+  readonly resumed: ResumeReport | undefined;
   bonked?: boolean;
   note?: string;
   notes: string[] = [];
@@ -119,6 +129,16 @@ export class RaceEngine {
   private readonly monitor: AlertMonitor | undefined;
   /** When the last answer to a question arrived (ms): alerts let it sink in. */
   private lastAnswerMs: number | undefined;
+  private readonly autosaveThrottle = new AutosaveThrottle();
+  private stopped = false;
+  /** The game ride the start distance belongs to (first record of its file). */
+  private anchorRideStartMs: number | undefined;
+  /** Joining a ride under way: the race clock counts from the start of that game ride. */
+  private clockRideStartMs: number | undefined;
+  /** Distance to go when the race was saved, to anchor it again if the game started another ride meanwhile. */
+  private resumedRemainingM: number | undefined;
+  /** Demo resumed: file time of the last sample played before the restart. */
+  private demoResumeT: number | undefined;
 
   constructor(
     readonly model: CriticalPowerModel,
@@ -134,11 +154,72 @@ export class RaceEngine {
     readonly mode: RideMode = "race",
     /** The coach speaks first (setting): alerts decided by fixed rules, without a question. */
     alerts = false,
+    /** A race saved before a restart, carried on from where it was (see restore). */
+    resume?: ResumeMessage,
   ) {
     if (alerts) this.monitor = new AlertMonitor();
     if (source.kind === "sensors" && source.fromRideStart) this.startDistanceM = 0;
     this.session = new RaceSession(model);
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
+    this.startedAt = resume?.state.resume.startedAtMs ?? Date.now();
+    this.resumed = resume && this.restore(resume);
+  }
+
+  /**
+   * Carries on a race saved before a restart: distance anchor and corrections, journal entries, the alerts' memory,
+   * and the W′ balance, with the power the game recorded while the app was closed replayed into it. Seconds that
+   * the game's file does not hold are a gap: the reserve is held over them, as during a sensor dropout.
+   */
+  private restore({ state, gap }: ResumeMessage): ResumeReport {
+    const r = state.resume;
+    this.startDistanceM = r.startDistanceM;
+    this.manualRemainingM = r.manualRemainingM;
+    this.anchorRideStartMs = r.rideStartMs;
+    if (this.source.kind === "sensors" && this.source.fromRideStart) this.clockRideStartMs = r.rideStartMs;
+    this.resumedRemainingM = r.remainingM;
+    if (r.finishLine) this.finishLine.restore(r.finishLine);
+    this.notes = [...r.notes, "Resumed after a restart."];
+    const { journal } = state;
+    if (journal.bonked !== undefined) this.bonked = journal.bonked;
+    if (journal.note) this.note = journal.note;
+    for (const e of journal.exchanges) {
+      this.exchanges.unshift({
+        at: e.atS,
+        atMs: this.startedAt + e.atS * 1000,
+        question: e.question,
+        quickText: e.quickText,
+        ...(e.text !== undefined && { text: e.text }),
+        ...(isVerdict(e.verdict) && { verdict: e.verdict }),
+        ...(e.refused !== undefined && { refused: e.refused }),
+        ...(e.ms !== undefined && { ms: e.ms }),
+        ...(e.transcribeMs !== undefined && { transcribeMs: e.transcribeMs }),
+        ...(e.useful !== undefined && { useful: e.useful }),
+        restored: true,
+      });
+    }
+    for (const a of journal.alerts ?? []) {
+      this.alerts.push({ at: a.atS, atMs: this.startedAt + a.atS * 1000, rule: a.rule, text: a.text, ...(a.useful !== undefined && { useful: a.useful }) });
+    }
+    if (this.monitor && r.alerts) this.monitor.restore(r.alerts);
+
+    // Nothing to replay: no power before the restart (a fresh session is the truth), or a recorded ride that plays on
+    // from where it stopped, on its own time.
+    const nothing = (): ResumeReport => ({ fromMs: state.savedAtMs, toMs: Date.now(), filledS: 0, missingS: 0, ...("unavailable" in gap && { unavailable: gap.unavailable }) });
+    if (r.session.lastT === undefined) return nothing();
+    if (this.source.kind === "demo") {
+      this.session.restore(r.session, r.session.lastT);
+      this.demoResumeT = r.demoT;
+      this.demoFirstDistance = r.demoFirstDistanceM;
+      return nothing();
+    }
+    const nowMs = Date.now();
+    const nowT = performance.now() / 1000;
+    const toT = (ms: number) => nowT - (nowMs - ms) / 1000;
+    const fromMs = r.balanceAtMs ?? state.savedAtMs;
+    this.session.restore(r.session, toT(fromMs));
+    if ("samples" in gap && r.balanceAtMs !== undefined) return fillGap(this.session, fromMs, gap.samples, nowMs, toT);
+    const spanS = Math.max(0, (nowMs - fromMs) / 1000);
+    return { fromMs, toMs: nowMs, filledS: 0, missingS: spanS, unavailable: "samples" in gap ? "no-game-file" : gap.unavailable };
   }
 
   get hasFreshRivals(): boolean {
@@ -192,9 +273,13 @@ export class RaceEngine {
     }
     this.notes.push(`Remaining distance set to ${km} km.`);
     this.onChange();
+    this.autosave("event");
   }
 
   start(): void {
+    const autosave = setInterval(() => this.autosave("tick"), AUTOSAVE_TICK_MS);
+    this.stops.push(() => clearInterval(autosave));
+    this.autosave("tick");
     if (this.monitor) {
       const id = setInterval(() => this.checkAlerts(), ALERT_TICK_MS);
       this.stops.push(() => clearInterval(id));
@@ -232,13 +317,16 @@ export class RaceEngine {
         () => undefined,
       );
     } else {
-      const demo = new ReplaySource(this.source.samples, this.source.speed);
+      const from = this.demoResumeT;
+      const samples = from === undefined ? this.source.samples : this.source.samples.filter((s) => s.t > from);
+      const demo = new ReplaySource(samples, this.source.speed);
       this.stops.push(() => demo.stop());
       void demo.start((s) => this.onDemoSample(s));
     }
   }
 
   stop(): void {
+    this.stopped = true;
     this.stops.forEach((s) => s());
     this.stops = [];
     // Privacy: clear rival data from memory right away.
@@ -269,6 +357,16 @@ export class RaceEngine {
     if (!p) return;
     const now = Date.now();
     const lagS = (now - p.lastSampleMs) / 1000;
+    if (this.source.kind === "sensors" && this.source.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
+    if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined) {
+      // The game started another ride (it restarted while the race was saved): the start distance belongs to the old
+      // file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
+      const remainingM = this.progress()?.remainingM ?? this.resumedRemainingM;
+      this.startDistanceM = undefined;
+      if (this.mode === "race" && remainingM !== undefined) this.manualRemainingM = remainingM;
+      this.finishLine.freeze();
+      this.notes.push("The game started another ride: distance anchored again.");
+    }
     if (this.startDistanceM === undefined && lagS < 90) {
       const currentM = p.distanceM + (p.speedKmh / 3.6) * lagS;
       if (this.manualRemainingM !== undefined) {
@@ -279,6 +377,7 @@ export class RaceEngine {
       }
       this.notes.push("Start aligned with the Zwift odometer.");
     }
+    if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     this.game = p;
     // Last resort: if neither Bluetooth nor Sauce provides power, read the latest value from the FIT file being recorded.
     const file = fileReadings(p, now);
@@ -398,9 +497,8 @@ export class RaceEngine {
 
   /** Elapsed race time, in seconds (file time in the demo). */
   elapsedS(): number {
-    if (this.source.kind === "demo") return this.demoLast?.t ?? 0;
-    const rideStartMs = this.source.fromRideStart ? this.game?.rideStartMs : undefined;
-    return (Date.now() - (rideStartMs ?? this.startedAt)) / 1000;
+    if (this.source.kind === "demo") return this.demoLast?.t ?? this.demoResumeT ?? 0;
+    return (Date.now() - (this.clockRideStartMs ?? this.startedAt)) / 1000;
   }
 
   /**
@@ -421,7 +519,7 @@ export class RaceEngine {
       avg5min: this.session.average(300),
       hrDriftPct: this.session.hrDriftPercent(),
     });
-    const pending = this.exchanges[0] !== undefined && this.exchanges[0].ms === undefined;
+    const pending = this.exchanges[0] !== undefined && this.exchanges[0].ms === undefined && !this.exchanges[0].restored;
     const progress = this.progress();
     const course = this.courseContext();
     const alert = this.monitor.tick(
@@ -444,6 +542,59 @@ export class RaceEngine {
     if (!alert) return;
     this.alerts.push({ at: this.elapsedS(), atMs: nowMs, rule: alert.rule, text: alert.text });
     this.onChange();
+    this.autosave("event");
+  }
+
+  /**
+   * Saves the race in progress, so a crash, a quit or a restart does not lose it: every AUTOSAVE_INTERVAL_MS, and at
+   * once on a question, an answer, an alert or a correction. Nothing once the race is over; a failed write is retried
+   * on the next one.
+   */
+  private autosave(reason: AutosaveReason): void {
+    if (this.stopped || !this.autosaveThrottle.due(Date.now(), reason)) return;
+    try {
+      void window.coach.autosaveRace(this.inProgress()).catch(() => undefined);
+    } catch {
+      // The race goes on without its autosave rather than stop on it.
+    }
+  }
+
+  /** The race as saved while it goes on: its journal so far and what the engine needs to carry it on. */
+  inProgress(nowMs = Date.now()): RaceInProgress {
+    const session = this.session.snapshot();
+    const finishLine = this.finishLine.snapshot();
+    const remainingM = this.progress()?.remainingM;
+    const doneM = this.doneM();
+    const demo = this.source.kind === "demo" ? this.source : undefined;
+    const demoT = this.demoLast?.t ?? this.demoResumeT;
+    return {
+      version: 1,
+      savedAtMs: nowMs,
+      journal: this.journal(),
+      resume: {
+        startedAtMs: this.startedAt,
+        mode: this.mode,
+        raceDistanceM: this.raceDistanceM,
+        source: demo
+          ? { kind: "demo", file: demo.file, speed: demo.speed }
+          : { kind: "sensors", ...(this.source.kind === "sensors" && this.source.fromRideStart && { fromRideStart: true }) },
+        model: { cp: this.model.cp, wPrime: this.model.wPrime },
+        session,
+        // The session runs on the monotonic clock: its last sample, in wall-clock time, is where a gap would begin.
+        ...(!demo && session.lastT !== undefined && { balanceAtMs: Math.round(nowMs - (performance.now() / 1000 - session.lastT) * 1000) }),
+        ...(demo && demoT !== undefined && { demoT }),
+        ...(demo && this.demoFirstDistance !== undefined && { demoFirstDistanceM: this.demoFirstDistance }),
+        ...(this.anchorRideStartMs !== undefined && { rideStartMs: this.anchorRideStartMs }),
+        ...(this.startDistanceM !== undefined && { startDistanceM: this.startDistanceM }),
+        ...(this.manualRemainingM !== undefined && { manualRemainingM: this.manualRemainingM }),
+        finishLine,
+        correctionM: finishLine.appliedM,
+        ...(remainingM !== undefined && { remainingM }),
+        ...(doneM !== undefined && { doneM }),
+        ...(this.monitor && { alerts: this.monitor.snapshot() }),
+        notes: [...this.notes],
+      },
+    };
   }
 
   /** Journal saved on the computer (summary and questions, no time series of readings). */
@@ -520,8 +671,10 @@ export class RaceEngine {
       ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
       this.lastAnswerMs = Date.now();
       this.onChange();
+      this.autosave("event");
       return ex;
     }
+    this.autosave("event");
     const kind = prepared.request.kind;
     if (kind === "attack" || kind === "hold" || kind === "zone") ex.verdict = prepared.request.facts.verdict;
     else if (prepared.request.kind === "bridge") {
@@ -543,9 +696,12 @@ export class RaceEngine {
     ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
     this.lastAnswerMs = Date.now();
     this.onChange();
+    this.autosave("event");
     return ex;
   }
 }
+
+const isVerdict = (value: string | undefined): value is Verdict => value === "go" || value === "partial" || value === "no";
 
 function roundSummary(s: RaceJournal["summary"]): RaceJournal["summary"] {
   return {

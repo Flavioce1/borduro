@@ -231,4 +231,15 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "On a flat road: the trainer reports no grade.": "Sur route plate : le home-trainer n’indique aucune pente.",
   "Estimate: {trainer} on the trainer's grade, {flat} on a flat road, {gap} without power": "Estimation : {trainer} sur la pente du home-trainer, {flat} sur route plate, {gap} sans puissance",
   "Reset the estimate": "Remettre l’estimation à zéro",
+
+  // Resumed after a restart
+  "Race resumed.": "Course reprise.",
+  "Ride resumed.": "Sortie reprise.",
+  "the game's ride file could not be read": "le fichier de sortie du jeu est illisible",
+  "no game ride file covers it": "aucun fichier de sortie du jeu ne la couvre",
+  "No power for the {duration} the app was closed ({why}): the reserve is as it was.":
+    "Pas de puissance pendant les {duration} où l’app était fermée ({why}) : la réserve est restée telle quelle.",
+  "Reserve replayed over {duration} from the game's ride file.": "Réserve recalculée sur {duration} à partir du fichier de sortie du jeu.",
+  "Reserve replayed over {filled} from the game's ride file; {missing} without power, the reserve held as it was.":
+    "Réserve recalculée sur {filled} à partir du fichier de sortie du jeu ; {missing} sans puissance, réserve maintenue telle quelle.",
 };

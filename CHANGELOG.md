@@ -85,6 +85,13 @@ All notable changes to this project are documented here. The format follows
   model, calibrated on the ride's own speed, instead of distance ÷ speed; the facts say which basis was used.
   A new question, "what's ahead?" / "qu'est-ce qui arrive ?", and a pure `featuresAhead` function for alert rules.
   The start screen sums the course up in one line. Benchmark: `scripts/course-benchmark.ts`.
+- A race survives the app closing: the journal so far and everything needed to carry on (distances, the manual
+  and learned finish corrections, W′ balance, mode, questions and alerts with their ratings, alert cooldowns) are
+  saved to `race-in-progress.json` in the app's data folder, atomically, every 12 s and at once on each question,
+  answer or alert. On the next launch the start screen offers "Resume the race in progress, 14.2 km to go", "Save
+  as finished" or "Discard" when the save is under 10 minutes old or the game is still recording the ride; resuming
+  replays the power the game recorded meanwhile into the reserve, and says so when it cannot. An older race is saved
+  to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 
 ### Changed
 

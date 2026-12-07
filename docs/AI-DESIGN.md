@@ -45,6 +45,12 @@ During the race, W′ balance is updated at every power sample with Skiba's diff
 ([`wBalance.ts`](../src/engine/wBalance.ts)): the reserve drains above CP and recovers below it. A negative
 balance is allowed and reported, because it means the profile underestimates the rider.
 
+When the app restarts during a race, the balance saved with the race in progress (at most 12 s old) is restored
+and the power the game recorded meanwhile, read from its ride file, is replayed through the same model
+([`resume.ts`](../src/race/resume.ts)). Seconds the file does not hold yet (the game rewrites it about every 40 s)
+count as a gap: the reserve is held over them, as over a sensor dropout, and the race window says for how long.
+No power is ever invented for them.
+
 ### Decision
 
 Given a target power, the engine computes how long that power can be held before W′ is empty, compares it with
