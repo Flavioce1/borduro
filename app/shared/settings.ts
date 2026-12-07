@@ -38,7 +38,7 @@ export interface Settings {
   theme: ThemeMode;
   /** Reads the coach's advice aloud during the race. */
   voiceEnabled: boolean;
-  /** Name of the system voice chosen for the coach (empty = the most natural one available). */
+  /** Voice chosen for the coach: a natural voice id ("neural:M2"), a system voice name, or empty for the most natural one available. */
   voiceName: string;
   /**
    * The coach speaks first: short alerts during the race (reserve, heart rate, sensors, distance to go), decided by

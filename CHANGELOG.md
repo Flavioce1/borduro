@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
+- Natural voice: the coach speaks with a neural voice that runs on the computer, offline and free (Supertonic 3
+  through sherpa-onnx, one ~145 MB model for English and French), downloaded in the setup or from Settings with
+  progress, resume, retries and SHA-256 checks. Answers are read sentence by sentence while they stream in, with
+  figures spelled out for the voice. System voices stay as the fallback, used silently whenever the natural voice is
+  missing or fails, with the reason shown in Settings.
 - `npm run screenshots` retakes the README images from the built app with a made-up rider
   ([scripts/screenshots](scripts/screenshots)).
 

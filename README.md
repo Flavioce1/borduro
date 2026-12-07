@@ -114,7 +114,9 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - Handlebar remote: any key, including a cheap Bluetooth media remote's play/pause or track keys, can ask by voice
   and ask "Status?" while the race window is open.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
-  radio, with the most natural system voice (selectable in Settings).
+  radio, sentence by sentence as they arrive, by a natural neural voice that runs on your computer (Supertonic 3,
+  a one-time ~145 MB download, nothing sent anywhere). The system voices remain available in Settings and take over
+  silently if the natural voice is not downloaded or fails.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
@@ -303,7 +305,7 @@ handlebar remote.
 ## Privacy
 
 FIT files, raw power series, Strava data and voice recordings never leave the rider's computer. Speech is transcribed
-locally and the audio file is deleted right away. The server receives aggregated facts only and stores no
+locally and the audio file is deleted right away; the coach's voice is synthesized locally too. The server receives aggregated facts only and stores no
 race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
 leaves the computer. API keys are encrypted with the system keychain and never sent back to the interface.
 See [docs/LEGAL.md](docs/LEGAL.md).
