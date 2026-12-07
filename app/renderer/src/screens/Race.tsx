@@ -19,7 +19,8 @@ import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceEngine } from "../race/engine";
 import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
-import { isSpeaking, speak, stopSpeech } from "../race/speech";
+import { completeSentences } from "../../../../src/coach/speechChunks";
+import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech, type SpokenStream } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
 import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
 
@@ -74,7 +75,8 @@ export function Race({
   const input = useRef<HTMLInputElement>(null);
   const otherQuestion = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
-  const lastSpokenAt = useRef<number>(0);
+  /** The answer being read aloud: which exchange, what was already given to the voice, and whether it is all there. */
+  const spoken = useRef<{ atMs: number; stream: SpokenStream; said: string; ended: boolean } | undefined>(undefined);
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
   const recordLimitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -140,7 +142,13 @@ export function Race({
     stopSpeech();
   }, []);
   useEffect(() => {
-    if (!voiceEnabled) stopSpeech();
+    if (voiceEnabled) {
+      // The natural voice loads its model now rather than before the first answer.
+      prepareVoice();
+      return;
+    }
+    stopSpeech();
+    if (spoken.current) spoken.current.ended = true;
   }, [voiceEnabled]);
   useEffect(() => {
     if (!confirmEnd) return;
@@ -156,11 +164,33 @@ export function Race({
   }, [typing]);
 
   const last = engine.exchanges[0];
+  // The answer is read sentence by sentence while it streams in: the coach starts talking as soon as the first
+  // sentence is written, and the next ones are synthesized while it speaks.
   useEffect(() => {
-    if (!voiceEnabled || !last || last.ms === undefined) return;
-    if (lastSpokenAt.current === last.atMs) return;
-    lastSpokenAt.current = last.atMs;
-    speak(last.text ?? last.quickText);
+    if (!voiceEnabled || !last) return;
+    const done = last.ms !== undefined;
+    const text = done ? (last.text ?? last.quickText) : last.text;
+    if (!text) return;
+    let current = spoken.current?.atMs === last.atMs ? spoken.current : undefined;
+    if (current?.ended) return;
+    const ready = done ? text.trim() : completeSentences(text).complete;
+    if (current && !ready.startsWith(current.said)) {
+      // The final text differs from what streamed (a model that hid its reasoning late): read the final one.
+      if (!done) return;
+      current = undefined;
+    }
+    const rest = ready.slice(current?.said.length ?? 0);
+    if (!current) {
+      if (!rest.trim()) return;
+      current = { atMs: last.atMs, stream: startSpeech(), said: "", ended: false };
+      spoken.current = current;
+    }
+    current.stream.add(rest);
+    current.said = ready;
+    if (done) {
+      current.stream.end();
+      current.ended = true;
+    }
   }, [voiceEnabled, last, last?.ms, last?.text]);
 
   // Each new answer is announced by the sound of its verdict: the only sound of a question, so the buttons
