@@ -16,6 +16,8 @@ const api: CoachApi = {
   chooseBleDevice: (id) => ipcRenderer.send("ble:choose", id),
   expectBle: (kind) => ipcRenderer.send("ble:expect", kind),
   forgetBle: (kind) => ipcRenderer.send("ble:forget", kind),
+  logSensorEvent: (event) => ipcRenderer.send("sensorlog:event", event),
+  showSensorLog: () => ipcRenderer.invoke("sensorlog:show"),
   onShortcutAsk: (cb) => listen<string>("shortcut:ask", cb),
   onShortcutVoice: (cb) => listen<void>("shortcut:voice", () => cb()),
   onShortcutWarning: (cb) => listen<ShortcutFailure[]>("shortcut:warning", cb),

@@ -23,6 +23,7 @@ import { VoiceInput } from "./voiceInput";
 import { whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
+import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { modelDir } from "./voiceModel";
@@ -256,6 +257,22 @@ ipcMain.on("ble:expect", (_event, kind: "power" | "hr") => {
   expectedKind = kind;
 });
 ipcMain.on("ble:choose", (_event, id: string) => chooseDevice(id));
+// Sensor log file: drop-outs analysed after the ride (scripts/sensor-log-report.ts). Local only.
+const APP_START_MS = Date.now() - Math.round(process.uptime() * 1000);
+let sensorLog: SensorLogWriter | undefined;
+const getSensorLog = () =>
+  (sensorLog ??= new SensorLogWriter({
+    dir: path.join(app.getPath("userData"), "logs"),
+    appStartMs: APP_START_MS,
+    session: { app: app.getVersion(), platform: process.platform, arch: process.arch },
+  }));
+ipcMain.on("sensorlog:event", (_event, event: unknown) => {
+  getSensorLog().write(event);
+});
+ipcMain.handle("sensorlog:show", async () => {
+  shell.showItemInFolder(await getSensorLog().revealPath());
+});
+
 ipcMain.on("ble:forget", (_event, kind: "power" | "hr") => {
   const store = getSettingsStore();
   const devices = { ...store.get().devices };
@@ -598,12 +615,12 @@ void app.whenReady().then(async () => {
   });
 });
 
-// Settings are written in the background: let the last write finish before quitting.
+// Settings and the sensor log are written in the background: let the last write finish before quitting.
 let savedBeforeQuit = false;
 app.on("before-quit", (event) => {
-  if (savedBeforeQuit || !(settingsStore?.saving || stravaStore?.saving)) return;
+  if (savedBeforeQuit || !(settingsStore?.saving || stravaStore?.saving || sensorLog?.pending)) return;
   event.preventDefault();
-  void Promise.all([settingsStore?.flush(), stravaStore?.flush()]).finally(() => {
+  void Promise.all([settingsStore?.flush(), stravaStore?.flush(), sensorLog?.flush()]).finally(() => {
     savedBeforeQuit = true;
     app.quit();
   });

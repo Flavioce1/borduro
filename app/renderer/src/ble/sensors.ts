@@ -3,6 +3,7 @@ import { FITNESS_MACHINE_STATUS_UUID, parseFitnessMachineStatus, type FitnessMac
 import { parseHeartRate } from "../../../../src/sensors/heartRate";
 import { parseIndoorBikeData } from "../../../../src/sensors/indoorBike";
 import type { Metric } from "../../../../src/sensors/liveReadings";
+import type { LinkEvent, SensorKind } from "../../../../src/sensors/sensorLog";
 import { t } from "../../../shared/i18n";
 
 /**
@@ -12,12 +13,16 @@ import { t } from "../../../shared/i18n";
  * configures this app's own link).
  */
 
-export type SensorKind = "power" | "hr";
+export type { SensorKind };
 
 export interface SensorEvents {
   onValue(metric: Metric, value: number): void;
   onLog(message: string): void;
   onState(state: "connected" | "reconnecting" | "lost"): void;
+  /** Connection, drop and reconnection events, for the sensor log file (onLog is the text shown on screen). */
+  onLink?(event: LinkEvent): void;
+  /** Skin-contact flag of each heart-rate notification (undefined when the strap does not report it). */
+  onContact?(contact: boolean | undefined): void;
   /** Fitness Machine Status notifications from a smart trainer (e.g. the grade the game sends it). */
   onTrainerStatus?(status: FitnessMachineStatus): void;
   /** Whether the trainer lets this app subscribe to its status. */
@@ -54,22 +59,30 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
 
   device.addEventListener("gattserverdisconnected", async () => {
     if (!wanted) return;
+    events.onLink?.({ kind: "disconnected" });
     events.onLog(t("{name}: connection lost", { name }));
     events.onState("reconnecting");
     for (let i = 1; i <= RECONNECT_TRIES && wanted; i++) {
       await new Promise((r) => setTimeout(r, 1000 * i));
+      if (!wanted) return;
+      events.onLink?.({ kind: "reconnect-attempt", attempt: i });
       try {
         await subscribe();
+        events.onLink?.({ kind: "reconnected", attempt: i });
         events.onLog(t("{name}: reconnected (attempt {attempt})", { name, attempt: i }));
         return;
-      } catch {
+      } catch (e) {
+        events.onLink?.({ kind: "reconnect-failed", attempt: i, error: e instanceof Error ? e.message : String(e) });
         events.onLog(t("{name}: reconnection attempt {attempt} failed", { name, attempt: i }));
       }
     }
+    if (!wanted) return;
+    events.onLink?.({ kind: "gave-up", attempts: RECONNECT_TRIES });
     events.onState("lost");
   });
 
   await subscribe();
+  events.onLink?.({ kind: "connected", deviceId: device.id, deviceName: name });
   events.onLog(t("{name}: connected", { name }));
   return {
     name,
@@ -83,11 +96,15 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
 async function subscribeHeartRate(server: BluetoothRemoteGATTServer, events: SensorEvents) {
   const service = await server.getPrimaryService("heart_rate");
   const ch = await service.getCharacteristic("heart_rate_measurement");
+  // The on-screen log says when contact turns poor, not on every notification.
+  let contact: boolean | undefined;
   ch.addEventListener("characteristicvaluechanged", () => {
     if (!ch.value) return;
     try {
       const m = parseHeartRate(ch.value);
-      if (m.contact === false) events.onLog(t("Heart rate monitor: poor skin contact"));
+      if (m.contact === false && contact !== false) events.onLog(t("Heart rate monitor: poor skin contact"));
+      contact = m.contact;
+      events.onContact?.(m.contact);
       events.onValue("hr", m.bpm);
     } catch (e) {
       events.onLog(t("Unreadable heart rate data: {error}", { error: String(e) }));
