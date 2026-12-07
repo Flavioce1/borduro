@@ -32,9 +32,10 @@
     "test:e2e": "npm run build && node scripts/run-e2e.mjs",
     "screenshots": "npm run build && node scripts/screenshots/run.mjs",
     "typecheck": "tsc --noEmit",
-    "pack": "npm run build && electron-builder --dir -c.mac.identity=null",
-    "dist:mac": "npm run build && electron-builder --mac",
-    "dist:win": "npm run build && electron-builder --win",
+    "pack": "npm run build && npm run whisper:build && electron-builder --dir -c.mac.identity=null",
+    "dist:mac": "npm run build && npm run whisper:build -- --arch arm64 && npm run whisper:build -- --arch x64 && electron-builder --mac",
+    "dist:win": "npm run build && npm run whisper:build && electron-builder --win",
+    "whisper:build": "node scripts/whisper/build.mjs",
     "postinstall": "install-electron",
     "server": "tsx server/index.ts",
     "server:fake": "tsx server/index.ts --fake"
