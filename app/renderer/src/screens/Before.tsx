@@ -62,15 +62,21 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
   const freshFit = liveGame?.progress && now - liveGame.progress.lastSampleMs < 90_000 ? liveGame.progress : undefined;
   const freshLogRoute = zwiftRoute && now - zwiftRoute.logMtimeMs < 2 * 3_600_000 ? zwiftRoute : undefined;
   const zwiftActive = freshSauceSelf !== undefined || freshFit !== undefined;
+  // The route's finish in ride metres: where earlier rides logged it, else lead-in + length.
+  const learnedFinishM =
+    freshLogRoute && course?.finish?.basis === "learned" && Math.abs(course.route.routeM - freshLogRoute.routeDistanceM) <= 1 && Math.abs(course.route.leadinM - freshLogRoute.leadinM) <= 1
+      ? Math.round(course.finish.finishM)
+      : undefined;
+  const routeTotalM = learnedFinishM ?? freshLogRoute?.totalDistanceM;
 
   useEffect(() => {
     if (userEditedKm) return;
     if (freshSauceSelf?.remainingM) {
       setKmText(fmtKm(freshSauceSelf.remainingM));
-    } else if (freshLogRoute?.totalDistanceM) {
-      setKmText(fmtKm(freshLogRoute.totalDistanceM));
+    } else if (routeTotalM) {
+      setKmText(fmtKm(routeTotalM));
     }
-  }, [userEditedKm, freshSauceSelf?.remainingM, freshLogRoute?.totalDistanceM]);
+  }, [userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
 
   const setKm = (value: string) => {
     setUserEditedKm(true);
@@ -115,10 +121,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
       }`
     : freshFit
       ? freshLogRoute
-        ? t("Zwift ride in progress · {km} km ridden of {total} km", { km: fmtKm(freshFit.distanceM), total: fmtKm(freshLogRoute.totalDistanceM) })
+        ? t("Zwift ride in progress · {km} km ridden of {total} km", { km: fmtKm(freshFit.distanceM), total: fmtKm(routeTotalM ?? freshLogRoute.totalDistanceM) })
         : t("Zwift ride in progress · {km} km ridden", { km: fmtKm(freshFit.distanceM) })
       : freshLogRoute
-        ? `${t("Zwift route detected · {km} km", { km: fmtKm(freshLogRoute.totalDistanceM) })}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
+        ? `${t("Zwift route detected · {km} km", { km: fmtKm(routeTotalM ?? freshLogRoute.totalDistanceM) })}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
         : undefined;
 
   // Before the ride only: the course from its start to the finish (one lap in a ride), from the rider's earlier rides.

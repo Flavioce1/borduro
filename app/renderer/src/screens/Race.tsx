@@ -227,6 +227,11 @@ export function Race({
   const progress = engine.progress();
   const completed = progress && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
   const doneM = ride ? engine.doneM() : undefined;
+  const finished = progress?.finished === true;
+  // The game logged the finish: the end of the race is offered straight away.
+  useEffect(() => {
+    if (finished) setConfirmEnd(true);
+  }, [finished]);
   const { power, hr, cadence } = engine.readings.snapshot(now);
   const speed = engine.liveSpeedKmh();
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
@@ -325,7 +330,7 @@ export function Race({
           <div className="flex items-end justify-between gap-2">
             {ride
               ? <Metric label={t("Distance")} value={doneM !== undefined ? fmtKm(doneM) : "—"} unit="km" />
-              : <Metric label={t("Remaining")} value={progress ? `${progress.estimated ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
+              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
         </header>
