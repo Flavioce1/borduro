@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
+- Voice questions work out of the box: `whisper-cli` (whisper.cpp v1.9.6, Metal on Apple Silicon) ships inside the
+  macOS and Windows installers, built in CI and cached (`npm run whisper:build` locally). The speech model (now
+  `base` quantized, 60 MB, more accurate in French than `tiny`) downloads by itself during setup, with progress,
+  three attempts and a SHA-256 check; Settings and the voice button start it when it is missing. The status says
+  what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
 - Natural voice: the coach speaks with a neural voice that runs on the computer, offline and free (Supertonic 3
   through sherpa-onnx, one ~145 MB model for English and French), downloaded in the setup or from Settings with
   progress, resume, retries and SHA-256 checks. Answers are read sentence by sentence while they stream in, with

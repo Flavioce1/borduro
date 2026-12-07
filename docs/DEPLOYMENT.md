@@ -48,8 +48,105 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
   outside the asar archive. The voice model itself (~145 MB) is never packaged: the app downloads it into
   `userData/voices/` on first use. Without the runtime, the app falls back to the system voices.
 
+All three first build `whisper-cli` (section 3); packaging stops if the binary for an architecture is missing
+(`scripts/whisper/check-bundled.cjs`). CI builds unsigned installers for every pull request and push to `main` (`package` job in
+`.github/workflows/ci.yml`, with `CSC_IDENTITY_AUTO_DISCOVERY=false`) and keeps them as artifacts for 7 days.
+
 ## 3. Local speech recognition (`whisper.cpp`)
 
-- On macOS: `brew install whisper-cpp` installs `whisper-cli`, which is detected automatically.
-- In the application: **Settings → Appearance and race → Download voice model (75 MB)** downloads `ggml-tiny.bin` into `userData/models/`.
-- To ship a bundled binary in the installers, place `whisper-cli` (and `whisper-cli.exe` on Windows) in `resources/whisper/`, then add `extraResources` to `electron-builder.yml`.
+Voice questions need nothing installed by the rider: the engine ships inside the app and the speech model downloads
+by itself during the first-time setup.
+
+### The engine: `whisper-cli`, built from a pinned release
+
+- `npm run whisper:build` clones whisper.cpp at the tag pinned in `scripts/whisper/version.mjs` (checked against
+  its commit), builds `whisper-cli` and writes it to `resources/whisper/<platform>-<arch>/`, with whisper.cpp's
+  licence and a `build-info.json` (version, flags, SHA-256). The folder is git-ignored. On macOS,
+  `npm run whisper:build -- --arch x64` cross-builds the Intel binary on Apple Silicon (and `--arch arm64` the
+  reverse). It needs git, CMake and a C++ compiler (Xcode command line tools, or Visual Studio 2022 with the C++
+  workload); set `CMAKE` if CMake is not on the `PATH`.
+- `electron-builder.yml` copies `resources/whisper/darwin-${arch}` (or `win32-${arch}`) to `<resources>/whisper`
+  through `extraResources`, so each installer carries the binary for its own architecture.
+- The binary is a single file: whisper.cpp and ggml are linked statically, OpenMP is off, and on Windows the C
+  runtime is linked statically (`/MT`), so no DLL or Visual C++ redistributable is needed. On macOS it links only
+  system frameworks (Accelerate, Metal, Foundation); the build script checks this with `otool -L`.
+  - **macOS arm64:** Metal on, shaders embedded in the binary (8 MB).
+  - **macOS x64 and Windows x64:** CPU only, with AVX2/FMA/F16C (every Intel Mac and nearly every PC since 2013).
+    Metal stays off on Intel Macs: it is untested on their GPUs, and the CPU path cannot fail on a missing GPU feature.
+- Lookup order in the app (`whisperBinaryCandidates` in `app/main/whisper.ts`): the path set in the settings
+  (`whisperBinaryPath`, no screen for it), then the bundled binary, then Homebrew (`/opt/homebrew/bin`,
+  `/usr/local/bin`), then the `PATH`. Each candidate is started once with `-h`; one that cannot start is skipped,
+  so a broken bundled binary falls back to an installed whisper.cpp. In development the bundled binary is read
+  from `resources/whisper/<platform>-<arch>/`.
+- In CI, the `package` job caches `resources/whisper` under a key made from `scripts/whisper/build.mjs` and
+  `version.mjs`: the binaries are rebuilt only when the version or the flags change.
+- To update whisper.cpp: change the tag and commit in `scripts/whisper/version.mjs`, run `npm run whisper:build`,
+  ask a voice question in French and in English, and update `THIRD_PARTY_NOTICES.md`.
+
+### macOS signing and the hardened runtime
+
+Builds are currently unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`, or `-c.mac.identity=null` for `npm run pack`).
+
+- Apple Silicon refuses to run code without a signature. The arm64 linker signs `whisper-cli` ad hoc, and the
+  build script signs both macOS binaries ad hoc again (`codesign --sign -`) after copying them. That is enough for
+  an unsigned build: the binary is not signed as part of the app, so it keeps that ad hoc signature.
+- With a Developer ID, electron-builder (`@electron/osx-sign`) signs every Mach-O file in the bundle, including
+  `Contents/Resources/whisper/whisper-cli`, with the hardened runtime and `entitlementsInherit`. Notarization
+  requires exactly that (Developer ID, hardened runtime, secure timestamp on every executable). Check it with
+  `codesign --verify --deep --strict --verbose=2 Borduro.app` and
+  `codesign -dv --entitlements - Borduro.app/Contents/Resources/whisper/whisper-cli`.
+- `whisper-cli` needs no entitlement of its own: it reads a WAV file (no microphone access, the app records), does
+  not generate code (Metal compiles its shaders in a system service), and links no third-party library, so library
+  validation passes. The inherited entitlements (JIT, microphone, Bluetooth) are harmless to it.
+- Gatekeeper: the binary is started by the app, never opened by the rider, so it is covered by the check of the
+  app itself. A downloaded, quarantined, unsigned build is not tested yet: check that a voice question works after
+  installing from the `.dmg` on a second Mac (right-click → Open for the app the first time).
+
+### The speech model
+
+- Downloaded once into `userData/models/` from a pinned revision of
+  [ggerganov/whisper.cpp on Hugging Face](https://huggingface.co/ggerganov/whisper.cpp), then checked against its
+  size and SHA-256 (`WHISPER_MODELS` in `app/main/whisper.ts`) before it is moved into place. Three attempts, with
+  a pause between them; a stalled transfer is cut after 30 s.
+- Started by itself when the first-time setup opens (so it is ready by the last step), from **Settings → Voice
+  input** with one button, and by a voice question when the model is missing. Automated runs (`COACH_USER_DATA`)
+  never download by themselves.
+- Default: `ggml-base-q5_1.bin` (60 MB). An existing `ggml-tiny.bin` keeps working; Settings then offers the more
+  accurate model.
+- When the model is ready, and again 5 s after launch, the app runs whisper once on a second of silence. On a Mac
+  the first run of a new binary compiles the Metal shaders (4.4 s measured on an M5 Pro, about 6 s from inside
+  the app bundle); doing it ahead keeps the first real question at 0.2 s.
+
+### Measured speed
+
+Time from the end of the recording to the text: one `whisper-cli` run (start, model load, transcription), on
+2 to 3 s questions spoken by the macOS voices in French and English, median of 3 runs, on an Apple M5 Pro
+(18 cores), December 2026. Beam search (whisper.cpp's default of 5), language fixed, no timestamps.
+
+| Model | Size | Metal (bundled arm64) | CPU, 8 threads (`-ng`) | "Il reste combien de kilomètres avant l'arrivée ?" / "How many watts should I push to the finish?" |
+| --- | --- | --- | --- | --- |
+| `ggml-tiny.bin` | 78 MB | 0.17 s | 0.26 s | "combien de *qu'il en mettre*" / "How many *while still* I push" |
+| `ggml-base-q5_1.bin` (default) | 60 MB | 0.21 s | 0.40 s | right / "How many *words did* I push to finish" |
+| `ggml-base.bin` | 148 MB | 0.22 s | 0.38 s | right / "How many *words did* I push" |
+| `ggml-small-q5_1.bin` | 190 MB | 0.35 s | 0.78 s | right / right |
+
+On the other test sentences, `base` and `tiny` both dropped the leading "Est-ce" of "Est-ce que je peux attaquer
+maintenant ?", and neither got "Combien de temps je tiens à ce rythme ?"; `small` got the first one. `base-q5_1`
+is the best trade: the size of `tiny` or less, nearly its speed, and the place names, distances and numbers right
+more often. Real voices in a pain cave will do worse than the macOS voices: field reports are welcome.
+
+With Homebrew's `whisper-cli` 1.9.6 (Metal, 4 threads): tiny 0.22 s, base 0.27 s, base-q5_1 0.25 s; on the CPU
+only with 4 threads: tiny 0.65 s, base-q5_1 1.0 s. Through the app's main process (status check, temporary WAV,
+`whisper-cli`), a question takes 0.17 to 0.20 s on the same Mac.
+
+Flags kept and dropped:
+
+- `-l <app language>`: no language detection pass, and no French question read as English.
+- `-nt -np`: no timestamps, no progress output.
+- `-t`: half the logical cores, between 2 and 8. On the CPU, 8 threads were 1.5 to 1.6× faster than 4 and 12
+  about 10 % faster than 8, but 16 were nearly 3× slower (efficiency cores); the cap leaves room for the game.
+- Beam search kept: greedy decoding (`-bs 1 -bo 1`) saved 5 to 10 % but misheard more French.
+- Rejected: a reduced audio context (`-ac 512`, 2× faster on the CPU, but garbled French) and an initial prompt
+  with cycling words (fixed "watts", but made `base` invent a sentence on silence).
+- Not done yet: keeping the model loaded between questions (`whisper-server`) would save the 0.1 s of start-up
+  and model load per question.
