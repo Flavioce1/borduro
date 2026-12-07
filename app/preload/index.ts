@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage } from "../shared/api";
+import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage, WhisperStatusMessage } from "../shared/api";
 import type { ShortcutFailure } from "../shared/shortcuts";
 
 /** Subscribes a callback to a channel and returns an unsubscribe function. */
@@ -51,10 +51,10 @@ const api: CoachApi = {
   syncStrava: () => ipcRenderer.invoke("strava:sync"),
   onStravaSyncProgress: (cb) => listen<{ done: number; total: number }>("strava:progress", cb),
   disconnectStrava: () => ipcRenderer.invoke("strava:disconnect"),
-  whisperStatus: () => ipcRenderer.invoke("whisper:status"),
+  whisperStatus: (options) => ipcRenderer.invoke("whisper:status", options),
   transcribeAudio: (wav) => ipcRenderer.invoke("whisper:transcribe", wav),
-  downloadWhisperModel: (preset) => ipcRenderer.invoke("whisper:download", preset),
-  onWhisperDownloadProgress: (cb) => listen<number>("whisper:progress", cb),
+  downloadWhisperModel: (options) => ipcRenderer.invoke("whisper:download", options),
+  onWhisperStatus: (cb) => listen<WhisperStatusMessage>("whisper:status", cb),
   platform: process.platform,
 };
 

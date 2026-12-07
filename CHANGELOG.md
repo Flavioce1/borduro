@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
+- Voice questions work out of the box: `whisper-cli` (whisper.cpp v1.9.6, Metal on Apple Silicon) ships inside the
+  macOS and Windows installers, built in CI and cached (`npm run whisper:build` locally). The speech model (now
+  `base` quantized, 60 MB, more accurate in French than `tiny`) downloads by itself during setup, with progress,
+  three attempts and a SHA-256 check; Settings and the voice button start it when it is missing. The status says
+  what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
 - `npm run screenshots` retakes the README images from the built app with a made-up rider
   ([scripts/screenshots](scripts/screenshots)).
 

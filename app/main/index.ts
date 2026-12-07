@@ -19,7 +19,8 @@ import { connectStrava, deauthorize } from "./stravaAuth";
 import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
-import { downloadWhisperModel, getWhisperStatus, transcribeWav, type WhisperModelPreset } from "./whisper";
+import { VoiceInput } from "./voiceInput";
+import { whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { languageFromLocale, setLanguage, t } from "../shared/i18n";
@@ -66,16 +67,31 @@ const getStravaStore = () => {
   if (!stravaStore) throw new Error("Strava data read before the app is ready");
   return stravaStore;
 };
+/** whisper-cli shipped with the app: <resources>/whisper once packaged, resources/whisper/<platform>-<arch> in development. */
+const bundledWhisperDir = () =>
+  app.isPackaged
+    ? path.join(process.resourcesPath, "whisper")
+    : path.join(app.getAppPath(), "resources", "whisper", `${process.platform}-${process.arch}`);
 const whisperConfig = () => {
   const s = getSettingsStore().get();
   return {
     binaryPath: s.whisperBinaryPath || undefined,
     modelPath: s.whisperModelPath || undefined,
     userDataDir: app.getPath("userData"),
-    resourcesDir: process.resourcesPath,
+    bundledDir: bundledWhisperDir(),
     language: s.language,
+    threads: whisperThreads(),
   };
 };
+const voiceInput = new VoiceInput({
+  config: whisperConfig,
+  packaged: app.isPackaged,
+  // Automated runs (tests, screenshots) never download the speech model by themselves.
+  autoDownload: !process.env.COACH_USER_DATA,
+  broadcast: (status) => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("whisper:status", status);
+  },
+});
 
 let lastGameProgress: GameProgressMessage | undefined;
 let lastRivalsSnapshot: RivalsSnapshot | undefined;
@@ -448,14 +464,9 @@ ipcMain.handle("strava:disconnect", async () => {
   return stravaStatus();
 });
 
-ipcMain.handle("whisper:status", () => getWhisperStatus(whisperConfig()));
-ipcMain.handle("whisper:transcribe", (_event, wav: Uint8Array) => transcribeWav(wav, whisperConfig()));
-ipcMain.handle("whisper:download", async (event, preset: WhisperModelPreset = "tiny") => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  return downloadWhisperModel(app.getPath("userData"), preset, (percent) => {
-    if (win && !win.isDestroyed()) win.webContents.send("whisper:progress", percent);
-  });
-});
+ipcMain.handle("whisper:status", (_event, options?: { recheck?: boolean }) => voiceInput.status({ recheck: options?.recheck === true }));
+ipcMain.handle("whisper:transcribe", (_event, wav: Uint8Array) => voiceInput.transcribe(wav));
+ipcMain.handle("whisper:download", (_event, options?: { automatic?: boolean }) => voiceInput.download({ automatic: options?.automatic === true }));
 
 ipcMain.on("window:mode", (event, mode: WindowMode) => {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -530,6 +541,8 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 void app.whenReady().then(async () => {
   await loadStores();
   createWindow();
+  // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
+  if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

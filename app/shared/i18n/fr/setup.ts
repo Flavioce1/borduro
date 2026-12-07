@@ -51,6 +51,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Silent coach": "Coach silencieux",
   "voice questions ready": "questions à la voix prêtes",
   "no voice questions": "pas de questions à la voix",
+  "speech model downloading ({percent}%)": "modèle vocal en téléchargement ({percent} %)",
   "Auto-start on": "Démarrage auto activé",
   "Auto-start off": "Démarrage auto désactivé",
   "Nearby riders on": "Coureurs autour activés",
