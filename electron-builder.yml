@@ -7,6 +7,8 @@ directories:
 files:
   - out/**/*
   - package.json
+# Refuses to package an architecture whose whisper-cli was not built (npm run whisper:build).
+beforePack: scripts/whisper/check-bundled.cjs
 mac:
   category: public.app-category.sports
   icon: build/icon.png
@@ -16,9 +18,12 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   # The neural voice's native runtime (sherpa-onnx and ONNX Runtime), outside the asar archive so it can be
   # loaded: fetched by scripts/fetch-tts-runtime.mjs for each architecture. The voice model is downloaded at runtime.
+  # whisper-cli for voice questions, one build per architecture (scripts/whisper/build.mjs).
   extraResources:
     - from: build/tts-runtime/darwin-${arch}
       to: tts-runtime
+    - from: resources/whisper/darwin-${arch}
+      to: whisper
   target:
     - target: dmg
       arch:
@@ -34,6 +39,8 @@ mac:
 win:
   icon: build/icon.png
   extraResources:
+    - from: resources/whisper/win32-${arch}
+      to: whisper
     - from: build/tts-runtime/win-${arch}
       to: tts-runtime
   target:

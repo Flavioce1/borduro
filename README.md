@@ -161,7 +161,8 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 3. During the race (floating window, light or dark theme):
    - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`); in a ride, the same keys ask
      **Keep going?** and **Zone?**;
-   - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp` (enable it in Settings);
+   - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp`, which ships with the app; its speech
+     model (60 MB) downloads once during setup;
    - **Other**: a question with a duration (*"+80 W for 2 min?"*), about rivals (*"should I stay or bridge?"*,
      *"is the rider ahead strong?"*), about the road (*"what's ahead?"*: the next climbs and descents, on a route
      ridden before), or anything about the ride (*"should I eat now?"*);

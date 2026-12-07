@@ -48,12 +48,22 @@ are original work made for Borduro and covered by the project's MIT License. The
 contains no third-party 3D model, texture, HDRI or audio file. The bike follows the general proportions of a modern
 race bike and reproduces no manufacturer's design, name or logo.
 
-## Optional components fetched at runtime
+## Binary shipped with the installers
+
+The `whisper-cli` program inside the app (`<resources>/whisper/`) is built from source by
+[`scripts/whisper/build.mjs`](scripts/whisper/build.mjs) and is not stored in this repository. Its licence text ships
+next to it as `LICENSE-whisper.cpp.txt`.
+
+| Component | Version | Use | License |
+| --- | --- | --- | --- |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp), with the [ggml](https://github.com/ggml-org/ggml) library it includes | v1.9.6 | On-device speech-to-text | MIT, Copyright (c) 2023-2026 The ggml authors |
+| [miniaudio](https://github.com/mackron/miniaudio) and [stb_vorbis](https://github.com/nothings/stb), compiled into `whisper-cli` to read audio files | as included in whisper.cpp v1.9.6 | WAV decoding | Public domain, or MIT-0 / MIT at the user's choice |
+
+## Downloaded at runtime
 
 | Component | Use | License |
 | --- | --- | --- |
-| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | On-device speech-to-text | MIT |
-| [Whisper model weights](https://huggingface.co/ggerganov/whisper.cpp) (`ggml-tiny`, `ggml-base`) | Downloaded on first use of voice input | MIT |
+| [Whisper model weights](https://huggingface.co/ggerganov/whisper.cpp) (`ggml-base-q5_1`, formerly `ggml-tiny`), converted from [OpenAI Whisper](https://github.com/openai/whisper) | Downloaded once, during setup or from Settings | MIT |
 | [Supertonic 3](https://github.com/supertone-inc/supertonic) (Supertone Inc.), code | Text-to-speech model behind the natural voice | MIT |
 | [Supertonic 3 model weights](https://huggingface.co/Supertone/supertonic-3), int8 export for sherpa-onnx ([`csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11`](https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11), pinned revision) | Downloaded on first use of the natural voice, checked against SHA-256 sums in `app/shared/neuralVoice.ts` | [BigScience OpenRAIL-M](https://www.licenses.ai/ai-licenses) |
 

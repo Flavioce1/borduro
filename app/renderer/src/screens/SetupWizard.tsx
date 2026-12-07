@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { SetupStatus, StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
@@ -19,6 +18,7 @@ import { aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
+import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { fmtDecimal, parsePositive } from "../format";
 import { playSfx } from "../sfx/sfx";
 
@@ -66,7 +66,6 @@ export function SetupWizard({
   const [status, setStatus] = useState<SetupStatus>();
   const [strava, setStrava] = useState<StravaStatusMessage>();
   const [serverOk, setServerOk] = useState<boolean>();
-  const [whisper, setWhisper] = useState<WhisperStatusMessage>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const saver = useRef<Saver | undefined>(undefined);
@@ -83,7 +82,6 @@ export function SetupWizard({
   useEffect(() => {
     void refreshStatus();
     void window.coach.stravaStatus().then(setStrava, () => undefined);
-    void window.coach.whisperStatus().then(setWhisper, () => undefined);
   }, []);
   useEffect(() => {
     heading.current?.focus();
@@ -130,6 +128,10 @@ export function SetupWizard({
       setBusy(false);
     }
   };
+
+  // The speech model downloads in the background from the first step, so voice questions are ready by the end.
+  const voice = useWhisperStatus({ automatic: true });
+  const whisper = voice.status;
 
   const props: StepProps = { settings, save, onSaver: (fn) => (saver.current = fn) };
   return (
@@ -180,7 +182,7 @@ export function SetupWizard({
             )}
             {step === "sensors" && <SensorsStep />}
             {step === "coach" && <CoachStep {...props} onTested={setServerOk} />}
-            {step === "voice" && <VoiceStep {...props} whisper={whisper} onWhisper={setWhisper} />}
+            {step === "voice" && <VoiceStep {...props} voice={voice} />}
             {step === "race" && <RaceStep {...props} />}
             {step === "summary" && (
               <SummaryStep settings={settings} status={status} strava={strava} serverOk={serverOk} whisper={whisper} onEdit={(id) => void go(STEPS.indexOf(id))} />
@@ -375,20 +377,7 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
   return <CoachAiPanel idPrefix="setup-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
 }
 
-function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper?: WhisperStatusMessage; onWhisper: (w: WhisperStatusMessage) => void }) {
-  const [downloading, setDownloading] = useState<number>();
-  useEffect(() => window.coach.onWhisperDownloadProgress(setDownloading), []);
-
-  const download = async () => {
-    setDownloading(0);
-    try {
-      const res = await window.coach.downloadWhisperModel("tiny");
-      onWhisper(res.ok ? await window.coach.whisperStatus() : { ready: false, binaryPath: whisper?.binaryPath, message: res.error ?? t("Download failed.") });
-    } finally {
-      setDownloading(undefined);
-    }
-  };
-
+function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
   return (
     <FieldGroup className="field-rows gap-0">
       <Field orientation="horizontal" className="items-center justify-between gap-3">
@@ -411,14 +400,7 @@ function VoiceStep({ settings, save, whisper, onWhisper }: StepProps & { whisper
       <div className="grid gap-2">
         <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
         <Hint>{t("Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.")}</Hint>
-        {whisper && <p className="text-xs text-muted-foreground" role="status">{whisper.message}</p>}
-        {downloading !== undefined ? (
-          <Progress className="h-1.5" value={downloading} aria-label={t("Downloading the speech model")} />
-        ) : whisper && !whisper.modelPath && (
-          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void download()}>
-            {t("Download speech model (75 MB)")}
-          </Button>
-        )}
+        <VoiceInputPanel status={voice.status} onDownload={() => void voice.download()} onRecheck={() => void voice.recheck()} />
       </div>
     </FieldGroup>
   );
@@ -547,7 +529,11 @@ function SummaryStep({
       step: "voice",
       value: [
         settings.voiceEnabled ? `${t("Spoken answers")} (${voiceKind})` : t("Silent coach"),
-        whisper?.ready ? t("voice questions ready") : t("no voice questions"),
+        whisper?.ready
+          ? t("voice questions ready")
+          : whisper?.state === "downloading"
+            ? t("speech model downloading ({percent}%)", { percent: whisper.percent ?? 0 })
+            : t("no voice questions"),
       ].join(" · "),
       ok: settings.voiceEnabled,
     },

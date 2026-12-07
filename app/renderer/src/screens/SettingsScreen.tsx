@@ -6,14 +6,14 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
+import type { StravaStatusMessage } from "../../../shared/api";
 import { aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
 import { RemoteKeys } from "../components/RemoteKeys";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
+import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings, ThemeMode } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
@@ -53,16 +53,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
   const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
   const [sauceMessage, setSauceMessage] = useState("");
-  const [whisper, setWhisper] = useState<WhisperStatusMessage>();
-  const [downloading, setDownloading] = useState<number | undefined>();
+  const voice = useWhisperStatus();
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    void window.coach.whisperStatus().then(setWhisper, () => undefined);
-    return window.coach.onWhisperDownloadProgress(setDownloading);
-  }, []);
 
   const margin = marginText.trim() === "0" ? 0 : parsePositive(marginText);
   const delta = parsePositive(deltaText);
@@ -153,20 +147,6 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
       onSaved(await window.coach.setSettings({ weightKg: kg }));
     } catch {
       // The field shows the weight; saving the form saves it again.
-    }
-  };
-
-  const downloadModel = async () => {
-    setDownloading(0);
-    try {
-      const res = await window.coach.downloadWhisperModel("tiny");
-      if (res.ok) {
-        setWhisper(await window.coach.whisperStatus());
-      } else {
-        setWhisper((cur) => ({ ready: false, binaryPath: cur?.binaryPath, message: res.error ?? t("Download failed.") }));
-      }
-    } finally {
-      setDownloading(undefined);
     }
   };
 
@@ -388,17 +368,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 </FieldContent>
                 <Switch id="auto-start" checked={autoStartRace} onCheckedChange={setAutoStartRace} />
               </Field>
-              {whisper && (
+              {voice.status && (
                 <div className="grid gap-2">
                   <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
-                  <p className="text-xs text-muted-foreground" role="status">{whisper.message}</p>
-                  {downloading !== undefined ? (
-                    <Progress className="h-1.5" value={downloading} aria-label={t("Downloading the speech model")} />
-                  ) : !whisper.modelPath && (
-                    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void downloadModel()}>
-                      {t("Download speech model (75 MB)")}
-                    </Button>
-                  )}
+                  <VoiceInputPanel status={voice.status} onDownload={() => void voice.download()} onRecheck={() => void voice.recheck()} />
                 </div>
               )}
             </FieldGroup>
