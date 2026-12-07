@@ -7,6 +7,8 @@ directories:
 files:
   - out/**/*
   - package.json
+# Refuses to package an architecture whose whisper-cli was not built (npm run whisper:build).
+beforePack: scripts/whisper/check-bundled.cjs
 mac:
   category: public.app-category.sports
   icon: build/icon.png
@@ -23,11 +25,18 @@ mac:
       arch:
         - arm64
         - x64
+  # whisper-cli for voice questions, one build per architecture (scripts/whisper/build.mjs).
+  extraResources:
+    - from: resources/whisper/darwin-${arch}
+      to: whisper
   extendInfo:
     NSBluetoothAlwaysUsageDescription: Borduro reads your power, heart rate and cadence sensors, read-only, during your races.
     NSMicrophoneUsageDescription: Borduro records your question only when you press the microphone button, then transcribes it locally.
 win:
   icon: build/icon.png
+  extraResources:
+    - from: resources/whisper/win32-${arch}
+      to: whisper
   target:
     - target: nsis
       arch:
