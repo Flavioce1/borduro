@@ -1,5 +1,6 @@
 import { LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
 import type { FitnessMachineStatus } from "../../../../src/sensors/fitnessMachineStatus";
+import { SensorEventShaper, type LinkEvent } from "../../../../src/sensors/sensorLog";
 import { TrainerStatusLog } from "../../../../src/sensors/trainerGrade";
 import { t } from "../../../shared/i18n";
 import { connectSensor, type SensorHandle, type SensorKind } from "../ble/sensors";
@@ -36,6 +37,20 @@ export function onTrainerStatus(cb: StatusListener): () => void {
 
 const changed = () => stateListeners.forEach((cb) => cb());
 
+/**
+ * Sensor log file: link events, status changes, contact changes and one line per metric per minute go to the main
+ * process, which appends them to userData/logs (fire and forget, the race never waits on it).
+ */
+const shaper = new SensorEventShaper((event) => window.coach.logSensorEvent(event));
+let shaperTimer: ReturnType<typeof setInterval> | undefined;
+function startSensorLog() {
+  if (shaperTimer) return;
+  // Once a second, so that a reading going stale is noticed even though nothing arrives.
+  shaperTimer = setInterval(() => shaper.tick(Date.now()), 1000);
+  window.addEventListener("pagehide", () => shaper.flush(Date.now()));
+}
+const logLink = (kind: SensorKind, event: LinkEvent) => shaper.link(kind, event, Date.now());
+
 /** Notifies when a sensor's link state changes. */
 export function onLinksChange(cb: () => void): () => void {
   stateListeners.add(cb);
@@ -56,7 +71,9 @@ export function onPower(cb: (power: number, tS: number) => void): () => void {
 }
 
 function push(metric: Metric, value: number) {
-  liveReadings.set(metric, value, Date.now());
+  const now = Date.now();
+  liveReadings.set(metric, value, now);
+  shaper.value(metric, value, now);
   const tS = performance.now() / 1000;
   valueListeners.forEach((cb) => cb(metric, value, tS));
 }
@@ -65,9 +82,12 @@ export async function connect(kind: SensorKind): Promise<void> {
   links[kind] = { state: "searching" };
   changed();
   window.coach.expectBle(kind);
+  startSensorLog();
   try {
     const handle = await connectSensor(kind, {
       onValue: push,
+      onLink: (event) => logLink(kind, event),
+      onContact: (contact) => shaper.contact(contact, Date.now()),
       onLog: (m) => {
         sensorLog.unshift(m);
         changed();
@@ -88,13 +108,16 @@ export async function connect(kind: SensorKind): Promise<void> {
     });
     links[kind] = { state: "connected", handle };
   } catch (e) {
-    sensorLog.unshift(t("Could not connect: {error}", { error: e instanceof Error ? e.message : String(e) }));
+    const error = e instanceof Error ? e.message : String(e);
+    logLink(kind, { kind: "connect-failed", error });
+    sensorLog.unshift(t("Could not connect: {error}", { error }));
     links[kind] = { state: "idle" };
   }
   changed();
 }
 
 export function disconnect(kind: SensorKind): void {
+  if (links[kind].handle) logLink(kind, { kind: "closed" });
   links[kind].handle?.disconnect();
   links[kind] = { state: "idle" };
   if (kind === "power") trainerStatusLink = "idle";
