@@ -8,10 +8,12 @@ import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
+import type { FinishEstimate } from "../../src/race/routeFinish";
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { SensorLogEvent } from "../../src/sensors/sensorLog";
 import type { Sample } from "../../src/types";
+import type { NeuralSynthesisRequest, NeuralSynthesisResult, NeuralVoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
 import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
 
@@ -144,6 +146,8 @@ export interface CourseMessage {
   route: RouteKey;
   /** Absent when no earlier ride on this route is known. */
   profile?: CourseProfile;
+  /** Where the game ends the first lap (ride metres) and how that is known; absent in messages from older builds. */
+  finish?: FinishEstimate;
   /** Road model for times on the course, once the ride has a few minutes and the weight is set. */
   road?: RoadModel;
   /** Seconds of the ride the speed ratio was fitted on. */
@@ -288,6 +292,18 @@ export interface CoachApi {
   downloadWhisperModel(options?: { automatic?: boolean }): Promise<WhisperStatusMessage>;
   /** Every change of the voice status, in every window (download progress included). */
   onWhisperStatus(callback: (status: WhisperStatusMessage) => void): () => void;
+  /** Download and engine state of the neural voice (see app/shared/neuralVoice.ts). */
+  neuralVoiceStatus(): Promise<NeuralVoiceStatus>;
+  /** Every change of the neural voice status, download progress included. */
+  onNeuralVoiceStatus(callback: (status: NeuralVoiceStatus) => void): () => void;
+  /** Downloads the neural voice model (resumed, retried and checked); resolves with the final status. */
+  downloadNeuralVoice(): Promise<NeuralVoiceStatus>;
+  /** Lets the neural voice start again after it failed. */
+  resetNeuralVoice(): Promise<NeuralVoiceStatus>;
+  /** Starts the neural voice ahead of the first sentence. */
+  prepareNeuralVoice(): void;
+  /** Synthesizes one sentence with the neural voice, on this computer. */
+  synthesizeNeural(request: NeuralSynthesisRequest): Promise<NeuralSynthesisResult>;
   /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
   platform: string;

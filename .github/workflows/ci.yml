@@ -60,6 +60,12 @@ jobs:
       - name: Build whisper-cli (Windows x64)
         if: runner.os == 'Windows'
         run: npm run whisper:build
+      - name: Fetch the neural voice runtime (macOS arm64 and x64)
+        if: runner.os == 'macOS'
+        run: node scripts/fetch-tts-runtime.mjs darwin-arm64 darwin-x64
+      - name: Fetch the neural voice runtime (Windows x64)
+        if: runner.os == 'Windows'
+        run: node scripts/fetch-tts-runtime.mjs win-x64
       - run: npm run build
       - run: npx electron-builder ${{ matrix.target }} --publish never
       - name: Check the bundled whisper-cli starts (macOS)

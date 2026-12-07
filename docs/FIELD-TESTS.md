@@ -154,3 +154,30 @@ not been checked on a ride.
 4. In a race on that route, ask "can I attack?" 5 km and 2 km out; note the time to go given and the time it took.
 5. On a route never ridden, check that "what's ahead?" says the road is unknown.
 
+
+## Finish from the game's route markers (not yet run)
+
+**Status: not yet run in the app.** Reading "Hit checkpoint", "Route complete" and "Crossed finish line" from
+Log.txt and placing the finish was measured offline on 8 saved rides with their logs
+(`scripts/finish-benchmark.ts`). None of those routes was ridden twice, so the gain on a second ride was measured by
+replaying a ride against its own record (an upper bound), and the live path (Log.txt read every 2 s, the ride file
+written every ~40 s, the race window) has not been checked.
+
+1. Ride Douce France again as a race, with the distance filled in from the route. Note the distance on the start
+   screen: after the first ride it should be about 24.3 km, not 24.8 km.
+2. At 5, 2 and 1 km to go on the game's HUD, note Borduro's remaining distance next to it. The two should agree
+   within about 50 m, and Borduro's distance should never jump (at most 25 m per second).
+3. At the game's finish line, note the delay before the race window says "Finish line crossed".
+4. Ride a race of several laps on a short route (The Classic, for example): note whether the finish is reached at
+   the last lap, not the first one.
+5. In another race, correct "Remaining km" by hand once: check that the distance then follows only that value and
+   that the window does not end the race by itself.
+6. Ride a route never ridden before: check that the distance stays lead-in + length until the game logs the finish.
+
+| Check | Result |
+| --- | --- |
+| Start screen distance on a route ridden before (Douce France) | Not yet run |
+| Remaining distance against the HUD at 5, 2, 1 km | Not yet run |
+| Delay of "Finish line crossed" after the game's finish | Not yet run |
+| Several laps: finish at the last lap only | Not yet run |
+| Manual correction kept, no automatic finish after it | Not yet run |
