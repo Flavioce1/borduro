@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { courseBrief, rideBriefEndM } from "../../../../src/race/brief";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import type { CourseMessage, DemoRide, GameProgressMessage, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
+import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
 import { t, tn } from "../../../shared/i18n";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -10,11 +10,21 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { PageHeading, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
-import { fmtDecimal, fmtInt, fmtKm, parsePositive } from "../format";
+import { clock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceSource } from "../race/engine";
 import { ProfilePreview } from "./Profile";
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, mode = "race", onModeChange, onStart, onProfile }: {
+/** The race left by the last session, offered on the start screen. */
+export interface InProgressOffer {
+  race: Extract<PendingRace, { kind: "resumable" }>;
+  resuming: boolean;
+  error: boolean;
+  onResume: () => void;
+  onSave: () => void;
+  onDiscard: () => void;
+}
+
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
@@ -24,6 +34,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
   onModeChange?: (mode: RideMode) => void;
   onStart: (source: RaceSource, raceDistanceM: number, mode: RideMode) => void;
   onProfile: () => void;
+  inProgress?: InProgressOffer;
 }) {
   const { power } = useLinks();
   const autoStarted = useRef(false);
@@ -102,12 +113,13 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
   };
 
   useEffect(() => {
-    if (!autoStartRace || autoStarted.current) return;
+    // A race left by the last session waits for the rider's choice: a new one never starts over it by itself.
+    if (!autoStartRace || autoStarted.current || inProgress) return;
     if (ready && zwiftActive) {
       autoStarted.current = true;
       onStart({ kind: "sensors" }, meters, mode);
     }
-  }, [autoStartRace, ready, zwiftActive, meters, mode, onStart]);
+  }, [autoStartRace, ready, zwiftActive, meters, mode, onStart, inProgress]);
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")
@@ -144,6 +156,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
           <TrainerHero />
         </ProfilePreview>
         <form className="grid min-w-0 content-start gap-4" onSubmit={(event) => { event.preventDefault(); start(); }}>
+          {inProgress && <InProgressCard offer={inProgress} canResume={profile?.ok === true} now={now} />}
           {zwiftSummary && (
             <div className="rise flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5">
               <p className="flex min-w-0 items-center gap-2 text-sm font-[540]" role="status">
@@ -208,5 +221,45 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
         </form>
       </div>
     </>
+  );
+}
+
+/** "Resume the race in progress, 14.2 km to go": resume it, save it as finished, or discard it (with a confirmation). */
+function InProgressCard({ offer, canResume, now }: { offer: InProgressOffer; canResume: boolean; now: number }) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  useEffect(() => {
+    if (!confirmDiscard) return;
+    const id = setTimeout(() => setConfirmDiscard(false), 4000);
+    return () => clearTimeout(id);
+  }, [confirmDiscard]);
+  const { race } = offer;
+  const ride = race.mode === "ride";
+  const title = ride
+    ? race.doneM !== undefined ? t("Resume the ride in progress, {km} km ridden", { km: fmtKm(race.doneM) }) : t("Resume the ride in progress")
+    : race.remainingM !== undefined ? t("Resume the race in progress, {km} km to go", { km: fmtKm(race.remainingM) }) : t("Resume the race in progress");
+  const asked = race.journal.exchanges.length;
+  const alerts = race.journal.alerts?.length ?? 0;
+  const details = [
+    t("Started at {time}", { time: clock(Date.parse(race.journal.date)) }),
+    t("saved {duration} ago", { duration: fmtDuration(Math.max(0, (now - race.savedAtMs) / 1000)) }),
+    race.reason === "game-file-growing" && t("the game is still recording this ride"),
+    asked > 0 && tn(asked, "{n} question", "{n} questions"),
+    alerts > 0 && tn(alerts, "{n} alert", "{n} alerts"),
+  ].filter(Boolean).join(" · ");
+  return (
+    <section className="rise grid gap-3 rounded-[14px] border border-border bg-secondary px-3.5 py-3" aria-labelledby="in-progress-title" data-testid="race-in-progress">
+      <div className="grid gap-1">
+        <h2 id="in-progress-title" className="text-base font-[620]">{title}</h2>
+        <p className="text-sm text-muted-foreground">{details}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={offer.onResume} disabled={!canResume || offer.resuming}>{t("Resume")}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={offer.onSave} disabled={offer.resuming}>{t("Save as finished")}</Button>
+        {confirmDiscard
+          ? <Button type="button" size="sm" variant="destructive" onClick={offer.onDiscard}>{t("Confirm discard")}</Button>
+          : <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDiscard(true)} disabled={offer.resuming}>{t("Discard")}</Button>}
+      </div>
+      {offer.error && <p className="text-sm text-destructive" role="alert">{ride ? t("Could not resume the ride.") : t("Could not resume the race.")}</p>}
+    </section>
   );
 }

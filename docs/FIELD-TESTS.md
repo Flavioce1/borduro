@@ -159,3 +159,30 @@ written every ~40 s, the race window) has not been checked.
 | Delay of "Finish line crossed" after the game's finish | Not yet run |
 | Several laps: finish at the last lap only | Not yet run |
 | Manual correction kept, no automatic finish after it | Not yet run |
+
+## Race resume after a restart (not yet run)
+
+**Status: not yet run in the app.** The autosave, the resume decision, the W′ gap fill and the interrupted save are
+covered by unit tests, and the end-to-end test kills a demo race and resumes it. The live path (sensors, Zwift
+rewriting its ride file about every 40 s, the gap filled from that file) has not been checked on a ride.
+
+1. Start a race of 20–30 km in Zwift with sensors. After about 10 minutes, ask a question, then quit Borduro from
+   the Dock (or kill it) while Zwift keeps recording. Note the reserve and the remaining distance just before.
+2. Wait 2–3 minutes, riding steadily, then relaunch Borduro. The start screen should offer "Resume the race in
+   progress, … km to go": compare that distance with the game's HUD.
+3. Resume. Note the notice under the coach ("Reserve replayed over …"), and compare the reserve with what you
+   expect for the effort ridden while the app was closed. Note how many seconds were left without power (the last
+   ~40 s before relaunch are not yet in the game's file).
+4. Check that the earlier question is in the window and that the remaining distance then follows the HUD.
+5. In another ride, quit Borduro, end the Zwift ride, and relaunch an hour later: the race should be in the
+   journal as interrupted, and its questions and alerts should be ready to rate.
+6. Repeat step 1 with "Remaining km" corrected by hand before the quit: the correction should still hold after the
+   resume.
+
+| Check | Result |
+| --- | --- |
+| Remaining distance offered at relaunch against the HUD | Not yet run |
+| Reserve after the gap fill against the effort ridden | Not yet run |
+| Seconds left without power at the resume | Not yet run |
+| Manual correction kept across the restart | Not yet run |
+| Stale race saved as interrupted and rated in the review | Not yet run |

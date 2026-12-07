@@ -86,6 +86,22 @@ export interface AlertRule {
   check(frame: AlertFrame): AlertCandidate | undefined;
   /** The candidate was said (`spoken`), or dropped by its cooldown: either way it is handled. */
   handled(candidate: AlertCandidate, nowS: number, spoken: boolean): void;
+  /**
+   * A rule that remembers what it said (a level passed, a warning already given) names that memory, so a race
+   * resumed after a restart does not say it again: `save` returns it as plain data, `load` takes it back and must
+   * ignore anything it does not recognize.
+   */
+  key?: string;
+  save?(): unknown;
+  load?(saved: unknown): void;
+}
+
+/** What the monitor keeps across a restart: when each alert was last said, the last one, and the rules' memory. */
+export interface AlertMonitorSnapshot {
+  /** Alert id → when it was said, on AlertInput.nowS's clock (wall-clock seconds in the app). */
+  heard: Record<string, number>;
+  last?: { atS: number; priority: number; id: string };
+  rules: Record<string, unknown>;
 }
 
 /** An alert that was said. */
@@ -144,6 +160,25 @@ export class AlertMonitor {
   private last: { atS: number; priority: number; id: string } | undefined;
 
   constructor(private readonly rules: readonly AlertRule[] = defaultAlertRules()) {}
+
+  snapshot(): AlertMonitorSnapshot {
+    const rules: Record<string, unknown> = {};
+    for (const rule of this.rules) if (rule.key && rule.save) rules[rule.key] = rule.save();
+    return { heard: Object.fromEntries(this.heard), ...(this.last && { last: { ...this.last } }), rules };
+  }
+
+  /** Takes back a saved state; values of the wrong type are left out, so a damaged file only loses that part. */
+  restore(saved: AlertMonitorSnapshot): void {
+    this.heard.clear();
+    for (const [id, atS] of Object.entries(saved.heard ?? {})) if (Number.isFinite(atS)) this.heard.set(id, atS);
+    const last = saved.last;
+    if (last && Number.isFinite(last.atS) && Number.isFinite(last.priority) && typeof last.id === "string") {
+      this.last = { atS: last.atS, priority: last.priority, id: last.id };
+    }
+    for (const rule of this.rules) {
+      if (rule.key && rule.load && saved.rules && rule.key in saved.rules) rule.load(saved.rules[rule.key]);
+    }
+  }
 
   tick(input: AlertInput, gate: AlertGate): CoachAlert | undefined {
     const frame = toFrame(input);
@@ -248,6 +283,12 @@ export function reserveLowRule(levels: readonly number[] = RESERVE_LEVELS): Aler
       // Every level above the reserve is now behind: one alert for a fall through several of them.
       for (const level of levels) if (percent < level) armed.set(level, false);
     },
+    key: "reserve-low",
+    save: () => levels.filter((level) => armed.get(level) === false),
+    load(saved) {
+      if (!Array.isArray(saved)) return;
+      for (const level of levels) armed.set(level, !saved.includes(level));
+    },
   };
 }
 
@@ -285,6 +326,11 @@ export function reserveBackRule(): AlertRule {
     handled() {
       dipped = false;
     },
+    key: "reserve-back",
+    save: () => dipped,
+    load(saved) {
+      if (typeof saved === "boolean") dipped = saved;
+    },
   };
 }
 
@@ -320,6 +366,11 @@ export function cautionRule(): AlertRule {
     },
     handled() {
       said = true;
+    },
+    key: "caution",
+    save: () => said,
+    load(saved) {
+      if (typeof saved === "boolean") said = saved;
     },
   };
 }
@@ -415,6 +466,16 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
       const level = Number(/^to-go-([\d.]+)km$/.exec(candidate.id)?.[1]);
       if (Number.isFinite(level)) passed.add(level);
     },
+    key: "milestone",
+    save: () => ({ seen, passed: [...passed] }),
+    load(saved) {
+      if (typeof saved !== "object" || saved === null) return;
+      const { seen: wasSeen, passed: levels } = saved as { seen?: unknown; passed?: unknown };
+      if (!Array.isArray(levels) || typeof wasSeen !== "boolean") return;
+      for (const level of levels) if (typeof level === "number" && levelsKm.includes(level)) passed.add(level);
+      // The milestones passed before the restart are known: one passed during it is still said, unless too late.
+      seen = wasSeen;
+    },
   };
 }
 
@@ -456,6 +517,11 @@ export function overCpRule(): AlertRule {
     },
     handled() {
       said = true;
+    },
+    key: "over-cp",
+    save: () => said,
+    load(saved) {
+      if (typeof saved === "boolean") said = saved;
     },
   };
 }

@@ -22,6 +22,27 @@ interface HrPoint {
   hr: number;
 }
 
+/**
+ * What a session needs to carry on after a restart: the reserve and the totals behind the summary. The power and
+ * heart-rate history (10 minutes) is not kept: the averages start again from the samples that follow.
+ */
+export interface SessionSnapshot {
+  balanceJ: number;
+  minBalanceJ: number;
+  /** Energy and time ridden with power, behind the average power. */
+  totalJ: number;
+  ridingS: number;
+  gapS: number;
+  /** From the first to the last power sample. */
+  durationS: number;
+  /** Time of the last power sample, on the session's clock (seconds); absent before any sample. */
+  lastT?: number;
+  /** Minutes 5–10 of the ride, for the heart-rate drift; absent when not known yet. */
+  baseline?: { power: number; hr: number };
+  /** The baseline was already looked for (and may be missing): it is not looked for again. */
+  baselineTried?: boolean;
+}
+
 /** Heart-rate drift compares the last 5 minutes with minutes 5 to 10 of the ride (after the warm-up). */
 const DRIFT_WINDOW_S = 300;
 const DRIFT_BASELINE_FROM_S = 300;
@@ -46,6 +67,41 @@ export class RaceSession {
   constructor(readonly model: CriticalPowerModel) {
     this.tracker = new WBalanceTracker(model);
     this.minBalance = model.wPrime;
+  }
+
+  /** The state to save while the race goes on (see SessionSnapshot). */
+  snapshot(): SessionSnapshot {
+    const durationS = this.startT === undefined || this.lastT === undefined ? 0 : this.lastT - this.startT;
+    return {
+      balanceJ: this.tracker.remaining,
+      minBalanceJ: this.minBalance,
+      totalJ: this.totalJ,
+      ridingS: this.ridingS,
+      gapS: this.gapS,
+      durationS,
+      ...(this.lastT !== undefined && { lastT: this.lastT }),
+      ...(this.baseline && { baseline: this.baseline }),
+      ...(this.baselineTried && { baselineTried: true }),
+    };
+  }
+
+  /**
+   * Carries on from a saved state, as if its last sample had come at `atT` on this session's clock. The next sample
+   * covers the time since then, so a pause longer than MAX_STEP_S is counted as a gap, never filled in.
+   */
+  restore(saved: SessionSnapshot, atT: number): void {
+    this.tracker.restore(saved.balanceJ);
+    this.minBalance = Math.min(saved.minBalanceJ, this.tracker.remaining);
+    this.totalJ = saved.totalJ;
+    this.ridingS = saved.ridingS;
+    this.gapS = saved.gapS;
+    this.points.length = 0;
+    this.hrPoints.length = 0;
+    this.lastT = atT;
+    this.startT = atT - saved.durationS;
+    this.baseline = saved.baseline;
+    // Minutes 5–10 are gone from memory once the race is past them: the drift is not worked out from a partial window.
+    this.baselineTried = saved.baselineTried === true || saved.durationS > DRIFT_BASELINE_FROM_S;
   }
 
   /** Adds a power sample at time tS (seconds, monotonic clock). */
