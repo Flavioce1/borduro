@@ -8,6 +8,7 @@ import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
+import type { FinishEstimate } from "../../src/race/routeFinish";
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { Sample } from "../../src/types";
@@ -138,6 +139,8 @@ export interface CourseMessage {
   route: RouteKey;
   /** Absent when no earlier ride on this route is known. */
   profile?: CourseProfile;
+  /** Where the game ends the first lap (ride metres) and how that is known; absent in messages from older builds. */
+  finish?: FinishEstimate;
   /** Road model for times on the course, once the ride has a few minutes and the weight is set. */
   road?: RoadModel;
   /** Seconds of the ride the speed ratio was fitted on. */

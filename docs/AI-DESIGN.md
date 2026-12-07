@@ -180,6 +180,27 @@ chained for any number of laps. The lead-in is known only if this ride, or one w
 The finish is where the race distance falls in ride metres, whatever the lap length. Where nothing is known the
 altitude is unknown, never flat, and the coach falls back to the old estimate.
 
+**Where the game ends the route** ([`src/race/routeFinish.ts`](../src/race/routeFinish.ts)). A race distance filled
+in from the route is lead-in + length × laps, and the game does not always end the route there: replayed on 8 saved
+rides, its "Route complete" came 15 to 184 m off on most routes, 525 m early on Douce France (whose lead-in runs on
+the loop), and over 3 km late on a climb portal. Laps themselves measure the route length (Kappa Quest repeats every
+9,066 m, the log says 9,086 m). The log also writes "Completed Leadin" and "Hit checkpoint k out of N" along the
+route; checkpoints are unevenly spaced (up to 300 m RMS off an even spacing), so they are used as anchors, never as
+a distance scale, and checkpoint 0 does not tell routes whose finish moves from the others. Each saved ride whose log
+reaches "Route complete" keeps its checkpoints and finish in ride metres in the course index. On the next ride on
+the route, the finish is the last checkpoint hit plus the distance from that checkpoint to the finish on the
+earlier ride, once the spacing since the first shared checkpoint agrees within 150 m + 2 % (another road
+otherwise), and the result lies within 1 km or 5 % of lead-in + length (climb portals are left out). Before any
+checkpoint, earlier rides with the same lead-in (within 20 m, agreeing within 100 m) give it, and also fill in the
+start screen. On a first ride, nothing in the log places the finish before "Route complete": lead-in + length stays.
+The correction of the race distance follows these estimates at 25 m/s at most, ignores changes under 25 m, applies
+only to a race distance made of whole laps of the route (a distance the rider typed is left alone), and stops for
+good once the rider corrects the remaining distance by hand. When the game logs its last lap complete, the race
+window shows the finish line crossed. [`scripts/finish-benchmark.ts`](../scripts/finish-benchmark.ts) replays saved
+rides and their logs: on the 8 rides with a logged finish, the remaining distance at 5, 2 and 1 km to go was off by
+15 to 524 m; laid on an earlier ride's checkpoints it is off by 0 to 1 m (only the same ride replayed was available,
+so this is an upper bound), and by 0 m when the game logs the finish.
+
 **No open catalogue.** zwift-data (MIT) lists Zwift routes with altitude streams, but those streams are copied from
 Strava segments and its metadata gathered from several fan sites: the MIT licence of the repository cannot grant
 rights to that data, and the route identifiers do not match the game's log. Nothing is vendored and nothing is

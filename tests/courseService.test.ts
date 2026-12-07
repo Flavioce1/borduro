@@ -118,6 +118,49 @@ describe("CourseService", () => {
     service.onLog(logFor(now, "Never Ridden"), now.getTime());
     await service.scan();
     await new Promise((r) => setTimeout(r, 0));
-    expect(sent[sent.length - 1]).toEqual({ route: { name: "Never Ridden", worldId: 1, routeM: LOOP_M, leadinM: LEADIN_M } });
+    expect(sent[sent.length - 1]).toEqual({
+      route: { name: "Never Ridden", worldId: 1, routeM: LOOP_M, leadinM: LEADIN_M },
+      finish: { finishM: LEADIN_M + LOOP_M, nominalM: LEADIN_M + LOOP_M, basis: "nominal", completions: 0 },
+    });
+  });
+
+  it("keeps where the game ended the route, and places the next ride's finish there", async () => {
+    const { activities, logs, indexFile } = setup();
+    // An earlier ride whose log follows it to "Route complete", 300 m before lead-in + length.
+    const past = new Date(2026, 2, 10, 18, 0, 0);
+    const samples = rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 });
+    const at = (d: number) => samples.find((s) => (s.distanceM ?? 0) >= d) as Sample;
+    const line = (s: Sample, text: string) => `[${clock(new Date(past.getTime() + s.t * 1000))}] ${text}`;
+    const leadin = at(LEADIN_M);
+    const half = at(LEADIN_M + LOOP_M / 2);
+    const done = at(LEADIN_M + LOOP_M - 300);
+    const log = logFor(past).split("\n");
+    log.splice(
+      log.length - 1,
+      0,
+      line(leadin, "INFO LEVEL: [Route] RouteProgressInfo() Completed Leadin:   Test Loop, 12"),
+      line(leadin, '[Route] Hit checkpoint 1 out of 20 on route: "  Test Loop"'),
+      line(half, '[Route] Hit checkpoint 10 out of 20 on route: "  Test Loop"'),
+      line(done, "INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)"),
+      line(done, '[Route] Hit checkpoint 20 out of 20 on route: "  Test Loop"'),
+      line(done, "INFO LEVEL: [Route] RouteProgressInfo() Crossed finish line,   Test Loop"),
+    );
+    fs.writeFileSync(path.join(activities, fileName(past)), fitFile(past.getTime(), samples));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), log.join("\n"));
+
+    const now = new Date(2026, 2, 14, 21, 55, 30);
+    const sent: (CourseMessage | undefined)[] = [];
+    const service = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: (m) => sent.push(m), nowMs: () => now.getTime() - 60_000 });
+    service.onLog(logFor(now), now.getTime() - 60_000);
+    await service.scan();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const index = JSON.parse(fs.readFileSync(indexFile, "utf8")) as { rides: Record<string, { finish?: { n: number; finishM: number } }> };
+    expect(index.rides[fileName(past)]?.finish?.n).toBe(20);
+    expect(index.rides[fileName(past)]?.finish?.finishM).toBeCloseTo(done.distanceM as number, -1);
+    const finish = sent[sent.length - 1]?.finish;
+    expect(finish?.basis).toBe("learned");
+    expect(finish?.finishM).toBeCloseTo(done.distanceM as number, -1);
+    expect(finish?.nominalM).toBe(LEADIN_M + LOOP_M);
   });
 });

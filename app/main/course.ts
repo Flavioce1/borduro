@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseFitDetailed } from "../../src/history/fit";
 import { calibrationPoints, DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
-import { buildCourse, trackFromSamples, type AltitudeTrack, type RideOnRoute, type RouteKey } from "../../src/race/course";
-import { parseRouteLog, rideStartFromFileName, routeOfRide, type RouteLog } from "../../src/race/routeLog";
+import { buildCourse, sameRoute, trackFromSamples, type AltitudeTrack, type RideOnRoute, type RouteKey } from "../../src/race/course";
+import { estimateFinish, finishRecord, rideCheckpoints, type FinishRecord } from "../../src/race/routeFinish";
+import { parseRouteLog, progressOfRide, rideOnLog, rideStartFromFileName, routeOfRide, type RouteLog } from "../../src/race/routeLog";
 import { calibrateSpeed } from "../../src/race/timeToFinish";
 import type { Sample } from "../../src/types";
 import type { CourseMessage } from "../shared/api";
@@ -13,7 +14,9 @@ import type { CourseMessage } from "../shared/api";
  * - every saved ride in Zwift/Activities is matched to its route through the logs in Zwift/Logs (Log.txt and the
  *   game's "Log (old N).txt" copies), and its altitude kept in an index in the app's data folder, so a ride stays
  *   usable after the game has deleted its log;
- * - the route set now comes from Log.txt, the altitude ridden so far from the ride file being recorded.
+ * - the route set now comes from Log.txt, the altitude ridden so far from the ride file being recorded;
+ * - the game's own progress along the route (checkpoints, "Route complete") comes from the same logs: kept per ride
+ *   in the index, it places the finish of the next rides on the route (src/race/routeFinish.ts).
  * Nothing leaves the computer: the coach only receives the facts computed from the profile.
  */
 
@@ -29,6 +32,10 @@ interface IndexedRide {
   route?: RouteKey;
   /** Altitude track (ride metres, 0.1 m), kept only for a ride whose route is known. */
   track?: AltitudeTrack;
+  /** Checkpoints and finish in ride metres, when the log follows the ride to its "Route complete". */
+  finish?: FinishRecord;
+  /** The log covering the ride was read for its progress (absent in indexes written before it was). */
+  progressRead?: boolean;
 }
 
 interface CourseIndex {
@@ -114,8 +121,9 @@ export class CourseService {
       if (name === this.ride?.file) continue; // Being recorded: the live samples cover it.
       const known = this.index.rides[name];
       if (known && known.size === stat.size && Math.abs(known.mtimeMs - stat.mtimeMs) < 1) {
-        if (known.route || known.startMs === undefined || known.endMs === undefined) continue;
-        // Indexed without a route: read again only if a log now names one.
+        if (known.startMs === undefined || known.endMs === undefined) continue;
+        // Indexed with its route and progress, or without a route: read again only if a log now has what is missing.
+        if (known.route && known.progressRead) continue;
         if (!routeOfRide(logs, known.startMs, known.endMs)) continue;
       }
       const startMs = rideStartFromFileName(name);
@@ -135,16 +143,21 @@ export class CourseService {
   private async indexRide(file: string, stat: fs.Stats, startMs: number | undefined, logs: readonly RouteLog[]): Promise<IndexedRide> {
     const entry: IndexedRide = { size: stat.size, mtimeMs: stat.mtimeMs };
     try {
-      const { samples } = await parseFitDetailed(await fs.promises.readFile(file));
+      const { startMs: firstRecordMs, samples } = await parseFitDetailed(await fs.promises.readFile(file));
       const lastT = samples[samples.length - 1]?.t;
       if (startMs === undefined || lastT === undefined) return entry;
       entry.startMs = startMs;
       entry.endMs = startMs + lastT * 1000;
-      const route = routeOfRide(logs, entry.startMs, entry.endMs);
+      const ride = rideOnLog(logs, entry.startMs, entry.endMs, firstRecordMs !== undefined ? firstRecordMs + lastT * 1000 : undefined);
+      const route = ride?.route;
       const track = route && trackFromSamples(samples);
       if (route && track) {
         entry.route = { name: route.name, ...(route.worldId !== undefined && { worldId: route.worldId }), routeM: route.routeM, leadinM: route.leadinM };
         entry.track = compact(track);
+        // The log times are those of the game; the file's own first record dates its samples.
+        const finish = firstRecordMs !== undefined ? finishRecord(entry.route, rideCheckpoints(ride.progress, samples, firstRecordMs)) : undefined;
+        if (finish) entry.finish = finish;
+        entry.progressRead = true;
       }
     } catch {
       // Unreadable file: kept in the index without a route so it is not read again.
@@ -182,7 +195,7 @@ export class CourseService {
     const log = this.log;
     if (!log) return undefined;
     const now = this.now();
-    let route: RouteKey | undefined;
+    let route: (RouteKey & { atMs: number }) | undefined;
     let rideStartMs: number | undefined;
     const ride = this.ride;
     const rideStart = ride && (rideStartFromFileName(ride.file) ?? ride.startMs);
@@ -203,6 +216,13 @@ export class CourseService {
     );
     const own = rideStartMs !== undefined && ride ? trackFromSamples(ride.samples) : undefined;
     const profile = buildCourse({ route: key, ...(own && { track: own }) }, past);
+    // Where the game ends the lap: from this ride's checkpoints and earlier rides logged to their finish.
+    const learned = Object.entries(this.index.rides).flatMap(([name, r]) =>
+      r.route && r.finish && name !== ride?.file && sameRoute(key, r.route) ? [r.finish] : [],
+    );
+    const live =
+      rideStartMs !== undefined && ride ? rideCheckpoints(progressOfRide(log, route, now), ride.samples, rideStartMs) : undefined;
+    const finish = estimateFinish(key, live, learned);
     const weightKg = this.options.weightKg();
     const params = weightKg !== undefined ? { ...DEFAULT_RIDE_PARAMS, riderKg: weightKg } : undefined;
     const calibration = rideStartMs !== undefined && ride && params ? calibrateSpeed(calibrationPoints(ride.samples), params) : undefined;
@@ -210,6 +230,7 @@ export class CourseService {
       ...(rideStartMs !== undefined && { rideStartMs }),
       route: key,
       ...(profile && { profile }),
+      finish,
       ...(params && calibration && { road: { params, speedRatio: calibration.ratio }, calibratedS: calibration.seconds }),
     };
   }

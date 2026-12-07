@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRouteLog, rideStartFromFileName, routeOfRide } from "../src/race/routeLog";
+import { parseRouteLog, progressOfRide, rideStartFromFileName, routeOfRide } from "../src/race/routeLog";
 
 // A made-up log in the game's format (route names and numbers invented).
 const LOG = [
@@ -53,5 +53,30 @@ describe("rideStartFromFileName", () => {
   it("reads the local start time from the activity file name", () => {
     expect(rideStartFromFileName("2026-03-14-21-55-30.fit")).toBe(new Date(2026, 2, 14, 21, 55, 30).getTime());
     expect(rideStartFromFileName("inProgressActivity.fit")).toBeUndefined();
+  });
+
+  it("keeps the route progress of the ride's route only, up to the next route set", () => {
+    const log = parseRouteLog(
+      [
+        "[10:00:00] Log Time: 10:00:00 2026-03-14",
+        "[10:00:05] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=1 route=  Test Loop",
+        "[10:00:05] INFO LEVEL: [Route] Route stats: 1000000.00cm long with 100000.00cm leadin and 15000.00cm ascent",
+        '[10:05:00] [Route] Hit checkpoint 1 out of 20 on route: "  Test Loop"',
+        '[10:06:00] [Route] Hit checkpoint 1 out of 9 on route: "  Other"',
+        "[10:30:00] INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)",
+        "[10:40:00] INFO LEVEL: [Route] RouteComputer route-set routeHash=2 worldId=1 route=  Hill Out",
+        "[10:40:00] INFO LEVEL: [Route] Route stats: 500000.00cm long with 0.00cm leadin and 15000.00cm ascent",
+        "[10:50:00] INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)",
+      ].join("\n"),
+    );
+    if (!log) throw new Error("no log");
+    const start = new Date(2026, 2, 14, 10, 0, 30).getTime();
+    const route = routeOfRide([log], start, start + 20 * 60_000);
+    expect(route?.name).toBe("Test Loop");
+    const progress = progressOfRide(log, route as NonNullable<typeof route>, start + 3_600_000);
+    expect(progress.map((p) => [p.kind, p.k])).toEqual([
+      ["checkpoint", 1],
+      ["complete", undefined],
+    ]);
   });
 });
