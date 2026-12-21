@@ -731,6 +731,6 @@ function LiveValue({ label, reading, unit }: { label: string; reading: Reading; 
 function readingText(reading: Reading, unit = ""): string {
   if (reading.status === "ok" && reading.value !== undefined) return `${fmtInt(reading.value)} ${unit}`.trim();
   if (reading.status === "missing") return t("No data");
-  if (reading.status === "stale") return t("Signal lost");
+  if (reading.status === "stale") return reading.fileActive ? t("Waiting for file") : t("Signal lost");
   return t("Value rejected");
 }

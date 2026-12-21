@@ -63,7 +63,9 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
     }
     this.lastFit = m;
     if (m.progress) this.distance.onFit(m.progress);
-    return this.withEstimate(m, nowMs) ?? m;
+    const update = this.withEstimate(m, nowMs) ?? m;
+    if (update.progress && m.progress?.fileRecords) update.progress.fileRecords = m.progress.fileRecords;
+    return update;
   }
 
   /** Rider positions read from Log.txt (the whole log each time; older points are ignored). */

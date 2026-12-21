@@ -108,6 +108,14 @@ export interface GapReport {
   lastSampleMs?: number;
 }
 
+/** Both resume and live file updates replay only plausible power, in recording order. */
+export function recordedPower(samples: readonly TimedPower[], afterMs: number, throughMs: number): TimedPower[] {
+  const { min, max } = LIMITS.power;
+  return samples
+    .filter((s) => s.atMs > afterMs && s.atMs <= throughMs && Number.isFinite(s.power) && s.power >= min && s.power <= max)
+    .sort((a, b) => a.atMs - b.atMs);
+}
+
 /**
  * Replays the power recorded while the app was closed into a restored session, through the same W′ model as live
  * samples. `toT` maps a wall-clock time to the session's clock. Samples outside the gap or implausible are left out;
@@ -122,10 +130,7 @@ export function fillGap(
 ): GapReport {
   const before = session.snapshot().ridingS;
   let lastSampleMs: number | undefined;
-  const usable = samples
-    .filter((s) => s.atMs > fromMs && s.atMs <= nowMs && Number.isFinite(s.power) && s.power >= LIMITS.power.min && s.power <= LIMITS.power.max)
-    .sort((a, b) => a.atMs - b.atMs);
-  for (const s of usable) {
+  for (const s of recordedPower(samples, fromMs, nowMs)) {
     const t = toT(s.atMs);
     session.addPower(s.power, t);
     if (s.hr !== undefined) session.addHr(s.hr, t);
