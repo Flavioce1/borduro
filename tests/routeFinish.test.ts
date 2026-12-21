@@ -92,6 +92,28 @@ describe("the game's finish against lead-in + length", () => {
   });
 });
 
+describe("first-lap projection", () => {
+  const route = { name: "Test circuit", routeM: 10500, leadinM: 200 };
+  const ride: RideCheckpoints = {
+    n: 101, anchorsM: Array.from({ length: 81 }, (_, i) => 200 + i * 100),
+    completionsM: [], completionsAtMs: [],
+  };
+
+  it("uses regular checkpoints late in the lap without declaring a finish", () => {
+    expect(estimateFinish(route, ride, [])).toMatchObject({ basis: "projected", finishM: 10200, completions: 0 });
+    const early = { ...ride, anchorsM: ride.anchorsM.slice(0, 70) };
+    expect(estimateFinish(route, early, []).finishM).toBe(10700);
+  });
+
+  it("keeps the nominal finish for missing or uneven checkpoints", () => {
+    for (const value of [null, 4500]) {
+      const anchorsM = [...ride.anchorsM];
+      anchorsM[40] = value;
+      expect(estimateFinish(route, { ...ride, anchorsM }, []).basis).toBe("nominal");
+    }
+  });
+});
+
 describe("estimateFinish", () => {
   const record = finishRecord(douce().key, douce().checkpoints) as FinishRecord;
 
