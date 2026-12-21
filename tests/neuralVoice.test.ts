@@ -244,11 +244,12 @@ describe("Pocket worker", () => {
   const alba = { ...request, voice: "neural:pocket-alba" };
   const estelle = { language: "fr" as const, voice: "neural:pocket-estelle", text: "Tiens 340 watts." };
 
-  function pocket(behaviour: Behaviour) {
+  function pocket(behaviour: Behaviour, timeoutMs?: number) {
     const workers: FakeWorker[] = [];
     const downloads: string[] = [];
     const voice = new NeuralVoiceService({
       engine: "pocket",
+      timeoutMs,
       modelDir: "/models",
       addonPath: "/runtime",
       fork: () => {
@@ -281,6 +282,26 @@ describe("Pocket worker", () => {
     await voice.download("pocket-en");
     expect((await voice.synthesize(alba)).ok).toBe(true);
     expect(workers).toHaveLength(1);
+  });
+
+  it("keeps a long Pocket sentence and its lookahead alive while audio arrives", async () => {
+    const { voice } = pocket({ synth: (r, worker) => {
+      if (r.text === "Next.") {
+        setTimeout(() => worker.reply({ type: "end", id: r.id }), 150);
+        return;
+      }
+      for (const ms of [60, 120]) {
+        setTimeout(() => worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(ms) }), ms);
+      }
+      setTimeout(() => worker.reply({ type: "end", id: r.id }), 140);
+    } }, 100);
+    await voice.download("pocket-en");
+    const samples: number[] = [];
+    const current = voice.synthesize(alba, chunk => samples.push(...chunk));
+    const next = voice.synthesize({ ...alba, text: "Next." });
+    expect((await current).ok).toBe(true);
+    expect((await next).ok).toBe(true);
+    expect(samples).toEqual([60, 120]);
   });
 
   it("cancels a request and ignores its late chunks", async () => {
