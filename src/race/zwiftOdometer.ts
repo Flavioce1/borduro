@@ -17,7 +17,7 @@ export interface PositionPoint {
   z: number;
 }
 
-const FPS_LINE = /^\[(\d{2}):(\d{2}):(\d{2})\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/gm;
+const FPS_LINE = /^\[(\d{1,2}):(\d{2}):(\d{2})\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/gm;
 const DAY_MS = 86_400_000;
 
 /**

@@ -22,6 +22,15 @@ describe("progressFromSamples", () => {
       fileSampleMs: 1_000_000 + 600_000,
     });
   });
+  it("uses the recorded speed even at a stop and falls back for invalid speeds", () => {
+    const samples = ride();
+    const last = samples.at(-1)!;
+    last.speedKmh = 0;
+    expect(progressFromSamples(0, samples)).toMatchObject({ speedKmh: 0, trendSpeedKmh: 36 });
+    last.speedKmh = Number.NaN;
+    expect(progressFromSamples(0, samples)?.speedKmh).toBe(36);
+  });
+
   it("separates recent speed (30 s) from the trend (5 min)", () => {
     // 9 minutes at 36 km/h, then stopped for 1 minute (missed descent, crash...)
     const samples: Sample[] = [];
