@@ -1,4 +1,7 @@
-import type { Llm } from "../src/coach/coach";
+import type { Llm, LlmInput } from "../src/coach/coach";
+
+/** Stops at the timeout, or as soon as the rider is gone. */
+const anySignal = (timeout: AbortSignal, gone?: AbortSignal) => (gone ? AbortSignal.any([timeout, gone]) : timeout);
 
 /**
  * Calls Haiku (plain or SSE streaming). This file only lives on the server:
@@ -13,10 +16,10 @@ export class AnthropicLlm implements Llm {
     private readonly totalTimeoutMs = 10_000,
   ) {}
 
-  async complete({ system, user }: { system: string; user: string }): Promise<string> {
+  async complete({ system, user, signal }: LlmInput): Promise<string> {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      signal: AbortSignal.timeout(this.timeoutMs),
+      signal: anySignal(AbortSignal.timeout(this.timeoutMs), signal),
       headers: {
         "content-type": "application/json",
         "x-api-key": this.apiKey,
@@ -35,7 +38,7 @@ export class AnthropicLlm implements Llm {
   }
 
   async completeStream(
-    { system, user }: { system: string; user: string },
+    { system, user, signal }: LlmInput,
     onDelta: (chunk: string) => void,
   ): Promise<string> {
     const totalTimeoutMs = Math.max(this.timeoutMs, this.totalTimeoutMs);
@@ -53,7 +56,7 @@ export class AnthropicLlm implements Llm {
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
-        signal: controller.signal,
+        signal: anySignal(controller.signal, signal),
         headers: {
           "content-type": "application/json",
           "x-api-key": this.apiKey,
