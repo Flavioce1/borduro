@@ -102,6 +102,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Only one Borduro runs at a time: opening it again brings its window forward.
+- CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
+  question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
 - The start and setup screens now show a road bike mounted directly on a folding smart trainer,
   with the front wheel resting in a riser. The chain, cassette, pulleys and flywheel follow pedal
   cadence. A matching still drawing appears when WebGL is unavailable.
@@ -129,6 +132,47 @@ All notable changes to this project are documented here. The format follows
   units in full, at most two numbers); every answer is rewritten for the ear before speech ("230 watts", not
   "230 W"); the most natural system voice is picked automatically, never a novelty one, and can be changed and
   tested in Settings and in the first-launch setup.
+
+### Fixed
+
+- The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
+  80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
+  the question says so.
+- What the model writes is checked before it is shown or read aloud, sentence by sentence while it streams in: a
+  figure the facts do not contain, or a decision opposite to the computed one, and the text computed by the code is
+  given instead.
+- A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
+- Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
+  profile of the day; two files with the same name are both kept.
+- Short efforts are capped by the rider's best 5 s and 1 min: no more "4264 W at most" near the line.
+- Without a power meter, questions are answered between two writes of the game's activity file, with the age of the
+  power, instead of being refused most of the time.
+- A profile without a real 5-minute or 20-minute effort says so on the start and profile screens.
+- Training load: a stop during a ride no longer lowers its normalized power (the saved rides are read once more).
+- A rider named "Al" is no longer recognized inside another word; the highest heart rate seen needs several rides
+  before it holds the rider back; a second loss of power is announced too.
+- Strava: one ride in error no longer stops the synchronization of the older ones.
+- Race window: the answer is readable when only the race is in dark theme.
+- Automatic start: finishing a race no longer starts another one on the same ride.
+- A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
+- Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.
+- The reason is given when a sensor does not connect, when the microphone cannot be used, when the log file cannot be
+  opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
+- Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
+- The server's Docker image builds again, and no longer runs as root.
+
+### Security
+
+- The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
+  another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
+  this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
+  again with `https://`.**
+- The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
+  network. It stops the model when the rider leaves instead of paying for the rest of the answer.
+- The app's window cannot be sent to another page, only its own page gets the microphone and the sensors, and the
+  paths of the programs it runs can no longer be set from the page.
+- Disconnecting Strava renews an expired access first, so that Strava really revokes it, and says when it could not.
+- Names typed without their accents are removed from free questions too.
 
 ### Removed
 
