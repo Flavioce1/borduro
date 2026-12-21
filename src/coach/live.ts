@@ -13,6 +13,8 @@ export interface LiveFacts {
   avg30sW?: number;
   avg3minW?: number;
   avg5minW?: number;
+  /** Age of the power figures and of the reserve, when they come from the game's file instead of a sensor. */
+  powerAgeS?: number;
   /** W′ balance in percent, and its change over the last minute in points (negative: draining). */
   balancePercent: number;
   balanceTrend?: number;
@@ -48,6 +50,7 @@ export const LIVE_BOUNDS = {
   avg30sW: [0, 3000],
   avg3minW: [0, 3000],
   avg5minW: [0, 3000],
+  powerAgeS: [0, 600],
   balanceTrend: [-1000, 200],
   hr: [30, 250],
   hrDriftPct: [-100, 200],
@@ -132,6 +135,15 @@ export function cautions(live: LiveFacts | undefined, rider: RiderFacts | undefi
   return out;
 }
 
+/**
+ * Without a power meter, power comes from the game's activity file, written about every 40 s: between two writes the
+ * last figure is too old to be called "now", but nothing is lost, and the averages up to it are still worth an answer
+ * that says how old they are. Undefined when power is fresh, or really lost.
+ */
+export function filePowerAgeS(power: Reading): number | undefined {
+  return power.status === "stale" && power.fileActive && power.ageMs !== undefined ? Math.round(power.ageMs / 1000) : undefined;
+}
+
 /** Live facts from the readings and the session; values that are not "ok" are left out, lost ones are listed. */
 export function buildLiveFacts(input: {
   power: Reading;
@@ -151,6 +163,8 @@ export function buildLiveFacts(input: {
   finishBasis?: FinishBasis;
   climb?: AheadFeatureFacts;
   gradePct?: number;
+  /** For an answer, which can say how old the game file's power is (see filePowerAgeS). Alerts only use fresh power. */
+  acceptFilePower?: boolean;
 }): LiveFacts {
   const balance = Number.isFinite(input.balancePercent)
     ? Math.min(BALANCE_PERCENT_BOUNDS[1], Math.max(BALANCE_PERCENT_BOUNDS[0], Math.round(input.balancePercent)))
@@ -160,6 +174,7 @@ export function buildLiveFacts(input: {
   const read = (signal: Signal, reading: Reading | undefined): number | undefined => {
     if (!reading) return undefined;
     if (reading.status === "ok") return reading.value;
+    if (input.acceptFilePower && reading.fileActive) return undefined;
     if (reading.status === "stale" || reading.status === "aberrant") lost.push(signal);
     return undefined;
   };
@@ -176,7 +191,9 @@ export function buildLiveFacts(input: {
   };
   set("powerW", power);
   // Averages describe the last seconds of power: without a fresh power reading they describe the past.
-  if (power !== undefined) {
+  const powerAgeS = input.acceptFilePower ? filePowerAgeS(input.power) : undefined;
+  set("powerAgeS", powerAgeS);
+  if (power !== undefined || powerAgeS !== undefined) {
     set("avg30sW", input.avg30s);
     set("avg3minW", input.avg3min);
     set("avg5minW", input.avg5min);

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import * as sensors from "../app/renderer/src/race/liveSensors";
 import type { GameProgressMessage } from "../app/shared/api";
+import type { CoachRequest } from "../src/coach/request";
 import { ZwiftAdapter } from "../src/game/zwift";
 import { RaceSession } from "../src/live/session";
 import { progressFromSamples } from "../src/race/gameProgress";
@@ -15,15 +16,17 @@ let engine: RaceEngine;
 let zwift: ZwiftAdapter<GameProgressMessage>;
 let ble: Parameters<typeof sensors.onValue>[0];
 let send: (m: GameProgressMessage) => void;
+let phrase: (request: CoachRequest) => Promise<{ text?: string; error?: string; ms: number }>;
 
 beforeEach(() => {
+  phrase = async () => ({ error: "offline", ms: 1 });
   vi.useFakeTimers();
   vi.setSystemTime(start);
   const subscribe = () => () => {};
   vi.stubGlobal("window", { coach: {
     onCoachDelta: subscribe, onCourse: subscribe, onRivals: subscribe,
     onGameProgress: (cb: typeof send) => { send = cb; return () => {}; },
-    getLiveGame: async () => ({}), autosaveRace: async () => {},
+    getLiveGame: async () => ({}), autosaveRace: async () => {}, phrase: (request: CoachRequest) => phrase(request),
   } });
   vi.spyOn(sensors, "onValue").mockImplementation(cb => {
     ble = cb;
@@ -86,6 +89,28 @@ it("ages readings without spending reserve or announcing an outage between write
   write(120, 1);
   vi.advanceTimersByTime(6000);
   expect(engine.alerts.map(a => a.rule)).toContain("power-back");
+});
+
+it("answers between two writes of the file, without a sensor, and says how old the power is", async () => {
+  write(0);
+  phrase = async () => ({ text: "Steady, hold on.", ms: 1 });
+  let refused = 0;
+  for (let t = 1; t <= 120; t++) {
+    vi.advanceTimersByTime(1000);
+    if (t % 40) send(zwift.tick(Date.now())!);
+    else write(t, t - 41);
+    if (t < 40) continue;
+    const answer = await engine.ask("how am I doing?");
+    if (answer.refused) refused++;
+    const age = t % 40;
+    // Up to 3 s, a record is as fresh as a sensor's.
+    if (age > 3) expect(answer.text).toBe(`Steady, hold on. Power read ${age} s ago.`);
+    else expect(answer.text).toBe("Steady, hold on.");
+  }
+  expect(refused).toBe(0);
+  // The game stopped writing: past 90 s, power is lost for good.
+  vi.advanceTimersByTime(91_000);
+  expect((await engine.ask("how am I doing?")).refused).toBe(true);
 });
 
 it("clamps a slightly future record once, even when it arrives again after its timestamp", () => {

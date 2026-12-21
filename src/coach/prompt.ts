@@ -304,6 +304,8 @@ export function buildContext(r: CoachRequest): string[] {
   if (live) {
     const now: string[] = [];
     if (live.powerW !== undefined) now.push(`${live.powerW} W now`);
+    // The rider is told the age in so many words by the code (see `note` in answer.ts).
+    if (live.powerAgeS !== undefined) now.push(`power and reserve read ${live.powerAgeS} s ago`);
     if (live.avg30sW !== undefined) now.push(`30 s ${live.avg30sW} W`);
     if (live.avg3minW !== undefined) now.push(`3 min ${live.avg3minW} W`);
     const effort = effortPower(live);

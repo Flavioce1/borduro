@@ -758,7 +758,7 @@ export class RaceEngine {
     this.pendingStreams.set(requestId, { exchange: ex, request });
     try {
       const r = await window.coach.phrase(request, requestId);
-      if (r.text && faithful(r.text, request)) ex.text = r.text;
+      if (r.text && faithful(r.text, request)) ex.text = prepared.note ? `${r.text} ${prepared.note}` : r.text;
       else if (r.text) {
         // The model got a figure or the decision wrong: the text computed by the code is the answer.
         delete ex.text;
