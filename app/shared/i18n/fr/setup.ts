@@ -88,7 +88,9 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Natural voice, male {number}": "Voix naturelle, homme {number}",
   "Natural voice, female {number}": "Voix naturelle, femme {number}",
   "{voice} (recommended)": "{voice} (recommandée)",
-  "Natural voices (Borduro)": "Voix naturelles (Borduro)",
+  "Supertonic 3": "Supertonic 3",
+  "Pocket TTS": "Pocket TTS",
+  "{voice} (download {mb} MB)": "{voice} (télécharger {mb} Mo)",
   "System voices": "Voix du système",
   "The natural voice is not available on this computer: a system voice speaks.":
     "La voix naturelle n’est pas disponible sur cet ordinateur : une voix du système parle.",
@@ -102,8 +104,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Retry the download": "Relancer le téléchargement",
   "The natural voice stopped working: {error} A system voice speaks.": "La voix naturelle ne fonctionne plus : {error} Une voix du système parle.",
   "Try the natural voice again": "Réessayer la voix naturelle",
-  "The natural voice failed on a sentence ({error}); a system voice read it.":
-    "La voix naturelle a échoué sur une phrase ({error}) ; une voix du système l’a lue.",
+  "The natural voice had trouble reading a sentence ({error}).":
+    "La voix naturelle a eu du mal à lire une phrase ({error}).",
   "Natural voice ready. It speaks on this computer, without the network.": "Voix naturelle prête. Elle parle sur cet ordinateur, sans le réseau.",
   "natural voice": "voix naturelle",
   "natural voice downloading ({percent}%)": "voix naturelle en téléchargement ({percent} %)",

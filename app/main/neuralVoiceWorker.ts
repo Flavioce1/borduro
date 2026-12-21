@@ -68,6 +68,7 @@ port.on("message", ({ data }: { data: WorkerRequest }) => {
   const run = async (): Promise<WorkerReply> => {
     try {
       if (data.type === "init") return await init(data.addonPath, data.modelDir, data.numThreads);
+      if (!("sid" in data)) throw new Error("Expected Supertonic speaker");
       const started = performance.now();
       const audio = await generate(data.text, data.language, data.sid, data.numSteps, data.speed);
       return { type: "audio", id: data.id, samples: audio.samples, sampleRate: audio.sampleRate, ms: Math.round(performance.now() - started) };

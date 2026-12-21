@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseVoice, isRoboticVoice, rankVoices, type VoiceInfo } from "../app/renderer/src/race/voices";
-import { DEFAULT_NEURAL_VOICE, NEURAL_VOICES, neuralUsable, neuralVoicesFor } from "../app/shared/neuralVoice";
+import { DEFAULT_NEURAL_VOICE, NEURAL_VOICES, neuralUsable, neuralVoicesFor, statusFor, voiceForLanguage, type VoiceStatus } from "../app/shared/neuralVoice";
 
 const voice = (name: string, lang: string, extra: Partial<VoiceInfo> = {}): VoiceInfo => ({
   name,
@@ -88,7 +88,7 @@ describe("voice choice with the natural voice", () => {
   it("lists the language's default natural voice first, then the others", () => {
     expect(neuralVoicesFor("fr")[0]?.id).toBe(DEFAULT_NEURAL_VOICE.fr);
     expect(neuralVoicesFor("en")[0]?.id).toBe(DEFAULT_NEURAL_VOICE.en);
-    expect(neuralVoicesFor("en")).toHaveLength(NEURAL_VOICES.length);
+    expect(neuralVoicesFor("en")).toHaveLength(NEURAL_VOICES.filter((v) => v.languages.includes("en")).length);
   });
 
   it("counts the natural voice usable only when downloaded and its engine has not failed", () => {
@@ -100,4 +100,22 @@ describe("voice choice with the natural voice", () => {
     expect(neuralUsable({ model: "downloading", engine: "idle", percent: 40 })).toBe(false);
     expect(neuralUsable({ model: "failed", engine: "idle" })).toBe(false);
   });
+});
+
+it("offers each Pocket voice only in its own language", () => {
+  expect(neuralVoicesFor("fr").filter(v => v.engine === "pocket").map(v => v.id)).toEqual(["neural:pocket-estelle"]);
+  expect(neuralVoicesFor("en").filter(v => v.engine === "pocket").map(v => v.id)).toEqual(["neural:pocket-alba"]);
+  expect(chooseVoice("neural:pocket-estelle", "en", true, [])).toEqual({ kind: "system" });
+});
+
+it("checks the selected model and engine independently of the automatic voice", () => {
+  const status: VoiceStatus = {
+    models: { supertonic: { model: "ready" }, "pocket-fr": { model: "ready" }, "pocket-en": { model: "missing" } },
+    engines: { supertonic: { engine: "failed" }, pocket: { engine: "idle" } },
+  };
+  expect(neuralUsable(statusFor(status, ""))).toBe(false);
+  expect(neuralUsable(statusFor(status, "neural:pocket-estelle"))).toBe(true);
+  expect(neuralUsable(statusFor(status, "neural:pocket-alba"))).toBe(false);
+  expect(voiceForLanguage("neural:pocket-estelle", "en")).toBe("");
+  expect(voiceForLanguage("neural:pocket-estelle", "fr")).toBe("neural:pocket-estelle");
 });

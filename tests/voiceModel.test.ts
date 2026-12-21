@@ -159,3 +159,9 @@ describe("neural voice download", () => {
     expect(await isModelInstalled(dir, mixed)).toBe(true);
   });
 });
+
+it("installs nested voice states", async () => {
+  const spec = { ...SPEC, files: [{ ...SPEC.files[0]!, name: "voices/test.f16" }] };
+  expect(await downloadModel(dir, spec, { fetch: async () => new Response(new Uint8Array(FILES["a.onnx"]!)) })).toEqual({ ok: true });
+  expect(await isModelInstalled(dir, spec)).toBe(true);
+});

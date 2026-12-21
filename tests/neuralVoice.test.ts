@@ -25,7 +25,7 @@ class FakeWorker implements WorkerHandle {
         const init = this.behaviour.init ?? "ready";
         if (init === "ready") this.reply({ type: "ready", sampleRate: 44100, loadMs: 300 });
         else if (init === "error") this.reply({ type: "error", message: "model failed to load" });
-      } else {
+      } else if (message.type === "synthesize") {
         (this.behaviour.synth ?? ((r, w) => w.reply({ type: "audio", id: r.id, samples: new Float32Array(4), sampleRate: 44100, ms: 200 })))(message, this);
       }
     });
@@ -226,5 +226,79 @@ describe("shouldAutoDownloadNeuralVoice", () => {
   it("does not download when the engine is unavailable", () => {
     expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "" }, { model: "missing", engine: "unavailable" })).toBe(false);
     expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:M2" }, { model: "missing", engine: "unavailable" })).toBe(false);
+  });
+});
+
+it("never auto-downloads for an explicit Pocket choice", () => {
+  expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:pocket-alba" }, { model: "missing", engine: "idle" })).toBe(false);
+});
+
+describe("Pocket worker", () => {
+  const alba = { ...request, voice: "neural:pocket-alba" };
+  const estelle = { language: "fr" as const, voice: "neural:pocket-estelle", text: "Tiens 340 watts." };
+
+  function pocket(behaviour: Behaviour) {
+    const workers: FakeWorker[] = [];
+    const downloads: string[] = [];
+    const voice = new NeuralVoiceService({
+      engine: "pocket",
+      modelDir: "/models",
+      addonPath: "/runtime",
+      fork: () => {
+        const worker = new FakeWorker(behaviour);
+        workers.push(worker);
+        return worker;
+      },
+      download: async (_dir, spec) => {
+        downloads.push(spec.id);
+        return { ok: true };
+      },
+    });
+    return { voice, workers, downloads };
+  }
+
+  it("downloads independently, streams in order and reuses the process across languages", async () => {
+    const { voice, workers, downloads } = pocket({ synth: (r, worker) => {
+      for (const sample of [1, 2]) worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(sample) });
+      worker.reply({ type: "end", id: r.id });
+      worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(3) });
+    } });
+    await voice.download("pocket-fr");
+    expect(downloads).toEqual([expect.stringMatching(/^pocket-fr-/)]);
+    expect((await voice.synthesize(alba)).ok).toBe(false);
+    expect((await voice.synthesize({ ...alba, language: "fr" })).ok).toBe(false);
+    const samples: number[] = [];
+    expect(await voice.synthesize(estelle, chunk => samples.push(...chunk))).toEqual({ ok: true, streamed: true });
+    expect(samples).toEqual([1, 2]);
+    expect(workers[0]!.received[1]).toMatchObject({ voice: estelle.voice, language: "fr", text: "Tiens trois cent quarante watts." });
+    await voice.download("pocket-en");
+    expect((await voice.synthesize(alba)).ok).toBe(true);
+    expect(workers).toHaveLength(1);
+  });
+
+  it("cancels a request and ignores its late chunks", async () => {
+    const { voice, workers } = pocket({ synth: () => undefined });
+    await voice.download("pocket-en");
+    const controller = new AbortController();
+    const samples: number[] = [];
+    const result = voice.synthesize(alba, chunk => samples.push(...chunk), controller.signal);
+    await flush();
+    controller.abort();
+    expect((await result).ok).toBe(false);
+    expect(workers[0]!.received.at(-1)).toEqual({ type: "cancel", id: 1 });
+    workers[0]!.reply({ type: "chunk", id: 1, samples: Float32Array.of(1) });
+    expect(samples).toHaveLength(0);
+    expect(voice.engineStatus().engine).toBe("ready");
+  });
+
+  it("settles a partial stream on crash and gives the engine one restart", async () => {
+    const { voice, workers } = pocket({ synth: (r, worker) => {
+      worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(1) });
+      worker.exit(1);
+    } });
+    await voice.download("pocket-en");
+    for (let i = 0; i < 3; i++) expect((await voice.synthesize(alba)).ok).toBe(false);
+    expect(workers).toHaveLength(2);
+    expect(voice.status("pocket-en")).toMatchObject({ engine: "failed", model: "ready" });
   });
 });
