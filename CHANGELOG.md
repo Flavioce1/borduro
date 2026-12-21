@@ -102,6 +102,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The start and setup screens now show a road bike mounted directly on a folding smart trainer,
+  with the front wheel resting in a riser. The chain, cassette, pulleys and flywheel follow pedal
+  cadence. A matching still drawing appears when WebGL is unavailable.
 - Natural voice: the full-precision (fp32) Supertonic 3 vocoder from the official repository replaces the int8
   export, which sounded more metallic side by side, at the same synthesis speed. The download grows by ~75 MB, to
   ~221 MB; existing installs fetch the new set by themselves and drop the old folder once it is verified.
