@@ -11,7 +11,7 @@ import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
-import { deleteRace, listRaces, raceRecords, saveRace } from "./raceJournal";
+import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace } from "./raceJournal";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
@@ -757,12 +757,18 @@ void app.whenReady().then(async () => {
   });
 });
 
-// Settings and the sensor log are written in the background: let the last write finish before quitting.
+// Settings, the sensor log, the journal and the race in progress are written in the background: let them finish before quitting.
 let savedBeforeQuit = false;
 app.on("before-quit", (event) => {
-  if (savedBeforeQuit || !(settingsStore?.saving || stravaStore?.saving || sensorLog?.pending)) return;
+  if (savedBeforeQuit || !(settingsStore?.saving || stravaStore?.saving || sensorLog?.pending || hasPendingRaces() || raceInProgress?.saving)) return;
   event.preventDefault();
-  void Promise.all([settingsStore?.flush(), stravaStore?.flush(), sensorLog?.flush()]).finally(() => {
+  void Promise.all([
+    settingsStore?.flush(),
+    stravaStore?.flush(),
+    sensorLog?.flush(),
+    flushRaces(),
+    raceInProgress?.flush(),
+  ]).finally(() => {
     savedBeforeQuit = true;
     app.quit();
   });

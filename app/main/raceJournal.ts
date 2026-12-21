@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { RaceRecord } from "../../src/coach/rider";
 import { isReplaySource, type RaceJournal } from "../shared/api";
 
-const pendingWrites = new Map<string, Promise<string>>();
+const pendingWrites = new Map<string, Promise<string | undefined>>();
 
 /**
  * Writes a whole file or nothing: the text goes to a temporary file in the same folder, is flushed to disk, then
@@ -28,12 +28,22 @@ export async function writeFileAtomic(file: string, text: string, options?: { mo
   }
 }
 
-export function saveRace(dir: string, journal: RaceJournal): Promise<string> {
+function enqueueWrite(dir: string, journal: RaceJournal, onlyIfAbsent: boolean): Promise<string | undefined> {
   const file = path.join(dir, `${journal.date.replace(/[^0-9T]/g, "-")}.json`);
   const previous = pendingWrites.get(file);
 
   const write = async () => {
     await previous?.catch(() => undefined);
+    if (onlyIfAbsent) {
+      const exists = await fs.access(file).then(
+        () => true,
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return false;
+          throw error;
+        },
+      );
+      if (exists) return undefined;
+    }
     await writeFileAtomic(file, JSON.stringify(journal, null, 2));
     return file;
   };
@@ -43,6 +53,25 @@ export function saveRace(dir: string, journal: RaceJournal): Promise<string> {
   });
   pendingWrites.set(file, result);
   return result;
+}
+
+export function saveRace(dir: string, journal: RaceJournal): Promise<string> {
+  return enqueueWrite(dir, journal, false) as Promise<string>;
+}
+
+/** Saves the journal only when no file exists yet for that race; returns undefined when one is already on disk. */
+export function saveRaceIfAbsent(dir: string, journal: RaceJournal): Promise<string | undefined> {
+  return enqueueWrite(dir, journal, true);
+}
+
+export function hasPendingRaces(): boolean {
+  return pendingWrites.size > 0;
+}
+
+export async function flushRaces(): Promise<void> {
+  while (pendingWrites.size > 0) {
+    await Promise.allSettled(pendingWrites.values());
+  }
 }
 
 /** Races ridden with Borduro, newest first. Journals of the former FIT replay mode stay on disk but are left out. */

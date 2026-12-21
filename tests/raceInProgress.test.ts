@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listRaces, raceRecords } from "../app/main/raceJournal";
-import { endPendingRace, findGameRide, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace } from "../app/main/raceInProgress";
+import { listRaces, raceRecords, saveRace } from "../app/main/raceJournal";
+import { endPendingRace, findGameRide, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "../app/main/raceInProgress";
 import type { RaceInProgress, RaceJournal } from "../app/shared/api";
 import { fitFile } from "./fixtures/fitFile";
 
@@ -120,6 +120,48 @@ describe("autosave of the race in progress", () => {
     expect(isRaceInProgress({ ...race(), resume: { ...race().resume, session: { balanceJ: "full" } } })).toBe(false);
     expect(isRaceInProgress({ ...race(), journal: { date: "today" } })).toBe(false);
   });
+
+  it("tracks and flushes an in-flight clear before quitting", async () => {
+    const store = new RaceInProgressStore(file);
+    await store.write(race());
+    expect(store.saving).toBe(false);
+
+    let release!: () => void;
+    const realRm = fs.rm.bind(fs);
+    vi.spyOn(fs, "rm").mockImplementationOnce(async (target, options) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await realRm(target, options);
+    });
+
+    const clearing = store.clear(race().journal.date);
+    expect(store.saving).toBe(true);
+    let flushed = false;
+    const flushing = store.flush().then(() => {
+      flushed = true;
+    });
+
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    expect(flushed).toBe(false);
+    release();
+    await flushing;
+    await clearing;
+    expect(store.saving).toBe(false);
+    await expect(fs.access(file)).rejects.toThrow();
+  });
+
+  it("keeps clear errors visible to callers while flush settles cleanly", async () => {
+    const store = new RaceInProgressStore(file);
+    await store.write(race());
+    vi.spyOn(fs, "rm").mockRejectedValueOnce(new Error("permission denied"));
+
+    const clearing = store.clear(race().journal.date);
+    expect(store.saving).toBe(true);
+    await expect(store.flush()).resolves.toBeUndefined();
+    await expect(clearing).rejects.toThrow("permission denied");
+    expect(store.saving).toBe(false);
+  });
 });
 
 /** Writes the game's ride file: one record per second from the ride start, at 300 W, last written at its last record. */
@@ -197,6 +239,36 @@ describe("race left by the last session", () => {
     await other.write(race());
     await expect(endPendingRace(other, path.join(dir, "elsewhere"), "discard")).resolves.toBeUndefined();
     await expect(listRaces(path.join(dir, "elsewhere"))).resolves.toEqual([]);
+  });
+
+  it("never overwrites a finished journal when a stale autosave survives, and drops the stale file", async () => {
+    const store = new RaceInProgressStore(file);
+    const autosave = race();
+    const finished: RaceJournal = {
+      ...autosave.journal,
+      summary: { ...autosave.journal.summary, durationS: 2400, minBalancePercent: 18 },
+      note: "Final sprint worked.",
+    };
+    await saveRace(journalDir, finished);
+    await store.write(autosave);
+
+    await expect(pendingRace({ store, journalDir, activitiesDir, nowMs: autosave.savedAtMs + 3 * 3600_000 })).resolves.toBeUndefined();
+    await expect(listRaces(journalDir)).resolves.toEqual([finished]);
+    await expect(fs.access(file)).rejects.toThrow();
+
+    await expect(saveInterrupted({ state: autosave }, journalDir)).resolves.toBeUndefined();
+    await expect(listRaces(journalDir)).resolves.toEqual([finished]);
+
+    await fs.writeFile(file, JSON.stringify({ ...autosave, version: 99 }));
+    await expect(pendingRace({ store: new RaceInProgressStore(file), journalDir, activitiesDir, nowMs: autosave.savedAtMs })).resolves.toBeUndefined();
+    await expect(listRaces(journalDir)).resolves.toEqual([finished]);
+    await expect(fs.access(file)).rejects.toThrow();
+
+    const leftover = new RaceInProgressStore(file);
+    await leftover.write(autosave);
+    await expect(endPendingRace(leftover, journalDir, "save")).resolves.toBeUndefined();
+    await expect(listRaces(journalDir)).resolves.toEqual([finished]);
+    await expect(fs.access(file)).rejects.toThrow();
   });
 });
 
