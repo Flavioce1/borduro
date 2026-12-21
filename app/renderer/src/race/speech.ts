@@ -81,7 +81,14 @@ const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
     if (neuralVoice(voice)?.engine === "pocket") {
       return preparePcmStream((chunk, end) => window.coach.streamNeural({ text, language, voice }, chunk, end), signal);
     }
-    const result = await window.coach.synthesizeNeural({ text, language, voice });
+    let cancel: (() => void) | undefined;
+    const result = await window.coach.synthesizeNeural({ text, language, voice }, stop => {
+      cancel = stop;
+      if (signal.aborted) stop();
+      else signal.addEventListener("abort", stop, { once: true });
+    }).finally(() => {
+      if (cancel) signal.removeEventListener("abort", cancel);
+    });
     if (!result.ok) throw new Error(result.error);
     if ("streamed" in result) throw new Error("Expected complete audio");
     return () => playPcm(result.samples, result.sampleRate);

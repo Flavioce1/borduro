@@ -653,7 +653,6 @@ ipcMain.handle("voice:synthesize", async ({ sender }, request: NeuralSynthesisRe
   if (!voice || typeof request.text !== "string" || !isLanguage(request.language)) {
     return { ok: false, error: t("Invalid request.") };
   }
-  if (voice.engine === "supertonic") return neuralVoice.synthesize(request);
   if (!Number.isSafeInteger(id)) return { ok: false, error: t("Invalid request.") };
   const key = `${sender.id}:${id}`;
   const controller = new AbortController();
@@ -661,7 +660,7 @@ ipcMain.handle("voice:synthesize", async ({ sender }, request: NeuralSynthesisRe
   streams.set(key, controller);
   sender.once("destroyed", cancel);
   try {
-    return await pocket.synthesize(request, samples => {
+    return await engines[voice.engine].synthesize(request, samples => {
       if (!sender.isDestroyed()) sender.send(`voice:chunk:${id}`, samples);
     }, controller.signal);
   } finally {

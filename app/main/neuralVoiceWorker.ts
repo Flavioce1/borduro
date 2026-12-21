@@ -19,7 +19,8 @@ const port = process.parentPort;
 let addon: SherpaAddon | undefined;
 let handle: unknown;
 /** sherpa-onnx is not documented as safe for concurrent calls on one handle: one synthesis at a time. */
-let queue: Promise<unknown> = Promise.resolve();
+const active = new Set<number>();
+let queue: Promise<void> = Promise.resolve();
 
 const reply = (message: WorkerReply) => port.postMessage(message);
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -65,6 +66,11 @@ function generate(text: string, language: string, sid: number, numSteps: number,
 }
 
 port.on("message", ({ data }: { data: WorkerRequest }) => {
+  if (data.type === "cancel") {
+    active.delete(data.id);
+    return;
+  }
+  if (data.type === "synthesize") active.add(data.id);
   const run = async (): Promise<WorkerReply> => {
     try {
       if (data.type === "init") return await init(data.addonPath, data.modelDir, data.numThreads);
@@ -76,5 +82,9 @@ port.on("message", ({ data }: { data: WorkerRequest }) => {
       return { type: "error", id: data.type === "synthesize" ? data.id : undefined, message: errorText(e) };
     }
   };
-  queue = queue.then(run).then(reply);
+  queue = queue.then(async () => {
+    if (data.type === "synthesize" && !active.has(data.id)) return;
+    const result = await run();
+    if (data.type === "init" || active.delete(data.id)) reply(result);
+  });
 });

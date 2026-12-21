@@ -89,7 +89,12 @@ const api: CoachApi = {
       ipcRenderer.send("voice:cancel", id);
     };
   },
-  synthesizeNeural: (request) => ipcRenderer.invoke("voice:synthesize", request),
+  synthesizeNeural: (request, registerCancel) => {
+    const id = ++nextStream;
+    const result = ipcRenderer.invoke("voice:synthesize", request, id);
+    registerCancel?.(() => ipcRenderer.send("voice:cancel", id));
+    return result;
+  },
   platform: process.platform,
 };
 
