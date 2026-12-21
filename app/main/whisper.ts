@@ -360,8 +360,13 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
     if (!text) return { ok: false, error: t("No speech detected."), ms: Date.now() - started };
     return { ok: true, text, ms: Date.now() - started };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return { ok: false, error: t("Whisper failed: {message}", { message }), ms: Date.now() - started };
+    console.error("Whisper failed:", e);
+    const err = e as { killed?: boolean; code?: string | number };
+    const error =
+      err.killed && err.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+        ? t("Speech recognition took too long.")
+        : t("Speech recognition failed.");
+    return { ok: false, error, ms: Date.now() - started };
   } finally {
     await fsp.rm(tmpFile, { force: true }).catch(() => undefined);
   }
