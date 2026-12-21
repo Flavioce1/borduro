@@ -115,7 +115,7 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
   and ask "Status?" while the race window is open.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
   radio, sentence by sentence as they arrive, by a natural neural voice that runs on your computer (Supertonic 3,
-  a one-time ~145 MB download, nothing sent anywhere). The system voices remain available in Settings and take over
+  a one-time ~221 MB download, nothing sent anywhere). The system voices remain available in Settings and take over
   silently if the natural voice is not downloaded or fails.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.

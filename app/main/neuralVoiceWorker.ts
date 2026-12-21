@@ -6,6 +6,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { WorkerReply, WorkerRequest } from "./neuralVoiceProtocol";
+import { NEURAL_MODEL } from "../shared/neuralVoice";
 
 /** The few functions of the sherpa-onnx addon used here (sherpa-onnx-node, non-streaming-tts.js). */
 interface SherpaAddon {
@@ -26,14 +27,18 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function init(addonPath: string, modelDir: string, numThreads: number): Promise<WorkerReply> {
   const started = performance.now();
   addon = createRequire(import.meta.url)(addonPath) as SherpaAddon;
-  const file = (name: string) => path.join(modelDir, name);
+  const file = (role: string) => {
+    const entry = NEURAL_MODEL.files.find((item) => item.name === role || item.name.startsWith(`${role}.`));
+    if (!entry) throw new Error(`Missing model file: ${role}`);
+    return path.join(modelDir, entry.name);
+  };
   handle = await addon.createOfflineTtsAsync({
     model: {
       supertonic: {
-        durationPredictor: file("duration_predictor.int8.onnx"),
-        textEncoder: file("text_encoder.int8.onnx"),
-        vectorEstimator: file("vector_estimator.int8.onnx"),
-        vocoder: file("vocoder.int8.onnx"),
+        durationPredictor: file("duration_predictor"),
+        textEncoder: file("text_encoder"),
+        vectorEstimator: file("vector_estimator"),
+        vocoder: file("vocoder"),
         ttsJson: file("tts.json"),
         unicodeIndexer: file("unicode_indexer.bin"),
         voiceStyle: file("voice.bin"),
