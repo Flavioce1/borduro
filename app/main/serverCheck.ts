@@ -2,6 +2,7 @@ import { t } from "../shared/i18n";
 
 /** Checks that the server responds and accepts the access token. */
 export async function checkServer(serverUrl: string, token: string): Promise<{ ok: boolean; message: string }> {
+  if (!serverUrl) return { ok: false, message: t("Enter the address first.") };
   try {
     const res = await fetch(`${serverUrl}/v1/me`, {
       headers: { authorization: `Bearer ${token}` },

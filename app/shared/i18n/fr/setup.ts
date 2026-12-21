@@ -110,4 +110,9 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "natural voice": "voix naturelle",
   "natural voice downloading ({percent}%)": "voix naturelle en téléchargement ({percent} %)",
   "system voice": "voix du système",
+
+  // Addresses
+  "Enter the address.": "Saisis l’adresse.",
+  "This address is not complete. Example: https://api.mistral.ai/v1": "Cette adresse n’est pas complète. Exemple : https://api.mistral.ai/v1",
+  "Start the address with https://, so that nothing travels in clear.": "Commence l’adresse par https://, pour que rien ne circule en clair.",
 };

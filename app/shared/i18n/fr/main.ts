@@ -86,4 +86,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "{file} is larger than expected.": "{file} est plus gros que prévu.",
   "{file} was cut short.": "{file} est incomplet.",
   "{file} is damaged (checksum mismatch).": "{file} est endommagé (somme de contrôle différente).",
+
+  // Start-up and checks
+  "Enter the address first.": "Saisis d’abord l’adresse.",
+  "Borduro could not read its settings: {error}": "Borduro n’a pas pu lire ses réglages : {error}",
 };
