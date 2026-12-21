@@ -100,6 +100,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Natural voice: the full-precision (fp32) Supertonic 3 vocoder from the official repository replaces the int8
+  export, which sounded more metallic side by side, at the same synthesis speed. The download grows by ~75 MB, to
+  ~221 MB; existing installs fetch the new set by themselves and drop the old folder once it is verified.
+- Natural voice: downloaded at launch for riders who set up before it existed, when it is the voice they would hear.
 - A full redesign of the interface, on every screen and in both themes: new design tokens (color, type, shape,
   elevation, motion), the Archivo variable typeface in place of Barlow, and a dark stage with an original 3D home
   trainer (an aero road bike on a direct-drive trainer, built in code with three.js, turning at the live cadence)

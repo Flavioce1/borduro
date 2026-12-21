@@ -65,7 +65,7 @@ next to it as `LICENSE-whisper.cpp.txt`.
 | --- | --- | --- |
 | [Whisper model weights](https://huggingface.co/ggerganov/whisper.cpp) (`ggml-base-q5_1`, formerly `ggml-tiny`), converted from [OpenAI Whisper](https://github.com/openai/whisper) | Downloaded once, during setup or from Settings | MIT |
 | [Supertonic 3](https://github.com/supertone-inc/supertonic) (Supertone Inc.), code | Text-to-speech model behind the natural voice | MIT |
-| [Supertonic 3 model weights](https://huggingface.co/Supertone/supertonic-3), int8 export for sherpa-onnx ([`csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11`](https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11), pinned revision) | Downloaded on first use of the natural voice, checked against SHA-256 sums in `app/shared/neuralVoice.ts` | [BigScience OpenRAIL-M](https://www.licenses.ai/ai-licenses) |
+| [Supertonic 3 model weights](https://huggingface.co/Supertone/supertonic-3): int8 export for sherpa-onnx ([`csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11`](https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11), pinned revision), and full-precision fp32 vocoder from [`Supertone/supertonic-3`](https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323) (pinned revision `3cadd1ee`) | Downloaded on first use of the natural voice, checked against SHA-256 sums in `app/shared/neuralVoice.ts` | [BigScience OpenRAIL-M](https://www.licenses.ai/ai-licenses) |
 
 The OpenRAIL-M license of the voice weights is open and royalty-free, but not an OSI license: it carries
 use-based restrictions (no use to break the law, harm minors, impersonate people without consent, and so on). The
