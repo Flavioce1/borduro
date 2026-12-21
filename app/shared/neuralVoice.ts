@@ -8,6 +8,8 @@ import type { Settings } from "./settings";
 
 export interface NeuralModelFile {
   name: string;
+  /** Full URL for this file; overrides `baseUrl + name`. */
+  url?: string;
   /** Size in bytes. */
   size: number;
   /** SHA-256 of the file, checked after the download. */
@@ -17,24 +19,30 @@ export interface NeuralModelFile {
 export interface NeuralModelSpec {
   /** Folder name under userData/voices, and the key of the installed marker. */
   id: string;
-  /** Files are fetched from `baseUrl + name`: a pinned revision, so a file can never change under us. */
+  /** Files are fetched from `file.url` or `baseUrl + name`: pinned revisions, so a file can never change under us. */
   baseUrl: string;
   files: NeuralModelFile[];
 }
 
 /**
- * Supertonic 3 (Supertone Inc.), int8 export for sherpa-onnx by its maintainers. Code MIT, model weights under
- * the OpenRAIL-M license (see THIRD_PARTY_NOTICES.md). One model reads both languages: it reads characters,
- * so it needs no phonemizer, and with it no GPL-licensed espeak-ng.
+ * Supertonic 3 (Supertone Inc.), int8 export for sherpa-onnx with the official full-precision fp32 vocoder
+ * (the int8 one sounds more metallic). Code MIT, model weights under the OpenRAIL-M license (see
+ * THIRD_PARTY_NOTICES.md). One model reads both languages: it reads characters, so it needs no phonemizer,
+ * and with it no GPL-licensed espeak-ng.
  */
 export const NEURAL_MODEL: NeuralModelSpec = {
-  id: "supertonic-3-int8",
+  id: "supertonic-3-int8-vocoder-fp32",
   baseUrl: "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/",
   files: [
     { name: "duration_predictor.int8.onnx", size: 3_700_147, sha256: "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db" },
     { name: "text_encoder.int8.onnx", size: 36_416_150, sha256: "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff" },
     { name: "vector_estimator.int8.onnx", size: 78_400_833, sha256: "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd" },
-    { name: "vocoder.int8.onnx", size: 25_991_073, sha256: "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152" },
+    {
+      name: "vocoder.onnx",
+      url: "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/vocoder.onnx",
+      size: 101_424_195,
+      sha256: "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba",
+    },
     { name: "tts.json", size: 8_253, sha256: "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09" },
     { name: "unicode_indexer.bin", size: 262_144, sha256: "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30" },
     { name: "voice.bin", size: 517_168, sha256: "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8" },

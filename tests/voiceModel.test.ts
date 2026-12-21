@@ -131,4 +131,31 @@ describe("neural voice download", () => {
     fs.writeFileSync(path.join(dir, "b.bin"), "truncated");
     expect(await isModelInstalled(dir, SPEC)).toBe(false);
   });
+
+  it("fetches a file with its own url from that url and the others from baseUrl", async () => {
+    const customUrl = "https://other.invalid/custom/vocoder.onnx";
+    const mixed: NeuralModelSpec = {
+      id: "mixed-model",
+      baseUrl: "https://example.invalid/model/",
+      files: [
+        { name: "a.onnx", size: FILES["a.onnx"]!.length, sha256: sha(FILES["a.onnx"]!) },
+        { name: "b.bin", url: customUrl, size: FILES["b.bin"]!.length, sha256: sha(FILES["b.bin"]!) },
+      ],
+    };
+    const requested: string[] = [];
+    const byUrl: Record<string, Buffer> = {
+      "https://example.invalid/model/a.onnx": FILES["a.onnx"]!,
+      [customUrl]: FILES["b.bin"]!,
+    };
+    const fetchImpl: FetchLike = async (url) => {
+      requested.push(url);
+      const data = byUrl[url];
+      return data ? new Response(new Uint8Array(data), { status: 200 }) : new Response("missing", { status: 404 });
+    };
+    expect(await downloadModel(dir, mixed, { ...fast, fetch: fetchImpl })).toEqual({ ok: true });
+    expect(requested).toEqual(["https://example.invalid/model/a.onnx", customUrl]);
+    expect(fs.readFileSync(path.join(dir, "a.onnx")).equals(FILES["a.onnx"]!)).toBe(true);
+    expect(fs.readFileSync(path.join(dir, "b.bin")).equals(FILES["b.bin"]!)).toBe(true);
+    expect(await isModelInstalled(dir, mixed)).toBe(true);
+  });
 });

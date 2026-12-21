@@ -346,13 +346,15 @@ first, with a test sentence and, for a system voice, a pointer to the system's h
 
 #### The natural voice
 
-The natural voice is [Supertonic 3](https://github.com/supertone-inc/supertonic) (int8), run by
+The natural voice is [Supertonic 3](https://github.com/supertone-inc/supertonic) (int8, with the full-precision fp32 vocoder), run by
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in an Electron utility process
 ([`neuralVoiceWorker.ts`](../app/main/neuralVoiceWorker.ts)): a crash in native code silences the natural voice, never
 the app, and synthesis never holds up the window. The window plays the samples with the Web Audio API. One model of
-about 145 MB reads English and French; it is downloaded once, from a pinned revision, file by file with resume,
+about 221 MB reads English and French; it is downloaded once, from pinned revisions, file by file with resume,
 retries and a SHA-256 check ([`voiceModel.ts`](../app/main/voiceModel.ts)), and nothing about the speech leaves the
-computer. If the model is missing, the engine fails or a sentence cannot be synthesized, the best system voice
+computer. The vocoder uses the full-precision fp32 weights from the official repository instead of the int8 export
+because the int8 one sounded more metallic in a side-by-side listening test, at the same synthesis speed measured on
+Apple Silicon (real-time factor 0.10 both ways). If the model is missing, the engine fails or a sentence cannot be synthesized, the best system voice
 reads it without a word to the rider, and Settings say why.
 
 The options compared on an Apple M5 Pro (two threads), for a coach answer of about 30 words:
@@ -363,7 +365,7 @@ The options compared on an Apple M5 Pro (two threads), for a coach answer of abo
 | Kokoro int8 v1.0 | 1.4–1.7 s | 4.6–5.0 s | ~140 MB | Apache-2.0 | Too slow; without espeak-ng it skips words missing from its lexicon ("340", "minutes") |
 | Pocket TTS int8 | 280 ms (streams) | 1.0 s | ~100 MB | CC-BY-4.0 | English only in sherpa-onnx |
 | Kitten | — | — | small | Apache-2.0 | English only, needs a phonemizer |
-| **Supertonic 3 int8** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~145 MB, both languages** | MIT / OpenRAIL-M | **Chosen**: reads characters (no phonemizer), 31 languages, natural prosody |
+| **Supertonic 3 (int8 + fp32 vocoder)** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~221 MB, both languages** | MIT / OpenRAIL-M | **Chosen**: reads characters (no phonemizer), 31 languages, natural prosody |
 
 Supertonic synthesizes a whole piece before the first sound (real-time factor about 0.13), so the first piece of an
 answer is kept short: its first sentence, or the first clause of a long one ("Partly:", "Yes,"). The next pieces are
