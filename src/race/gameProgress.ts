@@ -9,7 +9,7 @@ import type { Sample } from "../types";
 export interface GameProgress {
   /** In-game distance at the file's last record, in metres. */
   distanceM: number;
-  /** Average in-game speed over the last 30 seconds, in km/h (used to compensate for file lag). */
+  /** Latest in-game speed in km/h, falling back to the last 30 seconds of distance. */
   speedKmh: number;
   /** Average speed over the last 5 minutes, in km/h: steadier, used to estimate the time remaining. */
   trendSpeedKmh: number;
@@ -62,7 +62,11 @@ export function averageSpeed(withDistance: readonly Sample[], windowS: number): 
   const from = withDistance.find((s) => s.t >= last.t - windowS) ?? last;
   const dt = last.t - from.t;
   const dd = last.distanceM - (from.distanceM ?? last.distanceM);
-  return dt > 0 ? (dd / dt) * 3.6 : (last.speedKmh ?? 0);
+  return dt > 0 ? (dd / dt) * 3.6 : (validSpeed(last.speedKmh) ?? 0);
+}
+
+function validSpeed(speed: number | undefined): number | undefined {
+  return speed !== undefined && Number.isFinite(speed) && speed >= 0 ? speed : undefined;
 }
 
 export function progressFromSamples(startMs: number, samples: readonly Sample[]): GameProgress | undefined {
@@ -73,7 +77,7 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
 
   return {
     distanceM: last.distanceM,
-    speedKmh: averageSpeed(withDistance, SPEED_WINDOW_S),
+    speedKmh: validSpeed(last.speedKmh) ?? averageSpeed(withDistance, SPEED_WINDOW_S),
     trendSpeedKmh: averageSpeed(withDistance, TREND_WINDOW_S),
     lastSampleMs: startMs + last.t * 1000,
     rideStartMs: startMs,

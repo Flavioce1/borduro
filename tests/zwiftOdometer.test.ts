@@ -18,6 +18,11 @@ describe("parseLogPositions", () => {
     ]);
   });
 
+  it("keeps positions across the change from one to two hour digits", () => {
+    const log = "[9:59:58] FPS 60, 100, 0, 0\r\n[10:00:06] FPS 60, 200, 0, 0";
+    expect(parseLogPositions(log, NOW).map((p) => p.atMs)).toEqual([at(9, 59, 58), at(10, 0, 6)]);
+  });
+
   it("reads coordinates padded with spaces (Zwift aligns the columns)", () => {
     // These lines were skipped before, which left gaps of several minutes in the live distance.
     const log = "[10:23:47] FPS 163.04, -120906,  9846, 22648\n[10:24:27] FPS 159.57,  -79930,  9381, 26941";
