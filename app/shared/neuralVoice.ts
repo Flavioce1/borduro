@@ -4,6 +4,7 @@
  * repository; the system voices remain the fallback. See docs/AI-DESIGN.md, "Written for the ear".
  */
 import type { Language } from "./i18n";
+import type { Settings } from "./settings";
 
 export interface NeuralModelFile {
   name: string;
@@ -104,6 +105,19 @@ export interface NeuralVoiceStatus {
 /** True when a sentence can be given to the neural voice now. */
 export const neuralUsable = (status: NeuralVoiceStatus | undefined): boolean =>
   status !== undefined && status.model === "ready" && status.engine !== "unavailable" && status.engine !== "failed";
+
+/** True when the neural voice should download at launch: the rider would use it, the model is missing, and the runtime works. */
+export function shouldAutoDownloadNeuralVoice(
+  settings: Pick<Settings, "voiceEnabled" | "voiceName">,
+  status: Pick<NeuralVoiceStatus, "model" | "engine">,
+): boolean {
+  return (
+    settings.voiceEnabled &&
+    (settings.voiceName === "" || isNeuralVoiceId(settings.voiceName)) &&
+    status.model === "missing" &&
+    status.engine !== "unavailable"
+  );
+}
 
 export interface NeuralSynthesisRequest {
   text: string;
