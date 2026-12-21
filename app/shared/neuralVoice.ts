@@ -174,5 +174,6 @@ export interface NeuralSynthesisRequest {
 }
 
 export type NeuralSynthesisResult =
+  | { ok: true; streamed: true }
   | { ok: true; samples: Float32Array; sampleRate: number; ms: number }
   | { ok: false; error: string };

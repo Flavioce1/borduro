@@ -41,6 +41,7 @@
     "server:fake": "tsx server/index.ts --fake"
   },
   "devDependencies": {
+    "@huggingface/tokenizers": "0.2.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
@@ -51,6 +52,7 @@
     "electron": "^45.8.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "onnxruntime-node": "1.23.2",
     "sherpa-onnx-node": "2.0.4",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
@@ -81,7 +83,8 @@
   "license": "MIT",
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "fsevents": false
+    "fsevents": false,
+    "onnxruntime-node": false
   },
   "main": "./out/main/index.js",
   "overrides": {

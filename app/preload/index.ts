@@ -11,6 +11,7 @@ function listen<T>(channel: string, callback: (value: T) => void): () => void {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+let nextStream = 0;
 const api: CoachApi = {
   onBleDevices: (cb) => listen<BleDeviceChoice[]>("ble:devices", cb),
   chooseBleDevice: (id) => ipcRenderer.send("ble:choose", id),
@@ -65,9 +66,29 @@ const api: CoachApi = {
   onWhisperStatus: (cb) => listen<WhisperStatusMessage>("whisper:status", cb),
   neuralVoiceStatus: () => ipcRenderer.invoke("voice:status"),
   onNeuralVoiceStatus: (cb) => listen<VoiceStatus>("voice:status-changed", cb),
-  downloadNeuralVoice: () => ipcRenderer.invoke("voice:download"),
-  resetNeuralVoice: () => ipcRenderer.invoke("voice:reset"),
-  prepareNeuralVoice: () => ipcRenderer.send("voice:prepare"),
+  downloadNeuralVoice: (voice) => ipcRenderer.invoke("voice:download", voice),
+  resetNeuralVoice: (voice) => ipcRenderer.invoke("voice:reset", voice),
+  prepareNeuralVoice: (voice) => ipcRenderer.send("voice:prepare", voice),
+  streamNeural: (request, chunk, end) => {
+    const id = ++nextStream;
+    const off = listen<Float32Array>(`voice:chunk:${id}`, chunk);
+    let stopped = false;
+    const finish = (error?: string) => {
+      off();
+      if (!stopped) end(error);
+      stopped = true;
+    };
+    ipcRenderer.invoke("voice:synthesize", request, id).then(
+      result => finish(result.ok ? undefined : result.error),
+      error => finish(String(error)),
+    );
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      off();
+      ipcRenderer.send("voice:cancel", id);
+    };
+  },
   synthesizeNeural: (request) => ipcRenderer.invoke("voice:synthesize", request),
   platform: process.platform,
 };

@@ -80,6 +80,7 @@ const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
     if (typeof AudioContext === "undefined") throw new Error("No audio output");
     const result = await window.coach.synthesizeNeural({ text, language, voice });
     if (!result.ok) throw new Error(result.error);
+    if ("streamed" in result) throw new Error("Expected complete audio");
     return () => playPcm(result.samples, result.sampleRate);
   },
 });

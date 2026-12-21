@@ -16,7 +16,7 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
-  # The neural voice's native runtime (sherpa-onnx and ONNX Runtime), outside the asar archive so it can be
+  # The separate Sherpa and Pocket runtimes, outside the asar archive so they can be
   # loaded: fetched by scripts/fetch-tts-runtime.mjs for each architecture. The voice model is downloaded at runtime.
   # whisper-cli for voice questions, one build per architecture (scripts/whisper/build.mjs).
   extraResources:

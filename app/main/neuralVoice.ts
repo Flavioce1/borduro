@@ -2,6 +2,10 @@ import { spellNumbers } from "../../src/coach/numberWords";
 import { t } from "../shared/i18n";
 import {
   NEURAL_MODEL,
+  NEURAL_MODELS,
+  type ModelKey,
+  type VoiceEngine,
+  type NeuralVoice,
   NEURAL_SYNTHESIS,
   neuralVoice,
   type NeuralModelSpec,
@@ -12,7 +16,7 @@ import {
   type NeuralVoiceStatus,
 } from "../shared/neuralVoice";
 import type { WorkerReply, WorkerRequest } from "./neuralVoiceProtocol";
-import { downloadModel, isModelInstalled, type DownloadOptions, type DownloadResult } from "./voiceModel";
+import { downloadModel, isModelInstalled, modelDir, type DownloadOptions, type DownloadResult } from "./voiceModel";
 
 /**
  * The neural voice seen from the main process: whether its model is downloaded, the download itself, and the
@@ -30,7 +34,8 @@ export interface WorkerHandle {
 
 export interface NeuralVoiceOptions {
   modelDir: string;
-  /** Path of the sherpa-onnx native addon; undefined when this system has none (the neural voice is then unavailable). */
+  engine?: VoiceEngine;
+  /** Native addon or runtime package. */
   addonPath: string | undefined;
   fork: () => WorkerHandle;
   onStatus?: (status: NeuralVoiceStatus) => void;
@@ -50,6 +55,7 @@ const MAX_CRASHES = 2;
 
 interface Pending {
   resolve: (result: NeuralSynthesisResult) => void;
+  chunk?: (samples: Float32Array) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -99,7 +105,6 @@ export class VoiceModel {
     });
     return this.downloading;
   }
-
 }
 
 export class NeuralVoiceService {
@@ -107,14 +112,25 @@ export class NeuralVoiceService {
   private worker: WorkerHandle | undefined;
   private starting: Promise<boolean> | undefined;
   private onReady: ((reply: WorkerReply) => void) | undefined;
-  readonly model: VoiceModel;
+  private readonly models = new Map<ModelKey, VoiceModel>();
+  private readonly engine: VoiceEngine;
+  private readonly defaultKey: ModelKey;
   private pending = new Map<number, Pending>();
   private nextId = 1;
   private crashes = 0;
 
-
   constructor(private readonly options: NeuralVoiceOptions) {
-    this.model = new VoiceModel(options.modelDir, options.spec ?? NEURAL_MODEL, () => options.onStatus?.(this.status()), options);
+    this.engine = options.engine ?? "supertonic";
+    this.defaultKey = this.engine === "supertonic" ? "supertonic" : "pocket-fr";
+    const changed = () => options.onStatus?.(this.status());
+    if (this.engine === "supertonic") {
+      this.models.set("supertonic", new VoiceModel(options.modelDir, options.spec ?? NEURAL_MODEL, changed, options));
+    } else {
+      for (const key of ["pocket-fr", "pocket-en"] as const) {
+        const spec = NEURAL_MODELS[key];
+        this.models.set(key, new VoiceModel(modelDir(options.modelDir, spec), spec, changed, options));
+      }
+    }
     this.state = { engine: options.addonPath ? "idle" : "unavailable" };
   }
 
@@ -122,8 +138,12 @@ export class NeuralVoiceService {
     return { ...this.state };
   }
 
-  status(): NeuralVoiceStatus {
-    return { ...this.model.status(), ...this.state };
+  modelStatus(key: ModelKey): ModelStatus {
+    return this.models.get(key)!.status();
+  }
+
+  status(key = this.defaultKey): NeuralVoiceStatus {
+    return { ...this.modelStatus(key), ...this.state };
   }
 
   private set(patch: Partial<EngineStatus>): void {
@@ -134,16 +154,17 @@ export class NeuralVoiceService {
   }
 
   refresh(): Promise<NeuralVoiceStatus> {
-    return this.model.refresh().then(() => this.status());
+    return Promise.all([...this.models.values()].map(model => model.refresh())).then(() => this.status());
   }
 
-  download(): Promise<NeuralVoiceStatus> {
-    return this.model.download().then(() => this.status());
+  download(key = this.defaultKey): Promise<NeuralVoiceStatus> {
+    return this.models.get(key)!.download().then(() => this.status(key));
   }
 
   /** Starts the engine ahead of the first sentence (the race window opens, a voice is tested). */
-  prepare(): void {
-    void this.ensureStarted();
+  prepare(id = "neural:M4"): void {
+    const voice = neuralVoice(id);
+    if (voice?.engine === this.engine) void this.ensureStarted(voice);
   }
 
   /** After a failure, lets the engine start again on the next sentence. */
@@ -154,11 +175,12 @@ export class NeuralVoiceService {
     return this.status();
   }
 
-  private ensureStarted(): Promise<boolean> {
+  private ensureStarted(voice: NeuralVoice): Promise<boolean> {
+    if (this.modelStatus(voice.model).model !== "ready") return Promise.resolve(false);
     if (this.worker && this.state.engine === "ready") return Promise.resolve(true);
     if (this.starting) return this.starting;
     const addonPath = this.options.addonPath;
-    if (!addonPath || this.model.status().model !== "ready" || this.state.engine === "failed") return Promise.resolve(false);
+    if (!addonPath || this.state.engine === "failed") return Promise.resolve(false);
     this.starting = new Promise<boolean>((resolve) => {
       this.set({ engine: "starting", engineError: undefined });
       let worker: WorkerHandle;
@@ -198,7 +220,7 @@ export class NeuralVoiceService {
         }
         this.crash(t("The natural voice stopped unexpectedly (code {code}).", { code }));
       });
-      worker.postMessage({ type: "init", addonPath, modelDir: this.options.modelDir, numThreads: NEURAL_SYNTHESIS.numThreads });
+      worker.postMessage({ type: "init", addonPath, voice: voice.id, modelDir: this.options.modelDir, numThreads: NEURAL_SYNTHESIS.numThreads });
     }).finally(() => {
       this.starting = undefined;
     });
@@ -213,11 +235,17 @@ export class NeuralVoiceService {
     }
     const pending = this.pending.get(reply.id ?? -1);
     if (!pending) return;
+    if (reply.type === "chunk") {
+      pending.timer.refresh();
+      pending.chunk?.(reply.samples);
+      return;
+    }
     this.pending.delete(reply.id ?? -1);
     clearTimeout(pending.timer);
-    if (reply.type === "audio") {
+    if (reply.type === "end" || reply.type === "audio") {
       if (this.state.engineError) this.set({ engineError: undefined });
-      pending.resolve({ ok: true, samples: reply.samples, sampleRate: reply.sampleRate, ms: reply.ms });
+      if (reply.type === "end") pending.resolve({ ok: true, streamed: true });
+      else pending.resolve({ ok: true, samples: reply.samples, sampleRate: reply.sampleRate, ms: reply.ms });
     } else {
       // One sentence failed but the engine still runs: the system voice reads it, and the Settings say why.
       this.set({ engineError: reply.message });
@@ -253,14 +281,14 @@ export class NeuralVoiceService {
   }
 
   /** Synthesizes one sentence; never throws. */
-  async synthesize(request: NeuralSynthesisRequest): Promise<NeuralSynthesisResult> {
+  async synthesize(request: NeuralSynthesisRequest, chunk?: Pending["chunk"], signal?: AbortSignal): Promise<NeuralSynthesisResult> {
     const voice = neuralVoice(request.voice);
-    if (voice?.engine !== "supertonic") return { ok: false, error: t("Unknown voice.") };
+    if (voice?.engine !== this.engine || !voice.languages.includes(request.language)) return { ok: false, error: t("Unknown voice.") };
     const text = spellNumbers(request.text, request.language).trim();
     if (!text) return { ok: false, error: t("Nothing to say.") };
     if (text.length > MAX_TEXT) return { ok: false, error: t("Text too long for one sentence.") };
-    if (!(await this.ensureStarted())) {
-      return { ok: false, error: this.state.engineError ?? this.model.status().downloadError ?? t("The natural voice is not ready.") };
+    if (!(await this.ensureStarted(voice))) {
+      return { ok: false, error: this.state.engineError ?? this.modelStatus(voice.model).downloadError ?? t("The natural voice is not ready.") };
     }
     const worker = this.worker;
     if (!worker) return { ok: false, error: t("The natural voice is not ready.") };
@@ -270,8 +298,21 @@ export class NeuralVoiceService {
         if (!this.pending.has(id)) return;
         this.crash(t("The natural voice stopped answering."));
       }, this.options.timeoutMs ?? 10_000);
-      this.pending.set(id, { resolve, timer });
-      worker.postMessage({
+      const cancel = () => {
+        if (!this.pending.delete(id)) return;
+        clearTimeout(timer);
+        worker.postMessage({ type: "cancel", id });
+        resolve({ ok: false, error: "Cancelled" });
+      };
+      this.pending.set(id, { chunk, timer, resolve: result => {
+        signal?.removeEventListener("abort", cancel);
+        resolve(result);
+      } });
+      if (signal?.aborted) return cancel();
+      signal?.addEventListener("abort", cancel, { once: true });
+      worker.postMessage(voice.engine === "pocket" ? {
+        type: "synthesize", id, text, language: request.language, voice: voice.id,
+      } : {
         type: "synthesize",
         id,
         text,

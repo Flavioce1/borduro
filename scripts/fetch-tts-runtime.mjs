@@ -4,7 +4,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
 /**
- * Puts the sherpa-onnx native runtime (the addon and its ONNX Runtime library) for each target in
+ * Puts the Sherpa and Pocket runtimes for each target in
  * build/tts-runtime/<platform>-<arch>/, where electron-builder picks it up (extraResources in
  * electron-builder.yml). npm only installs the package of the machine it runs on, and a Mac release also
  * builds for the other architecture, so each package is fetched from the npm registry here, at the exact
@@ -40,6 +40,18 @@ const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "u
 const ownTarget = `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : [ownTarget];
 
+async function unpack(name) {
+  const entry = lock.packages[`node_modules/${name}`];
+  const res = await fetch(entry.resolved);
+  if (!res.ok) throw new Error(`${entry.resolved}: HTTP ${res.status}`);
+  const tarball = Buffer.from(await res.arrayBuffer());
+  const [algorithm, expected] = entry.integrity.split("-", 2);
+  const actual = createHash(algorithm).update(tarball).digest("base64");
+  if (actual !== expected) throw new Error(`${name}: integrity mismatch, refusing the download.`);
+
+  return untar(tarball);
+}
+
 for (const target of targets) {
   const name = `sherpa-onnx-${target}`;
   const entry = lock.packages?.[`node_modules/${name}`];
@@ -55,19 +67,53 @@ for (const target of targets) {
     continue;
   }
 
-  const res = await fetch(entry.resolved);
-  if (!res.ok) throw new Error(`${entry.resolved}: HTTP ${res.status}`);
-  const tarball = Buffer.from(await res.arrayBuffer());
-  const [algorithm, expected] = entry.integrity.split("-", 2);
-  const actual = createHash(algorithm).update(tarball).digest("base64");
-  if (actual !== expected) throw new Error(`${name}: integrity mismatch, refusing the download.`);
+  const files = await unpack(name);
 
   // Only the native files: the addon and its libraries, nothing that could run as a script.
-  const native = [...untar(tarball)].filter(([file]) => /^package\/[^/]+\.(node|dylib|dll|so(\.\d+)*)$/.test(file));
+  const native = [...files].filter(([file]) => /^package\/[^/]+\.(node|dylib|dll|so(\.\d+)*)$/.test(file));
   if (!native.some(([file]) => file === "package/sherpa-onnx.node")) throw new Error(`${name}: sherpa-onnx.node missing from the package.`);
-  fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
+  for (const file of fs.readdirSync(dest, { withFileTypes: true })) {
+    if (file.isFile()) fs.unlinkSync(path.join(dest, file.name));
+  }
   for (const [file, data] of native) fs.writeFileSync(path.join(dest, path.basename(file)), data);
   fs.writeFileSync(stamp, entry.integrity);
   console.log(`${name}@${entry.version}: ${native.map(([file]) => path.basename(file)).join(", ")}`);
+}
+
+// Preserve the Node binding's relative require paths, isolated from Sherpa's ONNX library.
+const node = lock.packages["node_modules/onnxruntime-node"];
+const common = lock.packages["node_modules/onnxruntime-common"];
+let runtime, api;
+for (const target of targets) {
+  const [os, arch] = target.split("-");
+  const bin = `bin/napi-v6/${os === "win" ? "win32" : os}/${arch}/`;
+  const library = os === "win" ? "onnxruntime.dll" : os === "darwin" ? `libonnxruntime.${node.version}.dylib` : `libonnxruntime.so.${node.version}`;
+  const native = [bin + "onnxruntime_binding.node", bin + library];
+  const dest = path.join(root, "build", "tts-runtime", target, "pocket");
+  const stamp = path.join(root, "build", "tts-runtime", target + ".pocket.integrity");
+  const integrity = [node.integrity, common.integrity].join("\n");
+  if (fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === integrity && [...native, "package.json", "dist/index.js", "node_modules/onnxruntime-common/index.js"].every(file => fs.existsSync(path.join(dest, file)))) {
+    console.log(`Pocket ${target}: already in place.`);
+    continue;
+  }
+  runtime ??= await unpack("onnxruntime-node");
+  api ??= await unpack("onnxruntime-common");
+  for (const file of native) if (!runtime.has("package/" + file)) throw new Error(`Missing ${file}`);
+  fs.rmSync(dest, { recursive: true, force: true });
+  function write(file, data) {
+    const out = path.join(dest, file);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, data);
+  }
+  write("package.json", JSON.stringify({ type: "commonjs", main: "dist/index.js" }));
+  for (const [file, data] of runtime) {
+    const name = file.slice("package/".length);
+    if (native.includes(name) || /^dist\/[^/]+\.js$/.test(name)) write(name, data);
+  }
+  for (const [file, data] of api) {
+    if (/^package\/dist\/cjs\/[\w./-]+\.js$/.test(file)) write(file.replace("package/dist/cjs/", "node_modules/onnxruntime-common/"), data);
+  }
+  fs.writeFileSync(stamp, integrity);
+  console.log(`Pocket ${target} onnxruntime-node@${node.version}: ${native.join(", ")}`);
 }
