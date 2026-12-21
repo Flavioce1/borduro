@@ -42,7 +42,7 @@ export interface NeuralVoiceOptions {
   spec?: NeuralModelSpec;
   download?: (dir: string, spec: NeuralModelSpec, options: DownloadOptions) => Promise<DownloadResult>;
   isInstalled?: (dir: string, spec: NeuralModelSpec) => Promise<boolean>;
-  /** Longest wait for one sentence before the worker is considered stuck. */
+  /** Longest silence during synthesis before the worker is considered stuck. */
   timeoutMs?: number;
   /** Longest wait for the model to load. */
   startTimeoutMs?: number;
@@ -229,6 +229,8 @@ export class NeuralVoiceService {
 
   private handle(worker: WorkerHandle, reply: WorkerReply): void {
     if (worker !== this.worker) return;
+    // The worker speaks one sentence at a time. Lookahead waits while the current one streams.
+    for (const request of this.pending.values()) request.timer.refresh();
     if (reply.type === "ready" || (reply.type === "error" && reply.id === undefined)) {
       this.onReady?.(reply);
       return;
@@ -236,7 +238,6 @@ export class NeuralVoiceService {
     const pending = this.pending.get(reply.id ?? -1);
     if (!pending) return;
     if (reply.type === "chunk") {
-      pending.timer.refresh();
       pending.chunk?.(reply.samples);
       return;
     }
