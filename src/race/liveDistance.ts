@@ -5,14 +5,13 @@ import type { PositionPoint } from "./zwiftOdometer";
  * Live in-game distance and speed between two writes of Zwift's ride file.
  *
  * Inputs, both read from disk:
- * - the FIT file (exact distance, but written only every ~10 min), the anchor;
+ * - the FIT file (exact distance every ~38 s, or ~10 min for the recovery copy), the anchor;
  * - Log.txt positions (every ~8 s, sometimes with gaps of several minutes).
  *
  * Three corrections over a plain sum of straight segments:
- * 1. Scale: a straight line between two positions 8 s apart cuts every bend, so the path is
- *    underestimated by a few percent. Each file write gives the true distance over the last
- *    interval; the ratio true / measured is applied to the next segments.
- * 2. Speed over the last two segments (~16 s) instead of 30 s, so it reacts faster.
+ * 1. Estimate the arc of each bend from changes of direction. Over long intervals between
+ *    writes, use the file distance to correct the remaining bias.
+ * 2. Speed over the latest segment (~8 s) to follow changes of pace.
  * 3. Dead reckoning: when Zwift stops logging positions, the distance keeps moving at the
  *    recent speed instead of disappearing, for up to MAX_DEAD_RECKONING_S.
  */
@@ -22,12 +21,13 @@ const TELEPORT_MS = 30; // 108 km/h
 /** Positions further apart than this are a gap: the chord is replaced by speed × time. */
 const MAX_REGULAR_GAP_S = 20;
 /** Window of the displayed speed. */
-const SPEED_WINDOW_S = 16;
+const SPEED_WINDOW_S = 8;
 /** Window of the steadier speed used for the time remaining and to cross gaps. */
 const TREND_WINDOW_S = 300;
 /** Bounds of the bend correction (ratio of true to measured distance). */
 const MIN_SCALE = 0.95;
-const MAX_SCALE = 1.25;
+// A winding stretch should not inflate the next straight by more than 5%.
+const MAX_SCALE = 1.05;
 /** Minimum measured path to trust a new scale. */
 const MIN_SCALE_PATH_M = 1000;
 /** Beyond this time without any position or file, the estimate is dropped. */
@@ -35,6 +35,16 @@ export const MAX_DEAD_RECKONING_S = 15 * 60;
 /** Previous behavior, kept for the benchmark. */
 const LEGACY_SPEED_WINDOW_S = 30;
 const LEGACY_MAX_LAG_S = 90;
+
+type Direction = Pick<PositionPoint, "x" | "y" | "z">;
+
+/** On a circular bend with evenly sampled positions, the angle between chords is the arc angle. */
+function arcScale(a: Direction, b: Direction): number {
+  const cosine = a.x * b.x + a.y * b.y + a.z * b.z;
+  const half = Math.acos(Math.max(-1, Math.min(1, cosine))) / 2;
+  // A sudden turn need not be a smooth bend. Limit the distance added to a single chord.
+  return half > 0 ? Math.min(1.3, half / Math.sin(half)) : 1;
+}
 
 interface OdoPoint {
   atMs: number;
@@ -45,6 +55,7 @@ interface OdoPoint {
 export class LiveDistance {
   private readonly legacy: boolean;
   private readonly points: OdoPoint[] = [];
+  private direction: Direction | undefined;
   private previousPosition: PositionPoint | undefined;
   private fit: GameProgress | undefined;
   private pendingScale: { from: GameProgress; to: GameProgress } | undefined;
@@ -65,9 +76,20 @@ export class LiveDistance {
     let odoM = this.points.at(-1)?.odoM ?? 0;
     if (previous) {
       const dtS = (p.atMs - previous.atMs) / 1000;
-      const chordM = Math.hypot(p.x - previous.x, p.y - previous.y, p.z - previous.z) / 100;
+      const x = p.x - previous.x;
+      const y = p.y - previous.y;
+      const z = p.z - previous.z;
+      const cm = Math.hypot(x, y, z);
+      const chordM = cm / 100;
+      const prior = this.direction;
+      this.direction = undefined;
       if (chordM / dtS <= TELEPORT_MS) {
-        odoM += dtS > MAX_REGULAR_GAP_S ? Math.max(chordM, (this.rawSpeedMs(LEGACY_SPEED_WINDOW_S)) * dtS) : chordM;
+        if (dtS > MAX_REGULAR_GAP_S) {
+          odoM += Math.max(chordM, this.rawSpeedMs(LEGACY_SPEED_WINDOW_S) * dtS);
+        } else if (cm > 0) {
+          this.direction = { x: x / cm, y: y / cm, z: z / cm };
+          odoM += chordM * (prior && !this.legacy ? arcScale(prior, this.direction) : 1);
+        }
       }
     }
     this.points.push({ atMs: p.atMs, odoM });

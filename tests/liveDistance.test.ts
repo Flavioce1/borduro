@@ -42,6 +42,47 @@ describe("LiveDistance", () => {
     expect(live.estimate(at(1, 41))?.distanceM).toBeCloseTo(5000 + 560 + 50);
   });
 
+  it("extrapolates a change of pace from the latest segment", () => {
+    const live = new LiveDistance();
+    live.onFit(fit(0, 0));
+    live.onPosition(p(0, 0));
+    live.onPosition(p(8000, 80));
+    live.onPosition(p(16000, 120));
+    expect(live.estimate(18000)).toMatchObject({ distanceM: 130, speedKmh: 18 });
+  });
+
+  it("limits the correction carried from a winding stretch onto a straight", () => {
+    const live = new LiveDistance();
+    ride(live, 0, 128000, 10);
+    live.onFit(fit(0, 0));
+    live.onFit(fit(120000, 1500));
+    expect(live.estimate(128000)?.distanceM).toBeCloseTo(1584);
+  });
+
+  it("follows a circular bend and caps the correction for a reversal", () => {
+    const live = new LiveDistance();
+    live.onFit(fit(0, 0));
+    live.onPosition(p(0, 0));
+    live.onPosition(p(8000, 80));
+    live.onPosition({ ...p(16000, 80), y: 8000 });
+    const distance = 80 + (80 * Math.PI) / Math.sqrt(8);
+    expect(live.estimate(16000)?.distanceM).toBeCloseTo(distance);
+    live.onPosition(p(24000, 80));
+    expect(live.estimate(24000)?.distanceM).toBeCloseTo(distance + 80 * 1.3);
+  });
+
+  it("forgets the heading across a jump or a logging gap", () => {
+    for (const [time, x] of [[16000, 4000], [48000, 480]] as const) {
+      const live = new LiveDistance();
+      live.onFit(fit(0, 0));
+      live.onPosition(p(0, 0));
+      live.onPosition(p(8000, 80));
+      live.onPosition(p(time, x));
+      live.onPosition(p(time + 8000, x - 80));
+      expect(live.estimate(time + 8000)?.speedKmh).toBeCloseTo(36);
+    }
+  });
+
   it("learns the bend correction from two file writes", () => {
     const live = new LiveDistance();
     // The chords measure 10 m/s, but the file says the rider covered 5% more.

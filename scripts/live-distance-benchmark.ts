@@ -46,7 +46,7 @@ const variants: Variant[] = [
     writeIntervalS: 600,
   },
   { name: "padded coordinates parsed, same estimator", options: { legacy: true }, positions, writeIntervalS: 600 },
-  { name: "+ bend correction, 16 s speed, dead reckoning", options: {}, positions, writeIntervalS: 600 },
+  { name: "+ bend correction, 8 s speed, dead reckoning", options: {}, positions, writeIntervalS: 600 },
   { name: "after: + dated ride file (38 s)", options: {}, positions, writeIntervalS: 38 },
 ];
 
