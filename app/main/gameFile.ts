@@ -5,6 +5,84 @@ import { progressFromSamples } from "../../src/race/gameProgress";
 import type { Sample } from "../../src/types";
 import type { GameProgressMessage } from "../shared/api";
 
+const WATCH_RETRY_MS = 5000;
+
+export interface WatchDirDeps {
+  watch?: (
+    dir: string,
+    listener: (eventType: string, filename: string | Buffer | null) => void,
+  ) => { on(event: "error", listener: (err: Error) => void): unknown; close(): void };
+  setTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimeout?: (timer: ReturnType<typeof setTimeout>) => void;
+  retryMs?: number;
+}
+
+/** Keeps an fs.watch attached across missing folders and watcher errors by retrying on a timer. */
+function watchDir(
+  dir: string,
+  onFile: (name: string) => void,
+  deps: WatchDirDeps = {},
+  onAttach?: () => void,
+): () => void {
+  const watch = deps.watch ?? fs.watch;
+  const schedule = deps.setTimeout ?? setTimeout;
+  const cancel = deps.clearTimeout ?? clearTimeout;
+  const retryMs = deps.retryMs ?? WATCH_RETRY_MS;
+  let watcher: { on(event: "error", listener: (err: Error) => void): unknown; close(): void } | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+
+  const scheduleRetry = () => {
+    if (stopped || retryTimer !== undefined) return;
+    retryTimer = schedule(() => {
+      retryTimer = undefined;
+      start();
+    }, retryMs);
+  };
+
+  const start = () => {
+    if (stopped) return;
+    let current: { on(event: "error", listener: (err: Error) => void): unknown; close(): void };
+    try {
+      current = watch(dir, (_event, name) => {
+        if (!stopped && typeof name === "string") onFile(name);
+      });
+    } catch {
+      scheduleRetry();
+      return;
+    }
+    watcher = current;
+    current.on("error", () => {
+      if (stopped || watcher !== current) return;
+      watcher = undefined;
+      try {
+        current.close();
+      } catch {
+        // Already closed by the OS after the folder disappeared.
+      }
+      scheduleRetry();
+    });
+    onAttach?.();
+  };
+
+  start();
+
+  return () => {
+    stopped = true;
+    if (retryTimer !== undefined) {
+      cancel(retryTimer);
+      retryTimer = undefined;
+    }
+    const current = watcher;
+    watcher = undefined;
+    try {
+      current?.close();
+    } catch {
+      // Ignore close errors during teardown.
+    }
+  };
+}
+
 /**
  * Watches the files Zwift writes during a ride, read-only (same folder on Mac and Windows):
  * - the dated ride file (e.g. 2026-12-06-10-08-28.fit), rewritten every ~40 s, the main source;
@@ -16,39 +94,37 @@ export function watchGameFile(
   send: (m: GameProgressMessage) => void,
   /** The samples of the dated ride file, on each read (the course profile uses the road ridden so far). */
   onRide?: (file: string, startMs: number | undefined, samples: Sample[]) => void,
+  deps?: WatchDirDeps,
 ): () => void {
   const stopInProgress = watchFitFile(path.join(activitiesDir, "inProgressActivity.fit"), send);
   let recording: { file: string; stop: () => void } | undefined;
+  let stopped = false;
   const consider = (name: string) => {
+    if (stopped) return;
     const file = path.join(activitiesDir, name);
     if (!isRideFile(name) || file === recording?.file || !isRecording(file)) return;
     recording?.stop();
     recording = { file, stop: watchFitFile(file, send, onRide) };
   };
-  let watcher: fs.FSWatcher | undefined;
-  try {
-    watcher = fs.watch(activitiesDir, (_event, name) => {
-      if (typeof name === "string") consider(name);
-    });
-    watcher.on("error", () => undefined);
-  } catch {
-    // Folder missing: only the in-progress copy is watched (it may appear later).
-  }
-  // A ride already under way when the app starts: its file was modified within the last minutes.
-  void fs.promises.readdir(activitiesDir).then(async (names) => {
-    const recent = await Promise.all(
-      names.filter(isRideFile).map(async (name) => {
-        const stat = await fs.promises.stat(path.join(activitiesDir, name)).catch(() => undefined);
-        return { name, mtimeMs: stat?.mtimeMs ?? 0 };
-      }),
-    );
-    const newest = recent.sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
-    if (newest && Date.now() - newest.mtimeMs < 10 * 60_000) consider(newest.name);
-  }, () => undefined);
+  // A ride already under way when the app starts (or when the folder reappears): its file was modified recently.
+  const scanRecent = () => {
+    void fs.promises.readdir(activitiesDir).then(async (names) => {
+      const recent = await Promise.all(
+        names.filter(isRideFile).map(async (name) => {
+          const stat = await fs.promises.stat(path.join(activitiesDir, name)).catch(() => undefined);
+          return { name, mtimeMs: stat?.mtimeMs ?? 0 };
+        }),
+      );
+      const newest = recent.sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
+      if (newest && Date.now() - newest.mtimeMs < 10 * 60_000) consider(newest.name);
+    }, () => undefined);
+  };
+  const stopWatch = watchDir(activitiesDir, consider, deps, scanRecent);
   return () => {
+    stopped = true;
     stopInProgress();
     recording?.stop();
-    watcher?.close();
+    stopWatch();
   };
 }
 
@@ -125,26 +201,24 @@ function watchFitFile(
  * Watches Activities for newly finished .fit rides,
  * so the profile is recomputed automatically without restarting the app.
  */
-export function watchActivitiesDir(activitiesDir: string, onNewRide: () => void): () => void {
-  if (!fs.existsSync(activitiesDir)) return () => undefined;
+export function watchActivitiesDir(
+  activitiesDir: string,
+  onNewRide: () => void,
+  deps?: WatchDirDeps,
+): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let watcher: fs.FSWatcher | undefined;
-
-  try {
-    watcher = fs.watch(activitiesDir, (_eventType, filename) => {
-      if (typeof filename !== "string") return;
+  const stopWatch = watchDir(
+    activitiesDir,
+    (filename) => {
       // The ride being recorded changes every ~40 s: only a saved ride counts as new.
       if (!isRideFile(filename) || isRecording(path.join(activitiesDir, filename))) return;
       clearTimeout(timer);
       timer = setTimeout(() => onNewRide(), 1500);
-    });
-    watcher.on("error", () => undefined);
-  } catch {
-    return () => undefined;
-  }
-
+    },
+    deps,
+  );
   return () => {
     clearTimeout(timer);
-    watcher?.close();
+    stopWatch();
   };
 }
