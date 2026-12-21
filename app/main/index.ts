@@ -494,38 +494,59 @@ ipcMain.handle("strava:connect", async (_event, clientId: string, clientSecret: 
   return stravaStatus();
 });
 let stravaSyncRun: Promise<StravaSyncResult> | undefined;
+let stravaSyncAbort: AbortController | undefined;
+let stravaGeneration = 0;
 ipcMain.handle("strava:sync", (event) => {
   const store = getStravaStore();
   const account = store.get().account;
   if (!account) return { ok: false, rides: 0, added: 0, pending: 0, rateLimited: false, message: t("Connect Strava first.") };
+  if (stravaSyncRun) return stravaSyncRun;
   const win = BrowserWindow.fromWebContents(event.sender);
   const profileDays = getSettingsStore().get().profileDays;
-  stravaSyncRun ??= syncStrava({
+  const generation = stravaGeneration;
+  const controller = new AbortController();
+  const isCurrent = () => generation === stravaGeneration && !controller.signal.aborted;
+  stravaSyncAbort = controller;
+  const run = syncStrava({
     account,
     rides: store.get().rides,
     sinceDays: profileDays > 0 ? Math.max(profileDays, 30) : 365,
-    onAccount: (next) => store.update({ account: next }),
-    onRides: (rides) => store.update({ rides }),
+    signal: controller.signal,
+    onAccount: (next) => {
+      if (isCurrent()) store.update({ account: next });
+    },
+    onRides: (rides) => {
+      if (isCurrent()) store.update({ rides });
+    },
     onProgress: (done, total) => {
-      if (win && !win.isDestroyed()) win.webContents.send("strava:progress", { done, total });
+      if (isCurrent() && win && !win.isDestroyed()) win.webContents.send("strava:progress", { done, total });
     },
   }).then((result) => {
-    if (result.ok) store.update({ lastSyncMs: Date.now() });
-    profileCache = undefined;
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("profile:stale");
+    if (isCurrent()) {
+      if (result.ok) store.update({ lastSyncMs: Date.now() });
+      profileCache = undefined;
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("profile:stale");
+    }
     return result;
   }).finally(() => {
-    stravaSyncRun = undefined;
+    if (stravaSyncRun === run) stravaSyncRun = undefined;
+    if (stravaSyncAbort === controller) stravaSyncAbort = undefined;
   });
-  return stravaSyncRun;
+  stravaSyncRun = run;
+  return run;
 });
 ipcMain.handle("strava:disconnect", async () => {
   const store = getStravaStore();
   const account = store.get().account;
-  if (account) await deauthorize(account.accessToken);
+  // Cancel any running sync and clear local data before deauthorizing so late responses cannot write it back.
+  stravaGeneration += 1;
+  stravaSyncAbort?.abort();
+  stravaSyncAbort = undefined;
+  stravaSyncRun = undefined;
   // The rides read so far are deleted too: Strava data stays only while access is granted.
   store.update({ account: undefined, rides: [], lastSyncMs: undefined });
   profileCache = undefined;
+  if (account) await deauthorize(account.accessToken);
   return stravaStatus();
 });
 

@@ -109,12 +109,13 @@ export function waitForAuthorization(options: {
 /** True if the accepted scope lets Borduro read the rider's activities. */
 export const canReadActivities = (scope: string) => scope.split(",").some((s) => s === "activity:read" || s === "activity:read_all");
 
-async function tokenRequest(web: string, form: Record<string, string>): Promise<{ tokens: StravaTokens; body: Record<string, unknown> }> {
+async function tokenRequest(web: string, form: Record<string, string>, signal?: AbortSignal): Promise<{ tokens: StravaTokens; body: Record<string, unknown> }> {
+  const timeout = AbortSignal.timeout(10_000);
   const res = await fetch(`${web}/oauth/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(form),
-    signal: AbortSignal.timeout(10_000),
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   });
   if (res.status === 400 || res.status === 401) throw new Error(t("Strava rejected the client ID or secret."));
   if (!res.ok) throw new Error(t("Strava returned error {status}.", { status: res.status }));
@@ -132,14 +133,20 @@ export async function exchangeCode(clientId: string, clientSecret: string, code:
 }
 
 /** New tokens when the access token expires within `marginS` seconds; the same account otherwise. */
-export async function refreshIfNeeded(account: StravaAccount, nowMs = Date.now(), web = STRAVA_WEB, marginS = 300): Promise<StravaAccount> {
+export async function refreshIfNeeded(
+  account: StravaAccount,
+  nowMs = Date.now(),
+  web = STRAVA_WEB,
+  marginS = 300,
+  signal?: AbortSignal,
+): Promise<StravaAccount> {
   if (account.expiresAt - marginS > nowMs / 1000) return account;
   const { tokens } = await tokenRequest(web, {
     client_id: account.clientId,
     client_secret: account.clientSecret,
     refresh_token: account.refreshToken,
     grant_type: "refresh_token",
-  });
+  }, signal);
   return { ...account, ...tokens };
 }
 
