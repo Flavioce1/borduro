@@ -20,7 +20,7 @@ export interface PlayHandle {
 
 export interface SpeechEngine {
   /** Gets a piece ready (synthesis happens here) and returns how to play it; rejects when it cannot. */
-  prepare(text: string): Promise<() => PlayHandle>;
+  prepare(text: string, signal: AbortSignal): Promise<() => PlayHandle>;
 }
 
 export interface Engines {
@@ -47,9 +47,10 @@ export interface SpeechQueueOptions {
   onFallback?: (error: unknown) => void;
 }
 
-type Prepared = (() => PlayHandle) | undefined;
+type Prepared = () => PlayHandle;
 
 class Run implements Utterance {
+  private controller = new AbortController();
   private pieces: string[] = [];
   private prepared = new Map<number, Promise<Prepared>>();
   private next = 0;
@@ -89,6 +90,7 @@ class Run implements Utterance {
   stop(): void {
     if (this.stopped) return;
     this.stopped = true;
+    this.controller.abort();
     this.playing?.stop();
     this.wakeUp();
   }
@@ -104,21 +106,8 @@ class Run implements Utterance {
     if (text === undefined) return undefined;
     let pending = this.prepared.get(index);
     if (!pending) {
-      const engine = this.engine;
-      pending = engine.prepare(text).catch(async (error: unknown) => {
-        if (this.stopped) return undefined;
-        const fallback = this.fallback;
-        // The first failure switches the rest of the utterance to the fallback; pieces already being
-        // prepared by the failing engine are prepared again by the fallback.
-        if (fallback && this.engine === engine) {
-          this.engine = fallback;
-          this.fallback = undefined;
-          for (const key of [...this.prepared.keys()]) if (key > index) this.prepared.delete(key);
-          this.onFallback(error);
-        }
-        if (this.engine === engine) return undefined;
-        return this.engine.prepare(text).catch(() => undefined);
-      });
+      // Defer a lookahead failure until its turn. The current stream may still be playing.
+      pending = this.engine.prepare(text, this.controller.signal).catch((error: unknown) => () => { throw error; });
       this.prepared.set(index, pending);
     }
     return pending;
@@ -130,19 +119,24 @@ class Run implements Utterance {
         const index = this.next;
         const play = await this.prepare(index);
         if (this.stopped) break;
-        if (play) {
-          let handle: PlayHandle | undefined;
-          try {
-            handle = play();
-          } catch {
-            handle = undefined;
+        try {
+          this.playing = play!();
+          this.prepare(index + 1);
+          await this.playing.done;
+        } catch (error) {
+          if (!this.stopped && this.fallback) {
+            // A stream rejects done after draining partial speech. Only retry an unplayed piece.
+            const retry = !this.playing;
+            this.controller.abort();
+            this.controller = new AbortController();
+            this.prepared.clear();
+            this.engine = this.fallback;
+            this.fallback = undefined;
+            this.onFallback(error);
+            if (retry) continue;
           }
-          if (handle) {
-            this.playing = handle;
-            this.prepare(index + 1);
-            await handle.done.catch(() => undefined);
-            this.playing = undefined;
-          }
+        } finally {
+          this.playing = undefined;
         }
         this.prepared.delete(index);
         this.next = index + 1;
