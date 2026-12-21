@@ -28,7 +28,7 @@ import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { modelDir } from "./voiceModel";
-import { NEURAL_MODEL, type NeuralSynthesisRequest } from "../shared/neuralVoice";
+import { NEURAL_MODEL, shouldAutoDownloadNeuralVoice, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
@@ -354,6 +354,9 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   if (win && (before.rivalsEnabled !== after.rivalsEnabled || before.sauceUrl !== after.sauceUrl)) {
     syncRivalsWatcher(win);
   }
+  if (!before.voiceEnabled && after.voiceEnabled) {
+    void neuralVoiceRefresh.then(() => maybeAutoDownloadNeuralVoice(getSettingsStore().get()));
+  }
   return withMaskedKeys(after);
 });
 ipcMain.handle("game:live", () => ({
@@ -563,7 +566,12 @@ const neuralVoice = new NeuralVoiceService({
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
   },
 });
-void neuralVoice.refresh();
+const neuralVoiceRefresh = neuralVoice.refresh();
+function maybeAutoDownloadNeuralVoice(settings: Settings): void {
+  if (!process.env.COACH_USER_DATA && shouldAutoDownloadNeuralVoice(settings, neuralVoice.status())) {
+    void neuralVoice.download();
+  }
+}
 
 ipcMain.handle("voice:status", () => neuralVoice.refresh());
 ipcMain.handle("voice:download", () => neuralVoice.download());
@@ -651,6 +659,7 @@ void app.whenReady().then(async () => {
   createWindow();
   // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
   if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);
+  void neuralVoiceRefresh.then(() => maybeAutoDownloadNeuralVoice(getSettingsStore().get()));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
