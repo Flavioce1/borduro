@@ -1,3 +1,4 @@
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Llm } from "../src/coach/coach";
@@ -94,6 +95,65 @@ describe("coach server", () => {
       expect(res.status).toBe(413);
     } finally {
       await new Promise<void>((r) => bigServer.close(() => r()));
+    }
+  });
+
+  it("stays alive when a client aborts mid-upload", async () => {
+    const abortServer = createCoachServer({ llm, tokens: new Set(["abort"]), perHour: 10 });
+    await new Promise<void>((r) => abortServer.listen(0, "127.0.0.1", r));
+    const port = (abortServer.address() as AddressInfo).port;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const req = http.request({
+        hostname: "127.0.0.1",
+        port,
+        path: "/v1/phrase",
+        method: "POST",
+        headers: {
+          authorization: "Bearer abort",
+          "content-length": "100",
+        },
+      });
+      req.on("error", () => undefined);
+      req.write('{"kind":');
+      await new Promise<void>((r) => setTimeout(r, 20));
+      req.destroy();
+      await new Promise<void>((r) => setTimeout(r, 50));
+
+      expect(unhandled).toEqual([]);
+      const health = await fetch(`http://127.0.0.1:${port}/health`);
+      expect(health.status).toBe(200);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      await new Promise<void>((r) => abortServer.close(() => r()));
+    }
+  });
+
+  it("responds 500 on unexpected handler errors without rejecting", async () => {
+    const brokenTokens = {
+      has() {
+        throw new Error("boom");
+      },
+    } as unknown as ReadonlySet<string>;
+    const errServer = createCoachServer({ llm, tokens: brokenTokens, perHour: 10 });
+    await new Promise<void>((r) => errServer.listen(0, "127.0.0.1", r));
+    const errUrl = `http://127.0.0.1:${(errServer.address() as AddressInfo).port}/v1/phrase`;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const res = await fetch(errUrl, {
+        method: "POST",
+        headers: { authorization: "Bearer any" },
+        body: "{}",
+      });
+      expect(res.status).toBe(500);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      await new Promise<void>((r) => errServer.close(() => r()));
     }
   });
 });

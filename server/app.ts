@@ -56,82 +56,94 @@ export function createCoachServer({
       res.end(JSON.stringify(body));
     };
 
-    if (req.method === "GET" && req.url === "/health") return send(200, { ok: true });
+    try {
+      if (req.method === "GET" && req.url === "/health") return send(200, { ok: true });
 
-    const token = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
-    const known = token !== "" && tokens.has(token);
+      const token = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
+      const known = token !== "" && tokens.has(token);
 
-    // Token check, used by the setup screen and the settings.
-    if (req.method === "GET" && req.url === "/v1/me") {
+      // Token check, used by the setup screen and the settings.
+      if (req.method === "GET" && req.url === "/v1/me") {
+        if (!known) return send(401, { error: "Token not recognized." });
+        const now = Date.now();
+        pruneUsage(now);
+        const used = (usage.get(token) ?? []).length;
+        return send(200, { ok: true, perHour, remainingThisHour: Math.max(0, perHour - used) });
+      }
+
+      if (req.method !== "POST" || req.url !== "/v1/phrase") return send(404, { error: "Not found." });
       if (!known) return send(401, { error: "Token not recognized." });
+
       const now = Date.now();
       pruneUsage(now);
-      const used = (usage.get(token) ?? []).length;
-      return send(200, { ok: true, perHour, remainingThisHour: Math.max(0, perHour - used) });
-    }
+      if ((usage.get(token) ?? []).length >= perHour) return send(429, { error: "Too many questions this hour." });
 
-    if (req.method !== "POST" || req.url !== "/v1/phrase") return send(404, { error: "Not found." });
-    if (!known) return send(401, { error: "Token not recognized." });
-
-    const now = Date.now();
-    pruneUsage(now);
-    if ((usage.get(token) ?? []).length >= perHour) return send(429, { error: "Too many questions this hour." });
-
-    const rawBuf = await readBody(req, MAX_BODY_BYTES);
-    if (!rawBuf) return send(413, { error: "Request too large." });
-    const raw = rawBuf.toString("utf8");
-
-    let request;
-    try {
-      request = validateCoachRequest(JSON.parse(raw));
-    } catch (e) {
-      return send(400, { error: e instanceof Error ? e.message : "Invalid request." });
-    }
-
-    // Count the question only once validated; re-check in case another request passed during readBody.
-    const acceptedAt = Date.now();
-    pruneUsage(acceptedAt);
-    const recent = usage.get(token) ?? [];
-    if (recent.length >= perHour) return send(429, { error: "Too many questions this hour." });
-    recent.push(acceptedAt);
-    usage.set(token, recent);
-
-    const wantsStream = (req.headers.accept ?? "").includes("text/event-stream") && typeof llm.completeStream === "function";
-    const started = Date.now();
-
-    if (wantsStream && llm.completeStream) {
-      res.writeHead(200, {
-        "content-type": "text/event-stream; charset=utf-8",
-        "cache-control": "no-cache",
-        connection: "keep-alive",
-      });
+      let rawBuf: Buffer | undefined;
       try {
-        const text = (
-          await llm.completeStream({ system: systemPrompt(request.language), user: buildMessage(request) }, (delta) => {
-            res.write(`event: delta\ndata: ${JSON.stringify({ delta })}\n\n`);
-          })
-        ).trim();
-        if (!text) throw new Error("Empty model response");
-        const ms = Date.now() - started;
-        log(`${request.kind} stream ${ms} ms`);
-        res.write(`event: done\ndata: ${JSON.stringify({ text, modelMs: ms })}\n\n`);
-        res.end();
-      } catch (e) {
-        log(`model error (stream): ${String(e)}`);
-        res.write(`event: error\ndata: ${JSON.stringify({ error: "The model did not respond." })}\n\n`);
-        res.end();
+        rawBuf = await readBody(req, MAX_BODY_BYTES);
+      } catch {
+        // The client disconnected during upload.
+        return;
       }
-      return;
-    }
+      if (!rawBuf) return send(413, { error: "Request too large." });
+      const raw = rawBuf.toString("utf8");
 
-    try {
-      const text = (await llm.complete({ system: systemPrompt(request.language), user: buildMessage(request) })).trim();
-      const ms = Date.now() - started;
-      log(`${request.kind} ${ms} ms`);
-      return send(200, { text, modelMs: ms });
+      let request;
+      try {
+        request = validateCoachRequest(JSON.parse(raw));
+      } catch (e) {
+        return send(400, { error: e instanceof Error ? e.message : "Invalid request." });
+      }
+
+      // Count the question only once validated; re-check in case another request passed during readBody.
+      const acceptedAt = Date.now();
+      pruneUsage(acceptedAt);
+      const recent = usage.get(token) ?? [];
+      if (recent.length >= perHour) return send(429, { error: "Too many questions this hour." });
+      recent.push(acceptedAt);
+      usage.set(token, recent);
+
+      const wantsStream = (req.headers.accept ?? "").includes("text/event-stream") && typeof llm.completeStream === "function";
+      const started = Date.now();
+
+      if (wantsStream && llm.completeStream) {
+        res.writeHead(200, {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-cache",
+          connection: "keep-alive",
+        });
+        try {
+          const text = (
+            await llm.completeStream({ system: systemPrompt(request.language), user: buildMessage(request) }, (delta) => {
+              res.write(`event: delta\ndata: ${JSON.stringify({ delta })}\n\n`);
+            })
+          ).trim();
+          if (!text) throw new Error("Empty model response");
+          const ms = Date.now() - started;
+          log(`${request.kind} stream ${ms} ms`);
+          res.write(`event: done\ndata: ${JSON.stringify({ text, modelMs: ms })}\n\n`);
+          res.end();
+        } catch (e) {
+          log(`model error (stream): ${String(e)}`);
+          res.write(`event: error\ndata: ${JSON.stringify({ error: "The model did not respond." })}\n\n`);
+          res.end();
+        }
+        return;
+      }
+
+      try {
+        const text = (await llm.complete({ system: systemPrompt(request.language), user: buildMessage(request) })).trim();
+        const ms = Date.now() - started;
+        log(`${request.kind} ${ms} ms`);
+        return send(200, { text, modelMs: ms });
+      } catch (e) {
+        log(`model error: ${String(e)}`);
+        return send(502, { error: "The model did not respond." });
+      }
     } catch (e) {
-      log(`model error: ${String(e)}`);
-      return send(502, { error: "The model did not respond." });
+      log(`request error: ${String(e)}`);
+      if (!res.headersSent) send(500, { error: "Internal server error." });
+      else res.end();
     }
   });
 }
