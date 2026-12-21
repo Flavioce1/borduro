@@ -59,6 +59,23 @@ describe("parseQuestion", () => {
     expect(parseQuestion("an extra 40 watts")).toEqual({ intent: "attack", deltaPower: 40 });
   });
 
+  it("reads 'plus 80 watts' as an increase, not as a target of 80 W", () => {
+    const more = ["can I go plus 80 watts?", "can I add 80 watts?", "can I go up by 80 W?", "can I push 80 watts above?", "je peux faire plus 80 watts ?", "je peux ajouter 80 watts ?", "je peux monter de 80 watts ?"];
+    for (const q of more) expect(parseQuestion(q), q).toEqual({ intent: "attack", deltaPower: 80 });
+    expect(parseQuestion("can I hold plus 50 watts for 3 minutes?")).toEqual({ intent: "attack", deltaPower: 50, durationS: 180 });
+    const less = ["80 watts less, is it enough?", "can I drop by 80 watts?", "80 W de moins, ça suffit ?", "je peux baisser de 80 watts ?"];
+    for (const q of less) expect(parseQuestion(q), q).toEqual({ intent: "attack", deltaPower: -80 });
+    const target = ["je peux monter à 300 watts ?", "300 W au plus ?", "au plus 300 W ?", "can I hold up to 300 W?", "can I hold 250-300 W?"];
+    for (const q of target) expect(parseQuestion(q), q).toEqual({ intent: "attack", targetPower: 300 });
+  });
+
+  it("takes a distance for the finish only when the question says so", () => {
+    const finish = ["last 3 km, can I sprint?", "3 km from the finish, can I go?", "finish in 3 km, can I attack?", "il reste 3 km, j'attaque ?", "encore 3 km, je peux attaquer ?", "3 derniers km, je sprinte ?", "à 3 km de l'arrivée, j'attaque ?"];
+    for (const q of finish) expect(parseQuestion(q), q).toMatchObject({ remainingKm: 3 });
+    const other = ["the climb is 3 km long, can I do 300 W?", "can I do 320 W for 1 km?", "can I attack in 2 km?", "I've done 20 km, can I attack?", "la bosse fait 3 km, je peux faire 300 W ?", "encore 3 km de montée, je peux attaquer ?", "je peux attaquer dans 2 km ?"];
+    for (const q of other) expect(parseQuestion(q).remainingKm, q).toBeUndefined();
+  });
+
   it("reads durations in several forms", () => {
     expect(parseQuestion("400 W for 90 s").durationS).toBe(90);
     expect(parseQuestion("400 W for 90 sec").durationS).toBe(90);

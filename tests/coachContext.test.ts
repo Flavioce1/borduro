@@ -117,6 +117,9 @@ describe("free question", () => {
       "is the rider faster than the rider?",
     );
     expect(withoutNames("Annabel", ["Anna"], "x")).toBe("Annabel");
+    // Typed without the accents, or heard with them.
+    expect(withoutNames("is Jose Muller tired?", ["José Müller"], "the rider")).toBe("is the rider tired?");
+    expect(withoutNames("est-ce que Élodie est fatiguée ?", ["Elodie"], "le coureur")).toBe("est-ce que le coureur est fatiguée ?");
   });
 
   it("computes the numbers any answer may need", () => {
@@ -208,6 +211,28 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(prepareAnswer("how long can I hold this?", { ...base, power: { status: "stale", lastRaw: 200, ageMs: 9000 } }).kind).toBe(
       "refuse",
     );
+  });
+
+  it("answers from the power of the game's file between two writes, and says how old it is", () => {
+    const file = { ...base, power: { status: "stale", lastRaw: 200, ageMs: 34_600, fileActive: true } as const, avg30s: 210, avg3min: 205 };
+    for (const question of ["can I attack?", "how am I doing?", "how long can I hold this?", "am I in zone 2?", "should I drink?"]) {
+      const r = prepareAnswer(question, file);
+      if (r.kind !== "ready") throw new Error(`${question}: ${r.text}`);
+      expect(r.quickText.endsWith(" Power read 35 s ago."), r.quickText).toBe(true);
+      expect(r.note).toBe("Power read 35 s ago.");
+      expect(r.request.live).toMatchObject({ powerAgeS: 35, avg30sW: 210 });
+      // Neither lost nor "now".
+      expect(r.request.live?.lost).toBeUndefined();
+      expect(r.request.live?.powerW).toBeUndefined();
+      const message = buildMessage(r.request);
+      expect(message).not.toContain("W now");
+      expect(validateCoachRequest(JSON.parse(JSON.stringify(r.request))).live).toMatchObject({ powerAgeS: 35 });
+    }
+    const fr = prepareAnswer("je peux attaquer ?", { ...file, language: "fr" });
+    expect(fr.kind === "ready" && fr.note).toBe("Puissance lue il y a 35 s.");
+    // Without an average yet, the last record is all there is.
+    const r = prepareAnswer("how long can I hold this?", { ...file, avg30s: undefined, avg3min: undefined });
+    expect(r.kind === "ready" && r.request.kind === "hold" && r.request.facts.powerW).toBe(200);
   });
 
   it("still answers a free question without power, and says power is lost", () => {

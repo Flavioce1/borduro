@@ -31,26 +31,18 @@
   --glow: rgb(255 255 255 / 0.9);
 
   /* shadcn/ui roles */
-  --background: var(--canvas);
-  --foreground: var(--ink);
-  --card: var(--surface);
-  --card-foreground: var(--ink);
   --primary: var(--forest);
   --primary-hover: #17422b;
   --primary-foreground: #f3f1df;
   --secondary: #e2eadf;
   --secondary-foreground: var(--forest);
-  --muted: var(--well);
-  --muted-foreground: var(--ink-soft);
   --accent: #e8eee4;
   --accent-foreground: var(--ink);
-  --border: var(--line);
-  --input: var(--line-strong);
   --ring: #2e6a3d;
   --radius: 0.625rem;
 
   /* Meaning: reserve (gold) and the three verdicts. Nothing else wears these colors. */
-  --reserve: #b9831f;
+  --reserve: #a8771c;
   --reserve-track: #f1e3c4;
   --gold-ink: #7b5a12;
   --go: #176b37;
@@ -59,7 +51,6 @@
   --partial-soft: #f8eccb;
   --no: #a8301f;
   --no-soft: #fbe5df;
-  --destructive: var(--no);
   --destructive-foreground: #ffffff;
 
   /* Data marks */
@@ -97,6 +88,23 @@
   --dur-2: 200ms;
   --dur-3: 320ms;
   --dur-4: 560ms;
+}
+
+/*
+ * Roles that point to another token. A var() is resolved on the element that declares it, then inherited as a plain
+ * color: declared on :root alone, these would keep their light values in a race window that is dark on its own.
+ */
+:root,
+[data-theme="dark"] {
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --muted: var(--well);
+  --muted-foreground: var(--ink-soft);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --destructive: var(--no);
 
   /* AffectUI badge and spinner */
   --aui-font: var(--font-sans);

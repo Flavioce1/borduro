@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
 
 /** Facts for "how am I doing?". Everything is computed by the code. */
 export interface StatusFacts {
@@ -26,8 +27,9 @@ export function buildStatusFacts(input: {
   hr?: number;
   remainingS?: number;
   recentWeekKm?: number;
+  bests?: ShortBests;
 }): StatusFacts {
-  const { model, balanceJ, avg30s, avg5min, hr, remainingS, recentWeekKm } = input;
+  const { model, balanceJ, avg30s, avg5min, hr, remainingS, recentWeekKm, bests } = input;
   const facts: StatusFacts = {
     balancePercent: Math.round((balanceJ / model.wPrime) * 100),
     cp: Math.round(model.cp),
@@ -39,7 +41,7 @@ export function buildStatusFacts(input: {
   if (recentWeekKm !== undefined && recentWeekKm >= 0) facts.recentWeekKm = Math.round(recentWeekKm);
   if (remainingS !== undefined && remainingS > 0) {
     facts.remainingS = Math.round(remainingS);
-    facts.maxPowerToFinish = Math.round(model.cp + Math.max(balanceJ, 0) / remainingS);
+    facts.maxPowerToFinish = Math.round(maxPowerFor(model, balanceJ, remainingS, bests));
   }
   return facts;
 }

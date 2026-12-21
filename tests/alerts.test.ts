@@ -227,6 +227,19 @@ describe("sensor lost and back", () => {
   });
 });
 
+describe("a second loss of the signal", () => {
+  it("is said once the cooldown is over when the signal is still lost", () => {
+    const r = new Ride();
+    r.ride(60);
+    r.ride(15, { live: powerLost });
+    r.ride(35);
+    const said = r.ride(300, { live: powerLost });
+    expect(rules(said)).toEqual(["power-lost"]);
+    // Lost at 110 s, and first announced at 65 s: said again 120 s after that.
+    expect(said[0]?.atS).toBeCloseTo(185, 0);
+  });
+});
+
 describe("race milestones", () => {
   const at = (km: number) => ({ remainingM: km * 1000, speedKmh: 36 });
 

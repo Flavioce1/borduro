@@ -4,7 +4,6 @@ import { Spinner } from "@/components/affectui/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -14,7 +13,8 @@ import type { Settings } from "../../../shared/settings";
 import { SensorPanel } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
-import { aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
+import { AddressField, validAddress } from "../components/AddressField";
+import { aiAddressValid, aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
@@ -89,9 +89,15 @@ export function SetupWizard({
   }, [index]);
 
   const save = async (patch: Partial<Settings>) => {
-    const updated = await window.coach.setSettings(patch);
-    onSettings(updated);
-    return updated;
+    try {
+      const updated = await window.coach.setSettings(patch);
+      onSettings(updated);
+      setError("");
+      return updated;
+    } catch (e) {
+      setError(t("Could not save settings."));
+      throw e;
+    }
   };
 
   const go = async (next: number) => {
@@ -358,12 +364,15 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
 
   useEffect(() => {
     onSaver(async () => {
+      // The field says what is wrong with the address.
+      if (!aiAddressValid(ai)) return false;
       await save(ai);
       return true;
     });
   });
 
   const test = async () => {
+    if (!aiAddressValid(ai)) return { ok: false, message: t("Fix the highlighted fields first.") };
     try {
       setAi(aiFieldsOf(await save(ai)));
       const result = await window.coach.checkCoach();
@@ -413,12 +422,14 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
 
   useEffect(() => {
     onSaver(async () => {
+      if (settings.rivalsEnabled && !validAddress(sauceUrl)) return false;
       await save({ sauceUrl });
       return true;
     });
   });
 
   const testSauce = async () => {
+    if (!validAddress(sauceUrl)) return;
     setSauceMessage(t("Testing Sauce…"));
     try {
       await save({ sauceUrl, rivalsEnabled: true });
@@ -452,14 +463,14 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
         <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => void save({ rivalsEnabled: on })} />
       </Field>
       {settings.rivalsEnabled && (
-        <Field className="gap-2">
-          <FieldLabel htmlFor="setup-sauce-url">{t("Sauce for Zwift URL")}</FieldLabel>
-          <div className="flex gap-2">
-            <Input id="setup-sauce-url" value={sauceUrl} onChange={(event) => setSauceUrl(event.target.value)} />
-            <Button type="button" variant="outline" onClick={() => void testSauce()}>{t("Test")}</Button>
-          </div>
-          {sauceMessage && <FieldDescription role="status">{sauceMessage}</FieldDescription>}
-        </Field>
+        <AddressField
+          id="setup-sauce-url"
+          label={t("Sauce for Zwift URL")}
+          value={sauceUrl}
+          onChange={setSauceUrl}
+          action={<Button type="button" variant="outline" onClick={() => void testSauce()}>{t("Test")}</Button>}
+          message={sauceMessage}
+        />
       )}
       <Hint>{t("Shortcuts during the race: {attack} Attack?, {status} Status?, {voice} voice question.", {
         attack: shortcut("A"),

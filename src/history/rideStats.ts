@@ -145,7 +145,8 @@ export function rideStatsFromSamples(samples: readonly Sample[], startMs: number
   const hrValues = hr.filter((h): h is number => h !== undefined);
   const lastDistance = [...samples].reverse().find((s) => s.distanceM !== undefined)?.distanceM;
   const firstDistance = samples.find((s) => s.distanceM !== undefined)?.distanceM;
-  const npW = normalizedPower(power);
+  // Over the time ridden, like the duration it goes with in the training load: a coffee stop is not an easy hour.
+  const npW = normalizedPower(power.filter((_, i) => seen[i]));
   const maxHr = bestFullWindow(hr, 10);
   const hrBands = hrValues.length > 0 ? heartRateBands(power, hr, seen) : [];
 

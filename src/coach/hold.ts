@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { believableSeconds, maxPowerFor, type ShortBests } from "../engine/shortEfforts";
 import type { Verdict } from "./decide";
 import { MAX_DURATION_S } from "./live";
 
@@ -28,14 +29,14 @@ export const RIDE_HORIZON_S = 20 * 60;
 const MIN_USEFUL_S = 30;
 
 /** Seconds until the reserve is empty at `powerW`; Infinity at or below CP. */
-export function holdSeconds(model: CriticalPowerModel, balanceJ: number, powerW: number): number {
+export function holdSeconds(model: CriticalPowerModel, balanceJ: number, powerW: number, bests?: ShortBests): number {
   const over = powerW - model.cp;
-  return over <= 0 ? Number.POSITIVE_INFINITY : Math.max(balanceJ, 0) / over;
+  return over <= 0 ? Number.POSITIVE_INFINITY : Math.min(Math.max(balanceJ, 0) / over, believableSeconds(powerW, bests));
 }
 
 /** How long a power can be held: "go" for 20 minutes or more, "partial" from 30 seconds, "no" below. */
-export function decideHold(model: CriticalPowerModel, balanceJ: number, powerW: number, current: boolean): HoldFacts {
-  const hold = holdSeconds(model, balanceJ, powerW);
+export function decideHold(model: CriticalPowerModel, balanceJ: number, powerW: number, current: boolean, bests?: ShortBests): HoldFacts {
+  const hold = holdSeconds(model, balanceJ, powerW, bests);
   const holdS = Number.isFinite(hold) ? Math.round(hold) : undefined;
   const verdict: Verdict = hold >= LONG_HOLD_S ? "go" : hold >= MIN_USEFUL_S ? "partial" : "no";
   return {
@@ -56,11 +57,11 @@ export function decideHorizon(
   currentW: number,
   durationS: number,
   assumed: boolean,
+  bests?: ShortBests,
 ): HoldFacts {
-  if (!(durationS > 0)) throw new Error("Duration must be positive.");
-  const maxPowerW = model.cp + Math.max(balanceJ, 0) / durationS;
+  const maxPowerW = maxPowerFor(model, balanceJ, durationS, bests);
   const verdict: Verdict = currentW <= maxPowerW ? "go" : currentW <= 1.1 * maxPowerW ? "partial" : "no";
-  const hold = holdSeconds(model, balanceJ, currentW);
+  const hold = holdSeconds(model, balanceJ, currentW, bests);
   const holdS = Number.isFinite(hold) ? Math.round(hold) : undefined;
   return {
     verdict,

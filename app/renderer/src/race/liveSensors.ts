@@ -16,7 +16,8 @@ const valueListeners = new Set<ValueListener>();
 const stateListeners = new Set<() => void>();
 
 export type LinkState = "idle" | "searching" | "connected" | "reconnecting" | "lost";
-export const links: Record<SensorKind, { state: LinkState; handle?: SensorHandle }> = {
+/** `problem`: why the last attempt to connect failed, until the next one. */
+export const links: Record<SensorKind, { state: LinkState; handle?: SensorHandle; problem?: string }> = {
   power: { state: "idle" },
   hr: { state: "idle" },
 };
@@ -78,6 +79,16 @@ function push(metric: Metric, value: number) {
   valueListeners.forEach((cb) => cb(metric, value, tS));
 }
 
+/** What to tell the rider when a sensor does not connect; nothing when they closed the list themselves. */
+function connectProblem(error: unknown): string | undefined {
+  const message = error instanceof Error ? error.message : String(error);
+  // The browser's own errors (in English) are DOMExceptions; the others are already written for the rider.
+  if (!(error instanceof DOMException)) return message;
+  if (/cancel/i.test(message)) return undefined;
+  if (/adapter|not available|disabled/i.test(message)) return t("Bluetooth is off or missing on this computer.");
+  return t("The sensor did not answer. Wake it up, check that no other app is using it, then try again.");
+}
+
 export async function connect(kind: SensorKind): Promise<void> {
   if (links.power.state === "searching" || links.hr.state === "searching") return;
   links[kind] = { state: "searching" };
@@ -112,7 +123,8 @@ export async function connect(kind: SensorKind): Promise<void> {
     const error = e instanceof Error ? e.message : String(e);
     logLink(kind, { kind: "connect-failed", error });
     sensorLog.unshift(t("Could not connect: {error}", { error }));
-    links[kind] = { state: "idle" };
+    const problem = connectProblem(e);
+    links[kind] = { state: "idle", ...(problem && { problem }) };
   }
   changed();
 }

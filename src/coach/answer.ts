@@ -8,7 +8,7 @@ import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
-import { buildFreeFacts, cleanQuestion, withoutNames, type FreeFacts } from "./free";
+import { buildFreeFacts, cleanQuestion, mentionsName, withoutNames, type FreeFacts } from "./free";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
@@ -16,6 +16,7 @@ import {
   cautions,
   decideZone,
   effortPower,
+  filePowerAgeS,
   MAX_DURATION_S,
   stopCaution,
   zoneName,
@@ -73,7 +74,8 @@ export interface AnswerContext {
 
 export type Prepared =
   | { kind: "refuse"; text: string }
-  | { kind: "ready"; request: CoachRequest; quickText: string };
+  /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
+  | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
 
 const fmtDuration = (s: number) => {
   const t = Math.round(s);
@@ -93,7 +95,8 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   const mode: Mode = ctx.mode ?? "race";
   const fr = language === "fr";
   const q = parseQuestion(question);
-  const powerOk = ctx.power.status === "ok" && ctx.power.value !== undefined;
+  const powerAgeS = filePowerAgeS(ctx.power);
+  const powerOk = (ctx.power.status === "ok" && ctx.power.value !== undefined) || powerAgeS !== undefined;
 
   const hrValue = ctx.hr?.status === "ok" ? ctx.hr.value : undefined;
   // In a ride there is no finish line: only a distance the rider states in the question counts.
@@ -105,7 +108,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   const finishM = course && remainingM !== undefined && remainingM > 0 ? course.positionM + remainingM : undefined;
   const clock = course && finishM !== undefined ? finishClock(course.profile, course.positionM, finishM, course.road) : undefined;
   const rawRemainingS = clock
-    ? clock(maxPowerOnCourse(ctx.model, ctx.balanceJ, clock))
+    ? clock(maxPowerOnCourse(ctx.model, ctx.balanceJ, clock, ctx.rider))
     : remainingM !== undefined && speedKmh !== undefined && speedKmh > 0 ? remainingM / (speedKmh / 3.6) : undefined;
   const remainingS =
     rawRemainingS !== undefined && Number.isFinite(rawRemainingS) && rawRemainingS > 0 && Math.round(rawRemainingS) <= MAX_DURATION_S
@@ -132,6 +135,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     finishBasis: mode === "race" ? finishBasis : undefined,
     climb,
     gradePct: ctx.gradePct,
+    acceptFilePower: true,
   });
   const rawRider = ctx.rider && ctx.weightKg !== undefined && ctx.weightKg > 0
     ? { ...ctx.rider, weightKg: Math.round(ctx.weightKg * 10) / 10 }
@@ -140,7 +144,11 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   const warnings = cautions(live, rider);
   const stop = stopCaution(warnings, mode);
   const context = { language, mode, ...(rider && { rider }), live };
-  const ready = (request: CoachRequest, quickText: string): Prepared => ({ kind: "ready", request: { ...request, ...context }, quickText });
+  const ready = (request: CoachRequest, quickText: string): Prepared => {
+    const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
+    const note = powerAgeS === undefined || !aboutRider ? undefined : fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
+    return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
+  };
 
   // A question the rules do not recognize goes to the model with every fact: it may be about anything in the ride.
   if (q.intent === "unknown") {
@@ -152,6 +160,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
       balanceJ: ctx.balanceJ,
       avg30s: powerOk ? ctx.avg30s : undefined,
       remainingS: mode === "race" ? remainingS : undefined,
+      bests: ctx.rider,
     });
     return ready({ kind: "free", facts }, freeText(facts, live, rider, stop, language));
   }
@@ -172,10 +181,10 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   if (!powerOk) {
     return { kind: "refuse", text: fr ? `Pas de réponse : ${describe(ctx.power, language)}.` : `No answer: ${describe(ctx.power, language)}.` };
   }
-  const powerNow = ctx.power.value as number;
+  const powerNow = ctx.power.value ?? ctx.avg30s ?? (ctx.power.lastRaw as number);
 
   if (q.intent === "status") {
-    const facts = buildStatusFacts({ ...ctx, hr: hrValue, remainingS: mode === "race" ? remainingS : undefined });
+    const facts = buildStatusFacts({ ...ctx, hr: hrValue, remainingS: mode === "race" ? remainingS : undefined, bests: ctx.rider });
     return ready({ kind: "status", facts }, withCaution(statusText(facts, language), stop, language));
   }
 
@@ -189,8 +198,8 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     const current = ctx.avg30s ?? powerNow;
     const facts =
       q.targetPower === undefined && (q.durationS !== undefined || q.horizon)
-        ? decideHorizon(ctx.model, ctx.balanceJ, current, q.durationS ?? remainingS ?? RIDE_HORIZON_S, q.durationS === undefined)
-        : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined);
+        ? decideHorizon(ctx.model, ctx.balanceJ, current, q.durationS ?? remainingS ?? RIDE_HORIZON_S, q.durationS === undefined, ctx.rider)
+        : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
     return push({ kind: "hold", facts }, holdText(facts, language));
   }
 
@@ -244,10 +253,9 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
       });
       return push({ kind: "bridge", facts }, bridgeText(facts, language));
     }
-    const qLower = question.toLocaleLowerCase(language);
     const target =
       (ctx.targetRiderId ? ctx.rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
-      ctx.rivals.nearby.find((r) => (r.firstName && qLower.includes(r.firstName.toLocaleLowerCase(language))) || qLower.includes(r.name.toLocaleLowerCase(language))) ??
+      ctx.rivals.nearby.find((r) => mentionsName(question, [r.name, r.firstName])) ??
       clustered.closestAhead;
     if (!target) {
       return { kind: "refuse", text: fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you." };
@@ -257,7 +265,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   }
 
   const base = ctx.avg30s ?? powerNow;
-  const targetPower = Math.round(q.targetPower ?? base + (q.deltaPower ?? ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W));
+  const targetPower = Math.max(0, Math.round(q.targetPower ?? base + (q.deltaPower ?? ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W)));
 
   if (q.durationS !== undefined) {
     const facts = decideForDuration(
@@ -265,6 +273,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
       { balanceJ: ctx.balanceJ, hr: hrValue, remainingS },
       targetPower,
       q.durationS,
+      ctx.rider,
     );
     facts.balancePercent = Math.round(facts.balancePercent);
     facts.attackSeconds = Math.round(facts.attackSeconds);
@@ -274,7 +283,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
 
   // A ride has no finish to attack to: "can I attack?" becomes "how long can I hold that power?".
   if (mode === "ride" && (remainingM === undefined || remainingM <= 0)) {
-    const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false);
+    const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
     return push({ kind: "hold", facts }, holdText(facts, language));
   }
   if (remainingM === undefined || remainingM <= 0) {
@@ -293,6 +302,7 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     { powerNow, hr: hrValue, speedKmh: speedKmh ?? 0, distanceRemainingM: remainingM, balanceJ: ctx.balanceJ },
     targetPower,
     clock,
+    ctx.rider,
   );
   facts.balancePercent = Math.round(facts.balancePercent);
   facts.attackSeconds = Math.min(Math.round(facts.attackSeconds), MAX_DURATION_S);
@@ -354,6 +364,9 @@ const fmtDecimal = (value: number, language: Language) => {
   return language === "fr" ? text.replace(".", ",") : text;
 };
 
+/** With a duration asked and a known finish, maxPowerToFinish is about the finish, not about that duration. */
+const toFinish = (f: CoachFacts) => f.targetDurationS !== undefined && f.remainingS !== f.targetDurationS;
+
 /**
  * Immediate text, written by the code, decision first.
  * The verdict headline ("Yes", "Oui") ends at the first ": ", which the race screen relies on.
@@ -368,7 +381,7 @@ export function attackText(f: CoachFacts, language: Language = "en"): string {
       return `Partiel : ${f.targetPower} W pendant ${fmtDuration(f.attackSeconds)} maximum.`;
     }
     if (f.targetDurationS !== undefined) {
-      return `Non : trop juste pour ${f.targetPower} W sur ${fmtDuration(f.targetDurationS)} (max ${f.maxPowerToFinish} W).`;
+      return `Non : trop juste pour ${f.targetPower} W sur ${fmtDuration(f.targetDurationS)} (${f.maxPowerToFinish} W max${toFinish(f) ? " jusqu'à l'arrivée" : ""}).`;
     }
     return `Non : reste sous ${f.maxPowerToFinish} W jusqu'à l'arrivée.`;
   }
@@ -380,7 +393,7 @@ export function attackText(f: CoachFacts, language: Language = "en"): string {
     return `Partly: ${f.targetPower} W for ${fmtDuration(f.attackSeconds)} at most.`;
   }
   if (f.targetDurationS !== undefined) {
-    return `No: ${f.targetPower} W for ${fmtDuration(f.targetDurationS)} is too much (max ${f.maxPowerToFinish} W).`;
+    return `No: ${f.targetPower} W for ${fmtDuration(f.targetDurationS)} is too much (${f.maxPowerToFinish} W max${toFinish(f) ? " to the finish" : ""}).`;
   }
   return `No: stay under ${f.maxPowerToFinish} W to the finish.`;
 }

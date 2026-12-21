@@ -155,7 +155,7 @@ describe("own AI settings", () => {
     expect(s.anthropicKey).toBe("sk-ant-abc");
     expect(s.anthropicModel).toBe(DEFAULT_SETTINGS.anthropicModel);
     expect(s.openaiBaseUrl).toBe("https://api.mistral.ai/v1");
-    expect(s.localBaseUrl).toBe(DEFAULT_SETTINGS.localBaseUrl);
+    expect(s.localBaseUrl).toBe("");
     expect(normalizeSettings({ aiMode: "gemini" }).aiMode).toBe("server");
   });
 

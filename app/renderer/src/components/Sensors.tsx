@@ -73,13 +73,14 @@ function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; lin
           <span className="status-dot" data-state={link.state} aria-hidden />
           {status}
         </p>
+        {link.problem && <p className="text-[13px] text-destructive" role="alert">{link.problem}</p>}
       </div>
       <Button
         type="button"
         size="sm"
         disabled={link.state === "searching" || (!linked && searching)}
         onClick={() => (linked ? disconnect(kind) : void connect(kind))}
-        aria-label={`${action} — ${sensorTitle(kind)}`}
+        aria-label={`${action}: ${sensorTitle(kind)}`}
         variant="outline"
         data-sfx="tap"
       >

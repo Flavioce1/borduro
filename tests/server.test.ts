@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Llm } from "../src/coach/coach";
+import type { Llm, LlmInput } from "../src/coach/coach";
 import { createCoachServer } from "../server/app";
 
 let received = "";
@@ -128,6 +128,68 @@ describe("coach server", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
       await new Promise<void>((r) => abortServer.close(() => r()));
+    }
+  });
+
+  it.each([
+    ["streaming", "text/event-stream"],
+    ["plain", "application/json"],
+  ])("stops the model when the client leaves (%s)", async (_name, accept) => {
+    let signal: AbortSignal | undefined;
+    const stopped = new Promise<string>((resolve) => {
+      const wait = (input: LlmInput) => {
+        signal = input.signal;
+        return new Promise<string>((_resolve, reject) => {
+          input.signal?.addEventListener("abort", () => reject(new Error("stopped")));
+        });
+      };
+      const slow: Llm = { complete: wait, completeStream: wait };
+      const lines: string[] = [];
+      const slowServer = createCoachServer({
+        llm: slow,
+        tokens: new Set(["gone"]),
+        log: (line) => {
+          lines.push(line);
+          slowServer.close(() => resolve(lines.join()));
+        },
+      });
+      slowServer.listen(0, "127.0.0.1", async () => {
+        const leave = new AbortController();
+        const pending = fetch(`http://127.0.0.1:${(slowServer.address() as AddressInfo).port}/v1/phrase`, {
+          method: "POST",
+          headers: { authorization: "Bearer gone", accept },
+          body: JSON.stringify({ kind: "status", facts }),
+          signal: leave.signal,
+        }).then((res) => res.text());
+        pending.catch(() => undefined);
+        while (!signal) await new Promise((r) => setTimeout(r, 5));
+        leave.abort();
+      });
+    });
+    expect(await stopped).toContain("the client left");
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("does not stop the model of an answer that arrives", async () => {
+    let signal: AbortSignal | undefined;
+    const quick: Llm = {
+      async complete(input) {
+        signal = input.signal;
+        return "Go.";
+      },
+    };
+    const quickServer = createCoachServer({ llm: quick, tokens: new Set(["quick"]) });
+    await new Promise<void>((r) => quickServer.listen(0, "127.0.0.1", r));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(quickServer.address() as AddressInfo).port}/v1/phrase`, {
+        method: "POST",
+        headers: { authorization: "Bearer quick" },
+        body: JSON.stringify({ kind: "status", facts }),
+      });
+      expect(((await res.json()) as { text: string }).text).toBe("Go.");
+      expect(signal?.aborted).toBe(false);
+    } finally {
+      await new Promise<void>((r) => quickServer.close(() => r()));
     }
   });
 

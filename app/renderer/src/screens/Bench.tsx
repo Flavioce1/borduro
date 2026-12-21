@@ -119,7 +119,7 @@ export function Bench({ onBack }: { onBack: () => void }) {
           <section className="panel panel-pad" aria-labelledby="diagnostic-log">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="section-title" id="diagnostic-log">{t("Diagnostic log")}</h2>
-              <Button type="button" variant="outline" size="sm" onClick={() => void window.coach.showSensorLog()}>{t("Show log file")}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void window.coach.showSensorLog().catch(() => addLog(t("Could not open the log file.")))}>{t("Show log file")}</Button>
             </div>
             <p className="mb-2 text-xs text-muted-foreground">{t("Connections, drop-outs and a summary per minute are also written to a log file on this computer.")}</p>
             {allLog.length === 0 ? <p className="text-sm text-muted-foreground">{t("No events yet.")}</p> : (

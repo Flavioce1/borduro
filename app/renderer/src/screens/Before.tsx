@@ -24,11 +24,17 @@ export interface InProgressOffer {
   onDiscard: () => void;
 }
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
+/** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
+const NEW_RIDE_IDLE_MS = 120_000;
+
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
+  /** Starts by itself on a Zwift ride (setting), when the screen shown allows it. */
   autoStartRace?: boolean;
+  /** When the last race of this session ended: the ride it took place in never starts another one by itself. */
+  lastRaceEndMs?: number;
   /** A race has a finish line and a target distance; a ride has neither. */
   mode?: RideMode;
   onModeChange?: (mode: RideMode) => void;
@@ -38,6 +44,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
 }) {
   const { power } = useLinks();
   const autoStarted = useRef(false);
+  const idleSince = useRef(Date.now());
+  const [seenIdle, setSeenIdle] = useState(false);
   const [km, setKmText] = useState(recentKm[0] !== undefined ? fmtKm(recentKm[0] * 1000) : "");
   const [userEditedKm, setUserEditedKm] = useState(false);
   const [demo, setDemo] = useState<DemoRide>();
@@ -73,6 +81,13 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
   const freshFit = liveGame?.progress && now - liveGame.progress.lastSampleMs < 90_000 ? liveGame.progress : undefined;
   const freshLogRoute = zwiftRoute && now - zwiftRoute.logMtimeMs < 2 * 3_600_000 ? zwiftRoute : undefined;
   const zwiftActive = freshSauceSelf !== undefined || freshFit !== undefined;
+  // After a race, only another ride counts: one whose file started later, or activity after a silence of the game.
+  useEffect(() => {
+    if (!zwiftActive) idleSince.current = Date.now();
+    else if (Date.now() - idleSince.current >= NEW_RIDE_IDLE_MS) setSeenIdle(true);
+  }, [zwiftActive]);
+  const rideStartMs = freshFit?.rideStartMs;
+  const newRide = lastRaceEndMs === undefined || (rideStartMs !== undefined ? rideStartMs > lastRaceEndMs : seenIdle);
   // The route's finish in ride metres: where earlier rides logged it, else lead-in + length.
   const learnedFinishM =
     freshLogRoute && course?.finish?.basis === "learned" && Math.abs(course.route.routeM - freshLogRoute.routeDistanceM) <= 1 && Math.abs(course.route.leadinM - freshLogRoute.leadinM) <= 1
@@ -115,11 +130,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, mod
   useEffect(() => {
     // A race left by the last session waits for the rider's choice: a new one never starts over it by itself.
     if (!autoStartRace || autoStarted.current || inProgress) return;
-    if (ready && zwiftActive) {
+    if (ready && zwiftActive && newRide) {
       autoStarted.current = true;
       onStart({ kind: "sensors" }, meters, mode);
     }
-  }, [autoStartRace, ready, zwiftActive, meters, mode, onStart, inProgress]);
+  }, [autoStartRace, ready, zwiftActive, newRide, meters, mode, onStart, inProgress]);
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")

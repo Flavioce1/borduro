@@ -217,6 +217,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
 }
 
 function missingSetting(mode: DirectMode, e: Endpoint): string | undefined {
+  if (!e.baseUrl) return "No API address";
   if (mode !== "local" && !e.key) return "No API key";
   if (!e.model) return "No model chosen";
   return undefined;
@@ -256,6 +257,7 @@ export async function listModels(
   anthropicUrl = ANTHROPIC_URL,
 ): Promise<{ models: string[]; error?: string }> {
   const endpoint = endpointFor(mode, settings, anthropicUrl);
+  if (!endpoint.baseUrl) return { models: [], error: "No API address" };
   if (mode !== "local" && !endpoint.key) return { models: [], error: "No API key" };
   try {
     const headers = headersFor(endpoint);

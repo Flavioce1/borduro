@@ -3,6 +3,7 @@
  * The access token authorizes the app with the Borduro server; it is NOT the model key (which stays on the server).
  * A rider can instead bring their own AI: a model provider's API key, or a model running on this computer.
  */
+import { readAddress } from "./address";
 import { isLanguage, type Language } from "./i18n";
 import { canonicalAccelerator, sameShortcut } from "./shortcuts";
 
@@ -169,11 +170,11 @@ const inRange = (v: unknown, min: number, max: number): v is number =>
 export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAULT_SETTINGS.language): Settings {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const str = (k: keyof Settings, d: string) => (typeof r[k] === "string" ? (r[k] as string).trim() : d);
-  const url = str("serverUrl", DEFAULT_SETTINGS.serverUrl);
-  const sauce = str("sauceUrl", DEFAULT_SETTINGS.sauceUrl);
-  const baseUrl = (k: "openaiBaseUrl" | "localBaseUrl") => {
-    const v = str(k, DEFAULT_SETTINGS[k]);
-    return /^https?:\/\/[^\s]+$/.test(v) ? v.replace(/\/+$/, "") : DEFAULT_SETTINGS[k];
+  // An address that cannot be used is left empty and asked for again: the default would send the rider's key or
+  // token to a host they did not choose.
+  const address = (k: "serverUrl" | "sauceUrl" | "openaiBaseUrl" | "localBaseUrl") => {
+    const read = readAddress(str(k, DEFAULT_SETTINGS[k]));
+    return "url" in read ? read.url : "";
   };
   const secret = (k: "anthropicKey" | "openaiKey") => str(k, "").replace(/\s+/g, "").slice(0, 400);
   const model = (k: "anthropicModel" | "openaiModel" | "localModel") => str(k, DEFAULT_SETTINGS[k]).slice(0, 200);
@@ -212,19 +213,19 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     whisperBinaryPath: str("whisperBinaryPath", DEFAULT_SETTINGS.whisperBinaryPath),
     whisperModelPath: str("whisperModelPath", DEFAULT_SETTINGS.whisperModelPath),
     rivalsEnabled: typeof r.rivalsEnabled === "boolean" ? r.rivalsEnabled : DEFAULT_SETTINGS.rivalsEnabled,
-    sauceUrl: /^https?:\/\/[^\s]+$/.test(sauce) ? sauce.replace(/\/+$/, "") : DEFAULT_SETTINGS.sauceUrl,
+    sauceUrl: address("sauceUrl") || DEFAULT_SETTINGS.sauceUrl,
     autoStartRace: typeof r.autoStartRace === "boolean" ? r.autoStartRace : DEFAULT_SETTINGS.autoStartRace,
     startMode: r.startMode === "ride" ? "ride" : "race",
     aiMode: AI_MODES.includes(r.aiMode as AiMode) ? (r.aiMode as AiMode) : DEFAULT_SETTINGS.aiMode,
-    serverUrl: /^https?:\/\/[^\s]+$/.test(url) ? url.replace(/\/+$/, "") : DEFAULT_SETTINGS.serverUrl,
+    serverUrl: address("serverUrl"),
     // "jeton-de-dev" was the fake server's token before the English rename.
     token: str("token", DEFAULT_SETTINGS.token).replace(/^jeton-de-dev$/, DEFAULT_SETTINGS.token),
     anthropicKey: secret("anthropicKey"),
     anthropicModel: model("anthropicModel") || DEFAULT_SETTINGS.anthropicModel,
-    openaiBaseUrl: baseUrl("openaiBaseUrl"),
+    openaiBaseUrl: address("openaiBaseUrl"),
     openaiKey: secret("openaiKey"),
     openaiModel: model("openaiModel"),
-    localBaseUrl: baseUrl("localBaseUrl"),
+    localBaseUrl: address("localBaseUrl"),
     localModel: model("localModel"),
     setupDone: r.setupDone === true,
     devices: devicesFrom(r.devices),
