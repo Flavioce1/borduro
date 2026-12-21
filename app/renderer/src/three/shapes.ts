@@ -1,7 +1,7 @@
 /**
  * Geometry helpers for the 3D home trainer: lofted shells for the carbon parts, plates, belts,
  * and the merge that turns hundreds of small parts into a handful of draw calls.
- * Units are meters.
+ * Hardware dimensions are in millimetres.
  */
 import {
   BufferAttribute,
@@ -28,7 +28,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const TAU = Math.PI * 2;
 const UP = new Vector3(0, 1, 0);
 export const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
-const smooth = (x: number) => MathUtils.smoothstep(x, 0, 1);
+
 
 /** A cylinder whose axis is Z (hubs, axles, discs), centered on `center`. */
 export function disc(center: Vector3, radius: number, depth: number, material: Material, segments = 40): Mesh {
@@ -79,50 +79,23 @@ const DEEP = 0.2;
 const toneFactor = (tone: number) => DEEP + (1 - DEEP) * MathUtils.clamp(tone, 0, 1);
 
 /** One cross-section of a lofted shell. */
-export interface Station {
+interface Station {
   /** Center of the section. */
   p: Vector3;
   /** Chord direction, from the trailing edge to the leading edge. */
   u: Vector3;
   /** Width direction. */
   v: Vector3;
-  /** Chord and width, in meters. */
+  /** Chord and width, in millimetres. */
   c: number;
   w: number;
-  /** Share of the width left at the trailing edge: the flat cut of a truncated airfoil. */
-  tail: number;
   /** Squareness of the nose: 2 is an ellipse, more is boxier. */
   nose: number;
   /** 0 is the deep base coat, 1 its graphite fade. */
   tone: number;
 }
 
-export interface SkinOptions {
-  /** A closed superellipse (bars, crank arms) instead of a truncated airfoil. */
-  round?: boolean;
-  /** Where the section is widest along the chord, from -0.5 (tail) to 0.5 (nose). */
-  peak?: number;
-}
-
-const FLANK = 4;
-const NOSE = 6;
-/** Points around one section. */
-export const RING = 2 + (FLANK + 1 + NOSE) + (FLANK + NOSE);
-
-/** A truncated airfoil in chord and width units: the two corners of the flat tail first, then the curve around the nose. */
-export function airfoil(tail: number, nose: number, peak: number): [number, number][] {
-  const upper: [number, number][] = [];
-  for (let i = 0; i <= FLANK; i++) {
-    const t = i / FLANK;
-    upper.push([-0.5 + (peak + 0.5) * t, 0.5 * (tail + (1 - tail) * Math.sin((t * Math.PI) / 2))]);
-  }
-  for (let i = 1; i <= NOSE; i++) {
-    const phi = ((i / NOSE) * Math.PI) / 2;
-    upper.push([peak + (0.5 - peak) * Math.sin(phi) ** (2 / nose), 0.5 * Math.max(0, Math.cos(phi)) ** (2 / nose)]);
-  }
-  const lower = upper.slice(0, -1).reverse().map(([a, b]): [number, number] => [a, -b]);
-  return [[-0.5, -tail / 2], [-0.5, tail / 2], ...upper, ...lower];
-}
+const RING = 20;
 
 function superellipse(nose: number): [number, number][] {
   const points: [number, number][] = [];
@@ -135,13 +108,8 @@ function superellipse(nose: number): [number, number][] {
   return points;
 }
 
-/**
- * The skin over a row of sections, closed at both ends. The edges of a truncated tail stay crisp
- * (their vertices are doubled); everything else is smooth.
- */
-function skin(stations: Station[], options: SkinOptions = {}): BufferGeometry {
-  const round = options.round ?? false;
-  const peak = options.peak ?? 0.1;
+/** Closed superellipse sections with separate caps for crisp edges. */
+function skin(stations: Station[]): BufferGeometry {
   const positions: number[] = [];
   const tones: number[] = [];
   const index: number[] = [];
@@ -154,26 +122,16 @@ function skin(stations: Station[], options: SkinOptions = {}): BufferGeometry {
     const tone = toneFactor(station.tone);
     tones.push(tone, tone, tone);
   };
-  const rings = stations.map((station) => (round ? superellipse(station.nose) : airfoil(station.tail, station.nose, peak)));
+  const rings = stations.map((station) => superellipse(station.nose));
   stations.forEach((station, k) => {
-    for (const [a, b] of rings[k] as [number, number][]) point(station, a, b);
-  });
-  // Pairs of neighbours around a ring: the tail is a face of its own.
-  const links: [number, number][] = [];
-  if (round) for (let i = 0; i < RING; i++) links.push([i, (i + 1) % RING]);
-  else {
-    links.push([0, 1]);
-    for (let i = 2; i < RING - 1; i++) links.push([i, i + 1]);
-  }
-  for (let k = 0; k < stations.length - 1; k++) {
-    for (const [i, j] of links) {
-      const a = k * RING + i;
-      const b = k * RING + j;
-      const c = (k + 1) * RING + j;
-      const d = (k + 1) * RING + i;
-      index.push(a, b, c, a, c, d);
+    for (const [a, b] of rings[k]!) point(station, a, b);
+    if (!k) return;
+    for (let i = 0; i < RING; i++) {
+      const a = (k - 1) * RING + i;
+      const b = (k - 1) * RING + (i + 1) % RING;
+      index.push(a, b, b + RING, a, b + RING, a + RING);
     }
-  }
+  });
   // Caps, on vertices of their own so that their edge stays crisp.
   const cap = (k: number, forward: boolean) => {
     const station = stations[k] as Station;
@@ -190,25 +148,6 @@ function skin(stations: Station[], options: SkinOptions = {}): BufferGeometry {
   cap(0, false);
   cap(stations.length - 1, true);
 
-  // Faces must look outward: test one on the nose, and turn them all over if it looks in.
-  const probe = (links[Math.floor(links.length / 2)] as [number, number])[0];
-  const first = stations[0] as Station;
-  const second = stations[1] as Station;
-  const ring0 = rings[0] as [number, number][];
-  const [pa, pb] = ring0[probe] as [number, number];
-  const [qa, qb] = ring0[(probe + 1) % RING] as [number, number];
-  const at = (station: Station, a: number, b: number) =>
-    station.p.clone().addScaledVector(station.u, station.c * a).addScaledVector(station.v, station.w * b);
-  const origin = at(first, pa, pb);
-  const normal = at(first, qa, qb).sub(origin).cross(at(second, qa, qb).sub(origin));
-  if (normal.dot(origin.clone().sub(first.p)) < 0) {
-    for (let i = 0; i < index.length; i += 3) {
-      const swap = index[i + 1] as number;
-      index[i + 1] = index[i + 2] as number;
-      index[i + 2] = swap;
-    }
-  }
-
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(tones, 3));
@@ -218,54 +157,11 @@ function skin(stations: Station[], options: SkinOptions = {}): BufferGeometry {
 }
 
 /** A value read along a list of keys, at `t` from 0 to 1. */
-export function along(values: readonly number[], t: number): number {
+function along(values: readonly number[], t: number): number {
   if (values.length === 1) return values[0] as number;
   const f = MathUtils.clamp(t, 0, 1) * (values.length - 1);
   const i = Math.min(Math.floor(f), values.length - 2);
   return MathUtils.lerp(values[i] as number, values[i + 1] as number, f - i);
-}
-
-/** A section given by its two edges: `a` leads, `b` trails. */
-export interface Rib {
-  a: Vector3;
-  b: Vector3;
-  w: number;
-  tail?: number;
-  nose?: number;
-  tone?: number;
-}
-
-/** A blade drawn by its two edges: frame tubes, fork legs, stays. Its width lies across the chord and the path. */
-export function blade(ribs: Rib[], segments: number, material: Material, options: SkinOptions = {}): Mesh {
-  const leading = new CatmullRomCurve3(ribs.map((rib) => rib.a));
-  const trailing = new CatmullRomCurve3(ribs.map((rib) => rib.b));
-  const widths = ribs.map((rib) => rib.w);
-  const tails = ribs.map((rib) => rib.tail ?? 0.62);
-  const noses = ribs.map((rib) => rib.nose ?? 2.2);
-  const tones = ribs.map((rib) => rib.tone ?? 0);
-  const stations: Station[] = [];
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
-    const a = leading.getPoint(t);
-    const b = trailing.getPoint(t);
-    stations.push({
-      p: a.clone().add(b).multiplyScalar(0.5),
-      u: a.clone().sub(b).normalize(),
-      v: v(0, 0, 1),
-      c: a.distanceTo(b),
-      w: along(widths, t),
-      tail: along(tails, t),
-      nose: along(noses, t),
-      tone: along(tones, t),
-    });
-  }
-  stations.forEach((station, i) => {
-    const before = (stations[Math.max(0, i - 1)] as Station).p;
-    const after = (stations[Math.min(segments, i + 1)] as Station).p;
-    station.v.crossVectors(after.clone().sub(before), station.u).normalize();
-    if (station.v.z < 0) station.v.negate();
-  });
-  return new Mesh(skin(stations, options), material);
 }
 
 /** A section given by its center; the chord follows the path without twisting. */
@@ -273,17 +169,15 @@ export interface Key {
   p: Vector3;
   c: number;
   w: number;
-  tail?: number;
   nose?: number;
   tone?: number;
 }
 
 /** A shell swept along a path: bars, stays, crank arms. `lead` points the chord at the first section. */
-export function sweep(keys: Key[], segments: number, material: Material, lead: Vector3, options: SkinOptions = {}): Mesh {
+export function sweep(keys: Key[], segments: number, material: Material, lead: Vector3): Mesh {
   const path = new CatmullRomCurve3(keys.map((key) => key.p));
   const chords = keys.map((key) => key.c);
   const widths = keys.map((key) => key.w);
-  const tails = keys.map((key) => key.tail ?? 0.62);
   const noses = keys.map((key) => key.nose ?? 2);
   const tones = keys.map((key) => key.tone ?? 0);
   const points: Vector3[] = [];
@@ -305,23 +199,12 @@ export function sweep(keys: Key[], segments: number, material: Material, lead: V
       v: new Vector3().crossVectors(tangent, u),
       c: along(chords, t),
       w: along(widths, t),
-      tail: along(tails, t),
       nose: along(noses, t),
       tone: along(tones, t),
     });
     previous = tangent;
   }
-  return new Mesh(skin(stations, options), material);
-}
-
-/** Where two lines of the plane cross: one through `a` and `b`, the other through `c` and `d`. */
-export function crossing(a: Vector2 | Vector3, b: Vector2 | Vector3, c: Vector2 | Vector3, d: Vector2 | Vector3): Vector2 {
-  const rx = b.x - a.x;
-  const ry = b.y - a.y;
-  const sx = d.x - c.x;
-  const sy = d.y - c.y;
-  const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / (rx * sy - ry * sx);
-  return new Vector2(a.x + rx * t, a.y + ry * t);
+  return new Mesh(skin(stations), material);
 }
 
 /** A closed outline through the corners, each rounded by its radius. */
@@ -341,23 +224,6 @@ export function roundedOutline<T extends Path>(path: T, corners: Vector2[], radi
   }
   path.closePath();
   return path;
-}
-
-/** The same corners, each side pushed outward by `distance`. */
-export function grown(corners: Vector2[], distance: number): Vector2[] {
-  const count = corners.length;
-  const center = corners.reduce((sum, corner) => sum.add(corner), new Vector2()).divideScalar(count);
-  const sides = corners.map((corner, i) => {
-    const next = corners[(i + 1) % count] as Vector2;
-    const edge = next.clone().sub(corner).normalize();
-    const out = new Vector2(edge.y, -edge.x);
-    if (out.dot(corner.clone().sub(center)) < 0) out.negate();
-    return { from: corner.clone().addScaledVector(out, distance), to: next.clone().addScaledVector(out, distance) };
-  });
-  return sides.map((side, i) => {
-    const before = sides[(i + count - 1) % count] as (typeof sides)[number];
-    return crossing(before.from, before.to, side.from, side.to);
-  });
 }
 
 export interface BeltWheel {
