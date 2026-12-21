@@ -113,9 +113,10 @@ sound alone.
 
 ## The 3D home trainer
 
-The start screen and first-time setup share an original road bike on a direct-drive trainer.
-Build every part in code with [three.js](https://threejs.org). Keep the hardware free of lettering,
-logos and distinctive product shapes. Use no downloaded models or textures.
+The start screen and first-time setup share a road bike on a direct-drive trainer.
+The bike follows the silhouette of a current aero race bike, chosen by the maintainer.
+Use no brand names, logos, lettering or sponsor marks. Build every part in code with
+[three.js](https://threejs.org). Use no downloaded models or textures.
 
 - `three/hardware.ts` defines the mounting points in millimetres. The size 56 frame has a 570 mm stack,
   392 mm reach, 73° head angle, 73.5° seat angle, 72 mm bottom-bracket drop and 410 mm chainstays.
@@ -123,7 +124,8 @@ logos and distinctive product shapes. Use no downloaded models or textures.
 - `road.ts` puts a stationary 700 × 30 front tyre in the riser. The rear wheel is removed.
   `trainer.ts` supports the dropouts on the trainer axle above two folding legs and a rear pad.
   The rear three-quarter view exposes the cassette, chain, vented flywheel and carry handle.
-- Clear-coated lichen paint separates the frame from the forest stage in both themes. Rubber, anodized
+- Pearl white fades into black carbon through a procedural halftone of four-point stars. A thin gold
+  pinstripe follows the white edge. Rubber, anodized
   metal, carbon and the matte shell catch different amounts of studio light. The status lamp stays dim
   when idle, pulses gold while searching and holds green when connected.
 - `drive.ts` and `transmission.ts` use one crank angle. Each turn pulls 50 half-inch pitches through

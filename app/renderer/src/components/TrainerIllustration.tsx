@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /** Drive-side view used during loading and on machines without WebGL. */
 const spokes = Array.from({ length: 24 }, (_, i) => {
   const rim = i * Math.PI / 12;
@@ -6,19 +8,51 @@ const spokes = Array.from({ length: 24 }, (_, i) => {
 }).join("");
 
 export function TrainerIllustration() {
+  const id = useId();
+  const carbon = "#25282c";
+  const pearl = "#f4f2e9";
   const ink = "var(--stage-ink)";
   const steel = "var(--stage-ink-soft)";
   const rubber = "#0b100f";
   const shell = "#243d33";
   return (
     <svg viewBox="32 124 1060 680" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <defs>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="488" y1="0" x2="568" y2="0">
+          <stop stopColor={carbon} />
+          <stop offset=".75" stopColor={pearl} />
+          <stop offset=".76" stopColor="#c79949" />
+          <stop offset=".79" stopColor="#c79949" />
+          <stop offset=".8" stopColor={pearl} />
+        </linearGradient>
+        <linearGradient id={id + "-down"} href={"#" + id} x1="612" y1="413" x2="663" y2="346" />
+        <linearGradient id={id + "-fork"} href={"#" + id} x1="770" y1="405" x2="739" y2="333" />
+        <g id={id + "-bottle"}>
+          <path d="M-17 0V-54L-14 -64L-17 -70V-82H17V-70L14 -64L17 -54V0Z" fill="#141619" stroke={carbon} strokeWidth="2" />
+          <path d="M-14 -72H14M0 -83V-89M-17 -3Q9 -23 15 -59" stroke="#363a3c" strokeWidth="4" />
+        </g>
+      </defs>
       <path d="M75 671L895 610L1056 710L134 794Z" fill="#35493e" />
       <path d="M771 635L850 630L871 658L747 669L732 646Z" fill={rubber} />
+      <defs>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="488" y1="0" x2="568" y2="0">
+          <stop stopColor={carbon} />
+          <stop offset=".75" stopColor={pearl} />
+          <stop offset=".76" stopColor="#c79949" />
+          <stop offset=".79" stopColor="#c79949" />
+          <stop offset=".8" stopColor={pearl} />
+        </linearGradient>
+        <linearGradient id={id + "-down"} href={"#" + id} x1="612" y1="413" x2="663" y2="346" />
+        <linearGradient id={id + "-fork"} href={"#" + id} x1="770" y1="405" x2="739" y2="333" />
+        <g id={id + "-bottle"}>
+          <path d="M-17 0V-54L-14 -64L-17 -70V-82H17V-70L14 -64L17 -54V0Z" fill="#141619" stroke={carbon} strokeWidth="2" />
+          <path d="M-14 -72H14M0 -83V-89M-17 -3Q9 -23 15 -59" stroke="#363a3c" strokeWidth="4" />
+        </g>
+      </defs>
       <path d="M752 647L850 640" stroke={shell} strokeWidth="13" />
       <g transform="translate(801 488) scale(.93 1)">
         <circle r="162" stroke={rubber} strokeWidth="16" />
-        <circle r="158" stroke="#ad8053" strokeWidth="8" />
-        <circle r="143" stroke="#1b201e" strokeWidth="22" />
+        <circle r="142" stroke="#202225" strokeWidth="27" />
         <path d={spokes} stroke={rubber} strokeWidth="1.8" />
         <circle r="36" stroke={steel} strokeOpacity=".6" strokeWidth="6" />
         <path d="M-34 -11L34 11M-26 24L26 -24M-7 -34L7 34" stroke={rubber} strokeWidth="5" />
@@ -41,19 +75,27 @@ export function TrainerIllustration() {
         <path d="M317 507L525 499A52 52 0 0 1 540 601L344 629Q329 630 328 611L311 567Q294 551 298 526Q300 508 317 507Z" />
       </g>
       <g stroke={rubber}>
-        <path d="M451 295L413 181M713 246L702 214L755 200" strokeWidth="18" />
-        <path d="M330 164Q375 183 468 174L472 168Q400 159 330 164Z" fill={rubber} strokeWidth="7" />
-        <path d="M752 200Q827 224 837 207C855 254 828 283 789 283M752 200Q743 179 733 189L711 204" strokeWidth="16" />
-        <path d="M835 210L856 188Q864 223 848 258M735 189L757 170L747 225" strokeWidth="9" />
+        <path d="M450 285L414 179" stroke={carbon} strokeWidth="23" />
+        <path d="M358 169L392 183H430L459 169" strokeWidth="4" />
+        <path d="M344 158Q376 167 463 164Q477 166 465 173L370 174Q347 170 344 158Z" fill={rubber} />
+        <path d="M709 238L700 208L753 208L798 190L834 195C856 237 833 265 793 266M753 208L731 180L712 180"
+          strokeWidth="16" />
+        <path d="M828 195L859 171L856 191M712 180L725 158" strokeWidth="15" />
+        <path d="M855 187Q865 208 848 238M725 167L721 202" strokeWidth="6" />
         <path d="M316 528L310 570L339 615" strokeWidth="11" />
         <path d="M310 553L317 570" strokeWidth="23" />
       </g>
-      <g stroke={ink}>
-        <path d="M317 528L532 552M317 528L463 350" strokeWidth="10" />
-        <path d="M532 552L449 292L712 248" strokeWidth="16" />
-        <path d="M532 552L726 298L712 246" strokeWidth="27" />
-        <path d="M726 298L815 493" strokeWidth="15" />
+      <g fill={carbon}>
+        <path d="M317 522L533 541V564L317 533Z" />
+        <path d="M317 528L451 357" stroke={carbon} strokeWidth="10" />
+        <path d="M513 552Q507 427 437 364L460 333Q534 404 551 552Z" />
+        <path d="M430 268L460 264L467 274L523 267Q498 284 458 367L437 364L465 316Q469 308 441 302Z" />
+        <path d="M441 275L692 231L717 220L739 294L701 302Q699 247 650 254L449 292Z" fill={`url(#${id})`} />
+        <path d="M528 550L719 289" stroke={`url(#${id}-down)`} strokeWidth="38" />
+        <path d="M705 296Q721 278 742 290L822 491L808 496Z" fill={`url(#${id}-fork)`} />
       </g>
+      <use href={"#" + id + "-bottle"} transform="translate(550 452) rotate(-17)" />
+      <use href={"#" + id + "-bottle"} transform="translate(573 425) rotate(36)" />
       <circle cx="815" cy="493" r="8" fill={rubber} />
       <circle cx="532" cy="552" r="33" stroke={steel} strokeWidth="6" />
       <circle cx="532" cy="552" r="47" stroke={rubber} strokeWidth="9" />
