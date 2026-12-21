@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { phrase } from "../app/main/coachClient";
 import { SettingsStore, type SecretCodec } from "../app/main/settingsStore";
 
@@ -137,5 +137,55 @@ describe("SettingsStore (own AI keys)", () => {
     expect(onDisk).not.toContain("sk-openai-key-2");
     const reloaded = (await SettingsStore.load(file, codec)).get();
     expect([reloaded.aiMode, reloaded.anthropicKey, reloaded.openaiKey]).toEqual(["openai", "sk-ant-key-1", "sk-openai-key-2"]);
+  });
+});
+
+describe("SettingsStore (atomic writes)", () => {
+  it("keeps the previous settings intact when a write fails mid-way with ENOSPC", async () => {
+    const file = await tempFile();
+    const store = await SettingsStore.load(file, codec);
+    store.update({ setupDone: true, token: "keep-me" });
+    await store.flush();
+    const before = await fs.readFile(file, "utf8");
+
+    const diskFull = () => Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    const writeSpy = vi.spyOn(fs, "writeFile").mockImplementation(async (target) => {
+      await actual.writeFile(target, '{"setupDone":');
+      throw diskFull();
+    });
+    const openSpy = vi.spyOn(fs, "open").mockImplementation(async (target, flags, mode) => {
+      const handle = await actual.open(target, flags, mode);
+      vi.spyOn(handle, "writeFile").mockImplementation(async () => {
+        await actual.writeFile(target, '{"setupDone":');
+        throw diskFull();
+      });
+      return handle;
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      store.update({ token: "new-token" });
+      await store.flush();
+    } finally {
+      writeSpy.mockRestore();
+      openSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+
+    expect(await fs.readFile(file, "utf8")).toBe(before);
+    expect(await fs.readdir(path.dirname(file))).toEqual([path.basename(file)]);
+    const reloaded = await SettingsStore.load(file, codec);
+    expect(reloaded.get()).toMatchObject({ setupDone: true, token: "keep-me" });
+  });
+
+  it("writes the settings file with mode 0600", async () => {
+    if (process.platform === "win32") return;
+    const file = await tempFile();
+    await fs.writeFile(file, JSON.stringify({ setupDone: false }), { mode: 0o644 });
+    const store = await SettingsStore.load(file, codec);
+    store.update({ setupDone: true, token: "secret" });
+    await store.flush();
+    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
   });
 });

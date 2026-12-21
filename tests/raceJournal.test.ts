@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deleteRace, listRaces, raceRecords, saveRace } from "../app/main/raceJournal";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteRace, listRaces, raceRecords, saveRace, writeFileAtomic } from "../app/main/raceJournal";
 import { isReplaySource, type RaceJournal } from "../app/shared/api";
 
 const race: RaceJournal = {
@@ -116,5 +116,89 @@ describe("isReplaySource", () => {
     expect(isReplaySource("rejeu ride.fit")).toBe(true);
     expect(isReplaySource("sensors")).toBe(false);
     expect(isReplaySource("capteurs")).toBe(false);
+  });
+});
+
+describe("writeFileAtomic", () => {
+  it("fsyncs and closes the temp file before renaming it into place", async () => {
+    const file = path.join(dir, "atomic.json");
+    const events: string[] = [];
+    const realOpen = fs.open.bind(fs);
+    const openSpy = vi.spyOn(fs, "open").mockImplementation(async (target, flags, mode) => {
+      const handle = await realOpen(target, flags, mode);
+      const realSync = handle.sync.bind(handle);
+      const realClose = handle.close.bind(handle);
+      vi.spyOn(handle, "sync").mockImplementation(async () => {
+        events.push("sync");
+        return realSync();
+      });
+      vi.spyOn(handle, "close").mockImplementation(async () => {
+        events.push("close");
+        return realClose();
+      });
+      return handle;
+    });
+    const renameSpy = vi.spyOn(fs, "rename").mockImplementation(async (oldPath, newPath) => {
+      events.push("rename");
+      const { rename } = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+      return rename(oldPath, newPath);
+    });
+
+    try {
+      await writeFileAtomic(file, '{"ok":true}');
+      expect(events).toEqual(["sync", "close", "rename"]);
+      expect(await fs.readFile(file, "utf8")).toBe('{"ok":true}');
+      expect(await fs.readdir(dir)).toEqual(["atomic.json"]);
+    } finally {
+      openSpy.mockRestore();
+      renameSpy.mockRestore();
+    }
+  });
+
+  it("uses distinct temp files for concurrent writes and keeps the target complete", async () => {
+    const file = path.join(dir, "concurrent.json");
+    const tempPaths: string[] = [];
+    const renameSpy = vi.spyOn(fs, "rename").mockImplementation(async (oldPath, newPath) => {
+      tempPaths.push(String(oldPath));
+      const { rename } = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+      return rename(oldPath, newPath);
+    });
+
+    try {
+      await Promise.all([
+        writeFileAtomic(file, JSON.stringify({ writer: 1 })),
+        writeFileAtomic(file, JSON.stringify({ writer: 2 })),
+      ]);
+      expect(tempPaths).toHaveLength(2);
+      expect(new Set(tempPaths).size).toBe(2);
+      expect(tempPaths).not.toContain(file);
+      expect([1, 2]).toContain(JSON.parse(await fs.readFile(file, "utf8")).writer);
+      expect(await fs.readdir(dir)).toEqual(["concurrent.json"]);
+    } finally {
+      renameSpy.mockRestore();
+    }
+  });
+
+  it("leaves the previous file intact and removes the temp file when sync fails", async () => {
+    const file = path.join(dir, "sync-fail.json");
+    await fs.writeFile(file, '{"previous":true}');
+
+    const realOpen = fs.open.bind(fs);
+    const openSpy = vi.spyOn(fs, "open").mockImplementation(async (target, flags, mode) => {
+      const handle = await realOpen(target, flags, mode);
+      vi.spyOn(handle, "sync").mockRejectedValue(Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }));
+      return handle;
+    });
+    const renameSpy = vi.spyOn(fs, "rename");
+
+    try {
+      await expect(writeFileAtomic(file, '{"next":true}')).rejects.toThrow("ENOSPC");
+      expect(renameSpy).not.toHaveBeenCalled();
+      expect(await fs.readFile(file, "utf8")).toBe('{"previous":true}');
+      expect(await fs.readdir(dir)).toEqual(["sync-fail.json"]);
+    } finally {
+      openSpy.mockRestore();
+      renameSpy.mockRestore();
+    }
   });
 });
