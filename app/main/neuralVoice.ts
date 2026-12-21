@@ -35,6 +35,8 @@ export interface WorkerHandle {
 export interface NeuralVoiceOptions {
   modelDir: string;
   engine?: VoiceEngine;
+  /** Services sharing this slot keep only one model process resident. */
+  slot?: { current?: NeuralVoiceService };
   /** Native addon or runtime package. */
   addonPath: string | undefined;
   fork: () => WorkerHandle;
@@ -183,12 +185,18 @@ export class NeuralVoiceService {
     if (this.starting) return this.starting;
     const addonPath = this.options.addonPath;
     if (!addonPath || this.state.engine === "failed") return Promise.resolve(false);
+    const slot = this.options.slot;
+    if (slot) {
+      slot.current?.resetEngine();
+      slot.current = this;
+    }
     const starting = new Promise<boolean>((resolve) => {
       this.set({ engine: "starting" });
       let worker: WorkerHandle;
       try {
         worker = this.options.fork();
       } catch (e) {
+        this.stopWorker();
         this.fail(e instanceof Error ? e.message : String(e));
         resolve(false);
         return;
@@ -275,6 +283,7 @@ export class NeuralVoiceService {
   }
 
   private stopWorker(message = "Cancelled"): void {
+    if (this.options.slot?.current === this) delete this.options.slot.current;
     const worker = this.worker;
     this.worker = undefined;
     this.onReady?.();
