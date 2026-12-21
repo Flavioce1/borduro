@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Language } from "../shared/i18n";
 import { normalizeSettings, type Settings } from "../shared/settings";
+import { writeFileAtomic } from "./raceJournal";
 
 export interface SecretCodec {
   isAvailable(): Promise<boolean>;
@@ -16,31 +17,50 @@ const ENC_PREFIX = "enc:";
  * Returns a copy of `record` where each listed string field is encrypted with the system keychain
  * (Electron safeStorage) and marked with the `enc:` prefix. Without a keychain the values stay in plain text,
  * so the app keeps working (e.g. Linux without a secret service); the file itself is written with mode 600.
+ * Empty fields present in `sealed` keep their original unreadable value until the user replaces them.
  */
-export async function sealSecrets<T extends object>(record: T, keys: readonly (keyof T & string)[], codec?: SecretCodec): Promise<T> {
-  if (!(await codec?.isAvailable())) return record;
+export async function sealSecrets<T extends object>(
+  record: T,
+  keys: readonly (keyof T & string)[],
+  codec?: SecretCodec,
+  sealed?: Readonly<Record<string, string>>,
+): Promise<T> {
+  const available = (await codec?.isAvailable()) ?? false;
   const copy = { ...record } as Record<string, unknown>;
+  let changed = false;
   for (const key of keys) {
     const value = copy[key];
-    if (typeof value !== "string" || !value) continue;
+    if (typeof value === "string" && !value && sealed?.[key]) {
+      copy[key] = sealed[key];
+      changed = true;
+      continue;
+    }
+    if (!available || typeof value !== "string" || !value) continue;
     try {
       copy[key] = `${ENC_PREFIX}${await codec!.encrypt(value)}`;
+      changed = true;
     } catch {
       // Keep the plain value if encryption fails.
     }
   }
-  return copy as T;
+  return changed ? (copy as T) : record;
 }
 
 /**
  * Decrypts the listed fields of a raw JSON object read from disk. A value that cannot be decrypted (no keychain,
- * or a keychain entry from another installation) becomes "": the user enters that secret again.
+ * or a keychain entry that was refused or failed) becomes "" in memory, and its original sealed string is returned
+ * in `sealed` so the next save writes it back unchanged.
  * `reseal` is true when a value should be written again: still in plain text, or encrypted with an old key.
  */
-export async function openSecrets(raw: unknown, keys: readonly string[], codec?: SecretCodec): Promise<{ value: unknown; reseal: boolean }> {
-  if (typeof raw !== "object" || raw === null) return { value: raw, reseal: false };
+export async function openSecrets(
+  raw: unknown,
+  keys: readonly string[],
+  codec?: SecretCodec,
+): Promise<{ value: unknown; reseal: boolean; sealed: Record<string, string> }> {
+  if (typeof raw !== "object" || raw === null) return { value: raw, reseal: false, sealed: {} };
   const obj = { ...(raw as Record<string, unknown>) };
   const available = (await codec?.isAvailable()) ?? false;
+  const sealed: Record<string, string> = {};
   let reseal = false;
   for (const key of keys) {
     const value = obj[key];
@@ -51,6 +71,7 @@ export async function openSecrets(raw: unknown, keys: readonly string[], codec?:
     }
     if (!available) {
       obj[key] = "";
+      sealed[key] = value;
       continue;
     }
     try {
@@ -59,9 +80,10 @@ export async function openSecrets(raw: unknown, keys: readonly string[], codec?:
       reseal ||= opened.reseal;
     } catch {
       obj[key] = "";
+      sealed[key] = value;
     }
   }
-  return { value: obj, reseal };
+  return { value: obj, reseal, sealed };
 }
 
 /**
@@ -84,8 +106,7 @@ export class BackgroundWriter {
       .then(async () => {
         if (this.pending > 1) return; // a newer write follows and will carry the latest state
         const text = await this.render();
-        await fs.promises.mkdir(path.dirname(this.file), { recursive: true });
-        await fs.promises.writeFile(this.file, text, { mode: 0o600 });
+        await writeFileAtomic(this.file, text, { mode: 0o600 });
       })
       .catch((error: unknown) => console.error(`Could not save ${path.basename(this.file)}:`, error))
       .finally(() => {
@@ -115,9 +136,11 @@ export class SettingsStore {
     private readonly secret: SecretCodec | undefined,
     /** Language used when the file has none (the system language). */
     private readonly systemLanguage: Language | undefined,
+    /** Sealed values that could not be opened on load; written back until the user replaces them. */
+    private readonly sealed: Record<string, string>,
   ) {
     this.writer = new BackgroundWriter(file, async () =>
-      JSON.stringify(await sealSecrets(this.current, SECRET_SETTINGS, this.secret), null, 2),
+      JSON.stringify(await sealSecrets(this.current, SECRET_SETTINGS, this.secret, this.sealed), null, 2),
     );
   }
 
@@ -130,7 +153,7 @@ export class SettingsStore {
       raw = undefined; // first launch or corrupted file: default settings
     }
     const opened = await openSecrets(raw, SECRET_SETTINGS, secret);
-    const store = new SettingsStore(file, normalizeSettings(opened.value, systemLanguage), secret, systemLanguage);
+    const store = new SettingsStore(file, normalizeSettings(opened.value, systemLanguage), secret, systemLanguage, opened.sealed);
     if (opened.reseal) store.writer.schedule();
     return store;
   }
@@ -142,6 +165,9 @@ export class SettingsStore {
   /** Applies the change at once; the file is written in the background (see `flush`). */
   update(patch: Partial<Settings>): Settings {
     this.current = normalizeSettings({ ...this.current, ...patch }, this.systemLanguage);
+    for (const key of SECRET_SETTINGS) {
+      if (this.current[key]) delete this.sealed[key];
+    }
     this.writer.schedule();
     return this.current;
   }

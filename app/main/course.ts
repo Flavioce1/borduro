@@ -8,6 +8,7 @@ import { parseRouteLog, progressOfRide, rideOnLog, rideStartFromFileName, routeO
 import { calibrateSpeed } from "../../src/race/timeToFinish";
 import type { Sample } from "../../src/types";
 import type { CourseMessage } from "../shared/api";
+import { writeFileAtomic } from "./raceJournal";
 
 /**
  * The course profile of the route being ridden, built in the main process from files on this computer only:
@@ -61,6 +62,9 @@ export class CourseService {
   private index: CourseIndex = { version: INDEX_VERSION, rides: {} };
   private loaded = false;
   private scanning: Promise<void> | undefined;
+  private active = false;
+  private rescan = false;
+  private saving: Promise<void> = Promise.resolve();
   private log: RouteLog | undefined;
   private logMtimeMs = 0;
   private ride: { file: string; startMs?: number; samples: readonly Sample[] } | undefined;
@@ -91,14 +95,30 @@ export class CourseService {
 
   /** A ride was saved: index it (and any other new ride). */
   onNewRide(): void {
-    this.scanning = undefined;
+    if (this.active) {
+      this.rescan = true;
+    } else {
+      this.scanning = undefined;
+    }
     void this.scan().then(() => this.update());
   }
 
   /** Reads the index, then indexes the rides it does not hold yet. Runs once until onNewRide. */
   scan(): Promise<void> {
-    this.scanning ??= this.doScan().catch(() => undefined);
+    this.scanning ??= this.runScans();
     return this.scanning;
+  }
+
+  private async runScans(): Promise<void> {
+    this.active = true;
+    try {
+      do {
+        this.rescan = false;
+        await this.doScan().catch(() => undefined);
+      } while (this.rescan);
+    } finally {
+      this.active = false;
+    }
   }
 
   private async doScan(): Promise<void> {
@@ -111,7 +131,9 @@ export class CourseService {
         // No index yet, or unreadable: start again.
       }
     }
-    const names = await fs.promises.readdir(this.options.activitiesDir).catch(() => [] as string[]);
+    const names = await fs.promises.readdir(this.options.activitiesDir).catch(() => undefined);
+    // Keep the index intact when the folder is missing or cannot be read.
+    if (!names) return;
     const logs = await this.readLogs();
     let changed = false;
     for (const name of names.filter(isDatedRide)) {
@@ -179,15 +201,11 @@ export class CourseService {
     return logs;
   }
 
-  private async save(): Promise<void> {
-    try {
-      await fs.promises.mkdir(path.dirname(this.options.indexFile), { recursive: true });
-      const tmp = `${this.options.indexFile}.tmp`;
-      await fs.promises.writeFile(tmp, JSON.stringify(this.index));
-      await fs.promises.rename(tmp, this.options.indexFile);
-    } catch {
-      // The index is a cache: it is rebuilt on the next start.
-    }
+  private save(): Promise<void> {
+    const text = JSON.stringify(this.index);
+    const next = this.saving.then(() => writeFileAtomic(this.options.indexFile, text)).catch(() => undefined);
+    this.saving = next;
+    return next;
   }
 
   /** The route ridden now and its profile, or undefined when the route is not known. */

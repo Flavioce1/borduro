@@ -18,7 +18,11 @@ export interface PositionPoint {
 }
 
 const FPS_LINE = /^\[(\d{1,2}):(\d{2}):(\d{2})\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/gm;
-const DAY_MS = 86_400_000;
+
+/** Local timestamp (ms) for a calendar date and wall-clock time, following daylight-saving transitions. */
+export function localClockMs(year: number, monthIndex: number, day: number, h: number, min: number, s: number): number {
+  return new Date(year, monthIndex, day, h, min, s).getTime();
+}
 
 /**
  * Reads positions from the log. Lines carry only the time of day: they are dated on the day of `nowMs`,
@@ -26,12 +30,17 @@ const DAY_MS = 86_400_000;
  */
 export function parseLogPositions(content: string, nowMs: number): PositionPoint[] {
   const today = new Date(nowMs);
-  today.setHours(0, 0, 0, 0);
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const d = today.getDate();
   const points: PositionPoint[] = [];
-  for (const m of content.matchAll(FPS_LINE)) {
-    let atMs = today.getTime() + ((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000;
-    if (atMs > nowMs + 60_000) atMs -= DAY_MS;
-    points.push({ atMs, x: Number(m[4]), y: Number(m[5]), z: Number(m[6]) });
+  for (const match of content.matchAll(FPS_LINE)) {
+    const h = Number(match[1]);
+    const min = Number(match[2]);
+    const s = Number(match[3]);
+    let atMs = localClockMs(y, m, d, h, min, s);
+    if (atMs > nowMs + 60_000) atMs = localClockMs(y, m, d - 1, h, min, s);
+    points.push({ atMs, x: Number(match[4]), y: Number(match[5]), z: Number(match[6]) });
   }
   return points;
 }

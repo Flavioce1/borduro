@@ -3,7 +3,7 @@ import path from "node:path";
 import { isRecordingFit, parseFitDetailed } from "../../src/history/fit";
 import { remainingNowM, resumeDecision, type GameFileState, type TimedPower } from "../../src/race/resume";
 import { isReplaySource, type PendingRace, type RaceInProgress, type RaceJournal, type ResumeMessage } from "../shared/api";
-import { isJournal, saveRace, writeFileAtomic } from "./raceJournal";
+import { isJournal, saveRaceIfAbsent, writeFileAtomic } from "./raceJournal";
 
 /**
  * The race in progress, saved in the app's data folder while it goes on (see src/race/resume.ts).
@@ -14,6 +14,8 @@ import { isJournal, saveRace, writeFileAtomic } from "./raceJournal";
  */
 export class RaceInProgressStore {
   private writing: Promise<void> | undefined;
+  private clearCount = 0;
+  private clearChain: Promise<void> = Promise.resolve();
   private next: RaceInProgress | undefined;
   private readonly closed = new Set<string>();
   /** Date of the race the file holds, once checked in this session. */
@@ -81,14 +83,33 @@ export class RaceInProgressStore {
   }
 
   /** Removes the race in progress; with a date, that race is closed for the rest of the session. */
-  async clear(date?: string): Promise<void> {
+  clear(date?: string): Promise<void> {
     if (date !== undefined) {
       this.closed.add(date);
       if (this.next?.journal.date === date) this.next = undefined;
     }
-    await this.writing?.catch(() => undefined);
-    await fs.rm(this.file, { force: true });
-    this.known = undefined;
+    this.clearCount++;
+    const run = this.clearChain
+      .then(async () => {
+        await this.writing?.catch(() => undefined);
+        await fs.rm(this.file, { force: true });
+        this.known = undefined;
+      })
+      .finally(() => {
+        this.clearCount--;
+      });
+    this.clearChain = run.catch(() => undefined);
+    return run;
+  }
+
+  get saving(): boolean {
+    return this.writing !== undefined || this.clearCount > 0;
+  }
+
+  async flush(): Promise<void> {
+    while (this.writing || this.clearCount > 0) {
+      await Promise.allSettled([this.writing, this.clearChain]);
+    }
   }
 }
 
@@ -160,14 +181,13 @@ const isDemo = (state: RaceInProgress) => state.resume.source.kind === "demo" ||
 
 /**
  * Saves a race that can no longer be resumed to the journal, marked interrupted, with the summary of its last save.
- * A demo is not saved. Returns the journal saved.
+ * A demo or a race that already has a journal file is not saved. Returns the journal saved.
  */
 export async function saveInterrupted(found: { state: RaceInProgress } | { journal: RaceJournal }, journalDir: string): Promise<RaceJournal | undefined> {
   const saved = "state" in found ? found.state.journal : found.journal;
   if (("state" in found && isDemo(found.state)) || isReplaySource(saved.source)) return undefined;
   const journal: RaceJournal = { ...saved, interrupted: true };
-  await saveRace(journalDir, journal);
-  return journal;
+  return (await saveRaceIfAbsent(journalDir, journal)) ? journal : undefined;
 }
 
 /**
@@ -228,14 +248,13 @@ export async function resumeRace(store: RaceInProgressStore, activitiesDir: stri
   return { state, gap: { samples: found.samples.filter((s) => s.atMs > fromMs) } };
 }
 
-/** Ends the race left by the last session without resuming it: saved as finished, or discarded. */
+/** Ends the race left by the last session without resuming it: saved as finished (unless already saved), or discarded. */
 export async function endPendingRace(store: RaceInProgressStore, journalDir: string, action: "save" | "discard"): Promise<RaceJournal | undefined> {
   const state = await store.read();
   if (!state) return undefined;
-  const save = action === "save" && !isDemo(state);
-  if (save) await saveRace(journalDir, state.journal);
+  const written = action === "save" && !isDemo(state) ? await saveRaceIfAbsent(journalDir, state.journal) : undefined;
   await store.clear(state.journal.date);
-  return save ? state.journal : undefined;
+  return written ? state.journal : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
