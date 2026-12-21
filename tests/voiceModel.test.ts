@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NeuralModelSpec } from "../app/shared/neuralVoice";
 import { downloadModel, isModelInstalled, type FetchLike } from "../app/main/voiceModel";
 
@@ -130,6 +130,117 @@ describe("neural voice download", () => {
     await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch });
     fs.writeFileSync(path.join(dir, "b.bin"), "truncated");
     expect(await isModelInstalled(dir, SPEC)).toBe(false);
+  });
+
+  it("aborts a stalled body read, resumes from the .part offset, and finishes", async () => {
+    const server = fakeServer();
+    const aborted: boolean[] = [];
+    const calls: { name: string; range?: string }[] = [];
+    const stallingFetch: FetchLike = async (url, init) => {
+      const name = url.slice(SPEC.baseUrl.length);
+      const range = init?.headers?.Range;
+      calls.push({ name, range });
+      if (name === "a.onnx" && calls.filter((c) => c.name === "a.onnx").length === 1) {
+        const idx = aborted.push(false) - 1;
+        init?.signal?.addEventListener("abort", () => {
+          aborted[idx] = true;
+        });
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(FILES["a.onnx"]!.subarray(0, 2000)));
+            // Stop sending without closing the stream.
+          },
+        });
+        return new Response(body, { status: 200 });
+      }
+      return server.fetch(url, init);
+    };
+
+    const result = await downloadModel(dir, SPEC, { ...fast, stallTimeoutMs: 40, fetch: stallingFetch });
+    expect(result).toEqual({ ok: true });
+    expect(aborted).toEqual([true]);
+    expect(calls.filter((c) => c.name === "a.onnx").map((c) => c.range)).toEqual([undefined, "bytes=2000-"]);
+    for (const [name, data] of Object.entries(FILES)) expect(fs.readFileSync(path.join(dir, name)).equals(data)).toBe(true);
+    expect(await isModelInstalled(dir, SPEC)).toBe(true);
+    expect(fs.readdirSync(dir).filter((f) => f.endsWith(".part"))).toEqual([]);
+  });
+
+  it("aborts a stalled initial response after the 30 s default timeout and retries", async () => {
+    vi.useFakeTimers();
+    try {
+      const server = fakeServer();
+      let attempts = 0;
+      let firstAborted = false;
+      let markStarted!: () => void;
+      const started = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+      const stallingFetch: FetchLike = async (url, init) => {
+        if (url.endsWith("a.onnx") && attempts++ === 0) {
+          init?.signal?.addEventListener("abort", () => {
+            firstAborted = true;
+          });
+          markStarted();
+          return new Promise<Response>(() => {});
+        }
+        return server.fetch(url, init);
+      };
+
+      const done = downloadModel(dir, SPEC, { ...fast, fetch: stallingFetch });
+      await started;
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(firstAborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(firstAborted).toBe(true);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(await done).toEqual({ ok: true });
+      expect(await isModelInstalled(dir, SPEC)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives up after bounded attempts when the download keeps stalling", async () => {
+    let calls = 0;
+    const alwaysStalls: FetchLike = async () => {
+      calls++;
+      return new Promise<Response>(() => {});
+    };
+    const result = await downloadModel(dir, SPEC, { ...fast, stallTimeoutMs: 30, fetch: alwaysStalls });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toMatch(/a\.onnx stalled/);
+    expect(calls).toBe(3);
+    expect(await isModelInstalled(dir, SPEC)).toBe(false);
+  });
+
+  it("keeps going when chunks arrive steadily slower in total than the no-data timeout", async () => {
+    const server = fakeServer();
+    let calls = 0;
+    const slowFetch: FetchLike = async (url, init) => {
+      if (!url.endsWith("a.onnx")) return server.fetch(url, init);
+      calls++;
+      const data = FILES["a.onnx"]!;
+      const chunks = [data.subarray(0, 1500), data.subarray(1500, 3000), data.subarray(3000, 4500), data.subarray(4500)];
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          let i = 0;
+          const send = () => {
+            if (i >= chunks.length) {
+              controller.close();
+              return;
+            }
+            controller.enqueue(new Uint8Array(chunks[i++]!));
+            setTimeout(send, 25);
+          };
+          send();
+        },
+      });
+      return new Response(body, { status: 200 });
+    };
+    const result = await downloadModel(dir, SPEC, { ...fast, stallTimeoutMs: 60, fetch: slowFetch });
+    expect(result).toEqual({ ok: true });
+    expect(calls).toBe(1);
+    expect(fs.readFileSync(path.join(dir, "a.onnx")).equals(FILES["a.onnx"]!)).toBe(true);
   });
 
   it("fetches a file with its own url from that url and the others from baseUrl", async () => {
