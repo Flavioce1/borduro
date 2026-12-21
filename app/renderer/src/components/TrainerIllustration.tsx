@@ -1,113 +1,65 @@
-/**
- * The home trainer as a flat drawing: shown while the 3D scene loads, and kept when it cannot run
- * (no WebGL). The same aero race bike and trainer as the 3D model, seen from the drive side:
- * a dark silhouette with a light edge, in the colors of the stage.
- */
-
-/** A part of the silhouette: a line with a width, or a closed outline. */
-type Part = { d: string; w?: number };
-
-const REAR = { x: 230, y: 398 };
-const FRONT = { x: 770, y: 398 };
-const BB = { x: 448, y: 437 };
-
-/** The frame, the cockpit and the saddle: every part that shares the black of the carbon. */
-const CARBON: Part[] = [
-  // Chainstays and dropped seatstays
-  { d: `M${BB.x} ${BB.y}L${REAR.x} ${REAR.y}`, w: 11 },
-  { d: `M391 243L${REAR.x} ${REAR.y}`, w: 8 },
-  // Seat tube, with the curve that clears the wheel
-  { d: "M382 165L461 433L435 441Q420 380 398 318L356 173Z" },
-  // Top tube, down tube, head tube
-  { d: "M372 169L660 143L672 171L370 187Z" },
-  { d: "M670 194L694 219L464 443L440 418Z" },
-  { d: "M680 139L656 147L676 222L703 211Z" },
-  // Fork
-  { d: `M681 215L703 210L${FRONT.x + 5} ${FRONT.y}L${FRONT.x - 5} ${FRONT.y}Z` },
-  // Seatpost and saddle
-  { d: "M359 170L379 165L346 57L328 62Z" },
-  { d: "M262 36C290 28 350 34 404 40L406 47C370 52 330 57 300 53C285 50 268 46 262 36Z" },
-  // Headset cover, stem, and the bar seen end-on
-  { d: "M654 126L680 122L684 140L658 146Z" },
-  { d: "M662 114L722 112", w: 17 },
-  { d: "M716 111h16", w: 15 },
-  // Drops, hood and lever
-  { d: "M728 108C748 106 762 108 770 118C782 136 776 166 752 176L724 180", w: 11 },
-  { d: "M758 110L778 104L786 88", w: 12 },
-  { d: "M783 100C787 124 781 146 772 160", w: 5 },
-  // Crank and pedal
-  { d: `M${BB.x} ${BB.y}L524 490`, w: 11 },
-  { d: "M506 492h38", w: 8 },
-  // Rear derailleur
-  { d: "M238 420L240 440L256 484", w: 7 },
-];
-
-const SPOKES = Array.from({ length: 24 }, (_, i) => {
-  const angle = (i / 24) * Math.PI * 2 + 0.07;
-  // Two-cross lacing: each spoke leaves the hub a little off the radius.
-  const hub = angle + (i % 2 === 0 ? 0.9 : -0.9);
-  return `M${(FRONT.x + 11 * Math.cos(hub)).toFixed(1)} ${(FRONT.y + 11 * Math.sin(hub)).toFixed(1)}L${(FRONT.x + 142 * Math.cos(angle)).toFixed(1)} ${(FRONT.y + 142 * Math.sin(angle)).toFixed(1)}`;
+/** Drive-side view used during loading and on machines without WebGL. */
+const spokes = Array.from({ length: 24 }, (_, i) => {
+  const rim = i * Math.PI / 12;
+  const flange = rim + (i % 4 < 2 ? 1 : -1) * Math.PI / 3;
+  return `M${12 * Math.cos(flange)} ${12 * Math.sin(flange)}L${132 * Math.cos(rim)} ${132 * Math.sin(rim)}`;
 }).join("");
 
 export function TrainerIllustration() {
   const ink = "var(--stage-ink)";
-  const soft = "var(--stage-ink-soft)";
-  const goldTone = "var(--stage-gold)";
-  const carbon = "#0a110d";
-  const shell = "#17291f";
-  const outline = (grow: number) =>
-    CARBON.map((part) =>
-      part.w
-        ? <path key={part.d} d={part.d} stroke="currentColor" strokeWidth={part.w + grow} />
-        : <path key={part.d} d={part.d} fill="currentColor" stroke="currentColor" strokeWidth={grow} />,
-    );
+  const steel = "var(--stage-ink-soft)";
+  const rubber = "#0b100f";
+  const shell = "#243d33";
   return (
-    <svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <ellipse cx="500" cy="592" rx="420" ry="12" fill="#000" opacity="0.3" />
-
-      {/* Trainer: legs, foot and guard in one shell, the flywheel where the rear wheel was */}
-      <path d="M118 584h236" stroke={shell} strokeWidth="13" />
-      <path d="M118 584h236" stroke={soft} strokeWidth="1.5" opacity="0.35" transform="translate(0 -7)" />
-      <path d="M151.8 297.9A127 127 0 0 0 190 518L176 578H300L286 524L240 502L215.2 503A106 106 0 0 1 164.7 314.5Z" fill={shell} stroke={soft} strokeOpacity="0.4" strokeWidth="1.5" />
-      <path d="M129.1 339.8A116.5 116.5 0 0 0 134.6 464.8" stroke={ink} strokeWidth="3" opacity="0.6" />
-      <circle cx={REAR.x} cy={REAR.y} r="100" fill="#0e1913" stroke={soft} strokeOpacity="0.45" strokeWidth="1.5" />
-      <circle cx={REAR.x} cy={REAR.y} r="92" stroke={goldTone} strokeWidth="2.5" />
-      <g fill="#050d09" stroke={soft} strokeOpacity="0.3" strokeWidth="1.2">
-        <path d="M278 372l34 8-10 44-34-22z" />
-        <path d="M214 446l-26 24-32-32 36-20z" />
-        <path d="M198 350l-10-34 46-12 0 40z" />
+    <svg viewBox="32 124 1060 680" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M75 671L895 610L1056 710L134 794Z" fill="#35493e" />
+      <path d="M771 635L850 630L871 658L747 669L732 646Z" fill={rubber} />
+      <path d="M752 647L850 640" stroke={shell} strokeWidth="13" />
+      <g transform="translate(801 488) scale(.93 1)">
+        <circle r="162" stroke={rubber} strokeWidth="16" />
+        <circle r="158" stroke="#ad8053" strokeWidth="8" />
+        <circle r="143" stroke="#1b201e" strokeWidth="22" />
+        <path d={spokes} stroke={rubber} strokeWidth="1.8" />
+        <circle r="36" stroke={steel} strokeOpacity=".6" strokeWidth="6" />
+        <path d="M-34 -11L34 11M-26 24L26 -24M-7 -34L7 34" stroke={rubber} strokeWidth="5" />
       </g>
-
-      {/* Front wheel on its riser: tyre, deep rim, bladed spokes, rotor */}
-      <rect x="689" y="566" width="162" height="24" rx="7" fill={shell} stroke={soft} strokeOpacity="0.35" strokeWidth="1.5" />
-      <circle cx={FRONT.x} cy={FRONT.y} r="175.5" stroke={ink} strokeOpacity="0.4" strokeWidth="17.5" />
-      <circle cx={FRONT.x} cy={FRONT.y} r="175.5" stroke="#070b09" strokeWidth="15" />
-      <circle cx={FRONT.x} cy={FRONT.y} r="154.5" stroke="#141c17" strokeWidth="27" />
-      <path d={SPOKES} stroke={ink} strokeWidth="1" opacity="0.28" />
-      <circle cx={FRONT.x} cy={FRONT.y} r="40" stroke={ink} strokeWidth="4" opacity="0.4" />
-      <circle cx={FRONT.x} cy={FRONT.y} r="10" fill={carbon} stroke={ink} strokeOpacity="0.5" strokeWidth="1.5" />
-
-      {/* Cassette and chain */}
-      <circle cx={REAR.x} cy={REAR.y} r="33" fill="#1b241e" stroke={ink} strokeOpacity="0.55" strokeWidth="2" />
-      <circle cx={REAR.x} cy={REAR.y} r="23" stroke={ink} strokeWidth="1.2" opacity="0.35" />
-      <circle cx={REAR.x} cy={REAR.y} r="14" stroke={ink} strokeWidth="1.2" opacity="0.35" />
-      <path d={`M${BB.x} 378L233 379.5M${BB.x} 496L256 498`} stroke={ink} strokeWidth="2.6" opacity="0.5" strokeDasharray="5 2.2" />
-
-      {/* The bike: a light edge first, the carbon over it */}
-      <g color={ink} opacity="0.5">{outline(3.2)}</g>
-      <g color={carbon}>{outline(0)}</g>
-      <path d="M384 172L654 148" stroke={ink} strokeWidth="1.6" opacity="0.3" />
-      <path d="M676 204L468 404" stroke={ink} strokeWidth="2.2" opacity="0.22" />
-
-      {/* Chainring over the frame, derailleur pulleys, bar-end plug */}
-      <circle cx={BB.x} cy={BB.y} r="59" fill={carbon} stroke={ink} strokeOpacity="0.6" strokeWidth="3.4" strokeDasharray="3.4 3.4" />
-      <circle cx={BB.x} cy={BB.y} r="47" stroke={ink} strokeWidth="1.3" opacity="0.4" />
-      <path d={`M${BB.x} ${BB.y}L524 490`} stroke={ink} strokeWidth="14.2" opacity="0.5" />
-      <path d={`M${BB.x} ${BB.y}L524 490`} stroke={carbon} strokeWidth="11" />
-      <circle cx={BB.x} cy={BB.y} r="10" fill={carbon} stroke={ink} strokeOpacity="0.55" strokeWidth="1.6" />
-      <circle cx="238" cy="439" r="7" fill={carbon} stroke={ink} strokeOpacity="0.5" strokeWidth="1.4" />
-      <circle cx="256" cy="484" r="9" fill={carbon} stroke={ink} strokeOpacity="0.5" strokeWidth="1.4" />
-      <circle cx="724" cy="180" r="5.5" fill="var(--stage-top)" stroke={ink} strokeOpacity="0.5" strokeWidth="1.2" />
+      <g stroke={rubber}>
+        <path d="M171 711L351 685L416 630M351 685L508 748" strokeWidth="25" />
+        <path d="M166 720L191 717M338 695L357 693M493 749L523 757M408 630L424 627" strokeWidth="34" />
+        <path d="M173 703Q130 690 123 747T82 761" strokeWidth="4" />
+        <path d="M192 567Q220 437 286 485" strokeWidth="14" />
+      </g>
+      <path d="M166 698L156 618Q156 590 184 553L228 496Q242 476 300 469Q363 465 348 554L312 682Z"
+        fill={shell} stroke={steel} strokeOpacity=".45" strokeWidth="3" />
+      <ellipse cx="235" cy="618" rx="66" ry="68" fill={rubber} stroke={steel} strokeOpacity=".45" strokeWidth="6" />
+      <circle cx="235" cy="618" r="44" stroke={shell} strokeWidth="38" strokeDasharray="5 13" />
+      <circle cx="235" cy="618" r="25" fill={shell} />
+      <path d="M251 523L270 521" stroke={ink} strokeWidth="4" opacity=".65" />
+      <g stroke={steel} strokeWidth="4">
+        <circle cx="317" cy="527" r="29" fill="#626b63" />
+        <circle cx="317" cy="527" r="19" />
+        <path d="M317 507L525 499A52 52 0 0 1 540 601L344 629Q329 630 328 611L311 567Q294 551 298 526Q300 508 317 507Z" />
+      </g>
+      <g stroke={rubber}>
+        <path d="M451 295L413 181M713 246L702 214L755 200" strokeWidth="18" />
+        <path d="M330 164Q375 183 468 174L472 168Q400 159 330 164Z" fill={rubber} strokeWidth="7" />
+        <path d="M752 200Q827 224 837 207C855 254 828 283 789 283M752 200Q743 179 733 189L711 204" strokeWidth="16" />
+        <path d="M835 210L856 188Q864 223 848 258M735 189L757 170L747 225" strokeWidth="9" />
+        <path d="M316 528L310 570L339 615" strokeWidth="11" />
+        <path d="M310 553L317 570" strokeWidth="23" />
+      </g>
+      <g stroke={ink}>
+        <path d="M317 528L532 552M317 528L463 350" strokeWidth="10" />
+        <path d="M532 552L449 292L712 248" strokeWidth="16" />
+        <path d="M532 552L726 298L712 246" strokeWidth="27" />
+        <path d="M726 298L815 493" strokeWidth="15" />
+      </g>
+      <circle cx="815" cy="493" r="8" fill={rubber} />
+      <circle cx="532" cy="552" r="33" stroke={steel} strokeWidth="6" />
+      <circle cx="532" cy="552" r="47" stroke={rubber} strokeWidth="9" />
+      <path d="M493 529L571 575M506 591L557 514M532 552L596 615M578 618L615 612M499 464L504 485"
+        stroke={rubber} strokeWidth="12" />
+      <circle cx="532" cy="552" r="7" fill={steel} />
     </svg>
   );
 }
