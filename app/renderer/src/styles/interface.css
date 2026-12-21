@@ -204,6 +204,9 @@
     --muted-foreground: var(--stage-ink-soft);
     --ink-soft: var(--stage-ink-soft);
     --border: var(--stage-line);
+    /* A notice on the stage: a lighter patch of it, so that the pale text stays readable. */
+    --card: rgb(238 241 214 / 0.07);
+    --card-foreground: var(--stage-ink);
     --ring: var(--stage-gold);
   }
 
