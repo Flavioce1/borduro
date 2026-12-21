@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Language } from "../shared/i18n";
 import { normalizeSettings, type Settings } from "../shared/settings";
+import { writeFileAtomic } from "./raceJournal";
 
 export interface SecretCodec {
   isAvailable(): Promise<boolean>;
@@ -84,8 +85,7 @@ export class BackgroundWriter {
       .then(async () => {
         if (this.pending > 1) return; // a newer write follows and will carry the latest state
         const text = await this.render();
-        await fs.promises.mkdir(path.dirname(this.file), { recursive: true });
-        await fs.promises.writeFile(this.file, text, { mode: 0o600 });
+        await writeFileAtomic(this.file, text, { mode: 0o600 });
       })
       .catch((error: unknown) => console.error(`Could not save ${path.basename(this.file)}:`, error))
       .finally(() => {

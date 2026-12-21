@@ -7,17 +7,24 @@ import { isReplaySource, type RaceJournal } from "../shared/api";
 const pendingWrites = new Map<string, Promise<string>>();
 
 /**
- * Writes a whole file or nothing: the text goes to a temporary file in the same folder, which then replaces the file
- * in one rename. A crash or a full disk mid-write leaves the previous version intact.
+ * Writes a whole file or nothing: the text goes to a temporary file in the same folder, is flushed to disk, then
+ * replaces the file in one rename. A crash, power cut or full disk mid-write leaves the previous version intact.
  */
-export async function writeFileAtomic(file: string, text: string): Promise<void> {
+export async function writeFileAtomic(file: string, text: string, options?: { mode?: number }): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temp = `${file}.${randomUUID()}.tmp`;
+  const handle = await fs.open(temp, "wx", options?.mode);
   try {
-    await fs.writeFile(temp, text);
+    try {
+      await handle.writeFile(text, "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     await fs.rename(temp, file);
-  } finally {
+  } catch (error) {
     await fs.rm(temp, { force: true });
+    throw error;
   }
 }
 
