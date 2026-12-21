@@ -279,6 +279,167 @@ describe("Strava sync", () => {
       strava.close();
     }
   });
+
+  it("does not save rides or report success when aborted during a sync", async () => {
+    const activity = {
+      id: 3,
+      sport_type: "VirtualRide",
+      name: "Zwift race",
+      start_date: new Date(Date.now() - 86_400_000).toISOString(),
+      start_date_local: "2026-12-05T18:00:00Z",
+      distance: 30_000,
+      moving_time: 3_600,
+      device_watts: true,
+      average_watts: 240,
+    };
+    const gate = () => {
+      let open!: () => void;
+      const promise = new Promise<void>((resolve) => (open = resolve));
+      return { promise, open };
+    };
+    const streamSeen = gate();
+    const releaseStream = gate();
+    const tokenSeen = gate();
+    const releaseToken = gate();
+    const activitiesSeen = gate();
+    const releaseActivities = gate();
+    let mode: "stream-401" | "token-200" | "activities-200" = "stream-401";
+    const calls: string[] = [];
+
+    const server = http.createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://x");
+      calls.push(url.pathname);
+      const send = (status: number, body: unknown) => {
+        if (res.writableEnded || res.destroyed) return;
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      if (url.pathname === "/oauth/token") {
+        tokenSeen.open();
+        await releaseToken.promise;
+        return send(200, { access_token: "access-new", refresh_token: "refresh-new", expires_at: Math.floor(Date.now() / 1000) + 21_600 });
+      }
+      if (url.pathname === "/api/v3/athlete/activities") {
+        if (mode === "activities-200") {
+          activitiesSeen.open();
+          await releaseActivities.promise;
+        }
+        return send(200, [activity]);
+      }
+      if (url.pathname === "/api/v3/activities/3/streams") {
+        streamSeen.open();
+        await releaseStream.promise;
+        return send(401, {});
+      }
+      send(404, {});
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const web = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    try {
+      // 1. Aborted while a stream request is in flight and Strava responds 401 (like after deauthorize).
+      mode = "stream-401";
+      let saved: StravaRide[] = [];
+      let writesAfterAbort = 0;
+      let progressAfterAbort = 0;
+      let aborted = false;
+      const streamAbort = new AbortController();
+      const streamRun = syncStrava({
+        account: account(),
+        rides: [],
+        sinceDays: 30,
+        signal: streamAbort.signal,
+        onAccount: () => undefined,
+        onRides: (rides) => {
+          saved = rides;
+          if (aborted) writesAfterAbort += 1;
+        },
+        onProgress: () => {
+          if (aborted) progressAfterAbort += 1;
+        },
+        web,
+      });
+      await streamSeen.promise;
+      aborted = true;
+      saved = [];
+      streamAbort.abort();
+      releaseStream.open();
+      const streamResult = await streamRun;
+      expect(streamResult.ok).toBe(false);
+      expect(writesAfterAbort).toBe(0);
+      expect(progressAfterAbort).toBe(0);
+      expect(saved).toEqual([]);
+
+      // 2. Aborted while refreshing tokens that subsequently succeed.
+      mode = "token-200";
+      const refreshed: StravaAccount[] = [];
+      const tokenWrites: number[] = [];
+      const tokenAbort = new AbortController();
+      const tokenRun = syncStrava({
+        account: account(0),
+        rides: [],
+        sinceDays: 30,
+        signal: tokenAbort.signal,
+        onAccount: (a) => refreshed.push(a),
+        onRides: (rides) => tokenWrites.push(rides.length),
+        web,
+      });
+      await tokenSeen.promise;
+      tokenAbort.abort();
+      releaseToken.open();
+      const tokenResult = await tokenRun;
+      expect(tokenResult.ok).toBe(false);
+      expect(refreshed).toEqual([]);
+      expect(tokenWrites).toEqual([]);
+
+      // 3. Aborted while listing activities that subsequently succeed.
+      mode = "activities-200";
+      const listWrites: number[] = [];
+      const listProgress: string[] = [];
+      const listAbort = new AbortController();
+      const listRun = syncStrava({
+        account: account(),
+        rides: [],
+        sinceDays: 30,
+        signal: listAbort.signal,
+        onAccount: () => undefined,
+        onRides: (rides) => listWrites.push(rides.length),
+        onProgress: (done, total) => listProgress.push(`${done}/${total}`),
+        web,
+      });
+      await activitiesSeen.promise;
+      listAbort.abort();
+      releaseActivities.open();
+      const listResult = await listRun;
+      expect(listResult.ok).toBe(false);
+      expect(listWrites).toEqual([]);
+      expect(listProgress).toEqual([]);
+
+      // 4. Started with an already-aborted signal: makes no HTTP requests and saves nothing.
+      calls.length = 0;
+      const preAborted = new AbortController();
+      preAborted.abort();
+      const preWrites: number[] = [];
+      const preResult = await syncStrava({
+        account: account(),
+        rides: [],
+        sinceDays: 30,
+        signal: preAborted.signal,
+        onAccount: () => undefined,
+        onRides: (rides) => preWrites.push(rides.length),
+        web,
+      });
+      expect(preResult.ok).toBe(false);
+      expect(calls).toEqual([]);
+      expect(preWrites).toEqual([]);
+    } finally {
+      releaseStream.open();
+      releaseToken.open();
+      releaseActivities.open();
+      server.closeAllConnections?.();
+      server.close();
+    }
+  });
 });
 
 describe("Strava data on disk", () => {
@@ -313,6 +474,53 @@ describe("Strava data on disk", () => {
     const read = (await StravaStore.load(file, locked)).get();
     expect(read.account).toBeUndefined();
     expect(read.clientId).toBe("123");
+  });
+
+  it("keeps unreadable sealed Strava secrets and account across saves until replaced or disconnected", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-strava-"));
+    const file = path.join(dir, "strava.json");
+    const initial = await StravaStore.load(file, codec);
+    initial.update({ clientId: "123", clientSecret: "s3cret", account: account(), lastSyncMs: 10, rides: [] });
+    await initial.flush();
+
+    const locked = { ...codec, decrypt: async () => { throw new Error("denied"); } };
+    const denied = await StravaStore.load(file, locked);
+    expect(denied.get()).toMatchObject({ clientId: "123", clientSecret: "" });
+    expect(denied.get().account).toBeUndefined();
+    denied.update({ lastSyncMs: 20 });
+    await denied.flush();
+
+    const recovered = (await StravaStore.load(file, codec)).get();
+    expect(recovered).toMatchObject({ clientId: "123", clientSecret: "s3cret", lastSyncMs: 20 });
+    expect(recovered.account).toMatchObject({ accessToken: "access-0", refreshToken: "refresh-0" });
+
+    const unavailable = { ...codec, isAvailable: async () => false };
+    const offline = await StravaStore.load(file, unavailable);
+    expect(offline.get().account).toBeUndefined();
+    expect(offline.get().clientSecret).toBe("");
+    offline.update({ lastSyncMs: 30 });
+    await offline.flush();
+
+    const afterOffline = (await StravaStore.load(file, codec)).get();
+    expect(afterOffline).toMatchObject({ clientId: "123", clientSecret: "s3cret", lastSyncMs: 30 });
+    expect(afterOffline.account).toMatchObject({ accessToken: "access-0", refreshToken: "refresh-0" });
+
+    // Disconnect clears the unreadable account while keeping the sealed clientSecret.
+    const disconnecting = await StravaStore.load(file, locked);
+    disconnecting.update({ account: undefined, rides: [], lastSyncMs: undefined });
+    await disconnecting.flush();
+    const afterDisconnect = (await StravaStore.load(file, codec)).get();
+    expect(afterDisconnect.account).toBeUndefined();
+    expect(afterDisconnect.clientSecret).toBe("s3cret");
+
+    // Reconnecting replaces both the sealed clientSecret and account.
+    const reconnecting = await StravaStore.load(file, locked);
+    const nextAccount = { ...account(), clientId: "456", clientSecret: "new-s3cret", accessToken: "access-new", refreshToken: "refresh-new" };
+    reconnecting.update({ clientId: "456", clientSecret: "new-s3cret", account: nextAccount });
+    await reconnecting.flush();
+    const afterReconnect = (await StravaStore.load(file, codec)).get();
+    expect(afterReconnect).toMatchObject({ clientId: "456", clientSecret: "new-s3cret" });
+    expect(afterReconnect.account).toMatchObject({ clientId: "456", accessToken: "access-new", refreshToken: "refresh-new" });
   });
 });
 

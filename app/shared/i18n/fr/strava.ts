@@ -16,6 +16,7 @@ export const FR_STRAVA: Readonly<Record<string, string>> = {
   "Connect Strava first.": "Connecte d’abord Strava.",
   "Strava access expired or was revoked: connect again.": "L’accès Strava a expiré ou a été révoqué : reconnecte-toi.",
   "Strava is up to date.": "Strava est à jour.",
+  "Strava update cancelled.": "Mise à jour Strava annulée.",
   "Strava limits how many rides can be read per 15 minutes: update again later to read the rest.":
     "Strava limite le nombre de sorties lues par quart d’heure : relance la mise à jour plus tard pour lire la suite.",
 

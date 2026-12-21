@@ -24,6 +24,8 @@ export interface StravaSyncOptions {
   /** Called after each ride read, so an interrupted sync keeps what it already has. */
   onRides: (rides: StravaRide[]) => void;
   onProgress?: (done: number, total: number) => void;
+  /** Cancels the sync (e.g. on disconnect); nothing is saved once aborted. */
+  signal?: AbortSignal;
   nowMs?: number;
   web?: string;
   api?: string;
@@ -45,8 +47,12 @@ export function nearRateLimit(usage: string | null, limit: string | null, margin
   return used.some((u, i) => Number.isFinite(u) && Number.isFinite(max[i]) && u >= (max[i] as number) - margin);
 }
 
-async function getJson(url: string, token: string): Promise<{ body: unknown; nearLimit: boolean }> {
-  const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
+async function getJson(url: string, token: string, signal?: AbortSignal): Promise<{ body: unknown; nearLimit: boolean }> {
+  const timeout = AbortSignal.timeout(20_000);
+  const res = await fetch(url, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+  });
   if (res.status === 429) throw new RateLimited();
   if (res.status === 401) throw new Error(t("Strava access expired or was revoked: connect again."));
   if (!res.ok) throw new Error(t("Strava returned error {status}.", { status: res.status }));
@@ -73,17 +79,24 @@ export async function syncStrava(options: StravaSyncOptions): Promise<StravaSync
     const pending = rides.filter((r) => !r.complete).length;
     return { ok, rides: rides.length, added, pending, rateLimited, message };
   };
-  const save = () => options.onRides([...known.values()].sort((a, b) => b.startMs - a.startMs));
+  const cancelled = () => finish(false, t("Strava update cancelled."));
+  const save = () => {
+    if (options.signal?.aborted) return;
+    options.onRides([...known.values()].sort((a, b) => b.startMs - a.startMs));
+  };
 
   try {
-    const account = await refreshIfNeeded(options.account, nowMs, web);
+    if (options.signal?.aborted) return cancelled();
+    const account = await refreshIfNeeded(options.account, nowMs, web, undefined, options.signal);
+    if (options.signal?.aborted) return cancelled();
     if (account !== options.account) options.onAccount(account);
     const token = account.accessToken;
 
     // 1. The list of rides (200 per request).
     const after = Math.floor((nowMs - options.sinceDays * 86_400_000) / 1000);
     for (let page = 1; page <= 20; page++) {
-      const { body, nearLimit } = await getJson(`${api}/athlete/activities?after=${after}&per_page=200&page=${page}`, token);
+      const { body, nearLimit } = await getJson(`${api}/athlete/activities?after=${after}&per_page=200&page=${page}`, token, options.signal);
+      if (options.signal?.aborted) return cancelled();
       const items = Array.isArray(body) ? body : [];
       for (const item of items) {
         const ride = parseActivity(item);
@@ -99,17 +112,21 @@ export async function syncStrava(options: StravaSyncOptions): Promise<StravaSync
 
     // 2. Power streams of the rides measured by a power meter, newest first.
     const todo = [...known.values()].filter((r) => !r.complete).sort((a, b) => b.startMs - a.startMs);
+    if (options.signal?.aborted) return cancelled();
     options.onProgress?.(0, todo.length);
     for (const [index, ride] of todo.entries()) {
-      const { body, nearLimit } = await getJson(`${api}/activities/${ride.id}/streams?keys=time,watts&key_by_type=true`, token);
+      const { body, nearLimit } = await getJson(`${api}/activities/${ride.id}/streams?keys=time,watts&key_by_type=true`, token, options.signal);
+      if (options.signal?.aborted) return cancelled();
       known.set(ride.id, { ...ride, ...summaryFromStreams(body), complete: true });
       added += 1;
       save();
+      if (options.signal?.aborted) return cancelled();
       options.onProgress?.(index + 1, todo.length);
       if (nearLimit && index + 1 < todo.length) throw new RateLimited();
     }
     return finish(true, t("Strava is up to date."));
   } catch (e) {
+    if (options.signal?.aborted) return cancelled();
     save();
     if (e instanceof RateLimited) {
       rateLimited = true;

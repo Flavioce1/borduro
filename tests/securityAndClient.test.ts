@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { phrase } from "../app/main/coachClient";
 import { SettingsStore, type SecretCodec } from "../app/main/settingsStore";
 
@@ -104,6 +104,38 @@ describe("SettingsStore (token encryption)", () => {
     await fs.writeFile(file, JSON.stringify({ token: "enc:Zm9v" }));
     expect((await SettingsStore.load(file, none)).get().token).toBe("");
   });
+
+  it("keeps unreadable sealed secrets on disk across saves until replaced, and recovers them when the keychain unlocks", async () => {
+    const file = await tempFile();
+    const initial = await SettingsStore.load(file, codec);
+    initial.update({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+    await initial.flush();
+
+    const locked: SecretCodec = { ...codec, decrypt: async () => { throw new Error("denied"); } };
+    const denied = await SettingsStore.load(file, locked);
+    expect(denied.get()).toMatchObject({ token: "", anthropicKey: "", openaiKey: "" });
+    denied.update({ recentKm: [42], safety: 0.9, token: "", anthropicKey: "", openaiKey: "" });
+    await denied.flush();
+
+    const recovered = (await SettingsStore.load(file, codec)).get();
+    expect(recovered).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2", recentKm: [42], safety: 0.9 });
+
+    const unavailable: SecretCodec = { ...codec, isAvailable: async () => false };
+    const offline = await SettingsStore.load(file, unavailable);
+    expect(offline.get()).toMatchObject({ token: "", anthropicKey: "", openaiKey: "" });
+    offline.update({ autoStartRace: true });
+    await offline.flush();
+
+    const afterOffline = (await SettingsStore.load(file, codec)).get();
+    expect(afterOffline).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2", autoStartRace: true });
+
+    const replacing = await SettingsStore.load(file, locked);
+    replacing.update({ token: "new-tok" });
+    await replacing.flush();
+
+    const afterReplace = (await SettingsStore.load(file, codec)).get();
+    expect(afterReplace).toMatchObject({ token: "new-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+  });
 });
 
 describe("coachClient (HTTP robustness)", () => {
@@ -137,5 +169,55 @@ describe("SettingsStore (own AI keys)", () => {
     expect(onDisk).not.toContain("sk-openai-key-2");
     const reloaded = (await SettingsStore.load(file, codec)).get();
     expect([reloaded.aiMode, reloaded.anthropicKey, reloaded.openaiKey]).toEqual(["openai", "sk-ant-key-1", "sk-openai-key-2"]);
+  });
+});
+
+describe("SettingsStore (atomic writes)", () => {
+  it("keeps the previous settings intact when a write fails mid-way with ENOSPC", async () => {
+    const file = await tempFile();
+    const store = await SettingsStore.load(file, codec);
+    store.update({ setupDone: true, token: "keep-me" });
+    await store.flush();
+    const before = await fs.readFile(file, "utf8");
+
+    const diskFull = () => Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    const writeSpy = vi.spyOn(fs, "writeFile").mockImplementation(async (target) => {
+      await actual.writeFile(target, '{"setupDone":');
+      throw diskFull();
+    });
+    const openSpy = vi.spyOn(fs, "open").mockImplementation(async (target, flags, mode) => {
+      const handle = await actual.open(target, flags, mode);
+      vi.spyOn(handle, "writeFile").mockImplementation(async () => {
+        await actual.writeFile(target, '{"setupDone":');
+        throw diskFull();
+      });
+      return handle;
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      store.update({ token: "new-token" });
+      await store.flush();
+    } finally {
+      writeSpy.mockRestore();
+      openSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+
+    expect(await fs.readFile(file, "utf8")).toBe(before);
+    expect(await fs.readdir(path.dirname(file))).toEqual([path.basename(file)]);
+    const reloaded = await SettingsStore.load(file, codec);
+    expect(reloaded.get()).toMatchObject({ setupDone: true, token: "keep-me" });
+  });
+
+  it("writes the settings file with mode 0600", async () => {
+    if (process.platform === "win32") return;
+    const file = await tempFile();
+    await fs.writeFile(file, JSON.stringify({ setupDone: false }), { mode: 0o644 });
+    const store = await SettingsStore.load(file, codec);
+    store.update({ setupDone: true, token: "secret" });
+    await store.flush();
+    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
   });
 });

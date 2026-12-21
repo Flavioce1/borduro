@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CourseService } from "../app/main/course";
 import type { CourseMessage } from "../app/shared/api";
 import { altitudeAt } from "../src/race/course";
@@ -51,6 +51,7 @@ function logFor(start: Date, name = "Test Loop", end = new Date(start.getTime() 
 
 let dir: string | undefined;
 afterEach(() => {
+  vi.restoreAllMocks();
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
   dir = undefined;
 });
@@ -162,5 +163,180 @@ describe("CourseService", () => {
     expect(finish?.basis).toBe("learned");
     expect(finish?.finishM).toBeCloseTo(done.distanceM as number, -1);
     expect(finish?.nominalM).toBe(LEADIN_M + LOOP_M);
+  });
+
+  it("runs scans one at a time and runs one more scan when rides arrive during a scan", async () => {
+    const { activities, logs, indexFile } = setup();
+    const firstRide = new Date(2026, 2, 10, 18, 0, 0);
+    const secondRide = new Date(2026, 2, 12, 18, 0, 0);
+    fs.writeFileSync(path.join(activities, fileName(firstRide)), fitFile(firstRide.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(firstRide));
+
+    const realReaddir = fs.promises.readdir.bind(fs.promises);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let calls = 0;
+    let releaseFirst!: () => void;
+    const firstEntered = new Promise<void>((resolve) => {
+      vi.spyOn(fs.promises, "readdir").mockImplementation((async (p: fs.PathLike, ...args: unknown[]) => {
+        if (String(p) !== activities) return (realReaddir as (...a: unknown[]) => Promise<unknown>)(p, ...args);
+        calls += 1;
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        try {
+          if (calls === 1) {
+            resolve();
+            await new Promise<void>((r) => {
+              releaseFirst = r;
+            });
+          }
+          return await (realReaddir as (...a: unknown[]) => Promise<unknown>)(p, ...args);
+        } finally {
+          inFlight -= 1;
+        }
+      }) as typeof fs.promises.readdir);
+    });
+
+    const service = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined });
+    const scanPromise = service.scan();
+    await firstEntered;
+
+    // Three rides arrive while the first scan is paused.
+    fs.writeFileSync(path.join(activities, fileName(secondRide)), fitFile(secondRide.getTime(), rideOnRoad(() => 40, { distanceM: 12_000 })));
+    fs.writeFileSync(path.join(logs, "Log (old 2).txt"), logFor(secondRide, "Second Loop"));
+    service.onNewRide();
+    service.onNewRide();
+    service.onNewRide();
+
+    // Let the microtasks run while the first scan is still paused.
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls).toBe(1);
+    expect(maxInFlight).toBe(1);
+
+    releaseFirst();
+    await scanPromise;
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(calls).toBe(2);
+    expect(maxInFlight).toBe(1);
+    const index = JSON.parse(fs.readFileSync(indexFile, "utf8")) as { rides: Record<string, { route?: { name: string } }> };
+    expect(index.rides[fileName(firstRide)]?.route?.name).toBe("Test Loop");
+    expect(index.rides[fileName(secondRide)]?.route?.name).toBe("Second Loop");
+  });
+
+  it("serializes concurrent saves and writes each to a unique temp file", async () => {
+    const { activities, logs, indexFile } = setup();
+    const past = new Date(2026, 2, 10, 18, 0, 0);
+    fs.writeFileSync(path.join(activities, fileName(past)), fitFile(past.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(past));
+
+    const service = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined });
+    await service.scan();
+
+    const realRename = fs.promises.rename.bind(fs.promises);
+    const tempFiles: string[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let releaseFirstWrite!: () => void;
+    let firstWriteEnteredResolve!: () => void;
+    const firstWriteEntered = new Promise<void>((r) => {
+      firstWriteEnteredResolve = r;
+    });
+
+    vi.spyOn(fs.promises, "rename").mockImplementation(async (from: fs.PathLike, to: fs.PathLike) => {
+      const source = String(from);
+      if (!source.startsWith(`${indexFile}.`)) return realRename(from, to);
+      tempFiles.push(source);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        if (tempFiles.length === 1) {
+          firstWriteEnteredResolve();
+          await new Promise<void>((r) => {
+            releaseFirstWrite = r;
+          });
+        }
+        return await realRename(from, to);
+      } finally {
+        inFlight -= 1;
+      }
+    });
+
+    const internal = service as unknown as { index: { rides: Record<string, unknown> }; save(): Promise<void> };
+    const longer = JSON.parse(fs.readFileSync(indexFile, "utf8")) as { rides: Record<string, unknown> };
+    internal.index = { ...longer, rides: { ...longer.rides } };
+    const firstSave = internal.save();
+    await firstWriteEntered;
+
+    // A second, shorter save starts while the first is writing.
+    internal.index = { version: 1, rides: {} } as never;
+    const secondSave = internal.save();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(maxInFlight).toBe(1);
+    releaseFirstWrite();
+    await Promise.all([firstSave, secondSave]);
+
+    expect(tempFiles).toHaveLength(2);
+    expect(tempFiles[0]).not.toBe(`${indexFile}.tmp`);
+    expect(tempFiles[1]).not.toBe(`${indexFile}.tmp`);
+    expect(new Set(tempFiles).size).toBe(2);
+    expect(JSON.parse(fs.readFileSync(indexFile, "utf8"))).toEqual({ version: 1, rides: {} });
+    expect(fs.readdirSync(path.dirname(indexFile))).toEqual([path.basename(indexFile)]);
+  });
+
+  it("keeps indexed rides when the activities folder cannot be read or is missing", async () => {
+    const { activities, logs, indexFile } = setup();
+    const past = new Date(2026, 2, 10, 18, 0, 0);
+    fs.writeFileSync(path.join(activities, fileName(past)), fitFile(past.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(past));
+
+    const first = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined });
+    await first.scan();
+    // The old log is gone: the index is the only record of this ride's route.
+    fs.rmSync(path.join(logs, "Log (old 1).txt"));
+
+    const now = new Date(2026, 2, 14, 21, 55, 30);
+    const realReaddir = fs.promises.readdir.bind(fs.promises);
+    const spy = vi.spyOn(fs.promises, "readdir").mockImplementation((async (p: fs.PathLike, ...args: unknown[]) => {
+      if (String(p) === activities) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      return (realReaddir as (...a: unknown[]) => Promise<unknown>)(p, ...args);
+    }) as typeof fs.promises.readdir);
+
+    const onError = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined, nowMs: () => now.getTime() - 60_000 });
+    onError.onLog(logFor(now), now.getTime() - 60_000);
+    await onError.scan();
+    expect(JSON.parse(fs.readFileSync(indexFile, "utf8")).rides[fileName(past)]?.route?.name).toBe("Test Loop");
+    expect(onError.current()?.profile?.rides).toBe(1);
+
+    // Missing activities folder (ENOENT) must also preserve the index.
+    spy.mockRestore();
+    fs.rmSync(activities, { recursive: true, force: true });
+    const onMissing = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined, nowMs: () => now.getTime() - 60_000 });
+    onMissing.onLog(logFor(now), now.getTime() - 60_000);
+    await onMissing.scan();
+    expect(JSON.parse(fs.readFileSync(indexFile, "utf8")).rides[fileName(past)]?.route?.name).toBe("Test Loop");
+    expect(onMissing.current()?.profile?.rides).toBe(1);
+  });
+
+  it("drops indexed rides confirmed absent when the activities folder is read", async () => {
+    const { activities, logs, indexFile } = setup();
+    const firstRide = new Date(2026, 2, 10, 18, 0, 0);
+    const secondRide = new Date(2026, 2, 12, 18, 0, 0);
+    fs.writeFileSync(path.join(activities, fileName(firstRide)), fitFile(firstRide.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    fs.writeFileSync(path.join(activities, fileName(secondRide)), fitFile(secondRide.getTime(), rideOnRoad(() => 40, { distanceM: 12_000 })));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(firstRide));
+    fs.writeFileSync(path.join(logs, "Log (old 2).txt"), logFor(secondRide, "Second Loop"));
+
+    const service = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined });
+    await service.scan();
+
+    fs.rmSync(path.join(activities, fileName(firstRide)));
+    service.onNewRide();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const index = JSON.parse(fs.readFileSync(indexFile, "utf8")) as { rides: Record<string, { route?: { name: string } }> };
+    expect(index.rides[fileName(firstRide)]).toBeUndefined();
+    expect(index.rides[fileName(secondRide)]?.route?.name).toBe("Second Loop");
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseRouteLog, progressOfRide, rideStartFromFileName, routeOfRide } from "../src/race/routeLog";
 
 // A made-up log in the game's format (route names and numbers invented).
@@ -78,5 +78,59 @@ describe("rideStartFromFileName", () => {
       ["checkpoint", 1],
       ["complete", undefined],
     ]);
+  });
+});
+
+describe("parseRouteLog on DST days (Europe/Paris)", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "Europe/Paris");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const makeLog = (date: string) =>
+    [
+      `[09:55:00] Log Time: 09:55:00 ${date}`,
+      "[10:00:00] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=1 route=  Test Loop",
+      "[10:00:00] INFO LEVEL: [Route] Route stats: 1000000.00cm long with 0.00cm leadin and 15000.00cm ascent",
+      "[10:40:00] INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)",
+    ].join("\n");
+
+  const cases = [
+    { label: "spring forward (2026-03-29)", date: "2026-03-29", y: 2026, m: 2, d: 29 },
+    { label: "autumn fall-back (2026-10-25)", date: "2026-10-25", y: 2026, m: 9, d: 25 },
+    { label: "ordinary day (2026-06-15)", date: "2026-06-15", y: 2026, m: 5, d: 15 },
+  ];
+
+  for (const { label, date, y, m, d } of cases) {
+    it(`dates events and matches rides after 02:00 on ${label}`, () => {
+      const log = parseRouteLog(makeLog(date));
+      if (!log) throw new Error("no log");
+      expect(log.startMs).toBe(new Date(y, m, d, 9, 55, 0).getTime());
+      expect(log.events[0]?.atMs).toBe(new Date(y, m, d, 10, 0, 0).getTime());
+      expect(log.endMs).toBe(new Date(y, m, d, 10, 40, 0).getTime());
+
+      const startMs = rideStartFromFileName(`${date}-10-00-20.fit`);
+      if (startMs === undefined) throw new Error("no start");
+      expect(routeOfRide([log], startMs, startMs + 30 * 60_000)?.name).toBe("Test Loop");
+    });
+  }
+
+  it("crosses midnight into spring forward and autumn fall-back days", () => {
+    const overnight = (prevDate: string) =>
+      [
+        `[23:55:00] Log Time: 23:55:00 ${prevDate}`,
+        "[10:00:00] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=1 route=  Test Loop",
+        "[10:00:00] INFO LEVEL: [Route] Route stats: 1000000.00cm long with 0.00cm leadin and 15000.00cm ascent",
+      ].join("\n");
+
+    const spring = parseRouteLog(overnight("2026-03-28"));
+    expect(spring?.startMs).toBe(new Date(2026, 2, 28, 23, 55, 0).getTime());
+    expect(spring?.events[0]?.atMs).toBe(new Date(2026, 2, 29, 10, 0, 0).getTime());
+
+    const autumn = parseRouteLog(overnight("2026-10-24"));
+    expect(autumn?.startMs).toBe(new Date(2026, 9, 24, 23, 55, 0).getTime());
+    expect(autumn?.events[0]?.atMs).toBe(new Date(2026, 9, 25, 10, 0, 0).getTime());
   });
 });
