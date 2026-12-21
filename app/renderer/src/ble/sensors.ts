@@ -40,6 +40,7 @@ const FILTERS: Record<SensorKind, BluetoothLEScanFilter[]> = {
 };
 
 const RECONNECT_TRIES = 5;
+const RECONNECT_SLOW_MS = 10_000;
 
 export async function connectSensor(kind: SensorKind, events: SensorEvents): Promise<SensorHandle> {
   const device = await navigator.bluetooth.requestDevice({
@@ -48,46 +49,88 @@ export async function connectSensor(kind: SensorKind, events: SensorEvents): Pro
   });
   const name = device.name ?? t("Unnamed sensor");
   let wanted = true;
+  let reconnecting = false;
+  let cancelWait: (() => void) | undefined;
 
-  const subscribe = async () => {
+  const wait = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        cancelWait = undefined;
+        resolve();
+      }, ms);
+      cancelWait = () => {
+        clearTimeout(timer);
+        cancelWait = undefined;
+        resolve();
+      };
+    });
+
+  const subscribe = async (): Promise<boolean> => {
     if (!device.gatt) throw new Error(t("This sensor does not accept connections."));
     const server = await device.gatt.connect();
+    if (!wanted) {
+      device.gatt.disconnect();
+      return false;
+    }
     if (kind === "hr") await subscribeHeartRate(server, events);
     else await subscribePower(server, events);
+    if (!wanted) {
+      device.gatt.disconnect();
+      return false;
+    }
     events.onState("connected");
+    return true;
   };
 
-  device.addEventListener("gattserverdisconnected", async () => {
-    if (!wanted) return;
-    events.onLink?.({ kind: "disconnected" });
-    events.onLog(t("{name}: connection lost", { name }));
-    events.onState("reconnecting");
-    for (let i = 1; i <= RECONNECT_TRIES && wanted; i++) {
-      await new Promise((r) => setTimeout(r, 1000 * i));
-      if (!wanted) return;
-      events.onLink?.({ kind: "reconnect-attempt", attempt: i });
-      try {
-        await subscribe();
-        events.onLink?.({ kind: "reconnected", attempt: i });
-        events.onLog(t("{name}: reconnected (attempt {attempt})", { name, attempt: i }));
-        return;
-      } catch (e) {
-        events.onLink?.({ kind: "reconnect-failed", attempt: i, error: e instanceof Error ? e.message : String(e) });
-        events.onLog(t("{name}: reconnection attempt {attempt} failed", { name, attempt: i }));
+  const onDisconnected = async () => {
+    if (!wanted || reconnecting) return;
+    reconnecting = true;
+    try {
+      events.onLink?.({ kind: "disconnected" });
+      events.onLog(t("{name}: connection lost", { name }));
+      events.onState("reconnecting");
+      let lost = false;
+      // 5 quick retries (1-5 s), then keep trying every 10 s while the sensor is wanted.
+      for (let i = 1; wanted; i++) {
+        await wait(i <= RECONNECT_TRIES ? 1000 * i : RECONNECT_SLOW_MS);
+        if (!wanted) return;
+        events.onLink?.({ kind: "reconnect-attempt", attempt: i });
+        try {
+          if (!(await subscribe())) return;
+          events.onLink?.({ kind: "reconnected", attempt: i });
+          events.onLog(t("{name}: reconnected (attempt {attempt})", { name, attempt: i }));
+          return;
+        } catch (e) {
+          if (!wanted) return;
+          events.onLink?.({ kind: "reconnect-failed", attempt: i, error: e instanceof Error ? e.message : String(e) });
+          events.onLog(t("{name}: reconnection attempt {attempt} failed", { name, attempt: i }));
+          if (!lost && i === RECONNECT_TRIES) {
+            lost = true;
+            events.onLink?.({ kind: "gave-up", attempts: RECONNECT_TRIES });
+            events.onState("lost");
+          }
+        }
       }
+    } finally {
+      reconnecting = false;
     }
-    if (!wanted) return;
-    events.onLink?.({ kind: "gave-up", attempts: RECONNECT_TRIES });
-    events.onState("lost");
-  });
+  };
 
-  await subscribe();
+  try {
+    await subscribe();
+  } catch (e) {
+    device.gatt?.disconnect();
+    throw e;
+  }
+  device.addEventListener("gattserverdisconnected", onDisconnected);
   events.onLink?.({ kind: "connected", deviceId: device.id, deviceName: name });
   events.onLog(t("{name}: connected", { name }));
   return {
     name,
     disconnect: () => {
       wanted = false;
+      cancelWait?.();
+      device.removeEventListener("gattserverdisconnected", onDisconnected);
       device.gatt?.disconnect();
     },
   };

@@ -79,6 +79,7 @@ function push(metric: Metric, value: number) {
 }
 
 export async function connect(kind: SensorKind): Promise<void> {
+  if (links.power.state === "searching" || links.hr.state === "searching") return;
   links[kind] = { state: "searching" };
   changed();
   window.coach.expectBle(kind);

@@ -43,15 +43,15 @@ export function SensorPanel() {
   return (
     <div className="grid gap-3">
       <div role="list" aria-label={t("Sensors")}>
-        <SensorRow kind="power" link={power} knownName={known.power?.name} />
-        <SensorRow kind="hr" link={hr} knownName={known.hr?.name} />
+        <SensorRow kind="power" link={power} knownName={known.power?.name} searching={searching} />
+        <SensorRow kind="hr" link={hr} knownName={known.hr?.name} searching={searching} />
       </div>
       {devices && searching && <DeviceChooser devices={devices} />}
     </div>
   );
 }
 
-function SensorRow({ kind, link, knownName }: { kind: SensorKind; link: (typeof links)[SensorKind]; knownName?: string }) {
+function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; link: (typeof links)[SensorKind]; knownName?: string; searching: boolean }) {
   const name = link.handle?.name ?? knownName ?? "";
   const status = {
     idle: knownName ? t("{name} · disconnected", { name: knownName }) : t("Not connected"),
@@ -77,7 +77,7 @@ function SensorRow({ kind, link, knownName }: { kind: SensorKind; link: (typeof 
       <Button
         type="button"
         size="sm"
-        disabled={link.state === "searching"}
+        disabled={link.state === "searching" || (!linked && searching)}
         onClick={() => (linked ? disconnect(kind) : void connect(kind))}
         aria-label={`${action} — ${sensorTitle(kind)}`}
         variant="outline"
