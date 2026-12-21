@@ -4,7 +4,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "../app/shared/i18n";
 import { VoiceInput } from "../app/main/voiceInput";
 import {
@@ -16,6 +16,7 @@ import {
   resetWhisperProbes,
   resolveWhisperEngine,
   silentWav16k,
+  transcribeWav,
   whisperArgs,
   whisperBinaryCandidates,
   whisperThreads,
@@ -303,5 +304,31 @@ describe("voice input in the main process", () => {
     });
     await voice.download({ automatic: true });
     expect(downloads).toBe(0);
+  });
+
+  it.skipIf(process.platform === "win32")("returns a short translated error and logs whisper details", async () => {
+    const binaryPath = await touch(
+      path.join(dir, "whisper-cli"),
+      '#!/bin/sh\necho "fatal: broken metal shader" >&2\nexit 1\n',
+    );
+    const modelPath = await touch(path.join(dir, "models", "ggml-base-q5_1.bin"), Buffer.alloc(WHISPER_MODELS.base.bytes));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const en = await transcribeWav(silentWav16k(100), { userDataDir: dir, binaryPath, modelPath });
+      expect(en.ok).toBe(false);
+      expect(en.error).toBe("Speech recognition failed.");
+      expect(en.error).not.toContain("Command failed");
+      expect(en.error).not.toContain(binaryPath);
+      expect(en.error).not.toContain("broken metal shader");
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(String(log.mock.calls[0]?.[1])).toContain("broken metal shader");
+
+      setLanguage("fr");
+      const fr = await transcribeWav(silentWav16k(100), { userDataDir: dir, binaryPath, modelPath });
+      expect(fr.ok).toBe(false);
+      expect(fr.error).toBe("La reconnaissance vocale a échoué.");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
