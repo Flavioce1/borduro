@@ -113,14 +113,24 @@ sound alone.
 
 ## The 3D home trainer
 
-`app/renderer/src/three/` builds the scene in code with [three.js](https://threejs.org): an original aero road bike
-on a direct-drive trainer, with no brand's shapes, names or logos, and no downloaded model or texture.
+The start screen and first-time setup share an original road bike on a direct-drive trainer.
+Build every part in code with [three.js](https://threejs.org). Keep the hardware free of lettering,
+logos and distinctive product shapes. Use no downloaded models or textures.
 
-- `shapes.ts`: lofted shells for the carbon parts, plates, the chain path, and the merge that reduces the model
-  to a few draw calls (spokes and chain links are instanced).
-- `trainerScene.ts`: the bike, the trainer, the studio lighting and the animation. Cranks, chain and flywheel turn
-  at the live cadence when a sensor provides one, at an idle pace otherwise; a lamp on the trainer shows the
-  sensor state.
+- `three/hardware.ts` defines the mounting points in millimetres. The size 56 frame has a 570 mm stack,
+  392 mm reach, 73° head angle, 73.5° seat angle, 72 mm bottom-bracket drop and 410 mm chainstays.
+  The studio scales the assembled rig to metres.
+- `road.ts` puts a stationary 700 × 30 front tyre in the riser. The rear wheel is removed.
+  `trainer.ts` supports the dropouts on the trainer axle above two folding legs and a rear pad.
+  The rear three-quarter view exposes the cassette, chain, vented flywheel and carry handle.
+- Clear-coated lichen paint separates the frame from the forest stage in both themes. Rubber, anodized
+  metal, carbon and the matte shell catch different amounts of studio light. The status lamp stays dim
+  when idle, pulses gold while searching and holds green when connected.
+- `drive.ts` and `transmission.ts` use one crank angle. Each turn pulls 50 half-inch pitches through
+  the 18-tooth cog. The flywheel tracks the cassette and the upper guide pulley reverses direction.
+  The 172.5 mm cranks ease toward live cadence or idle at 52 rpm. The pedals hang tail down.
+- `shapes.ts` batches indexed geometry by material. Spokes and chain links are instanced.
+  `trainerScene.ts` caches shadows from stationary parts and draws a fixed pose for reduced motion.
 - `components/TrainerHero.tsx` loads the scene on demand, so three.js stays out of the main bundle. Rendering stops
   when the stage is off screen, the window is hidden or unfocused, and the scene never loads in the race window.
 - Without WebGL, the stage keeps `components/TrainerIllustration.tsx`, a flat drawing of the same bike.
