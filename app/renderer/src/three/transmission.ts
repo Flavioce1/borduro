@@ -71,19 +71,19 @@ export function transmission(root: Group, m: Finishes, flywheel: Group) {
   const crank = pivot(bb);
   crank.add(disc(v(0, 0), 13, 144, alloy));
   for (const [n, z, bore] of [[OUTER, line, 84], [34, line - 7, 57]] as const) {
-    const ring = new Mesh(sprocket(n, bore), n === OUTER ? alloy : steel);
+    const ring = new Mesh(sprocket(n, bore), n === OUTER ? m.gloss : alloy);
     ring.position.z = z;
     crank.add(ring);
   }
   for (let i = 0; i < 4; i++) {
     const angle = TAU * (i + 0.44) / 4;
-    loft(crank, alloy, [[polar(9, angle, 48), 29, 15], [polar(56, angle, 43), 20, 12],
+    loft(crank, m.gloss, [[polar(9, angle, 48), 29, 15], [polar(56, angle, 43), 20, 12],
       [polar(90, angle + 0.1, 45), 28, 6]], polar(1, angle + Math.PI / 2, 0), 5);
     crank.add(disc(polar(61, angle, 50), 5, 3, steel, 8));
   }
   const pedals = [-1, 1].map(side => {
     const arm = (x: number, z: number) => v(x * side, 0, z * side);
-    loft(crank, alloy, [[arm(-18, 62), 21, 15], [arm(0, 62), 40, 20], [arm(103, 65), 26, 15],
+    loft(crank, m.gloss, [[arm(-18, 62), 21, 15], [arm(0, 62), 40, 20], [arm(103, 65), 32, 15],
       [arm(crankLength, 67), 26, 14], [arm(185, 67), 13, 11]]);
     crank.add(disc(arm(0, 73), 14, 3, steel), disc(arm(0, 75), 11, 2, alloy), disc(arm(crankLength, 88), 6, 46, steel, 12));
     const pedal = new Group();

@@ -4,7 +4,6 @@
  * Hardware dimensions are in millimetres.
  */
 import {
-  BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
   CylinderGeometry,
@@ -29,9 +28,8 @@ export const TAU = Math.PI * 2;
 const UP = new Vector3(0, 1, 0);
 export const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
 
-
 /** A cylinder whose axis is Z (hubs, axles, discs), centered on `center`. */
-export function disc(center: Vector3, radius: number, depth: number, material: Material, segments = 40): Mesh {
+export function disc(center: Vector3, radius: number, depth: number, material: Material, segments = 32): Mesh {
   const geometry = new CylinderGeometry(radius, radius, depth, segments, 1);
   geometry.rotateX(Math.PI / 2);
   const mesh = new Mesh(geometry, material);
@@ -74,10 +72,6 @@ export function arcPlate(inner: number, outer: number, from: number, to: number,
 
 // ---------- Lofted shells: the carbon parts ----------
 
-/** How dark the base coat is, as a share of the graphite it fades to. */
-const DEEP = 0.2;
-const toneFactor = (tone: number) => DEEP + (1 - DEEP) * MathUtils.clamp(tone, 0, 1);
-
 /** One cross-section of a lofted shell. */
 interface Station {
   /** Center of the section. */
@@ -89,29 +83,33 @@ interface Station {
   /** Chord and width, in millimetres. */
   c: number;
   w: number;
-  /** Squareness of the nose: 2 is an ellipse, more is boxier. */
-  nose: number;
-  /** 0 is the deep base coat, 1 its graphite fade. */
-  tone: number;
 }
 
-const RING = 20;
+const RING = 16;
 
-function superellipse(nose: number): [number, number][] {
+// A round leading edge narrows into a flat, truncated tail. The other
+// sections are symmetric for hardware such as the cranks and saddle.
+function profile(foil: boolean) {
   const points: [number, number][] = [];
   for (let i = 0; i < RING; i++) {
     const angle = (i / RING) * TAU;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    points.push([0.5 * Math.sign(cos) * Math.abs(cos) ** (2 / nose), 0.5 * Math.sign(sin) * Math.abs(sin) ** (2 / nose)]);
+    if (foil) {
+      points.push([Math.max(-0.5, 0.6 * cos - 0.1), 0.48 * sin * (1 + 0.32 * cos)]);
+    } else {
+      const curve = (x: number) => 0.5 * Math.sign(x) * Math.abs(x) ** 0.82;
+      points.push([curve(cos), curve(sin)]);
+    }
   }
   return points;
 }
 
-/** Closed superellipse sections with separate caps for crisp edges. */
-function skin(stations: Station[]): BufferGeometry {
+const rounded = profile(false);
+const airfoil = profile(true);
+
+function skin(stations: Station[], ring: [number, number][]): BufferGeometry {
   const positions: number[] = [];
-  const tones: number[] = [];
   const index: number[] = [];
   const point = (station: Station, a: number, b: number) => {
     positions.push(
@@ -119,12 +117,9 @@ function skin(stations: Station[]): BufferGeometry {
       station.p.y + station.u.y * station.c * a + station.v.y * station.w * b,
       station.p.z + station.u.z * station.c * a + station.v.z * station.w * b,
     );
-    const tone = toneFactor(station.tone);
-    tones.push(tone, tone, tone);
   };
-  const rings = stations.map((station) => superellipse(station.nose));
   stations.forEach((station, k) => {
-    for (const [a, b] of rings[k]!) point(station, a, b);
+    for (const [a, b] of ring) point(station, a, b);
     if (!k) return;
     for (let i = 0; i < RING; i++) {
       const a = (k - 1) * RING + i;
@@ -136,7 +131,7 @@ function skin(stations: Station[]): BufferGeometry {
   const cap = (k: number, forward: boolean) => {
     const station = stations[k] as Station;
     const base = positions.length / 3;
-    for (const [a, b] of rings[k] as [number, number][]) point(station, a, b);
+    for (const [a, b] of ring) point(station, a, b);
     point(station, 0, 0);
     const center = base + RING;
     for (let i = 0; i < RING; i++) {
@@ -150,7 +145,6 @@ function skin(stations: Station[]): BufferGeometry {
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(tones, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   return geometry;
@@ -164,22 +158,19 @@ function along(values: readonly number[], t: number): number {
   return MathUtils.lerp(values[i] as number, values[i + 1] as number, f - i);
 }
 
-/** A section given by its center; the chord follows the path without twisting. */
-export interface Key {
-  p: Vector3;
-  c: number;
-  w: number;
-  nose?: number;
-  tone?: number;
+export type Section = [center: Vector3, chord: number, width: number];
+
+/** Horizontal sections keep the edges of a swept-back frame junction at exact heights. */
+export function frameShell(sections: Section[], material: Material): Mesh {
+  const stations = sections.map(([p, c, w]) => ({ p, c, w, u: v(1, 0), v: v(0, 0, -1) }));
+  return new Mesh(skin(stations, airfoil), material);
 }
 
 /** A shell swept along a path: bars, stays, crank arms. `lead` points the chord at the first section. */
-export function sweep(keys: Key[], segments: number, material: Material, lead: Vector3): Mesh {
-  const path = new CatmullRomCurve3(keys.map((key) => key.p));
-  const chords = keys.map((key) => key.c);
-  const widths = keys.map((key) => key.w);
-  const noses = keys.map((key) => key.nose ?? 2);
-  const tones = keys.map((key) => key.tone ?? 0);
+export function sweep(keys: Section[], segments: number, material: Material, lead: Vector3, foil: boolean): Mesh {
+  const path = new CatmullRomCurve3(keys.map(([p]) => p));
+  const chords = keys.map((key) => key[1]);
+  const widths = keys.map((key) => key[2]);
   const points: Vector3[] = [];
   for (let i = 0; i <= segments; i++) points.push(path.getPoint(i / segments));
   const tangentAt = (i: number) =>
@@ -199,12 +190,10 @@ export function sweep(keys: Key[], segments: number, material: Material, lead: V
       v: new Vector3().crossVectors(tangent, u),
       c: along(chords, t),
       w: along(widths, t),
-      nose: along(noses, t),
-      tone: along(tones, t),
     });
     previous = tangent;
   }
-  return new Mesh(skin(stations), material);
+  return new Mesh(skin(stations, foil ? airfoil : rounded), material);
 }
 
 /** A closed outline through the corners, each rounded by its radius. */
@@ -283,12 +272,7 @@ export function bake(parent: Object3D, moving: Object3D[] = []): void {
       if (!geometry.index) geometry.setIndex(Array.from({ length: geometry.getAttribute("position").count }, (_, i) => i));
       geometry.applyMatrix4(new Matrix4().multiplyMatrices(toParent, object.matrixWorld));
       for (const name of Object.keys(geometry.attributes)) {
-        if (name !== "position" && name !== "normal" && name !== "color") geometry.deleteAttribute(name);
-      }
-      if (!material.vertexColors) geometry.deleteAttribute("color");
-      else if (!geometry.getAttribute("color")) {
-        const count = geometry.getAttribute("position").count;
-        geometry.setAttribute("color", new BufferAttribute(new Float32Array(count * 3).fill(toneFactor(0)), 3));
+        if (name !== "position" && name !== "normal") geometry.deleteAttribute(name);
       }
       const list = parts.get(material) ?? [];
       list.push(geometry);

@@ -1,8 +1,8 @@
 import {
-  CatmullRomCurve3, Group, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
+  CatmullRomCurve3, Group, Material, Mesh, MeshStandardMaterial,
   TubeGeometry, Vector3,
 } from "three";
-import { roundedBox, sweep, v } from "./shapes";
+import { roundedBox, Section, sweep, v } from "./shapes";
 
 // All hardware is laid out in mm. The assembled rig is scaled once for the studio.
 export const rear = v(-500, 365);
@@ -17,13 +17,31 @@ export const front = v(head.x + (head.y - rear.y) / Math.tan(angle) + rake / Mat
 export function finishes() {
   const metal = (color: number, metalness: number, roughness: number) =>
     new MeshStandardMaterial({ color, metalness, roughness });
+  // Batching puts the entire frame in one millimetre coordinate system.
+  // Project the same fade across joints without UV seams or a texture upload.
+  const paint = metal(0xffffff, 0.28, 0.32);
+  paint.onBeforeCompile = (shader) => {
+    const varying = "varying vec2 frameXY;\n";
+    shader.vertexShader = varying + shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nframeXY = position.xy;");
+    shader.fragmentShader = varying + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+      float d = min(frameXY.x + .85 * frameXY.y - 570., frameXY.y - .28 * frameXY.x - 516.);
+      float fade = smoothstep(-65., 65., d);
+      // Four tapered points per cell. Filter the tips at stage scale.
+      vec2 cell = abs(fract(frameXY / 13.) - .5);
+      float point = max(cell.x, cell.y) + 1.65 * min(cell.x, cell.y);
+      float aa = clamp(fwidth(point), .08, .35);
+      float pearl = mix(fade, smoothstep(point - aa, point + aa, 1.9 * fade - .28), .9);
+      float stripe = 1. - smoothstep(1.4, 3.5, abs(d - 57.));
+      diffuseColor.rgb = mix(mix(vec3(.021,.024,.029), vec3(.96,.95,.9), pearl), vec3(.93,.49,.075), stripe);
+      float roughnessFactor = mix(.56, .26, pearl);
+    `);
+  };
   return {
-    paint: new MeshPhysicalMaterial({
-      color: 0xa7c699, vertexColors: true, metalness: 0.42, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.14,
-    }),
-    carbon: metal(0x23272a, 0.32, 0.42),
+    paint,
+    carbon: metal(0x24282c, 0.31, 0.54),
+    gloss: metal(0x1b1e22, 0.45, 0.21),
     rubber: metal(0x101112, 0, 0.87),
-    sidewall: metal(0x936741, 0, 0.8),
     alloy: metal(0x232529, 0.74, 0.34),
     steel: metal(0x8b9094, 0.83, 0.46),
     shell: metal(0x233d34, 0.17, 0.54),
@@ -43,8 +61,6 @@ export function tube(parent: Group, material: Material, radius: number, points: 
   parent.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(points), segments, radius, 8), material));
 }
 
-type Section = [Vector3, number, number, number?];
-export function loft(parent: Group, material: Material, sections: Section[], lead = v(0, 1), segments = 10) {
-  parent.add(sweep(sections.map(([p, c, w, tone = 1]) => ({ p, c, w, tone, nose: 2.45 })),
-    segments, material, lead));
+export function loft(parent: Group, material: Material, sections: Section[], lead = v(0, 1), segments = 10, foil = false) {
+  parent.add(sweep(sections, segments, material, lead, foil));
 }
