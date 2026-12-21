@@ -12,10 +12,10 @@ import type { RouteProgressEvent } from "./routeLog";
  *
  * What the game does log while riding is its own progress: checkpoint 1 where the lead-in ends, then checkpoint k of
  * N, and "Route complete" at checkpoint N. The checkpoints are not evenly spaced (up to 300 m RMS off an even
- * spacing on some routes), so k / N is no distance scale. They are fixed points of the road, though: once a ride has
+ * spacing on some routes), so k / N alone is unreliable. They are fixed points of the road, though: once a ride has
  * been logged to the finish, the ride metres from each checkpoint to the finish are known for the next ride on the
  * same route. So:
- * - before anything is known: lead-in + length;
+ * - first ride: lead-in + length, unless a dense, regular sequence points to a different finish late in the lap;
  * - an earlier ride on the route, logged to its finish: the finish measured on it, laid on the checkpoints of this
  *   ride as they are hit (each checked against the earlier ride's spacing, so a ride on another path is not used);
  * - "Route complete" on this ride: the finish is there, and each later lap ends one length further.
@@ -48,7 +48,7 @@ export interface RideCheckpoints {
   completionsAtMs: number[];
 }
 
-export type FinishBasis = "nominal" | "learned" | "complete";
+export type FinishBasis = "nominal" | "projected" | "learned" | "complete";
 
 export interface FinishEstimate {
   /** End of the first lap in ride metres. */
@@ -159,7 +159,7 @@ function measuredLap(route: RouteKey, ride: RideCheckpoints): number | undefined
 /**
  * The end of the first lap in ride metres, from the best of what is known: this ride's "Route complete", earlier
  * rides on the route laid on this ride's checkpoints (or, before any checkpoint, on its start when the lead-in is
- * the same), else lead-in + length.
+ * the same), else a late projection from regular checkpoints or lead-in + length.
  */
 export function estimateFinish(route: RouteKey, ride: RideCheckpoints | undefined, learned: readonly FinishRecord[]): FinishEstimate {
   const nominalM = nominalFinishM(route);
@@ -177,7 +177,32 @@ export function estimateFinish(route: RouteKey, ride: RideCheckpoints | undefine
     const fromStart = learnedFinish(route, learned);
     if (fromStart !== undefined) return { ...base, finishM: fromStart, basis: "learned" };
   }
+  const projected = ride && learned.length === 0 ? projectedFinish(route, ride) : undefined;
+  if (projected !== undefined) return { ...base, finishM: projected, basis: "projected" };
   return { ...base, finishM: nominalM, basis: "nominal" };
+}
+
+/** A first-lap projection needs this many checkpoints logged, and this share of the lap behind the rider. */
+const MIN_PROJECTION_CHECKPOINTS = 50;
+const MIN_PROJECTION_SHARE = 0.75;
+
+/** Only extrapolate a dense first lap when the nominal error exceeds the observed spacing noise. */
+function projectedFinish(route: RouteKey, ride: RideCheckpoints): number | undefined {
+  const { n, anchorsM } = ride;
+  const first = anchorsM[0];
+  if (!n || first == null) return undefined;
+  let i = anchorsM.length - 1;
+  while (i > 0 && anchorsM[i] === null) i--;
+  if (i < MIN_PROJECTION_CHECKPOINTS || i < MIN_PROJECTION_SHARE * (n - 1)) return undefined;
+  const spacing = ((anchorsM[i] as number) - first) / i;
+  const finish = first + spacing * (n - 1);
+  const shift = Math.abs(finish - nominalFinishM(route));
+  if (spacing <= 0 || shift < ANCHOR_TOLERANCE_M || !plausible(route, finish)) return undefined;
+  for (let j = 1; j < i; j++) {
+    const anchor = anchorsM[j];
+    if (anchor == null || Math.abs(anchor - first - j * spacing) > shift / 2) return undefined;
+  }
+  return finish;
 }
 
 /**
@@ -310,7 +335,10 @@ export class FinishLine {
 
   update(route: RouteKey, estimate: FinishEstimate, raceEndM: number, nowMs: number): FinishLineState {
     if (this.manual) return { correctionM: this.appliedM, finished: false };
-    if (this.laps === undefined) this.laps = lapsOf(route, raceEndM, estimate.basis === "nominal" ? undefined : estimate.finishM) ?? null;
+    if (this.laps === undefined) {
+      const known = estimate.basis === "learned" || estimate.basis === "complete";
+      this.laps = lapsOf(route, raceEndM, known ? estimate.finishM : undefined) ?? null;
+    }
     if (this.laps === null) return { correctionM: 0, finished: false };
     const target = lapEndM(route, estimate.finishM, this.laps, estimate.lapM) - raceEndM;
     if (Math.abs(target - this.targetM) >= CORRECTION_DEADBAND_M) this.targetM = target;
