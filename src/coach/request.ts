@@ -8,7 +8,15 @@ import type { CoachFacts, FinishBasis, Verdict } from "./decide";
 import { cleanQuestion, MAX_QUESTION_LENGTH, type FreeFacts } from "./free";
 import type { HoldFacts } from "./hold";
 import { isLanguage, type Language } from "./language";
-import { SIGNALS, type LiveFacts, type Signal, type ZoneFacts } from "./live";
+import {
+  BALANCE_PERCENT_BOUNDS,
+  LIVE_BOUNDS,
+  MAX_DURATION_S,
+  SIGNALS,
+  type LiveFacts,
+  type Signal,
+  type ZoneFacts,
+} from "./live";
 import type { RiderFacts } from "./rider";
 import type { StatusFacts } from "./status";
 
@@ -47,7 +55,6 @@ const MODES: readonly Mode[] = ["race", "ride"];
 const FORMS: readonly Form[] = ["fresh", "normal", "tired", "very-tired"];
 const FINISH_BASES: readonly FinishBasis[] = ["course", "speed"];
 const FEATURE_KINDS: readonly AheadFeatureFacts["kind"][] = ["climb", "descent"];
-const DAY = 86_400;
 
 function num(o: Record<string, unknown>, key: string, min: number, max: number): number {
   const v = o[key];
@@ -85,6 +92,18 @@ function record(value: unknown, name: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/** Bounds of the required rider facts, clamped on build and strictly enforced on validation. */
+const RIDER_REQUIRED_BOUNDS = {
+  cpW: [1, 1000],
+  wPrimeKJ: [0.1, 100],
+  profileRides: [0, 100_000],
+  weekRides: [0, 100],
+  weekHours: [0, 168],
+  weekKm: [0, 10_000],
+  monthHours: [0, 672],
+  monthKm: [0, 40_000],
+} as const;
+
 /** Bounds of the rider facts: wide enough for any real rider, narrow enough to stop nonsense. */
 const RIDER_BOUNDS = {
   weightKg: [25, 250],
@@ -107,39 +126,34 @@ export function validateRiderFacts(input: unknown): RiderFacts {
   const f = record(input, "rider");
   const form = f.form;
   if (form !== undefined && !FORMS.includes(form as Form)) throw new Error("Invalid field: form");
+  const required: Record<string, number> = {};
+  for (const [key, [min, max]] of Object.entries(RIDER_REQUIRED_BOUNDS)) required[key] = num(f, key, min, max);
   return {
-    cpW: num(f, "cpW", 1, 1000),
-    wPrimeKJ: num(f, "wPrimeKJ", 0.1, 100),
-    profileRides: num(f, "profileRides", 0, 100_000),
-    weekRides: num(f, "weekRides", 0, 100),
-    weekHours: num(f, "weekHours", 0, 168),
-    weekKm: num(f, "weekKm", 0, 10_000),
-    monthHours: num(f, "monthHours", 0, 672),
-    monthKm: num(f, "monthKm", 0, 40_000),
+    ...(required as Pick<RiderFacts, keyof typeof RIDER_REQUIRED_BOUNDS>),
     ...optionalNumbers<RiderFacts>(f, RIDER_BOUNDS),
     ...(form !== undefined && { form: form as Form }),
   };
 }
 
-const LIVE_BOUNDS = {
-  powerW: [0, 3000],
-  avg30sW: [0, 3000],
-  avg3minW: [0, 3000],
-  avg5minW: [0, 3000],
-  balanceTrend: [-1000, 200],
-  hr: [30, 250],
-  hrDriftPct: [-100, 200],
-  cadenceRpm: [0, 250],
-  speedKmh: [0, 150],
-  elapsedS: [0, DAY],
-  doneKm: [0, 2000],
-  remainingKm: [0, 2000],
-  remainingS: [0, DAY],
-  climbInKm: [0, 100],
-  climbKm: [0, 100],
-  climbPct: [0, 40],
-  gradePct: [-40, 40],
-} as const;
+/** Keeps rider facts within allow-list bounds: clamps required fields, omits out-of-bounds optional ones. */
+export function fitRiderFacts(rider: RiderFacts): RiderFacts | undefined {
+  const required: Record<string, number> = {};
+  for (const [key, [min, max]] of Object.entries(RIDER_REQUIRED_BOUNDS)) {
+    const v = rider[key as keyof typeof RIDER_REQUIRED_BOUNDS];
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    required[key] = Math.min(max, Math.max(min, v));
+  }
+  const optional: Record<string, number> = {};
+  for (const [key, [min, max]] of Object.entries(RIDER_BOUNDS)) {
+    const v = rider[key as keyof typeof RIDER_BOUNDS];
+    if (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max) optional[key] = v;
+  }
+  return {
+    ...(required as Pick<RiderFacts, keyof typeof RIDER_REQUIRED_BOUNDS>),
+    ...(optional as Partial<RiderFacts>),
+    ...(rider.form !== undefined && FORMS.includes(rider.form) && { form: rider.form }),
+  };
+}
 
 function optFinishBasis(f: Record<string, unknown>): { finishBasis?: FinishBasis } {
   const v = f.finishBasis;
@@ -158,7 +172,7 @@ export function validateLiveFacts(input: unknown): LiveFacts {
     throw new Error("Invalid field: lost");
   }
   return {
-    balancePercent: num(f, "balancePercent", -1000, 100),
+    balancePercent: num(f, "balancePercent", BALANCE_PERCENT_BOUNDS[0], BALANCE_PERCENT_BOUNDS[1]),
     ...optionalNumbers<LiveFacts>(f, LIVE_BOUNDS),
     ...optFinishBasis(f),
     ...(lost !== undefined && lost.length > 0 && { lost: [...(lost as Signal[])] }),
@@ -188,7 +202,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
 
   if (kind === "attack") {
     if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
-    const targetDurationS = optNum(f, "targetDurationS", 1, DAY);
+    const targetDurationS = optNum(f, "targetDurationS", 1, MAX_DURATION_S);
     const hr = optNum(f, "hr", 30, 250);
     return {
       kind,
@@ -196,9 +210,9 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
       facts: {
         verdict: f.verdict as Verdict,
         targetPower: num(f, "targetPower", 0, 3000),
-        attackSeconds: num(f, "attackSeconds", 0, DAY),
+        attackSeconds: num(f, "attackSeconds", 0, MAX_DURATION_S),
         ...(targetDurationS !== undefined && { targetDurationS }),
-        remainingS: num(f, "remainingS", 0, DAY),
+        remainingS: num(f, "remainingS", 0, MAX_DURATION_S),
         balancePercent: num(f, "balancePercent", -1000, 100),
         maxPowerToFinish: num(f, "maxPowerToFinish", 0, 3000),
         ...(hr !== undefined && { hr }),
@@ -218,7 +232,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
       avg5min: optNum(f, "avg5min", 0, 3000),
       hr: optNum(f, "hr", 30, 250),
       maxPowerToFinish: optNum(f, "maxPowerToFinish", 0, 3000),
-      remainingS: optNum(f, "remainingS", 0, DAY),
+      remainingS: optNum(f, "remainingS", 0, MAX_DURATION_S),
       recentWeekKm: optNum(f, "recentWeekKm", 0, 3000),
     };
     for (const [k, v] of Object.entries(optional)) if (v !== undefined) (s as unknown as Record<string, number>)[k] = v;
@@ -227,7 +241,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
   if (kind === "bridge") {
     if (!BRIDGE_VERDICTS.includes(f.verdict as BridgeVerdict)) throw new Error("Invalid field: verdict");
     const groupAheadPowerW = optNum(f, "groupAheadPowerW", 0, 3000);
-    const remainingS = optNum(f, "remainingS", 0, DAY);
+    const remainingS = optNum(f, "remainingS", 0, MAX_DURATION_S);
     const hr = optNum(f, "hr", 30, 250);
     return {
       kind,
@@ -322,7 +336,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
         verdict: f.verdict as Verdict,
         powerW: num(f, "powerW", 0, 3000),
         current: bool(f, "current"),
-        ...optionalNumbers<HoldFacts>(f, { holdS: [0, DAY], durationS: [1, DAY], maxPowerW: [0, 3000] }),
+        ...optionalNumbers<HoldFacts>(f, { holdS: [0, MAX_DURATION_S], durationS: [1, MAX_DURATION_S], maxPowerW: [0, 3000] }),
         ...(durationAssumed !== undefined && { durationAssumed }),
       },
     };
@@ -360,7 +374,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
         maxPower1minW: num(f, "maxPower1minW", 0, 3000),
         maxPower5minW: num(f, "maxPower5minW", 0, 3000),
         maxPower20minW: num(f, "maxPower20minW", 0, 3000),
-        ...optionalNumbers<FreeFacts>(f, { maxPowerToFinishW: [0, 3000], holdCurrentS: [0, DAY] }),
+        ...optionalNumbers<FreeFacts>(f, { maxPowerToFinishW: [0, 3000], holdCurrentS: [0, MAX_DURATION_S] }),
       },
     };
   }
@@ -375,7 +389,7 @@ function validateFacts(kind: unknown, f: Record<string, unknown>, language: Lang
         features: features.map((item): AheadFeatureFacts => {
           const g = record(item, "features");
           if (!FEATURE_KINDS.includes(g.kind as AheadFeatureFacts["kind"])) throw new Error("Invalid field: kind");
-          const estS = optNum(g, "estS", 0, DAY);
+          const estS = optNum(g, "estS", 0, MAX_DURATION_S);
           return {
             kind: g.kind as AheadFeatureFacts["kind"],
             inKm: num(g, "inKm", 0, 100),

@@ -1,4 +1,5 @@
 import FitParser from "fit-file-parser";
+import { MAX_POWER_W } from "../engine/powerCurve";
 import type { Sample } from "../types";
 
 interface RawRecord {
@@ -74,7 +75,7 @@ export function recordsToSamples(records: readonly RawRecord[]): Sample[] {
 
   const samples: Sample[] = [];
   for (const r of withTime) {
-    if (typeof r.power !== "number") continue;
+    if (typeof r.power !== "number" || !Number.isFinite(r.power) || r.power < 0 || r.power >= MAX_POWER_W) continue;
     const sample: Sample = { t: (toMs(r) - start) / 1000, power: r.power };
     if (typeof r.heart_rate === "number") sample.hr = r.heart_rate;
     if (typeof r.cadence === "number") sample.cadence = r.cadence;

@@ -40,6 +40,29 @@ export interface LiveFacts {
 export type Signal = "power" | "hr" | "cadence";
 export const SIGNALS: readonly Signal[] = ["power", "hr", "cadence"];
 
+/** Longest duration (s) allowed in coach requests. */
+export const MAX_DURATION_S = 86_400;
+export const BALANCE_PERCENT_BOUNDS = [-1000, 100] as const;
+export const LIVE_BOUNDS = {
+  powerW: [0, 3000],
+  avg30sW: [0, 3000],
+  avg3minW: [0, 3000],
+  avg5minW: [0, 3000],
+  balanceTrend: [-1000, 200],
+  hr: [30, 250],
+  hrDriftPct: [-100, 200],
+  cadenceRpm: [0, 250],
+  speedKmh: [0, 150],
+  elapsedS: [0, MAX_DURATION_S],
+  doneKm: [0, 2000],
+  remainingKm: [0, 2000],
+  remainingS: [0, MAX_DURATION_S],
+  climbInKm: [0, 100],
+  climbKm: [0, 100],
+  climbPct: [0, 40],
+  gradePct: [-40, 40],
+} as const;
+
 /**
  * Power zones (Coggan's seven-zone model without the neuromuscular zone, applied to critical power instead of FTP).
  * Upper bounds as a fraction of CP.
@@ -129,7 +152,10 @@ export function buildLiveFacts(input: {
   climb?: AheadFeatureFacts;
   gradePct?: number;
 }): LiveFacts {
-  const facts: LiveFacts = { balancePercent: Math.round(input.balancePercent) };
+  const balance = Number.isFinite(input.balancePercent)
+    ? Math.min(BALANCE_PERCENT_BOUNDS[1], Math.max(BALANCE_PERCENT_BOUNDS[0], Math.round(input.balancePercent)))
+    : 0;
+  const facts: LiveFacts = { balancePercent: balance };
   const lost: Signal[] = [];
   const read = (signal: Signal, reading: Reading | undefined): number | undefined => {
     if (!reading) return undefined;
@@ -143,7 +169,10 @@ export function buildLiveFacts(input: {
   const set = (key: keyof LiveFacts, value: number | undefined, digits = 0) => {
     if (value === undefined || !Number.isFinite(value)) return;
     const f = 10 ** digits;
-    (facts as unknown as Record<string, number>)[key] = Math.round(value * f) / f;
+    const rounded = Math.round(value * f) / f;
+    const bounds = LIVE_BOUNDS[key as keyof typeof LIVE_BOUNDS];
+    if (bounds && (rounded < bounds[0] || rounded > bounds[1])) return;
+    (facts as unknown as Record<string, number>)[key] = rounded;
   };
   set("powerW", power);
   // Averages describe the last seconds of power: without a fresh power reading they describe the past.
@@ -162,7 +191,7 @@ export function buildLiveFacts(input: {
   if (input.remainingM !== undefined && input.remainingM >= 0) set("remainingKm", input.remainingM / 1000, 1);
   if (input.remainingS !== undefined && input.remainingS > 0) {
     set("remainingS", input.remainingS);
-    if (input.finishBasis) facts.finishBasis = input.finishBasis;
+    if (input.finishBasis && facts.remainingS !== undefined) facts.finishBasis = input.finishBasis;
   }
   if (input.climb) {
     set("climbInKm", input.climb.inKm, 1);

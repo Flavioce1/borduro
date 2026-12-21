@@ -11,9 +11,20 @@ import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./
 import { buildFreeFacts, cleanQuestion, withoutNames, type FreeFacts } from "./free";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
-import { buildLiveFacts, cautions, decideZone, effortPower, stopCaution, zoneName, type Caution, type LiveFacts, type ZoneFacts } from "./live";
+import {
+  buildLiveFacts,
+  cautions,
+  decideZone,
+  effortPower,
+  MAX_DURATION_S,
+  stopCaution,
+  zoneName,
+  type Caution,
+  type LiveFacts,
+  type ZoneFacts,
+} from "./live";
 import { parseQuestion } from "./questions";
-import type { CoachRequest, Mode } from "./request";
+import { fitRiderFacts, type CoachRequest, type Mode } from "./request";
 import type { RiderFacts } from "./rider";
 import { buildStatusFacts, type StatusFacts } from "./status";
 
@@ -93,9 +104,13 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   const course = trusted(ctx.course) ? ctx.course : undefined;
   const finishM = course && remainingM !== undefined && remainingM > 0 ? course.positionM + remainingM : undefined;
   const clock = course && finishM !== undefined ? finishClock(course.profile, course.positionM, finishM, course.road) : undefined;
-  const remainingS = clock
+  const rawRemainingS = clock
     ? clock(maxPowerOnCourse(ctx.model, ctx.balanceJ, clock))
     : remainingM !== undefined && speedKmh !== undefined && speedKmh > 0 ? remainingM / (speedKmh / 3.6) : undefined;
+  const remainingS =
+    rawRemainingS !== undefined && Number.isFinite(rawRemainingS) && rawRemainingS > 0 && Math.round(rawRemainingS) <= MAX_DURATION_S
+      ? rawRemainingS
+      : undefined;
   const finishBasis: FinishBasis | undefined = remainingS === undefined ? undefined : clock ? "course" : "speed";
   const climb = course ? nextClimb(course, mode === "race" ? finishM : undefined) : undefined;
 
@@ -118,9 +133,10 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     climb,
     gradePct: ctx.gradePct,
   });
-  const rider = ctx.rider && ctx.weightKg !== undefined && ctx.weightKg > 0
+  const rawRider = ctx.rider && ctx.weightKg !== undefined && ctx.weightKg > 0
     ? { ...ctx.rider, weightKg: Math.round(ctx.weightKg * 10) / 10 }
     : ctx.rider;
+  const rider = rawRider ? fitRiderFacts(rawRider) : undefined;
   const warnings = cautions(live, rider);
   const stop = stopCaution(warnings, mode);
   const context = { language, mode, ...(rider && { rider }), live };
@@ -279,7 +295,8 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     clock,
   );
   facts.balancePercent = Math.round(facts.balancePercent);
-  facts.attackSeconds = Math.round(facts.attackSeconds);
+  facts.attackSeconds = Math.min(Math.round(facts.attackSeconds), MAX_DURATION_S);
+  facts.remainingS = Math.min(facts.remainingS, MAX_DURATION_S);
   return push({ kind: "attack", facts }, attackText(facts, language));
 
   /**
