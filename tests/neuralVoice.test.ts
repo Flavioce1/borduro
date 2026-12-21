@@ -159,6 +159,22 @@ describe("neural voice service", () => {
     expect(voice.status().engine).toBe("failed");
   });
 
+  it.each(["loading", "speaking"])("answers interrupted requests on reset while %s and protects the replacement", async phase => {
+    const behaviour: Behaviour = { init: phase === "loading" ? "silent" : "ready", synth: () => undefined };
+    const { voice } = service(behaviour);
+    await voice.refresh();
+    const old = voice.synthesize(request);
+    await flush();
+    voice.resetEngine();
+    behaviour.init = "ready";
+    delete behaviour.synth;
+    const next = voice.synthesize(request);
+    expect(await Promise.race([old, flush()])).toMatchObject({ ok: false });
+    expect((await next).ok).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 70));
+    expect(voice.engineStatus().engine).toBe("ready");
+  });
+
   it("treats a sentence that never comes back as a hung worker", async () => {
     const { voice, workers } = service({ synth: () => undefined });
     await voice.refresh();
