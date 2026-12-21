@@ -282,6 +282,72 @@ describe("race milestones", () => {
     warned.ride(1, { progress: at(5.2), live: warning });
     expect(warned.ride(1, { progress: at(4.9), live: warning }).map((a) => a.text)).toEqual(["5 km to go."]);
   });
+
+  function rideFrom(startM: number, speedKmh: number, seconds: number, pctAt?: (remainingM: number) => number) {
+    const r = new Ride();
+    const mps = speedKmh / 3.6;
+    let remainingM = startM;
+    const end = r.t + seconds;
+    for (; r.t < end && remainingM > 0; ) {
+      const pct = pctAt ? pctAt(remainingM) : 80;
+      r.ride(0.5, { pct, progress: { remainingM, speedKmh } });
+      remainingM = Math.max(0, remainingM - mps * 0.5);
+    }
+    return r.heard;
+  }
+
+  it.each([35, 50, 60])("says both 2 km and 1 km to go at %i km/h", (speedKmh) => {
+    const heard = rideFrom(2100, speedKmh, 220);
+    expect(rules(heard)).toEqual(["to-go-2km", "to-go-1km"]);
+  });
+
+  it("says 1 km to go after a reserve alert just before it, without overlapping", () => {
+    const r = new Ride();
+    const speedKmh = 50;
+    const mps = speedKmh / 3.6;
+    let remainingM = 1100;
+    // Prime the monitor above 1 km.
+    r.ride(0.5, { pct: 80, progress: { remainingM, speedKmh } });
+    remainingM -= mps * 0.5;
+    // Reserve drops under 25% just before 1 km; 1 km follows after the minimum gap, never during speech.
+    let busyUntil = -1;
+    for (let i = 0; i < 80; i++) {
+      r.gate = { busy: r.t < busyUntil };
+      const pct = remainingM <= 1050 ? 24 : 80;
+      const said = r.ride(0.5, { pct, progress: { remainingM, speedKmh } });
+      if (said.some((a) => a.rule === "reserve-below-25")) busyUntil = r.t + 6;
+      remainingM = Math.max(0, remainingM - mps * 0.5);
+    }
+    expect(rules(r.heard)).toEqual(["reserve-below-25", "to-go-1km"]);
+    const [reserve, oneKm] = r.heard;
+    expect(oneKm!.atS - reserve!.atS).toBeGreaterThanOrEqual(20);
+  });
+
+  it.each([35, 40])("says 1 km to go after a critical reserve alert just before it at %i km/h", (speedKmh) => {
+    const heard = rideFrom(1100, speedKmh, 60, (remainingM) => (remainingM <= 1010 ? 9 : 80));
+    expect(rules(heard)).toEqual(["reserve-below-10", "to-go-1km"]);
+    expect(heard[1]!.atS - heard[0]!.atS).toBeGreaterThanOrEqual(20);
+  });
+
+  it.each([50, 60])("skips a stale 1 km alert after a critical reserve alert at %i km/h", (speedKmh) => {
+    const heard = rideFrom(1100, speedKmh, 60, (remainingM) => (remainingM <= 1010 ? 9 : 80));
+    expect(rules(heard)).toEqual(["reserve-below-10"]);
+  });
+
+  it("says 2 km to go after a reserve alert just before it at 60 km/h", () => {
+    const heard = rideFrom(2100, 60, 60, (remainingM) => (remainingM <= 2010 ? 24 : 80));
+    expect(rules(heard)).toEqual(["reserve-below-25", "to-go-2km"]);
+    expect(heard[1]!.atS - heard[0]!.atS).toBeGreaterThanOrEqual(20);
+  });
+
+  it("still drops 1 km to go if it would be far too late", () => {
+    const r = new Ride();
+    r.ride(1, { progress: at(1.2) });
+    r.gate = { busy: true };
+    r.ride(40, { progress: at(0.6) });
+    r.gate = { busy: false };
+    expect(r.ride(10, { progress: at(0.5) })).toEqual([]);
+  });
 });
 
 describe("ride: above critical power", () => {
