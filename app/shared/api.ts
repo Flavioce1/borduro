@@ -393,7 +393,7 @@ export interface CoachApi {
   prepareNeuralVoice(voice?: string): void;
   /** Synthesizes one sentence with the neural voice, on this computer. */
   streamNeural(request: NeuralSynthesisRequest, chunk: (samples: Float32Array) => void, end: (error?: string) => void): () => void;
-  synthesizeNeural(request: NeuralSynthesisRequest): Promise<NeuralSynthesisResult>;
+  synthesizeNeural(request: NeuralSynthesisRequest, registerCancel?: (cancel: () => void) => void): Promise<NeuralSynthesisResult>;
   /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
   platform: string;
