@@ -12,7 +12,7 @@ import { getLanguage, type Language } from "../../../shared/i18n";
 import { neuralUsable, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { neuralVoiceStatus, onNeuralVoiceStatus } from "./neuralVoiceState";
 import { playPcm, preparePcmStream } from "./pcmPlayer";
-import { SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
+import { FIRST_AUDIO_TIMEOUT_MS, SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
 import { chooseVoice, isRoboticVoice, rankVoices, type VoiceChoice } from "./voices";
 
 const SPEECH_LANG: Record<Language, string> = { en: "en-US", fr: "fr-FR" };
@@ -117,7 +117,14 @@ export function resolveVoice(language: Language = getLanguage(), setting = prefe
 function enginesFor(language: Language, setting: string): Engines {
   const choice = resolveVoice(language, setting);
   const bestSystem = rankVoices(systemVoices(), language)[0]?.name;
-  if (choice.kind === "neural") return { primary: neuralEngine(language, choice.id), fallback: systemEngine(language, bestSystem) };
+  if (choice.kind === "neural") {
+    const loaded = statusFor(neuralVoiceStatus(), choice.id)?.engine === "ready";
+    return {
+      primary: neuralEngine(language, choice.id),
+      fallback: systemEngine(language, bestSystem),
+      ...(loaded && { firstAudioTimeoutMs: FIRST_AUDIO_TIMEOUT_MS }),
+    };
+  }
   return { primary: systemEngine(language, choice.name) };
 }
 

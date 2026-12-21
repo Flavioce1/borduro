@@ -12,6 +12,9 @@
  * No browser API is used here, so the behaviour is unit-tested (tests/speechQueue.test.ts).
  */
 
+/** Wait limit for the first piece of a phrase before falling back, so a stalled neural worker cannot hold alerts. */
+export const FIRST_AUDIO_TIMEOUT_MS = 3000;
+
 export interface PlayHandle {
   /** Settles when the piece has been heard, or was stopped. */
   done: Promise<void>;
@@ -27,6 +30,8 @@ export interface Engines {
   primary: SpeechEngine;
   /** Used for the rest of an utterance when the primary engine fails. */
   fallback?: SpeechEngine;
+  /** Falls back when the first piece has no audio by then. Only for an engine already loaded: loading takes longer. */
+  firstAudioTimeoutMs?: number;
 }
 
 export interface Utterance {
@@ -61,10 +66,12 @@ class Run implements Utterance {
   private wake: (() => void) | undefined;
   private engine: SpeechEngine;
   private fallback: SpeechEngine | undefined;
+  private readonly firstAudioTimeoutMs: number | undefined;
 
   constructor(engines: Engines, private readonly onFallback: (error: unknown) => void, private readonly onFinish: (run: Run) => void) {
     this.engine = engines.primary;
     this.fallback = engines.fallback;
+    this.firstAudioTimeoutMs = engines.firstAudioTimeoutMs;
     void this.loop();
   }
 
@@ -113,11 +120,24 @@ class Run implements Utterance {
     return pending;
   }
 
+  private prepareFirst(index: number): Promise<Prepared> {
+    const pending = this.prepare(index)!;
+    const limit = this.firstAudioTimeoutMs;
+    if (index !== 0 || !this.fallback || limit === undefined) return pending;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<Prepared>((resolve) => {
+      timer = setTimeout(() => resolve(() => {
+        throw new Error(`First audio timed out after ${limit} ms`);
+      }), limit);
+    });
+    return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
+  }
+
   private async loop(): Promise<void> {
     while (!this.stopped) {
       if (this.next < this.pieces.length) {
         const index = this.next;
-        const play = await this.prepare(index);
+        const play = await this.prepareFirst(index);
         if (this.stopped) break;
         try {
           this.playing = play!();
