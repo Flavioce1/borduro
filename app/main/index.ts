@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, powerSaveBlocker, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
@@ -12,6 +12,7 @@ import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
+import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, listRaces, raceRecords, saveRace } from "./raceJournal";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
@@ -172,6 +173,7 @@ const NORMAL_SIZE = { width: 1060, height: 790 };
 const RACE_SIZE = { width: 352, height: 560 };
 const RACE_EXPANDED_SIZE = { width: 840, height: 610 };
 const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
+const racePowerBlocker = createRacePowerBlocker(powerSaveBlocker);
 /** The canvas color of each theme (--canvas in tokens.css), shown while the page loads or the window resizes. */
 const WINDOW_BACKGROUND = { light: "#f1f4ee", dark: "#07130d" };
 const windowBackground = () => (nativeTheme.shouldUseDarkColors ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light);
@@ -235,6 +237,7 @@ function createWindow(): BrowserWindow {
     blePicker.reset();
     stopWatcher?.();
     stopRivals?.();
+    racePowerBlocker.stop();
   });
   return win;
 }
@@ -651,12 +654,16 @@ ipcMain.on("window:mode", (event, mode: WindowMode) => {
   if (!win) return;
   const race = mode === "race";
   if (race) {
+    racePowerBlocker.start();
     globalShortcut.unregisterAll();
     const failed = registerShortcuts(raceShortcuts(win), shortcutHost);
     if (failed.length > 0 && !win.isDestroyed()) win.webContents.send("shortcut:warning", failed);
   } else {
+    racePowerBlocker.stop();
     globalShortcut.unregisterAll();
   }
+  // During a race, keep sensor reconnect timers and alert intervals running while the window is hidden.
+  win.webContents.setBackgroundThrottling(!race);
   win.setAlwaysOnTop(race, alwaysOnTopLevel());
   if (process.platform === "darwin") {
     win.setVisibleOnAllWorkspaces(race, { visibleOnFullScreen: true });
@@ -743,6 +750,7 @@ app.on("will-quit", () => {
   neuralVoice.dispose();
   pocket.dispose();
   stopRivals?.();
+  racePowerBlocker.stop();
 });
 
 app.on("window-all-closed", () => {
