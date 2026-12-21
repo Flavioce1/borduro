@@ -104,6 +104,38 @@ describe("SettingsStore (token encryption)", () => {
     await fs.writeFile(file, JSON.stringify({ token: "enc:Zm9v" }));
     expect((await SettingsStore.load(file, none)).get().token).toBe("");
   });
+
+  it("keeps unreadable sealed secrets on disk across saves until replaced, and recovers them when the keychain unlocks", async () => {
+    const file = await tempFile();
+    const initial = await SettingsStore.load(file, codec);
+    initial.update({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+    await initial.flush();
+
+    const locked: SecretCodec = { ...codec, decrypt: async () => { throw new Error("denied"); } };
+    const denied = await SettingsStore.load(file, locked);
+    expect(denied.get()).toMatchObject({ token: "", anthropicKey: "", openaiKey: "" });
+    denied.update({ recentKm: [42], safety: 0.9, token: "", anthropicKey: "", openaiKey: "" });
+    await denied.flush();
+
+    const recovered = (await SettingsStore.load(file, codec)).get();
+    expect(recovered).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2", recentKm: [42], safety: 0.9 });
+
+    const unavailable: SecretCodec = { ...codec, isAvailable: async () => false };
+    const offline = await SettingsStore.load(file, unavailable);
+    expect(offline.get()).toMatchObject({ token: "", anthropicKey: "", openaiKey: "" });
+    offline.update({ autoStartRace: true });
+    await offline.flush();
+
+    const afterOffline = (await SettingsStore.load(file, codec)).get();
+    expect(afterOffline).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2", autoStartRace: true });
+
+    const replacing = await SettingsStore.load(file, locked);
+    replacing.update({ token: "new-tok" });
+    await replacing.flush();
+
+    const afterReplace = (await SettingsStore.load(file, codec)).get();
+    expect(afterReplace).toMatchObject({ token: "new-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+  });
 });
 
 describe("coachClient (HTTP robustness)", () => {

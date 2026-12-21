@@ -28,19 +28,24 @@ export class StravaStore {
     file: string,
     private state: StravaState,
     private readonly secret: SecretCodec | undefined,
+    /** Sealed values that could not be opened on load; written back until the user replaces them. */
+    private readonly sealed: Record<string, string>,
+    private sealedAccount: unknown,
   ) {
     this.writer = new BackgroundWriter(file, async () =>
       JSON.stringify({
-        ...(await sealSecrets(this.state, SECRETS, this.secret)),
-        ...(this.state.account && { account: await sealSecrets(this.state.account, ACCOUNT_SECRETS, this.secret) }),
+        ...(await sealSecrets(this.state, SECRETS, this.secret, this.sealed)),
+        ...(this.state.account
+          ? { account: await sealSecrets(this.state.account, ACCOUNT_SECRETS, this.secret) }
+          : this.sealedAccount !== undefined && { account: this.sealedAccount }),
       }),
     );
   }
 
   /** Reads the file once; the keychain is only reachable asynchronously. */
   static async load(file: string, secret?: SecretCodec): Promise<StravaStore> {
-    const { state, reseal } = await readState(file, secret);
-    const store = new StravaStore(file, state, secret);
+    const { state, reseal, sealed, sealedAccount } = await readState(file, secret);
+    const store = new StravaStore(file, state, secret, sealed, sealedAccount);
     if (reseal) store.writer.schedule();
     return store;
   }
@@ -52,6 +57,8 @@ export class StravaStore {
   /** Applies the change at once; the file is written in the background (see `flush`). */
   update(patch: Partial<StravaState>): StravaState {
     this.state = { ...this.state, ...patch };
+    if (this.state.clientSecret) delete this.sealed.clientSecret;
+    if ("account" in patch) this.sealedAccount = undefined;
     this.writer.schedule();
     return this.state;
   }
@@ -65,15 +72,20 @@ export class StravaStore {
   }
 }
 
-async function readState(file: string, secret?: SecretCodec): Promise<{ state: StravaState; reseal: boolean }> {
+async function readState(
+  file: string,
+  secret?: SecretCodec,
+): Promise<{ state: StravaState; reseal: boolean; sealed: Record<string, string>; sealedAccount: unknown }> {
   let raw: Record<string, unknown> = {};
   let reseal = false;
+  let sealed: Record<string, string> = {};
   try {
     const parsed = JSON.parse(await fs.promises.readFile(file, "utf8")) as unknown;
     if (typeof parsed === "object" && parsed !== null) {
       const opened = await openSecrets(parsed, SECRETS, secret);
       raw = opened.value as Record<string, unknown>;
       reseal = opened.reseal;
+      sealed = opened.sealed;
     }
   } catch {
     // First launch or damaged file: nothing connected.
@@ -89,8 +101,12 @@ async function readState(file: string, secret?: SecretCodec): Promise<{ state: S
     typeof account.expiresAt === "number"
       ? (account as StravaAccount)
       : undefined;
+  const sealedAccount =
+    validAccount === undefined && Object.keys(openedAccount.sealed).length > 0 ? raw.account : undefined;
   return {
     reseal: reseal || (validAccount !== undefined && openedAccount.reseal),
+    sealed,
+    sealedAccount,
     state: {
       clientId: typeof raw.clientId === "string" ? raw.clientId : "",
       clientSecret: typeof raw.clientSecret === "string" ? raw.clientSecret : "",

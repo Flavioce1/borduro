@@ -314,6 +314,53 @@ describe("Strava data on disk", () => {
     expect(read.account).toBeUndefined();
     expect(read.clientId).toBe("123");
   });
+
+  it("keeps unreadable sealed Strava secrets and account across saves until replaced or disconnected", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-strava-"));
+    const file = path.join(dir, "strava.json");
+    const initial = await StravaStore.load(file, codec);
+    initial.update({ clientId: "123", clientSecret: "s3cret", account: account(), lastSyncMs: 10, rides: [] });
+    await initial.flush();
+
+    const locked = { ...codec, decrypt: async () => { throw new Error("denied"); } };
+    const denied = await StravaStore.load(file, locked);
+    expect(denied.get()).toMatchObject({ clientId: "123", clientSecret: "" });
+    expect(denied.get().account).toBeUndefined();
+    denied.update({ lastSyncMs: 20 });
+    await denied.flush();
+
+    const recovered = (await StravaStore.load(file, codec)).get();
+    expect(recovered).toMatchObject({ clientId: "123", clientSecret: "s3cret", lastSyncMs: 20 });
+    expect(recovered.account).toMatchObject({ accessToken: "access-0", refreshToken: "refresh-0" });
+
+    const unavailable = { ...codec, isAvailable: async () => false };
+    const offline = await StravaStore.load(file, unavailable);
+    expect(offline.get().account).toBeUndefined();
+    expect(offline.get().clientSecret).toBe("");
+    offline.update({ lastSyncMs: 30 });
+    await offline.flush();
+
+    const afterOffline = (await StravaStore.load(file, codec)).get();
+    expect(afterOffline).toMatchObject({ clientId: "123", clientSecret: "s3cret", lastSyncMs: 30 });
+    expect(afterOffline.account).toMatchObject({ accessToken: "access-0", refreshToken: "refresh-0" });
+
+    // Disconnect clears the unreadable account while keeping the sealed clientSecret.
+    const disconnecting = await StravaStore.load(file, locked);
+    disconnecting.update({ account: undefined, rides: [], lastSyncMs: undefined });
+    await disconnecting.flush();
+    const afterDisconnect = (await StravaStore.load(file, codec)).get();
+    expect(afterDisconnect.account).toBeUndefined();
+    expect(afterDisconnect.clientSecret).toBe("s3cret");
+
+    // Reconnecting replaces both the sealed clientSecret and account.
+    const reconnecting = await StravaStore.load(file, locked);
+    const nextAccount = { ...account(), clientId: "456", clientSecret: "new-s3cret", accessToken: "access-new", refreshToken: "refresh-new" };
+    reconnecting.update({ clientId: "456", clientSecret: "new-s3cret", account: nextAccount });
+    await reconnecting.flush();
+    const afterReconnect = (await StravaStore.load(file, codec)).get();
+    expect(afterReconnect).toMatchObject({ clientId: "456", clientSecret: "new-s3cret" });
+    expect(afterReconnect.account).toMatchObject({ clientId: "456", accessToken: "access-new", refreshToken: "refresh-new" });
+  });
 });
 
 /** A Strava ride as stored on the computer (synthetic). */
