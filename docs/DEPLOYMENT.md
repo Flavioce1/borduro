@@ -10,7 +10,10 @@ Copy `server/.env.example` to `server/.env` and fill in:
 - `ANTHROPIC_API_KEY`: Anthropic API key (never leaves the server).
 - `COACH_MODEL`: model identifier (e.g. `claude-haiku-4-5-20251001`).
 - `COACH_TOKENS`: accepted access tokens, comma-separated. Choose long random values (`openssl rand -hex 24`) and paste yours into **Settings → Coach server**.
-- `COACH_PER_HOUR`: maximum number of questions per hour and per token.
+- `COACH_PER_HOUR`: maximum number of questions per hour and per token, a whole number (120 by default).
+
+The server refuses to start rather than run open: without a key or a token, with a quota or a port it cannot read, or
+with the public `dev-token` on an address other than this computer (`server/config.ts`).
 
 `server/.env` is ignored by Git and by Docker (`.dockerignore`): the key ends up neither in the repository nor in the image.
 
@@ -19,12 +22,18 @@ Copy `server/.env.example` to `server/.env` and fill in:
 ```bash
 docker build -f server/Dockerfile -t borduro-server .
 docker run -d --name coach-server \
-  -p 8787:8787 \
+  -p 127.0.0.1:8787:8787 \
   --env-file server/.env \
   borduro-server
 ```
 
-Put an HTTPS reverse proxy in front of port `8787` (Caddy, or Nginx with `proxy_buffering off` for SSE streaming).
+Put an HTTPS reverse proxy in front of port `8787` (Caddy, or Nginx with `proxy_buffering off` for SSE streaming); the
+app refuses a remote server in `http://`. The port is published on `127.0.0.1` only, so that nobody can go around the
+proxy: use `-p 8787:8787` if the proxy runs on another machine. The image sets `HOST=0.0.0.0` itself, so leave `HOST`
+out of the `--env-file`. The server does not run as root.
+
+To try the image without a key: `docker run --rm -p 127.0.0.1:8787:8787 borduro-server --fake` (simulated answers,
+token `dev-token`). CI builds the image and asks it a question this way on every pull request.
 
 ### Endpoints
 
