@@ -46,5 +46,5 @@ export function tube(parent: Group, material: Material, radius: number, points: 
 type Section = [Vector3, number, number, number?];
 export function loft(parent: Group, material: Material, sections: Section[], lead = v(0, 1), segments = 10) {
   parent.add(sweep(sections.map(([p, c, w, tone = 1]) => ({ p, c, w, tone, nose: 2.45 })),
-    segments, material, lead, { round: true }));
+    segments, material, lead));
 }
