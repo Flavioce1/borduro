@@ -40,6 +40,11 @@ export function App() {
     typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches,
   );
   const finished = useRef<RaceEngine>(undefined);
+  /** When the last race of this session ended (see the automatic start in Before). */
+  const [lastRaceEndMs, setLastRaceEndMs] = useState<number>();
+  /** The settings form holds unsaved changes; where the rider wanted to go when they were found. */
+  const settingsDirty = useRef(false);
+  const [leavingTo, setLeavingTo] = useState<Screen>();
 
   useEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -93,7 +98,8 @@ export function App() {
     );
   };
 
-  useEffect(() => {
+  const loadSettings = () => {
+    setStartupError(false);
     void window.coach.getSettings().then(
       (loaded) => {
         setSettings(loaded);
@@ -102,7 +108,19 @@ export function App() {
       },
       () => setStartupError(true),
     );
-  }, []);
+  };
+  useEffect(loadSettings, []);
+
+  // A new screen takes the keyboard and the screen reader to its title. The setup and the race place their own focus.
+  const firstScreen = useRef(true);
+  useEffect(() => {
+    if (firstScreen.current || screen === "setup" || screen === "race") {
+      firstScreen.current = false;
+      return;
+    }
+    const title = [...document.querySelectorAll<HTMLElement>("main h1")].find((h1) => h1.offsetParent !== null);
+    title?.focus({ preventScroll: true });
+  }, [screen]);
 
   useEffect(() => {
     if (!settings?.setupDone) return;
@@ -235,14 +253,24 @@ export function App() {
     }
   };
 
+  /** Leaves the current screen, unless the settings form has changes to save first: it then asks what to do. */
+  const go = (next: Screen) => {
+    if (screen === "settings" && next !== "settings" && next !== "bench" && settingsDirty.current) {
+      setLeavingTo(next);
+      return;
+    }
+    setLeavingTo(undefined);
+    setScreen(next);
+  };
   const navigate = (page: Page) => {
     setJournalFocus(undefined);
-    setScreen(page);
+    go(page);
   };
 
   const finish = () => {
     if (!engine) return;
     finished.current = engine;
+    setLastRaceEndMs(Date.now());
     engine.stop();
     // The race in progress goes once its journal is on disk; if that fails it stays, to be resumed or saved later.
     const date = engine.journal().date;
@@ -271,7 +299,14 @@ export function App() {
   };
 
   if (!settings) {
-    return <Shell theme={theme} resolvedDark={resolvedDark}><p role="status">{startupError ? t("Could not load settings.") : t("Loading Borduro…")}</p></Shell>;
+    return <Shell theme={theme} resolvedDark={resolvedDark}>
+      {startupError ? (
+        <div className="grid justify-items-start gap-3" role="alert">
+          <p>{t("Could not load settings.")}</p>
+          <Button type="button" variant="outline" onClick={loadSettings}>{t("Try again")}</Button>
+        </div>
+      ) : <p role="status">{t("Loading Borduro…")}</p>}
+    </Shell>;
   }
   if (screen === "setup") {
     return (
@@ -295,7 +330,10 @@ export function App() {
         voiceEnabled={settings.voiceEnabled}
         raceDark={settings.raceDark || resolvedDark}
         onToggleVoice={() => patchSettings({ voiceEnabled: !settings.voiceEnabled })}
-        onToggleDark={() => patchSettings({ raceDark: !(settings.raceDark || resolvedDark), theme: (settings.raceDark || resolvedDark) ? "light" : "dark" })}
+        onToggleDark={() => patchSettings(
+          // Light in the race needs a light app; dark in the race alone leaves the app's theme as it is.
+          settings.raceDark || resolvedDark ? { raceDark: false, ...(resolvedDark && { theme: "light" as const }) } : { raceDark: true },
+        )}
         onFinish={finish}
       />
     );
@@ -330,7 +368,9 @@ export function App() {
           profile={profile}
           weightKg={settings.weightKg}
           recentKm={settings.recentKm}
-          autoStartRace={settings.autoStartRace}
+          // Never over a form being filled in or the report of the race just ended.
+          autoStartRace={settings.autoStartRace && (screen === "before" || screen === "profile" || screen === "journal")}
+          lastRaceEndMs={lastRaceEndMs}
           mode={settings.startMode}
           onModeChange={(startMode) => patchSettings({ startMode })}
           onStart={start}
@@ -352,7 +392,13 @@ export function App() {
             onSaved={onSaved}
             onProfileReload={loadProfile}
             onDiagnostic={() => setScreen("bench")}
-            onRunSetup={() => setScreen("setup")}
+            onRunSetup={() => go("setup")}
+            onDirtyChange={(dirty) => (settingsDirty.current = dirty)}
+            leaving={leavingTo !== undefined}
+            onLeave={(leave) => {
+              if (leave && leavingTo) setScreen(leavingTo);
+              setLeavingTo(undefined);
+            }}
             strava={strava}
             onStravaChange={setStrava}
           />

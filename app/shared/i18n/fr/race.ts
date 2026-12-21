@@ -129,7 +129,6 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Peloton form": "Forme peloton",
   "Stop and send the voice question": "Arrêter et envoyer la question vocale",
   "Ask by voice ({shortcut})": "Poser une question à la voix ({shortcut})",
-  "Ask another question": "Poser une autre question",
   "Other": "Autre",
   "Details": "Détails",
   "Group ahead": "Groupe devant",
@@ -247,4 +246,13 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Reserve replayed over {duration} from the game's ride file.": "Réserve recalculée sur {duration} à partir du fichier de sortie du jeu.",
   "Reserve replayed over {filled} from the game's ride file; {missing} without power, the reserve held as it was.":
     "Réserve recalculée sur {filled} à partir du fichier de sortie du jeu ; {missing} sans puissance, réserve maintenue telle quelle.",
+
+  // Microphone and sensors
+  "No microphone found. Plug one in, then try again.": "Aucun micro trouvé. Branche-en un, puis réessaie.",
+  "Borduro may not use the microphone: allow it in the system's privacy settings.":
+    "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
+  "Other question": "Autre question",
+  "Bluetooth is off or missing on this computer.": "Le Bluetooth est éteint ou absent sur cet ordinateur.",
+  "The sensor did not answer. Wake it up, check that no other app is using it, then try again.":
+    "Le capteur n’a pas répondu. Réveille-le, vérifie qu’aucune autre application ne l’utilise, puis réessaie.",
 };

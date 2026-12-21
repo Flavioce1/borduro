@@ -8,6 +8,7 @@ import { t, tn } from "../../../shared/i18n";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtInt } from "../format";
+import { useConfirm } from "../lib/confirm";
 import { RaceReport, raceDate, raceLabel, ratedAdvice } from "./After";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
@@ -45,7 +46,7 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
 }) {
   const [races, setRaces] = useState<RaceJournal[]>();
   const [selectedDate, setSelectedDate] = useState<string | undefined>(focusDate);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deletion = useConfirm(4000);
   const [actionError, setActionError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [error, setError] = useState(false);
@@ -64,11 +65,6 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
     return () => { active = false; };
   }, [retry, version]);
 
-  useEffect(() => {
-    if (!confirmDelete) return;
-    const id = setTimeout(() => setConfirmDelete(false), 4000);
-    return () => clearTimeout(id);
-  }, [confirmDelete]);
 
   const selected = races?.find((race) => race.date === selectedDate);
 
@@ -108,7 +104,7 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
       await window.coach.deleteRace(selected.date);
       setRaces((items) => items?.filter((item) => item.date !== selected.date));
       setSelectedDate(undefined);
-      setConfirmDelete(false);
+      deletion.disarm();
       setActionError("");
     } catch {
       setActionError(t("Could not delete this race."));
@@ -131,16 +127,16 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
       <div key={selected.date} className="page-enter">
         <Button type="button" variant="ghost" size="sm" className="mb-3 -ml-2.5" data-sfx="back" onClick={() => {
           setSelectedDate(undefined);
-          setConfirmDelete(false);
+          deletion.disarm();
           setActionError("");
         }}><ArrowLeft aria-hidden />{t("Back to history")}</Button>
         <PageHeading
           title={raceDate(selected)}
           actions={
-            confirmDelete ? (
-              <Button type="button" variant="destructive" size="sm" onClick={() => void removeSelected()}>{t("Confirm delete")}</Button>
+            deletion.armed ? (
+              <Button type="button" variant="destructive" size="sm" onClick={() => deletion.confirm(() => void removeSelected())}>{t("Confirm delete")}</Button>
             ) : (
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>{t("Delete")}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={deletion.arm}>{t("Delete")}</Button>
             )
           }
         >

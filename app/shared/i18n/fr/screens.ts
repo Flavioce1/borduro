@@ -275,4 +275,15 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
     "Interrompue : Borduro s’est fermé avant l’arrivée. Le bilan couvre la course jusqu’à {time}, telle qu’enregistrée en dernier.",
   "Interrupted: Borduro closed before the end of the ride. The summary covers it up to {time}, as last saved.":
     "Interrompue : Borduro s’est fermé avant la fin de la sortie. Le bilan la couvre jusqu’à {time}, telle qu’enregistrée en dernier.",
+
+  // Errors and unsaved settings
+  "Something went wrong on this screen.": "Cet écran a rencontré un problème.",
+  "Reload Borduro: a race in progress is saved and can be resumed.": "Recharge Borduro : une course en cours est enregistrée et peut être reprise.",
+  "Reload": "Recharger",
+  "Could not open the log file.": "Impossible d’ouvrir le fichier journal.",
+  "Changes not saved yet.": "Modifications pas encore enregistrées.",
+  "Some changes are not saved.": "Des modifications ne sont pas enregistrées.",
+  "Save and leave": "Enregistrer et quitter",
+  "Leave without saving": "Quitter sans enregistrer",
+  "Stay": "Rester",
 };
