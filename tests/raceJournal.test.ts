@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteRace, listRaces, raceRecords, saveRace, writeFileAtomic } from "../app/main/raceJournal";
+import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace, saveRaceIfAbsent, writeFileAtomic } from "../app/main/raceJournal";
 import { isReplaySource, type RaceJournal } from "../app/shared/api";
 
 const race: RaceJournal = {
@@ -90,6 +90,24 @@ describe("local journal", () => {
 
     await expect(deleteRace(dir, race.date)).resolves.toBe(true);
     await expect(listRaces(dir)).resolves.toEqual([other]);
+  });
+
+  it("reports and flushes pending journal writes", async () => {
+    const saving = saveRace(dir, race);
+    expect(hasPendingRaces()).toBe(true);
+    await flushRaces();
+    expect(hasPendingRaces()).toBe(false);
+    await saving;
+    await expect(listRaces(dir)).resolves.toEqual([race]);
+  });
+
+  it("does not overwrite an existing or in-flight journal in saveRaceIfAbsent", async () => {
+    const older: RaceJournal = { ...race, summary: { ...race.summary, durationS: 1000 }, interrupted: true };
+    const first = saveRace(dir, race);
+    const second = saveRaceIfAbsent(dir, older);
+    expect(await second).toBeUndefined();
+    await first;
+    await expect(listRaces(dir)).resolves.toEqual([race]);
   });
 });
 
