@@ -3,7 +3,9 @@ import type { CourseContext } from "../../../../src/coach/ahead";
 import { AlertMonitor } from "../../../../src/coach/alerts";
 import { prepareAnswer, type Prepared } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
+import { faithful, faithfulSoFar } from "../../../../src/coach/guard";
 import { buildLiveFacts } from "../../../../src/coach/live";
+import type { CoachRequest } from "../../../../src/coach/request";
 import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
@@ -115,7 +117,10 @@ export class RaceEngine {
   private stops: (() => void)[] = [];
   private game: GameProgress | undefined;
   private startDistanceM: number | undefined;
-  private manualRemainingM: number | undefined;
+  /** The distance to go the rider typed, brought up to `atMs`, until the game's odometer takes over. */
+  private manual: { remainingM: number; atMs: number } | undefined;
+  /** The rider corrected the distance: Sauce's figure, the one they corrected, no longer replaces it. */
+  private corrected = false;
   /** Where the game puts the finish, from its log (see src/race/routeFinish.ts). */
   private readonly finishLine = new FinishLine();
   private demoRecent: Sample[] = [];
@@ -127,7 +132,7 @@ export class RaceEngine {
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
   private lastFileRecordMs: number;
-  private pendingStreams = new Map<string, Exchange>();
+  private pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest }>();
   private reqCounter = 0;
   private lastTargetRiderId: string | undefined;
   private readonly monitor: AlertMonitor | undefined;
@@ -178,7 +183,9 @@ export class RaceEngine {
   private restore({ state, gap }: ResumeMessage): ResumeReport {
     const r = state.resume;
     this.startDistanceM = r.startDistanceM;
-    this.manualRemainingM = r.manualRemainingM;
+    // The race went on while the app was closed: the typed distance catches up as soon as a speed is known.
+    if (r.manualRemainingM !== undefined) this.manual = { remainingM: r.manualRemainingM, atMs: state.savedAtMs };
+    this.corrected = r.manualRemainingM !== undefined || r.finishLine?.manual === true;
     this.anchorRideStartMs = r.rideStartMs;
     if (this.source.kind === "sensors" && this.source.fromRideStart) this.clockRideStartMs = r.rideStartMs;
     this.resumedRemainingM = r.remainingM;
@@ -266,15 +273,16 @@ export class RaceEngine {
     // The rider's figure wins over the game's log from now on; the correction already applied stays in it.
     const correctionM = this.finishState().correctionM;
     this.finishLine.freeze();
-    const fileLagS = this.game ? Math.max(0, (Date.now() - this.game.lastSampleMs) / 1000) : Infinity;
-    // Zwift file too old: anchoring to it would give an unusable distance ("—"). Keep the typed value as is.
+    const now = Date.now();
+    this.corrected = true;
+    const fileLagS = this.game ? Math.max(0, (now - this.game.lastSampleMs) / 1000) : Infinity;
+    // Zwift file too old: anchoring to it would give an unusable distance ("—"). The typed value moves on by itself.
     if (this.source.kind === "sensors" && this.game && fileLagS <= MAX_FILE_LAG_S) {
-      const lagS = fileLagS;
-      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
+      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * fileLagS;
       this.startDistanceM = currentM - (this.raceDistanceM + correctionM - remainingM);
-      this.manualRemainingM = undefined;
+      this.manual = undefined;
     } else {
-      this.manualRemainingM = remainingM;
+      this.manual = { remainingM, atMs: now };
     }
     this.notes.push(`Remaining distance set to ${km} km.`);
     this.onChange();
@@ -291,9 +299,13 @@ export class RaceEngine {
     }
     this.stops.push(
       window.coach.onCoachDelta(({ requestId, text }) => {
-        const target = this.pendingStreams.get(requestId);
-        if (!target) return;
-        target.text = text;
+        const stream = this.pendingStreams.get(requestId);
+        if (!stream) return;
+        // Shown and read sentence by sentence, each one checked against the facts first (see src/coach/guard.ts).
+        const checked = faithfulSoFar(text, stream.request);
+        if (checked === undefined) this.pendingStreams.delete(requestId);
+        if (!checked || checked === stream.exchange.text) return;
+        stream.exchange.text = checked;
         this.onChange();
       }),
     );
@@ -368,22 +380,24 @@ export class RaceEngine {
       // file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
       const remainingM = this.progress()?.remainingM ?? this.resumedRemainingM;
       this.startDistanceM = undefined;
-      if (this.mode === "race" && remainingM !== undefined) this.manualRemainingM = remainingM;
-      this.finishLine.freeze();
+      if (this.mode === "race" && remainingM !== undefined) this.manual = { remainingM, atMs: now };
+      // That distance already includes the correction learned on the old file: it must not be added a second time.
+      this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
       this.notes.push("The game started another ride: distance anchored again.");
     }
-    if (this.startDistanceM === undefined && lagS < 90) {
+    this.game = p;
+    if ((this.startDistanceM === undefined || this.manual) && lagS < 90) {
       const currentM = p.distanceM + (p.speedKmh / 3.6) * lagS;
-      if (this.manualRemainingM !== undefined) {
-        this.startDistanceM = currentM - (this.raceDistanceM - this.manualRemainingM);
-        this.manualRemainingM = undefined;
+      const manualM = this.advanceManual(now);
+      if (manualM !== undefined) {
+        this.startDistanceM = currentM - (this.raceDistanceM + this.finishState(now).correctionM - manualM);
+        this.manual = undefined;
       } else {
         this.startDistanceM = currentM;
       }
       this.notes.push("Start aligned with the Zwift odometer.");
     }
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
-    this.game = p;
     if (now - this.lastBlePowerMs <= 5000 || now - this.lastSaucePowerMs <= 8000) return;
 
     const atMs = p.fileSampleMs ?? p.lastSampleMs;
@@ -438,11 +452,13 @@ export class RaceEngine {
     }
     const now = Date.now();
     // Exact remaining distance of the Zwift race from Sauce (takes priority unless manually reset)
-    const self = this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
-    if (self?.remainingM !== undefined && this.manualRemainingM === undefined) {
-      const speedKmh = self.speedKmh ?? this.game?.trendSpeedKmh ?? 0;
-      return { remainingM: self.remainingM, speedKmh, lagS: 0 };
+    const self = this.selfFromSauce(now);
+    if (self?.remainingM !== undefined && !this.corrected) {
+      return { remainingM: self.remainingM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0 };
     }
+    // The rider's figure comes first: with one in force, the game's odometer is the one that was silent or wrong.
+    const manualM = this.advanceManual(now);
+    if (manualM !== undefined) return { remainingM: manualM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0, estimated: true };
     if (this.game && this.startDistanceM !== undefined) {
       const finish = this.finishState(now);
       const r = estimateRemaining(Math.max(1, this.raceDistanceM + finish.correctionM), this.startDistanceM, this.game, now);
@@ -451,10 +467,28 @@ export class RaceEngine {
         return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS, ...(this.game.estimated && { estimated: true }) };
       }
     }
-    if (this.manualRemainingM !== undefined) {
-      return { remainingM: this.manualRemainingM, speedKmh: self?.speedKmh ?? this.game?.trendSpeedKmh ?? 0, lagS: 0 };
-    }
+    // Corrected, but the odometer went silent since: Sauce's own figure is still better than none.
+    if (self?.remainingM !== undefined) return { remainingM: self.remainingM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0 };
     return undefined;
+  }
+
+  private selfFromSauce(now: number) {
+    return this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
+  }
+
+  /** Speed to use without the game's odometer: Sauce's, or the last trend read from the game's file. */
+  private recentSpeedKmh(now: number): number | undefined {
+    return this.selfFromSauce(now)?.speedKmh ?? this.game?.trendSpeedKmh;
+  }
+
+  /** Moves the typed distance on by the road ridden since the last call; undefined when none is in force. */
+  private advanceManual(now: number): number | undefined {
+    const speedKmh = this.recentSpeedKmh(now);
+    // Without any speed yet, the time is kept to catch up once one is known.
+    if (!this.manual || speedKmh === undefined) return this.manual?.remainingM;
+    const dtS = Math.max(0, (now - this.manual.atMs) / 1000);
+    this.manual = { remainingM: Math.max(0, this.manual.remainingM - (speedKmh / 3.6) * dtS), atMs: now };
+    return this.manual.remainingM;
   }
 
   /**
@@ -605,7 +639,7 @@ export class RaceEngine {
         ...(demo && this.demoFirstDistance !== undefined && { demoFirstDistanceM: this.demoFirstDistance }),
         ...(this.anchorRideStartMs !== undefined && { rideStartMs: this.anchorRideStartMs }),
         ...(this.startDistanceM !== undefined && { startDistanceM: this.startDistanceM }),
-        ...(this.manualRemainingM !== undefined && { manualRemainingM: this.manualRemainingM }),
+        ...(this.manual && { manualRemainingM: this.manual.remainingM }),
         finishLine,
         correctionM: finishLine.appliedM,
         ...(remainingM !== undefined && { remainingM }),
@@ -720,11 +754,16 @@ export class RaceEngine {
     }
     this.onChange();
     const requestId = `req-${++this.reqCounter}`;
-    this.pendingStreams.set(requestId, ex);
+    const { request } = prepared;
+    this.pendingStreams.set(requestId, { exchange: ex, request });
     try {
-      const r = await window.coach.phrase(prepared.request, requestId);
-      if (r.text) ex.text = r.text;
-      else {
+      const r = await window.coach.phrase(request, requestId);
+      if (r.text && faithful(r.text, request)) ex.text = r.text;
+      else if (r.text) {
+        // The model got a figure or the decision wrong: the text computed by the code is the answer.
+        delete ex.text;
+        ex.error = "The model's sentence did not match the facts";
+      } else {
         delete ex.text;
         ex.error = r.error ?? "No response from the server";
       }

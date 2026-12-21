@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as answerModule from "../src/coach/answer";
 import { setLanguage } from "../app/shared/i18n";
 import { RaceEngine } from "../app/renderer/src/race/engine";
+import type { GameProgress } from "../src/race/gameProgress";
+import type { RivalsSnapshot } from "../src/rivals/types";
 
 const model = { cp: 250, wPrime: 20_000 };
 
@@ -74,5 +76,133 @@ describe("RaceEngine.ask", () => {
 
     expect(ex.refused).toBe(true);
     expect(ex.quickText).toBe("Impossible de calculer une réponse.");
+  });
+});
+
+describe("answers written by the model", () => {
+  /** An engine whose model answers `text`, streamed in the given pieces first. */
+  function engineAnswering(text: string, partials: string[] = []) {
+    const shown: (string | undefined)[] = [];
+    let onDelta: (m: { requestId: string; text: string }) => void = () => undefined;
+    const phrase = vi.fn(async (_request: unknown, requestId: string) => {
+      for (const partial of partials) onDelta({ requestId, text: partial });
+      return { text };
+    });
+    vi.stubGlobal("window", {
+      coach: { autosaveRace: async () => undefined, phrase, onCoachDelta: (cb: typeof onDelta) => ((onDelta = cb), () => undefined) },
+    });
+    const engine: RaceEngine = makeDemoEngine(() => shown.push(engine?.exchanges[0]?.text));
+    engine.start();
+    engine.readings.set("power", 240, Date.now());
+    vi.spyOn(engine, "progress").mockReturnValue({ remainingM: 5000, speedKmh: 40, lagS: 0 });
+    return { engine, shown };
+  }
+
+  it("shows a faithful answer sentence by sentence", async () => {
+    const text = "Yes, go for it. Hold 280 watts to the line.";
+    const { engine, shown } = engineAnswering(text, ["Yes, go", "Yes, go for it. Hold 2", text]);
+    const ex = await engine.ask("can I do 280 W?");
+    engine.stop();
+    expect(ex.verdict).toBe("go");
+    expect(ex.text).toBe(text);
+    expect(shown).toContain("Yes, go for it.");
+    // Never a figure cut in the middle.
+    expect(shown).not.toContain("Yes, go for it. Hold 2");
+  });
+
+  it("gives the computed answer instead of a sentence with an invented figure", async () => {
+    const { engine, shown } = engineAnswering("Yes, go. Push 410 watts to the line.", ["Push 410 watts to the line. And"]);
+    const ex = await engine.ask("can I do 280 W?");
+    engine.stop();
+    expect(ex.text).toBeUndefined();
+    expect(ex.quickText).toContain("280 W");
+    expect(ex.error).toBeDefined();
+    expect(shown.filter(Boolean)).toEqual([]);
+  });
+
+  it("gives the computed answer instead of a yes on a computed no", async () => {
+    const { engine } = engineAnswering("Yes, go for it.");
+    const ex = await engine.ask("can I do 1800 W?");
+    engine.stop();
+    expect(ex.verdict).toBe("no");
+    expect(ex.text).toBeUndefined();
+  });
+});
+
+describe("distance to go corrected by the rider", () => {
+  const START = Date.UTC(2026, 11, 6, 9, 0, 0);
+  let onGame: (m: { progress: GameProgress }) => void;
+  let onRivals: (s: RivalsSnapshot) => void;
+  const game = (distanceM: number, over: Partial<GameProgress> = {}): GameProgress => ({
+    distanceM, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: START, ...over,
+  });
+  const sauce = (remainingM: number) => ({ updatedAtMs: Date.now(), nearby: [], self: { remainingM, speedKmh: 36 } }) as unknown as RivalsSnapshot;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(START);
+    vi.stubGlobal("window", {
+      coach: {
+        autosaveRace: async () => undefined,
+        onCoachDelta: () => () => undefined,
+        onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
+        onRivals: (cb: typeof onRivals) => ((onRivals = cb), () => undefined),
+        onCourse: () => () => undefined,
+        getLiveGame: async () => ({}),
+      },
+    });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const raceEngine = () => {
+    const engine = new RaceEngine(model, 20_000, { kind: "sensors" }, () => undefined);
+    engine.start();
+    return engine;
+  };
+  const remainingKm = (engine: RaceEngine) => (engine.progress()?.remainingM ?? Number.NaN) / 1000;
+
+  it("wins over the figure from Sauce, and keeps going down", () => {
+    const engine = raceEngine();
+    onGame({ progress: game(0) });
+    onRivals(sauce(18_000));
+    expect(remainingKm(engine)).toBeCloseTo(18);
+    engine.calibrateRemainingKm(5);
+    expect(remainingKm(engine)).toBeCloseTo(5);
+    vi.advanceTimersByTime(10_000);
+    onRivals(sauce(17_900));
+    onGame({ progress: game(100) });
+    expect(remainingKm(engine)).toBeCloseTo(4.9);
+    engine.stop();
+  });
+
+  it("goes down at the recent speed while the game writes nothing, then follows the game again", () => {
+    const engine = raceEngine();
+    onGame({ progress: game(10_000) });
+    vi.advanceTimersByTime(120_000);
+    // The game's distance is too old to be used.
+    expect(engine.progress()).toBeUndefined();
+    engine.calibrateRemainingKm(3);
+    expect(remainingKm(engine)).toBeCloseTo(3);
+    vi.advanceTimersByTime(100_000);
+    // 100 s at 36 km/h.
+    expect(engine.progress()).toMatchObject({ estimated: true });
+    expect(remainingKm(engine)).toBeCloseTo(2);
+    onGame({ progress: game(12_300) });
+    expect(remainingKm(engine)).toBeCloseTo(2);
+    expect(engine.progress()?.estimated).toBeUndefined();
+    vi.advanceTimersByTime(10_000);
+    onGame({ progress: game(12_500) });
+    expect(remainingKm(engine)).toBeCloseTo(1.8);
+    engine.stop();
+  });
+
+  it("catches up once a speed is known", () => {
+    const engine = raceEngine();
+    engine.calibrateRemainingKm(8);
+    vi.advanceTimersByTime(30_000);
+    expect(remainingKm(engine)).toBeCloseTo(8);
+    onGame({ progress: game(5000) });
+    expect(remainingKm(engine)).toBeCloseTo(7.7);
+    engine.stop();
   });
 });

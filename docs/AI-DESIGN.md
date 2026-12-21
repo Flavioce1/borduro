@@ -461,9 +461,10 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
 ## Limitations
 
-- **No output check in the app.** The offline evaluation checks the model's numbers against the facts, but the app
-  does not yet check a live answer before speaking it. The prompt and the facts-only input reduce the risk; they
-  do not remove it. Small models still break the rules at times (more than two numbers, a misread verdict).
+- **The output check has blind spots.** Each sentence is checked before it is shown or spoken
+  ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
+  and the text computed by the code is used instead. A figure written in words, a right figure used for the wrong
+  thing or a decision misread in the middle of a sentence still get through.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate

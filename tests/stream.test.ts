@@ -326,7 +326,8 @@ describe("RaceEngine partial answer replacement", () => {
     try {
       const askPromise = engine.ask("how am I doing?");
       emitDelta("req-1", "Partial sentence. Cut off");
-      expect(engine.exchanges[0]?.text).toBe("Partial sentence. Cut off");
+      // Shown sentence by sentence: the one being written waits for its check.
+      expect(engine.exchanges[0]?.text).toBe("Partial sentence.");
 
       resolvePhrase({ error: "Server too slow", ms: 5000 });
       const ex = await askPromise;
@@ -348,7 +349,7 @@ describe("RaceEngine partial answer replacement", () => {
     );
     try {
       const askPromise = engine.ask("how am I doing?");
-      emitDelta("req-1", "Partial sentence.");
+      emitDelta("req-1", "Partial sentence. Then");
       expect(engine.exchanges[0]?.text).toBe("Partial sentence.");
 
       rejectPhrase(new Error("IPC failed"));

@@ -9,7 +9,7 @@ import type { CourseContext } from "../../src/coach/ahead";
 import { DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
 import { buildCourse, type CourseProfile, type RouteKey } from "../../src/race/course";
 import type { Verdict } from "../../src/coach/decide";
-import { buildMessage } from "../../src/coach/prompt";
+import { inventedNumbers } from "../../src/coach/guard";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
 
@@ -208,17 +208,6 @@ export interface AnswerCheck {
   tooManyNumbers: boolean;
 }
 
-/** Numbers the answer may use: every number in the message, and durations as whole minutes. */
-export function allowedNumbers(request: CoachRequest): number[] {
-  const message = buildMessage(request);
-  const out = [...message.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
-  for (const m of message.matchAll(/(\d+) min (\d+) s/g)) {
-    const total = Number(m[1]) * 60 + Number(m[2]);
-    out.push(Math.round(total / 60), Math.floor(total / 60), Math.ceil(total / 60), Math.round(total / 3600 * 10) / 10);
-  }
-  return out;
-}
-
 /**
  * Checks a spoken answer against the rules of the prompt: at most 35 words, at most two numbers, and no number
  * that the facts do not contain (2 % rounding allowed). Numbers written in words cannot be checked this way.
@@ -226,7 +215,5 @@ export function allowedNumbers(request: CoachRequest): number[] {
 export function checkAnswer(text: string, request: CoachRequest): AnswerCheck {
   const words = text.split(/\s+/).filter(Boolean).length;
   const numbers = [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", ".")));
-  const allowed = allowedNumbers(request);
-  const invented = numbers.filter((n) => !allowed.some((a) => Math.abs(n - a) <= Math.max(0.5, 0.02 * a)));
-  return { words, numbers, invented, tooLong: words > 35, tooManyNumbers: numbers.length > 2 };
+  return { words, numbers, invented: inventedNumbers(text, request), tooLong: words > 35, tooManyNumbers: numbers.length > 2 };
 }
