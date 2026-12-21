@@ -31,7 +31,7 @@ This document sets out the data protection principles and the usage limits of Bo
 
 - **Bluetooth sensors:** open standard profiles (Cycling Power 0x1818, Fitness Machine 0x1826, Heart Rate 0x180D), **read-only** (no resistance command is ever sent). Borduro subscribes to the trainer's Fitness Machine Status notifications to read the grade the game sends it; it never writes the control point, so it never takes control of the trainer.
 - **Rivals (phase 4, optional):**
-  - Feature disabled by default.
+  - On by default; **Settings → Live rivals** turns it off.
   - Live reading only, kept **strictly in memory** during the race and cleared when it stops.
   - No rival's personal name is sent to the server or to the language model (`riderLabel: "Rider ahead"`).
   - Before using rival reading, check compliance with the current terms of use of the virtual cycling platform in use.
@@ -41,7 +41,7 @@ This document sets out the data protection principles and the usage limits of Bo
   - Scopes `read,activity:read_all,profile:read_all`: the rider's own activities and weight only. The Strava API gives no access to other riders' activities.
   - Kept on the computer in `userData/strava.json` (mode 600): the client secret and tokens are encrypted with the system keychain; for each ride, a summary (name, date, distance, time, average power and heart rate) and its power curve (best 5 s, 1, 5 and 20 min). Raw streams are read, reduced to the curve, and never stored.
   - Sent to the coach server: no Strava data as such. Rides with a power meter feed the rider aggregates above (best efforts, training load, weekly and monthly hours and distance), the same way as the game's files.
-  - **Disconnect Strava** revokes access on Strava (`/oauth/deauthorize`) and deletes the Strava data kept on the computer.
+  - **Disconnect Strava** deletes the Strava data kept on the computer and revokes access on Strava (`/oauth/deauthorize`). When Strava cannot be reached, the app says so and points to the page of Strava's settings where access can be removed.
 
 ## 3. Sports and health disclaimer
 
