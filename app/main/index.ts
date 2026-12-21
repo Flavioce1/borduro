@@ -6,6 +6,7 @@ import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
+import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
@@ -141,10 +142,7 @@ function syncRivalsWatcher(win: BrowserWindow) {
   });
 }
 
-let pendingBleChoice: ((deviceId: string) => void) | undefined;
-/** Sensor type being searched for (announced by the UI just before). */
-let expectedKind: "power" | "hr" | undefined;
-let lastDevices: { id: string; name: string }[] = [];
+const blePicker = new BleDevicePicker();
 
 /**
  * Global keyboard shortcuts: they work even when Zwift has keyboard focus. The question follows the app language.
@@ -203,16 +201,12 @@ function createWindow(): BrowserWindow {
   // so the list arrives here and is forwarded to the UI, which renders it in our style.
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
-    pendingBleChoice = callback;
-    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || t("Unnamed sensor") }));
-    // Sensor already chosen once: reconnect to it directly, without showing the list.
-    const known = expectedKind ? getSettingsStore().get().devices[expectedKind] : undefined;
-    const match = known && lastDevices.find((d) => d.id === known.id || d.name === known.name);
-    if (match) {
-      chooseDevice(match.id);
+    const result = blePicker.select(devices, callback, getSettingsStore().get().devices);
+    if (result.matched) {
+      saveRememberedDevice(result.saved);
       return;
     }
-    win.webContents.send("ble:devices", lastDevices);
+    win.webContents.send("ble:devices", result.devices);
   });
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -238,26 +232,23 @@ function createWindow(): BrowserWindow {
     syncRivalsWatcher(win);
   });
   win.on("closed", () => {
+    blePicker.reset();
     stopWatcher?.();
     stopRivals?.();
   });
   return win;
 }
 
-function chooseDevice(id: string) {
-  const device = lastDevices.find((d) => d.id === id);
-  if (device && expectedKind) {
-    const store = getSettingsStore();
-    store.update({ devices: { ...store.get().devices, [expectedKind]: device } });
-  }
-  pendingBleChoice?.(id);
-  pendingBleChoice = undefined;
+function saveRememberedDevice(saved: SavedBleDevice | undefined) {
+  if (!saved) return;
+  const store = getSettingsStore();
+  store.update({ devices: { ...store.get().devices, [saved.kind]: saved.device } });
 }
 
-ipcMain.on("ble:expect", (_event, kind: "power" | "hr") => {
-  expectedKind = kind;
+ipcMain.on("ble:expect", (_event, kind: BleKind) => {
+  blePicker.expect(kind);
 });
-ipcMain.on("ble:choose", (_event, id: string) => chooseDevice(id));
+ipcMain.on("ble:choose", (_event, id: string) => saveRememberedDevice(blePicker.choose(id)));
 // Sensor log file: drop-outs analysed after the ride (scripts/sensor-log-report.ts). Local only.
 const APP_START_MS = Date.now() - Math.round(process.uptime() * 1000);
 let sensorLog: SensorLogWriter | undefined;
