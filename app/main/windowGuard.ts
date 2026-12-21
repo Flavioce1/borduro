@@ -26,5 +26,6 @@ export function guardWindow(contents: WebContents, session: Session, appUrl: str
   contents.on("will-redirect", stay);
   contents.on("will-attach-webview", (event) => event.preventDefault());
   session.setPermissionRequestHandler((requester, _permission, callback) => callback(isAppPage(requester.getURL(), appUrl)));
-  session.setPermissionCheckHandler((requester) => requester === null || isAppPage(requester.getURL(), appUrl));
+  // Electron gives no requester for a frame of another site, and the app has none.
+  session.setPermissionCheckHandler((requester) => requester !== null && isAppPage(requester.getURL(), appUrl));
 }

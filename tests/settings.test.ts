@@ -43,7 +43,7 @@ describe("addresses", () => {
     expect(readAddress("http://api.example.com/v1")).toEqual({ problem: "insecure" });
     expect(readAddress("http://172.32.0.1")).toEqual({ problem: "insecure" });
     expect(readAddress("http://10.evil.com")).toEqual({ problem: "insecure" });
-    for (const local of ["http://localhost:1234/v1", "http://[::1]:8787", "http://172.20.0.2:8787", "http://coach:8787"]) {
+    for (const local of ["http://localhost:1234/v1", "http://[::1]:8787", "http://172.20.0.2:8787", "http://coach:8787", "http://nas.lan:8787", "http://100.101.2.3:8787"]) {
       expect(readAddress(local), local).toEqual({ url: local });
     }
     expect(readAddress("")).toEqual({ problem: "missing" });
