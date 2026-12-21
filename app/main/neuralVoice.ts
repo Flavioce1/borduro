@@ -111,7 +111,7 @@ export class NeuralVoiceService {
   private state: EngineStatus;
   private worker: WorkerHandle | undefined;
   private starting: Promise<boolean> | undefined;
-  private onReady: ((reply: WorkerReply) => void) | undefined;
+  private onReady: ((reply?: WorkerReply) => void) | undefined;
   private readonly models = new Map<ModelKey, VoiceModel>();
   private readonly engine: VoiceEngine;
   private readonly defaultKey: ModelKey;
@@ -181,7 +181,7 @@ export class NeuralVoiceService {
     if (this.starting) return this.starting;
     const addonPath = this.options.addonPath;
     if (!addonPath || this.state.engine === "failed") return Promise.resolve(false);
-    this.starting = new Promise<boolean>((resolve) => {
+    const starting = new Promise<boolean>((resolve) => {
       this.set({ engine: "starting", engineError: undefined });
       let worker: WorkerHandle;
       try {
@@ -200,6 +200,7 @@ export class NeuralVoiceService {
       this.onReady = (reply) => {
         clearTimeout(timer);
         this.onReady = undefined;
+        if (!reply) return resolve(false);
         if (reply.type === "ready") {
           this.set({ engine: "ready", engineError: undefined });
           resolve(true);
@@ -222,9 +223,10 @@ export class NeuralVoiceService {
       });
       worker.postMessage({ type: "init", addonPath, voice: voice.id, modelDir: this.options.modelDir, numThreads: NEURAL_SYNTHESIS.numThreads });
     }).finally(() => {
-      this.starting = undefined;
+      if (this.starting === starting) this.starting = undefined;
     });
-    return this.starting;
+    this.starting = starting;
+    return starting;
   }
 
   private handle(worker: WorkerHandle, reply: WorkerReply): void {
@@ -261,20 +263,22 @@ export class NeuralVoiceService {
 
   /** The worker died or hung: answer every waiting sentence, and allow one restart before giving up. */
   private crash(message: string): void {
-    this.stopWorker();
+    this.stopWorker(message);
     this.crashes++;
+    if (this.crashes >= MAX_CRASHES) this.fail(message);
+    else this.set({ engine: "idle", engineError: message });
+  }
+
+  private stopWorker(message = "Cancelled"): void {
+    const worker = this.worker;
+    this.worker = undefined;
+    this.onReady?.();
+    this.starting = undefined;
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timer);
       pending.resolve({ ok: false, error: message });
       this.pending.delete(id);
     }
-    if (this.crashes >= MAX_CRASHES) this.fail(message);
-    else this.set({ engine: "idle", engineError: message });
-  }
-
-  private stopWorker(): void {
-    const worker = this.worker;
-    this.worker = undefined;
     try {
       worker?.kill();
     } catch {
