@@ -75,6 +75,8 @@ export interface AlertEntry {
   useful?: boolean;
 }
 
+/** A repeat of the same question is ignored for this long while its answer is still pending. */
+const REPEAT_ASK_MS = 1500;
 /** The alert rules look at the ride this often. */
 const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
@@ -126,6 +128,7 @@ export class RaceEngine {
   private lastBleHrMs = 0;
   private pendingStreams = new Map<string, Exchange>();
   private reqCounter = 0;
+  private lastTargetRiderId: string | undefined;
   private readonly monitor: AlertMonitor | undefined;
   /** When the last answer to a question arrived (ms): alerts let it sink in. */
   private lastAnswerMs: number | undefined;
@@ -632,6 +635,17 @@ export class RaceEngine {
   async ask(question: string, options?: { transcribeMs?: number; targetRiderId?: string }): Promise<Exchange> {
     const t0 = performance.now();
     const now = Date.now();
+    const prev = this.exchanges[0];
+    if (
+      prev &&
+      !prev.restored &&
+      prev.ms === undefined &&
+      now - prev.atMs < REPEAT_ASK_MS &&
+      prev.question.trim().toLowerCase() === question.trim().toLowerCase() &&
+      this.lastTargetRiderId === options?.targetRiderId
+    ) {
+      return prev;
+    }
     let prepared: Prepared;
     try {
       prepared = prepareAnswer(question, {
@@ -672,6 +686,7 @@ export class RaceEngine {
       ...(options?.transcribeMs !== undefined && { transcribeMs: options.transcribeMs }),
     };
     this.exchanges.unshift(ex);
+    this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") {
       ex.refused = true;
       ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);

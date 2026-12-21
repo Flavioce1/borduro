@@ -42,12 +42,15 @@ describe("coach server", () => {
     expect((await me("intruder")).status).toBe(401);
   });
 
-  it("rejects an invalid request", async () => {
+  it("rejects an invalid request without counting it toward the quota", async () => {
     expect((await post({ kind: "status", facts: { cp: "a lot" } })).status).toBe(400);
+    const me = await fetch(url.replace("/v1/phrase", "/v1/me"), { headers: { authorization: "Bearer abc" } });
+    expect(((await me.json()) as { remainingThisHour: number }).remainingThisHour).toBe(1);
   });
 
-  it("limits the number of questions", async () => {
-    // 2 per hour: this token already asked 2 questions in the previous tests.
+  it("limits the number of valid questions", async () => {
+    // 2 per hour: the first test used 1 slot and the invalid request did not count.
+    expect((await post({ kind: "status", facts })).status).toBe(200);
     expect((await post({ kind: "status", facts })).status).toBe(429);
   });
 

@@ -75,10 +75,7 @@ export function createCoachServer({
 
     const now = Date.now();
     pruneUsage(now);
-    const recent = usage.get(token) ?? [];
-    if (recent.length >= perHour) return send(429, { error: "Too many questions this hour." });
-    recent.push(now);
-    usage.set(token, recent);
+    if ((usage.get(token) ?? []).length >= perHour) return send(429, { error: "Too many questions this hour." });
 
     const rawBuf = await readBody(req, MAX_BODY_BYTES);
     if (!rawBuf) return send(413, { error: "Request too large." });
@@ -90,6 +87,14 @@ export function createCoachServer({
     } catch (e) {
       return send(400, { error: e instanceof Error ? e.message : "Invalid request." });
     }
+
+    // Count the question only once validated; re-check in case another request passed during readBody.
+    const acceptedAt = Date.now();
+    pruneUsage(acceptedAt);
+    const recent = usage.get(token) ?? [];
+    if (recent.length >= perHour) return send(429, { error: "Too many questions this hour." });
+    recent.push(acceptedAt);
+    usage.set(token, recent);
 
     const wantsStream = (req.headers.accept ?? "").includes("text/event-stream") && typeof llm.completeStream === "function";
     const started = Date.now();
