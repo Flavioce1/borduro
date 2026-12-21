@@ -83,7 +83,8 @@ async function run() {
   const userData = await fs.mkdtemp(path.join(os.tmpdir(), "coach-e2e-"));
   try {
     process.env.COACH_USER_DATA = userData;
-    // Hidden demo: plays back the newest Zwift ride so the race screen runs without sensors.
+    // Hidden demo: plays back the newest ride of the folder (made-up rides, see run-e2e.mjs) so the race screen
+    // runs without sensors.
     process.env.COACH_DEMO_RIDE = "latest";
     process.env.COACH_DEMO_SPEED = "60";
     await fs.mkdir(path.join(userData, "courses"), { recursive: true });
@@ -92,7 +93,7 @@ async function run() {
     await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
       setupDone: false,
       language: "en",
-      activitiesDir: path.join(os.homedir(), "Documents", "Zwift", "Activities"),
+      activitiesDir: process.env.E2E_ACTIVITIES_DIR,
       recentKm: [23.5, 42],
       serverUrl: `http://127.0.0.1:${server.address().port}`,
       token: "ui-test",
@@ -153,6 +154,12 @@ async function run() {
     };
     const waitText = (content) =>
       until(() => evaluate(`document.body.innerText.toLocaleLowerCase("en").includes(${JSON.stringify(content.toLocaleLowerCase("en"))})`), content);
+    // The app ignores a second click that comes too soon after the first: a double click is not a decision.
+    const confirm = async (label) => {
+      await waitText(label);
+      await pause(600);
+      assert.ok(await button(label));
+    };
     const checkFit = async (label, checkHeight = false) => {
       const size = await evaluate(`({ width: innerWidth, height: innerHeight, room: document.documentElement.scrollWidth, content: document.documentElement.scrollHeight })`);
       assert.ok(size.room <= size.width, `${label} overflows horizontally: ${JSON.stringify(size)}`);
@@ -278,13 +285,13 @@ async function run() {
     // Dark theme toggle, Peloton + My data panel, and pause
     assert.ok(await button("Switch to dark theme"));
     await until(() => evaluate('document.querySelector("[data-theme=dark]") !== null'), "dark theme active");
-    assert.ok(await button("Show the Nearby riders"));
+    assert.ok(await evaluate(`(() => { const b = document.querySelector('button[aria-label*="Show the Nearby riders"]'); b?.click(); return !!b; })()`));
     await waitText("My data");
     await waitText("Nearby riders");
     await waitText("Lucas Moreau");
     assert.ok(await button("Analyze peloton"));
     await until(() => phraseRequests === 1, "peloton analysis sent");
-    assert.ok(await button("Hide the Nearby riders"));
+    assert.ok(await evaluate(`(() => { const b = document.querySelector('button[aria-label*="Hide the Nearby riders"]'); b?.click(); return !!b; })()`));
     await until(() => win.getBounds().width === 352, "window collapsed");
 
     // Attack question + free question with a duration + rivals (Phase 4) + mic button (Phase 2)
@@ -311,8 +318,7 @@ async function run() {
 
     // Finishing requires a confirmation
     assert.ok(await button("Finish"));
-    await waitText("Confirm");
-    assert.ok(await button("Confirm"));
+    await confirm("Confirm");
     await waitText("Race review");
     await waitText("Did the coach make you blow up?");
     assert.ok(await button("No"));
@@ -353,8 +359,7 @@ async function run() {
     assert.deepEqual([phrased[5].kind, phrased[5].facts.question], ["free", "should I eat something now?"]);
     await checkFit("ride", true);
     assert.ok(await button("Finish"));
-    await waitText("Confirm");
-    assert.ok(await button("Confirm"));
+    await confirm("Confirm");
     await waitText("Ride review");
     await waitText("Ride, no finish line");
     await until(() => win.getBounds().width === 1060, "size restored (ride)");
@@ -378,8 +383,7 @@ async function run() {
     const alertRule = await evaluate('document.querySelector(".coach-stage").dataset.alertRule');
     assert.equal(phraseRequests, phrasedBeforeAlerts, "alerts never ask the model");
     assert.ok(await button("Finish"));
-    await waitText("Confirm");
-    assert.ok(await button("Confirm"));
+    await confirm("Confirm");
     await waitText("Race review");
     await until(() => evaluate(`!!document.querySelector(${JSON.stringify(`.advice-item[data-alert-rule="${alertRule}"]`)})`), "alert in the review");
     assert.ok(await button("Useful"));
@@ -400,8 +404,7 @@ async function run() {
     await evaluate('document.querySelector("main table tbody button").click()');
     await waitText("Delete");
     assert.ok(await button("Delete"));
-    await waitText("Confirm delete");
-    assert.ok(await button("Confirm delete"));
+    await confirm("Confirm delete");
     await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "race deleted");
 
     // 6. Responsive check (800 -> 300 px)

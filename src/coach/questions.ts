@@ -10,9 +10,9 @@ export interface ParsedQuestion {
   intent: Intent;
   /** Explicit target power: "at 350 W", "à 350 W". */
   targetPower?: number;
-  /** Power increase: "+80 W", "80 W more", "80 W de plus". */
+  /** Change of power: "+80 W", "plus 80 watts", "80 W de plus"; negative for "80 W less", "baisser de 80 W". */
   deltaPower?: number;
-  /** Remaining distance stated in the question: "5 km to go", "4.5 km left", "il reste 4,5 km". */
+  /** Distance to the finish, only when the question says so: "5 km to go", "4.5 km left", "il reste 4,5 km". */
   remainingKm?: number;
   /** Target effort duration: "for 2 min", "90 s", "2 min 30", "pendant 2 min". */
   durationS?: number;
@@ -67,6 +67,53 @@ const STATUS_FR =
 /** "4.5" or "4,5" (French decimal comma). */
 const decimal = (text: string) => Number(text.replace(",", "."));
 
+/**
+ * A distance only counts as the distance to the finish when the question says so. "The climb is 3 km long" or
+ * "320 W for 1 km" also hold a number of km: read as the finish, they would turn a no into a yes.
+ */
+const KM = String.raw`(\d+(?:[.,]\d+)?)\s*(?:km|kilom[eè]t(?:er|re)s?)(?!\p{L})(?!\s*(?:\/\s*h|par\s+heure|per\s+hour|an\s+hour))`;
+const A_FEATURE = String.raw`(?!\s+(?:de|of)\s+(?:mont[eé]e|bosse|c[oô]te|col|descente|plat|climb|climbing|descent|hill))`;
+const REMAINING_KM: readonly RegExp[] = [
+  new RegExp(String.raw`${KM}\s*(?:to\s+(?:go|ride|the\s+(?:finish|line|end))|left|remaining|out(?!\p{L})|(?:from|before|until|till)\s+(?:the\s+)?(?:finish|line|end))`, "iu"),
+  new RegExp(String.raw`${KM}\s*(?:restants?|(?:avant|jusqu'[aà]|de|pour)\s+(?:l'|la\s+)(?:arriv[eé]e|ligne|fin))`, "iu"),
+  new RegExp(String.raw`(?<!\p{L})(?:last|final|finish(?:\s+line)?\s+(?:is\s+)?in|remaining:?|derniers?|arriv[eé]e\s+(?:est\s+)?(?:dans|[aà]))\s+${KM}`, "iu"),
+  new RegExp(String.raw`(?<!\p{L})(?:(?:il\s+)?(?:me\s+|nous\s+)?reste|encore|plus\s+que)\s+(?:encore\s+|plus\s+que\s+)?${KM}${A_FEATURE}`, "iu"),
+  new RegExp(String.raw`(\d+(?:[.,]\d+)?)\s*derniers\s+(?:km|kilom[eè]tres)`, "iu"),
+  /(\d+(?:[.,]\d+)?)\s*k\s+(?:to\s+go|left|remaining)\b/i,
+];
+
+function parseRemainingKm(q: string): number | undefined {
+  for (const pattern of REMAINING_KM) {
+    const km = q.match(pattern)?.[1];
+    if (km) return decimal(km);
+  }
+  return undefined;
+}
+
+/**
+ * A change of power, as opposed to a power to reach. Speech recognition writes "+80 W" as "plus 80 watts": read as a
+ * target of 80 W, the answer would be a yes to a question the rider never asked. "Au plus 300 W" is a target.
+ */
+const WATTS = String.raw`(\d{1,4})\s*w(?:atts?)?(?!\p{L})`;
+const MORE_POWER: readonly RegExp[] = [
+  new RegExp(String.raw`\+\s*${WATTS}`, "iu"),
+  new RegExp(String.raw`${WATTS}\s+(?:more|extra|harder|higher|de\s+plus|en\s+plus|above(?!\s+\p{L}*(?:cp|ftp|threshold)))(?!\p{L})`, "iu"),
+  new RegExp(String.raw`(?<!\p{L})(?:another|an\s+extra|extra|(?<!\p{L}au\s|^au\s)plus|add(?:ing)?|up(?:\s+by)?|(?:increase|raise|go\s+up)(?:\s+\p{L}+)?\s+by|(?:r?ajout\p{L}*)|(?:mont|augment)\p{L}*\s+de)\s+${WATTS}`, "iu"),
+];
+const LESS_POWER: readonly RegExp[] = [
+  new RegExp(String.raw`(?<![\d\p{L}]\s?)[-−]\s*${WATTS}`, "iu"),
+  new RegExp(String.raw`${WATTS}\s+(?:less|fewer|lower|easier|de\s+moins|en\s+moins)(?!\p{L})`, "iu"),
+  new RegExp(String.raw`(?<!\p{L})(?:minus|moins|down(?:\s+by)?|(?:drop|lower|reduce|cut|ease\s+off)(?:\s+\p{L}+)?\s+by|(?:baiss|descend|r[eé]dui|diminu)\p{L}*\s+de)\s+${WATTS}`, "iu"),
+];
+
+function parseDeltaPower(q: string): number | undefined {
+  const first = (patterns: readonly RegExp[]) => patterns.map((p) => q.match(p)?.[1]).find((w) => w !== undefined);
+  const less = first(LESS_POWER);
+  if (less) return -Number(less);
+  const more = first(MORE_POWER);
+  return more ? Number(more) : undefined;
+}
+
 function parseDurationS(q: string): number | undefined {
   const clock = q.match(/\b(\d{1,2}):([0-5]\d)\b/);
   if (clock?.[1] && clock[2]) {
@@ -119,20 +166,15 @@ export function parseQuestion(text: string): ParsedQuestion {
   const q = text.trim().replace(/[‘’]/g, "'");
   const out: ParsedQuestion = { intent: "unknown" };
 
-  const km =
-    q.match(/(\d+(?:[.,]\d+)?)\s*(?:km|kilom[eè]t(?:er|re)s?)\b(?!\s*(?:\/\s*h|par\s+heure|per\s+hour|an\s+hour))/i) ??
-    q.match(/(\d+(?:[.,]\d+)?)\s*k\s+(?:to\s+go|left|remaining)\b/i);
-  if (km?.[1]) out.remainingKm = decimal(km[1]);
+  const remainingKm = parseRemainingKm(q);
+  if (remainingKm !== undefined) out.remainingKm = remainingKm;
 
   const durationS = parseDurationS(q);
   if (durationS !== undefined) out.durationS = durationS;
 
-  const delta =
-    q.match(/\+\s*(\d{1,4})\s*w(?:atts?)?\b/i) ??
-    q.match(/(\d{1,4})\s*w(?:atts?)?\s+(?:more|extra|harder|higher|de\s+plus|en\s+plus)\b/i) ??
-    q.match(/\b(?:another|an\s+extra|extra)\s+(\d{1,4})\s*w(?:atts?)?\b/i);
+  const delta = parseDeltaPower(q);
   const target = q.match(/(\d{2,4})\s*w(?:atts?)?\b/i);
-  if (delta?.[1]) out.deltaPower = Number(delta[1]);
+  if (delta !== undefined) out.deltaPower = delta;
   else if (target?.[1]) out.targetPower = Number(target[1]);
 
   const zone = parseZone(q);

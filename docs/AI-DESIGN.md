@@ -129,6 +129,7 @@ they add up to 10 minutes. Without enough steady riding near CP there is no valu
 | Fact | Meaning | Bounds |
 | --- | --- | --- |
 | `powerW`, `avg30sW`, `avg3minW`, `avg5minW` | Power now and averaged | 0–3000 W |
+| `powerAgeS` | Without a sensor: age of the power figures and of the reserve, read from the game's activity file | 0–600 s |
 | `balancePercent`, `balanceTrend` | W′ balance, and its change over the last minute in points | −1000 to 100 %, −1000 to 200 |
 | `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate per watt over the last 5 minutes against minutes 5–10, only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
 | `cadenceRpm`, `speedKmh` | | 0–250 rpm, 0–150 km/h |
@@ -461,9 +462,10 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
 ## Limitations
 
-- **No output check in the app.** The offline evaluation checks the model's numbers against the facts, but the app
-  does not yet check a live answer before speaking it. The prompt and the facts-only input reduce the risk; they
-  do not remove it. Small models still break the rules at times (more than two numbers, a misread verdict).
+- **The output check has blind spots.** Each sentence is checked before it is shown or spoken
+  ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
+  and the text computed by the code is used instead. A figure written in words, a right figure used for the wrong
+  thing or a decision misread in the middle of a sentence still get through.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate

@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeProfile, importFitFiles } from "../app/main/history";
 import { setLanguage } from "../app/shared/i18n";
+import type { StravaRide } from "../src/strava/activities";
+import { fitFile } from "./fixtures/fitFile";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -76,12 +78,44 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     ];
     const stats = { startMs: Date.UTC(2026, 10, 20, 17), durationS: 3600, workKJ: 800, npW: 240, curve };
     const cacheFile = path.join(dir, "fit-cache.json");
-    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats } }));
+    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats, statsV: 2 } }));
 
     const res = await computeProfile(dir, { cacheFile, nowMs: Date.UTC(2026, 11, 1) });
     expect(res.rides).toBe(1);
     expect(res.skipped).toBe(0);
     expect(res.rideStats).toEqual([stats]);
+  });
+
+  it("computes the aggregates of an older cache again, and keeps them when the file can no longer be read", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-version-"));
+    dirs.push(dir);
+    const names = ["2026-11-20-18-00-00.fit", "2026-11-22-18-00-00.fit"];
+    for (const [i, name] of names.entries()) {
+      const startS = Date.UTC(2026, 10, 20 + 2 * i, 17) / 1000;
+      // 5 minutes above the rest, for a critical power.
+      const points = Array.from({ length: 1500 }, (_, t) => ({ atS: startS + t, distanceM: 10 * t, power: t < 300 ? 300 : 240 }));
+      await fs.writeFile(path.join(dir, name), fitFile(points, false));
+    }
+    const cacheFile = path.join(dir, "fit-cache.json");
+    const options = { cacheFile, windowDays: 0 };
+    const fresh = await computeProfile(dir, options);
+    expect(fresh.rideStats.map((s) => s.npW)).toEqual([fresh.rideStats[0]?.npW, fresh.rideStats[0]?.npW]);
+
+    type Entry = { stats: { npW: number }; statsV?: number; sizeBytes: number; mtimeMs: number };
+    const cache = JSON.parse(await fs.readFile(cacheFile, "utf8")) as Record<string, Entry>;
+    for (const entry of Object.values(cache)) {
+      delete entry.statsV;
+      entry.stats.npW = 1;
+    }
+    const damaged = path.join(dir, names[0] as string);
+    const entry = cache[`${dir}:${names[0]}`] as Entry;
+    await fs.writeFile(damaged, Buffer.alloc(entry.sizeBytes, 0x41));
+    entry.mtimeMs = (await fs.stat(damaged)).mtimeMs;
+    await fs.writeFile(cacheFile, JSON.stringify(cache));
+
+    const again = await computeProfile(dir, options);
+    expect(again.rides).toBe(2);
+    expect(again.rideStats.map((s) => s.npW).sort()).toEqual([1, fresh.rideStats[0]?.npW].sort());
   });
 
   it("falls back to the full history when no ride falls within the last 90 days", async () => {
@@ -165,5 +199,82 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     expect(res.rides).toBe(1);
     expect(res.importedRides).toBe(1);
     expect(res.model.cp).toBeGreaterThan(220);
+  });
+
+  /** A 25-minute ride as a FIT file: `hard` watts for 5 minutes, then `steady`. */
+  const rideFile = (startMs: number, hard: number, steady: number, strayFirst = false) =>
+    fitFile(
+      [
+        ...(strayFirst ? [{ atS: 631_065_610, distanceM: 0, power: steady }] : []),
+        ...Array.from({ length: 1500 }, (_, i) => ({ atS: Math.floor(startMs / 1000) + i, distanceM: i * 10, power: i < 300 ? hard : steady })),
+      ],
+      false,
+    );
+  const setup = async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-dates-"));
+    dirs.push(dir);
+    const [zwiftDir, downloads, importDir] = ["zwift", "downloads", "imported"].map((n) => path.join(dir, n)) as [string, string, string];
+    await fs.mkdir(zwiftDir);
+    await fs.mkdir(downloads);
+    return { zwiftDir, downloads, importDir, cacheFile: path.join(dir, "fit-cache.json") };
+  };
+
+  it("dates an imported ride by its content, not by the day it was copied", async () => {
+    const { zwiftDir, downloads, importDir, cacheFile } = await setup();
+    const now = Date.now();
+    const recent = new Date(now - 5 * 86_400_000);
+    await fs.writeFile(path.join(zwiftDir, `${recent.toISOString().slice(0, 10)}-10-00-00.fit`), rideFile(recent.getTime(), 240, 205));
+    const options = { safety: 0.95, windowDays: 90, extraDirs: [importDir], cacheFile };
+    const before = await computeProfile(zwiftDir, options);
+
+    const old = path.join(downloads, "7654321_ACTIVITY.fit");
+    await fs.writeFile(old, rideFile(Date.UTC(2021, 4, 1), 380, 310));
+    expect(await importFitFiles([old], importDir)).toBe(1);
+    // Read once from the file, then from the cache.
+    for (let i = 0; i < 2; i++) {
+      const after = await computeProfile(zwiftDir, options);
+      expect(after.rides).toBe(1);
+      expect(after.model).toEqual(before.model);
+    }
+  });
+
+  it("does not count an imported ride again when it is also on Strava", async () => {
+    const { zwiftDir, downloads, importDir } = await setup();
+    const startMs = Date.now() - 5 * 86_400_000;
+    const file = path.join(downloads, "activity.fit");
+    await fs.writeFile(file, rideFile(startMs, 300, 250));
+    await importFitFiles([file], importDir);
+    const onStrava: StravaRide = {
+      id: "1", name: "Morning ride", startMs, startLocalMs: startMs + 2 * 3_600_000, distanceKm: 15, movingMin: 25, virtual: false, measuredPower: true,
+      curve: [{ windowS: 300, watts: 300 }, { windowS: 1200, watts: 250 }], complete: true,
+    };
+    const res = await computeProfile(zwiftDir, { extraDirs: [importDir], stravaRides: [onStrava] });
+    expect(res).toMatchObject({ rides: 1, importedRides: 1, stravaRides: 0 });
+    expect(res.rideStats).toHaveLength(1);
+  });
+
+  it("keeps two different rides that share a file name, and one copy of the same ride", async () => {
+    const { zwiftDir, downloads, importDir } = await setup();
+    const paths: string[] = [];
+    for (const [i, day] of [3, 4].entries()) {
+      const folder = path.join(downloads, String(i));
+      await fs.mkdir(folder);
+      const file = path.join(folder, "activity.fit");
+      await fs.writeFile(file, rideFile(Date.now() - day * 86_400_000, 300 + i, 250));
+      paths.push(file);
+    }
+    expect(await importFitFiles(paths, importDir)).toBe(2);
+    expect(await importFitFiles(paths, importDir)).toBe(2);
+    expect((await fs.readdir(importDir)).sort()).toEqual(["activity (2).fit", "activity.fit"]);
+    expect((await computeProfile(zwiftDir, { extraDirs: [importDir] })).rides).toBe(2);
+  });
+
+  it("reads a ride whose first record was written before the device knew the date", async () => {
+    const { zwiftDir } = await setup();
+    const startMs = Date.now() - 5 * 86_400_000;
+    await fs.writeFile(path.join(zwiftDir, "2026-01-01-10-00-00.fit"), rideFile(startMs, 320, 260, true));
+    const res = await computeProfile(zwiftDir);
+    expect(res).toMatchObject({ rides: 1, skipped: 0 });
+    expect(res.rideStats[0]?.startMs).toBe(Math.floor(startMs / 1000) * 1000);
   });
 });

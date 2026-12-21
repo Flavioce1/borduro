@@ -105,6 +105,12 @@ export function createCoachServer({
 
       const wantsStream = (req.headers.accept ?? "").includes("text/event-stream") && typeof llm.completeStream === "function";
       const started = Date.now();
+      // The rider closed the app or stopped waiting: stop the model instead of paying for the rest of the answer.
+      const gone = new AbortController();
+      res.once("close", () => {
+        if (!res.writableFinished) gone.abort();
+      });
+      const input = { system: systemPrompt(request.language), user: buildMessage(request), signal: gone.signal };
 
       if (wantsStream && llm.completeStream) {
         res.writeHead(200, {
@@ -114,7 +120,7 @@ export function createCoachServer({
         });
         try {
           const text = (
-            await llm.completeStream({ system: systemPrompt(request.language), user: buildMessage(request) }, (delta) => {
+            await llm.completeStream(input, (delta) => {
               res.write(`event: delta\ndata: ${JSON.stringify({ delta })}\n\n`);
             })
           ).trim();
@@ -124,6 +130,7 @@ export function createCoachServer({
           res.write(`event: done\ndata: ${JSON.stringify({ text, modelMs: ms })}\n\n`);
           res.end();
         } catch (e) {
+          if (gone.signal.aborted) return log(`${request.kind} stream stopped: the client left`);
           log(`model error (stream): ${String(e)}`);
           res.write(`event: error\ndata: ${JSON.stringify({ error: "The model did not respond." })}\n\n`);
           res.end();
@@ -132,11 +139,12 @@ export function createCoachServer({
       }
 
       try {
-        const text = (await llm.complete({ system: systemPrompt(request.language), user: buildMessage(request) })).trim();
+        const text = (await llm.complete(input)).trim();
         const ms = Date.now() - started;
         log(`${request.kind} ${ms} ms`);
         return send(200, { text, modelMs: ms });
       } catch (e) {
+        if (gone.signal.aborted) return log(`${request.kind} stopped: the client left`);
         log(`model error: ${String(e)}`);
         return send(502, { error: "The model did not respond." });
       }

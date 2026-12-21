@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeProfile } from "../app/main/history";
 import { setLanguage } from "../app/shared/i18n";
-import { connectStrava, refreshIfNeeded, type StravaAccount } from "../app/main/stravaAuth";
+import { connectStrava, refreshIfNeeded, revokeAccess, type StravaAccount } from "../app/main/stravaAuth";
 import { StravaStore } from "../app/main/stravaStore";
 import { nearRateLimit, syncStrava } from "../app/main/stravaSync";
 import { powerCurve } from "../src/engine/powerCurve";
@@ -15,8 +15,9 @@ import { curveFromStreams, parseActivity, stravaRideStats, summaryFromStreams, w
 afterEach(() => setLanguage("en"));
 
 /** A fake strava.com: OAuth endpoints, the athlete, the activity list and the power streams. */
-async function fakeStrava(options: { rateUsage?: string } = {}) {
+async function fakeStrava(options: { rateUsage?: string; streamStatus?: Record<string, number> } = {}) {
   const calls: string[] = [];
+  const revoked: (string | null)[] = [];
   const tokenForms: URLSearchParams[] = [];
   const now = Date.now();
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -44,12 +45,25 @@ async function fakeStrava(options: { rateUsage?: string } = {}) {
       });
       return;
     }
+    if (url.pathname === "/oauth/deauthorize" && req.method === "POST") {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        const token = new URLSearchParams(raw).get("access_token");
+        if (token === "expired") return json(401, {});
+        revoked.push(token);
+        json(200, { access_token: token });
+      });
+      return;
+    }
     if (req.headers.authorization?.startsWith("Bearer access-") !== true) return json(401, {});
     const limits: Record<string, string> = options.rateUsage ? { "x-readratelimit-usage": options.rateUsage, "x-readratelimit-limit": "100,1000" } : {};
     if (url.pathname === "/api/v3/athlete") return json(200, { firstname: "Ada", lastname: "Rider", weight: 68.4 });
     if (url.pathname === "/api/v3/athlete/activities") return json(200, url.searchParams.get("page") === "1" ? activities : [], limits);
     const streams = url.pathname.match(/^\/api\/v3\/activities\/(\d+)\/streams$/);
     if (streams) {
+      const refusal = options.streamStatus?.[streams[1] as string];
+      if (refusal) return json(refusal, {});
       const watts = streams[1] === "3" ? 300 : 250;
       const time = Array.from({ length: 1300 }, (_, i) => i);
       return json(200, { time: { data: time }, watts: { data: time.map(() => watts) } }, limits);
@@ -58,7 +72,7 @@ async function fakeStrava(options: { rateUsage?: string } = {}) {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const web = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { web, api: `${web}/api/v3`, calls, tokenForms, close: () => server.close() };
+  return { web, api: `${web}/api/v3`, calls, tokenForms, revoked, close: () => server.close() };
 }
 
 /** Plays the browser: checks the authorization page and comes back to Borduro with a code. */
@@ -108,6 +122,8 @@ describe("Strava activities", () => {
   it("keeps the normalized power of a ride long enough to have one", () => {
     const time = Array.from({ length: 600 }, (_, i) => i);
     expect(summaryFromStreams({ time: { data: time }, watts: { data: time.map(() => 240) } }).npW).toBe(240);
+    // An hour's stop in the middle: the stream has no point for it.
+    expect(summaryFromStreams({ time: { data: time.map((t, i) => (i < time.length / 2 ? t : t + 3600)) }, watts: { data: time.map(() => 240) } }).npW).toBe(240);
     expect(summaryFromStreams({ time: { data: [0, 1] }, watts: { data: [200, 200] } }).npW).toBeUndefined();
   });
 
@@ -199,6 +215,30 @@ describe("Strava sign-in", () => {
   });
 });
 
+describe("disconnecting Strava", () => {
+  it("revokes the access, with a new token when the old one has expired", async () => {
+    const strava = await fakeStrava();
+    try {
+      expect(await revokeAccess(account(), strava.web)).toBe(true);
+      expect(await revokeAccess({ ...account(0), accessToken: "expired" }, strava.web)).toBe(true);
+      expect(strava.revoked).toEqual(["access-0", "access-1"]);
+    } finally {
+      strava.close();
+    }
+  });
+
+  it("says when Strava did not confirm", async () => {
+    const strava = await fakeStrava();
+    try {
+      expect(await revokeAccess({ ...account(), accessToken: "expired" }, strava.web)).toBe(false);
+      expect(await revokeAccess({ ...account(0), clientSecret: "wrong" }, strava.web)).toBe(false);
+    } finally {
+      strava.close();
+    }
+    expect(await revokeAccess(account(), "http://127.0.0.1:1")).toBe(false);
+  });
+});
+
 describe("Strava sync", () => {
   it("reads rides once, the power of measured rides only, and resumes without reading them again", async () => {
     const strava = await fakeStrava();
@@ -228,6 +268,23 @@ describe("Strava sync", () => {
       expect(strava.calls.filter((c) => c.endsWith("/streams"))).toEqual([]);
     } finally {
       strava.close();
+    }
+  });
+
+  it("goes on with the older rides when one cannot be read", async () => {
+    for (const [status, pending] of [[404, 0], [500, 1]] as const) {
+      const strava = await fakeStrava({ streamStatus: { "3": status } });
+      try {
+        let saved: StravaRide[] = [];
+        const result = await syncStrava({ account: account(), rides: [], sinceDays: 90, onAccount: () => undefined, onRides: (rides) => (saved = rides), web: strava.web });
+        expect(result).toMatchObject({ ok: true, added: 1, pending, rateLimited: false });
+        expect(result.message).toMatch(/except 1 ride/);
+        expect(saved.find((r) => r.id === "4")?.curve.length).toBeGreaterThan(0);
+        // A ride without streams is not asked for again; one refused for another reason is.
+        expect(saved.find((r) => r.id === "3")?.complete).toBe(status === 404);
+      } finally {
+        strava.close();
+      }
     }
   });
 

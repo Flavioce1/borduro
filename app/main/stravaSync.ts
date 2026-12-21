@@ -1,5 +1,5 @@
 import { parseActivity, summaryFromStreams, type StravaRide } from "../../src/strava/activities";
-import { t } from "../shared/i18n";
+import { t, tn } from "../shared/i18n";
 import { refreshIfNeeded, STRAVA_WEB, type StravaAccount } from "./stravaAuth";
 
 export interface StravaSyncResult {
@@ -39,6 +39,16 @@ const RATE_MARGIN = 3;
 
 class RateLimited extends Error {}
 
+/** Strava refused one request; the others may still go through. */
+class RequestRefused extends Error {
+  constructor(readonly status: number) {
+    super(t("Strava returned error {status}.", { status }));
+  }
+}
+
+/** This many rides refused in a row: the trouble is on Strava's side, not with one ride. */
+const MAX_REFUSED_IN_A_ROW = 3;
+
 /** Parses "used15min,usedDay" against "limit15min,limitDay"; true when close to either limit. */
 export function nearRateLimit(usage: string | null, limit: string | null, margin = RATE_MARGIN): boolean {
   if (!usage || !limit) return false;
@@ -55,7 +65,7 @@ async function getJson(url: string, token: string, signal?: AbortSignal): Promis
   });
   if (res.status === 429) throw new RateLimited();
   if (res.status === 401) throw new Error(t("Strava access expired or was revoked: connect again."));
-  if (!res.ok) throw new Error(t("Strava returned error {status}.", { status: res.status }));
+  if (!res.ok) throw new RequestRefused(res.status);
   const nearLimit =
     nearRateLimit(res.headers.get("x-readratelimit-usage"), res.headers.get("x-readratelimit-limit")) ||
     nearRateLimit(res.headers.get("x-ratelimit-usage"), res.headers.get("x-ratelimit-limit"));
@@ -114,17 +124,33 @@ export async function syncStrava(options: StravaSyncOptions): Promise<StravaSync
     const todo = [...known.values()].filter((r) => !r.complete).sort((a, b) => b.startMs - a.startMs);
     if (options.signal?.aborted) return cancelled();
     options.onProgress?.(0, todo.length);
+    let skipped = 0;
+    let refusedInARow = 0;
     for (const [index, ride] of todo.entries()) {
-      const { body, nearLimit } = await getJson(`${api}/activities/${ride.id}/streams?keys=time,watts&key_by_type=true`, token, options.signal);
-      if (options.signal?.aborted) return cancelled();
-      known.set(ride.id, { ...ride, ...summaryFromStreams(body), complete: true });
-      added += 1;
+      let nearLimit = false;
+      try {
+        const answer = await getJson(`${api}/activities/${ride.id}/streams?keys=time,watts&key_by_type=true`, token, options.signal);
+        if (options.signal?.aborted) return cancelled();
+        nearLimit = answer.nearLimit;
+        known.set(ride.id, { ...ride, ...summaryFromStreams(answer.body), complete: true });
+        added += 1;
+        refusedInARow = 0;
+      } catch (e) {
+        if (!(e instanceof RequestRefused)) throw e;
+        // One ride must not hold back the older ones. Without streams (404) it has nothing to read; any other refusal
+        // is tried again next time.
+        if (e.status === 404) known.set(ride.id, { ...ride, complete: true });
+        else if (++refusedInARow >= MAX_REFUSED_IN_A_ROW) throw e;
+        skipped += 1;
+      }
       save();
       if (options.signal?.aborted) return cancelled();
       options.onProgress?.(index + 1, todo.length);
       if (nearLimit && index + 1 < todo.length) throw new RateLimited();
     }
-    return finish(true, t("Strava is up to date."));
+    return finish(true, skipped > 0
+      ? tn(skipped, "Strava is up to date, except {n} ride whose power could not be read.", "Strava is up to date, except {n} rides whose power could not be read.")
+      : t("Strava is up to date."));
   } catch (e) {
     if (options.signal?.aborted) return cancelled();
     save();

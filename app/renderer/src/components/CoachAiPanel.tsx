@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { t } from "../../../shared/i18n";
 import { AI_MODES, SAVED_KEY_MASK, type AiMode, type Settings } from "../../../shared/settings";
 import { playSfx } from "../sfx/sfx";
+import { AddressField, validAddress } from "./AddressField";
 
 /** The settings that say who phrases the coach's answers. */
 export type AiFields = Pick<
@@ -26,6 +27,11 @@ export const aiFieldsOf = (s: Settings): AiFields => ({
   localBaseUrl: s.localBaseUrl,
   localModel: s.localModel,
 });
+
+/** False while the address of the chosen AI cannot be used (the other modes' addresses do not matter). */
+export const aiAddressValid = (ai: AiFields): boolean =>
+  ai.aiMode === "anthropic" ||
+  validAddress({ server: ai.serverUrl, openai: ai.openaiBaseUrl, local: ai.localBaseUrl }[ai.aiMode]);
 
 export type CoachCheck = { ok: boolean; message: string; models?: string[] };
 
@@ -118,11 +124,8 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
     </Field>
   );
 
-  const urlField = (field: "openaiBaseUrl" | "localBaseUrl", label: string) => (
-    <Field className="gap-2">
-      <FieldLabel htmlFor={id("base-url")}>{label}</FieldLabel>
-      <Input id={id("base-url")} spellCheck={false} value={value[field]} onChange={(event) => onChange({ [field]: event.target.value })} />
-    </Field>
+  const urlField = (field: "serverUrl" | "openaiBaseUrl" | "localBaseUrl", label: string) => (
+    <AddressField key={field} id={id(field === "serverUrl" ? "server-url" : "base-url")} label={label} value={value[field]} onChange={(url) => onChange({ [field]: url })} />
   );
 
   return (
@@ -148,10 +151,7 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
 
       {mode === "server" && (
         <>
-          <Field className="gap-2">
-            <FieldLabel htmlFor={id("server-url")}>{t("Server URL")}</FieldLabel>
-            <Input id={id("server-url")} value={value.serverUrl} onChange={(event) => onChange({ serverUrl: event.target.value })} />
-          </Field>
+          {urlField("serverUrl", t("Server URL"))}
           <Field className="gap-2">
             <FieldLabel htmlFor={id("token")}>{t("Access token")}</FieldLabel>
             <Input id={id("token")} type="password" autoComplete="off" value={value.token} onChange={(event) => onChange({ token: event.target.value })} />

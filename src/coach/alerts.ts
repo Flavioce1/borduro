@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { maxPowerFor } from "../engine/shortEfforts";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { trusted, type CourseContext } from "./ahead";
 import { cautionText } from "./answer";
@@ -242,9 +243,9 @@ function powerToFinish(input: AlertInput): number | undefined {
   if (input.mode !== "race" || !p || !(p.remainingM > 0)) return undefined;
   const course = trusted(input.course) ? input.course : undefined;
   const clock = course && finishClock(course.profile, course.positionM, course.positionM + p.remainingM, course.road);
-  if (clock) return Math.round(maxPowerOnCourse(input.model, input.balanceJ, clock));
+  if (clock) return Math.round(maxPowerOnCourse(input.model, input.balanceJ, clock, input.rider));
   if (!(p.speedKmh > 0)) return undefined;
-  return maxPowerFor(input, p.remainingM / (p.speedKmh / 3.6));
+  return Math.round(maxPowerFor(input.model, input.balanceJ, p.remainingM / (p.speedKmh / 3.6), input.rider));
 }
 
 /** The rules of this version, most urgent first. */
@@ -258,11 +259,6 @@ export function defaultAlertRules(): AlertRule[] {
     reserveBackRule(),
     overCpRule(),
   ];
-}
-
-/** The highest power over a duration from the current reserve (as in hold.ts and status.ts). */
-function maxPowerFor(f: Pick<AlertInput, "model" | "balanceJ">, durationS: number): number {
-  return Math.round(f.model.cp + Math.max(f.balanceJ, 0) / durationS);
 }
 
 /** Reserve 50, 25 and 10 % on the way down, with what to hold: to the finish in a race, for 20 minutes otherwise. */
@@ -306,7 +302,7 @@ function reserveLowText(f: AlertFrame, level: number): string {
   if (watts !== undefined) {
     return fr ? `${head} Reste sous ${watts} W jusqu’à l’arrivée.` : `${head} Stay under ${watts} W to the finish.`;
   }
-  const rideWatts = maxPowerFor(f, RIDE_HORIZON_S);
+  const rideWatts = Math.round(maxPowerFor(f.model, f.balanceJ, RIDE_HORIZON_S, f.rider));
   const minutes = RIDE_HORIZON_S / 60;
   return fr ? `${head} ${rideWatts} W max sur les ${minutes} prochaines minutes.` : `${head} ${rideWatts} W max for the next ${minutes} minutes.`;
 }
@@ -435,7 +431,9 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
     },
     handled(candidate, _nowS, spoken) {
       if (candidate.id.endsWith("-lost")) {
-        lostHandled = true;
+        // Not said (the last loss was announced moments ago): it stays open, and is said after the cooldown if the
+        // signal is still lost. Otherwise "power is back" would be the last thing the rider heard.
+        lostHandled = spoken;
         lostSaid = spoken;
       } else {
         lostSaid = false;

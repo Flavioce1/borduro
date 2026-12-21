@@ -1,26 +1,27 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/affectui/spinner";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage } from "../../../shared/api";
-import { aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
+import { AddressField, validAddress } from "../components/AddressField";
+import { aiAddressValid, aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
 import { RemoteKeys } from "../components/RemoteKeys";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
-import type { Settings, ThemeMode } from "../../../shared/settings";
+import type { Settings } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
 import { configureSfx, playSfx } from "../sfx/sfx";
 
-export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange }: {
+export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange, onDirtyChange, leaving, onLeave }: {
   settings: Settings;
   onSaved: (settings: Settings) => void;
   onProfileReload?: () => void;
@@ -29,6 +30,11 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   onRunSetup: () => void;
   strava?: StravaStatusMessage;
   onStravaChange: (status: StravaStatusMessage) => void;
+  /** Tells whether the form holds changes that are not saved. */
+  onDirtyChange: (dirty: boolean) => void;
+  /** The rider asked to leave with unsaved changes: the form asks what to do with them. */
+  leaving: boolean;
+  onLeave: (leave: boolean) => void;
 }) {
   const [devices, setDevices] = useState(settings.devices);
   const [dir, setDir] = useState(settings.activitiesDir);
@@ -42,7 +48,6 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
   const [deltaText, setDeltaText] = useState(String(settings.attackDeltaW));
   const [language, setLanguageChoice] = useState(settings.language);
-  const [theme, setTheme] = useState<ThemeMode>(settings.theme);
   const [voiceEnabled, setVoiceEnabled] = useState(settings.voiceEnabled);
   const [voiceName, setVoiceName] = useState(settings.voiceName);
   const [alertsEnabled, setAlertsEnabled] = useState(settings.alertsEnabled);
@@ -57,6 +62,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const leaveNotice = useRef<HTMLDivElement>(null);
 
   const margin = marginText.trim() === "0" ? 0 : parsePositive(marginText);
   const delta = parsePositive(deltaText);
@@ -65,43 +71,63 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const invalidWeight = !weightEmpty && (weight === undefined || weight < 30 || weight > 200);
   const invalidMargin = margin === undefined || margin > 20;
   const invalidDelta = delta === undefined || delta < 10 || delta > 500;
-  const valid = !invalidMargin && !invalidDelta && !invalidWeight;
+  const valid = !invalidMargin && !invalidDelta && !invalidWeight && aiAddressValid(ai) && (!rivalsEnabled || validAddress(sauceUrl));
+
+  /** What the Save button saves. The theme, the language, the alerts and the sounds are saved as they change. */
+  const form = {
+    activitiesDir: dir,
+    profileDays,
+    weightKg: weight,
+    attackDeltaW: delta,
+    voiceEnabled,
+    voiceName,
+    raceDark,
+    autoStartRace,
+    rivalsEnabled,
+    sauceUrl,
+    ...ai,
+  };
+  const dirty =
+    !valid ||
+    Math.round((1 - settings.safety) * 100) !== Math.round(margin) ||
+    Object.entries(form).some(([key, value]) => value !== settings[key as keyof typeof form]);
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty]);
+  useEffect(() => () => onDirtyChange(false), []);
+  // "Settings saved." no longer holds once something changes again.
+  useEffect(() => {
+    if (dirty) setMessage((current) => (current === t("Settings saved.") ? "" : current));
+  }, [dirty]);
+  useEffect(() => {
+    if (leaving) leaveNotice.current?.focus();
+  }, [leaving]);
 
   /** Saves the whole form; true when it was saved. */
   const store = async (): Promise<boolean> => {
     if (margin === undefined || delta === undefined) return false;
-    const updated = await window.coach.setSettings({
-      activitiesDir: dir,
-      profileDays,
-      weightKg: weight,
-      safety: 1 - margin / 100,
-      attackDeltaW: delta,
-      theme,
-      voiceEnabled,
-      voiceName,
-      raceDark,
-      autoStartRace,
-      rivalsEnabled,
-      sauceUrl,
-      ...ai,
-    });
+    const updated = await window.coach.setSettings({ ...form, safety: 1 - margin / 100 });
     setAi(aiFieldsOf(updated));
     setSauceUrl(updated.sauceUrl);
+    setWeightText(updated.weightKg !== undefined ? String(updated.weightKg) : "");
+    setDeltaText(String(updated.attackDeltaW));
     onSaved(updated);
     return true;
   };
 
-  const save = async () => {
-    if (!valid || busy) return;
+  const save = async (): Promise<boolean> => {
+    if (!valid || busy) return false;
     setBusy(true);
     setMessage(t("Saving…"));
     try {
       await store();
       setMessage(t("Settings saved."));
       playSfx("confirm");
+      return true;
     } catch {
       setMessage(t("Could not save settings."));
       playSfx("error");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -115,6 +141,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   };
 
   const testSauce = async () => {
+    if (!validAddress(sauceUrl)) return;
     setSauceMessage(t("Testing Sauce…"));
     try {
       const updated = await window.coach.setSettings({ rivalsEnabled, sauceUrl });
@@ -179,8 +206,21 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           <Button type="submit" className="min-h-11" disabled={!valid || busy} data-sfx="none">{t("Save")}</Button>
         </>
       }>
-        {message && <p role="status" className="flex items-center gap-2">{busy && <Spinner />}{message}</p>}
+        {message ? <p role="status" className="flex items-center gap-2">{busy && <Spinner />}{message}</p>
+          : dirty && <p>{t("Changes not saved yet.")}</p>}
       </PageHeading>
+      {leaving && (
+        <Alert ref={leaveNotice} tabIndex={-1} className="mb-4" data-testid="unsaved-settings">
+          <AlertDescription className="gap-2">
+            <p>{t("Some changes are not saved.")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={!valid || busy} onClick={() => void save().then((saved) => onLeave(saved))}>{t("Save and leave")}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => onLeave(true)}>{t("Leave without saving")}</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => onLeave(false)}>{t("Stay")}</Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="workspace-grid settings-grid stagger">
         <div className="grid min-w-0 gap-5">
           <section className="panel panel-pad" aria-labelledby="profile-settings">
@@ -295,10 +335,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 <ToggleGroup
                   variant="outline"
                   type="single"
-                  value={theme}
+                  value={settings.theme}
                   onValueChange={(value) => {
                     if (value === "system" || value === "light" || value === "dark") {
-                      setTheme(value);
                       void window.coach.setSettings({ theme: value }).then(onSaved, () => undefined);
                     }
                   }}
@@ -392,14 +431,14 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               </Field>
               {rivalsEnabled && (
                 <>
-                  <Field className="gap-2">
-                    <FieldLabel htmlFor="sauce-url">{t("Sauce for Zwift URL")}</FieldLabel>
-                    <div className="flex gap-2">
-                      <Input id="sauce-url" value={sauceUrl} onChange={(event) => setSauceUrl(event.target.value)} />
-                      <Button type="button" variant="outline" onClick={() => void testSauce()}>{t("Test")}</Button>
-                    </div>
-                    {sauceMessage && <FieldDescription role="status">{sauceMessage}</FieldDescription>}
-                  </Field>
+                  <AddressField
+                    id="sauce-url"
+                    label={t("Sauce for Zwift URL")}
+                    value={sauceUrl}
+                    onChange={setSauceUrl}
+                    action={<Button type="button" variant="outline" onClick={() => void testSauce()}>{t("Test")}</Button>}
+                    message={sauceMessage}
+                  />
                   <Collapsible>
                     <CollapsibleTrigger asChild>
                       <Button type="button" variant="ghost" size="sm" className="-ml-2 [&[data-state=open]>svg]:rotate-180 [&>svg]:transition-transform">

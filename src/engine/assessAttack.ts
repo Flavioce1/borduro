@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "./criticalPower";
+import { believableSeconds, maxPowerFor, type ShortBests } from "./shortEfforts";
 
 export interface AttackAssessment {
   /** Target power in watts. */
@@ -20,14 +21,16 @@ export function assessAttack(input: {
   balanceJ: number;
   targetPower: number;
   remainingS: number;
+  /** The rider's best short efforts, which limit what the model promises under two minutes. */
+  bests?: ShortBests;
 }): AttackAssessment {
-  const { model, balanceJ, targetPower, remainingS } = input;
+  const { model, balanceJ, targetPower, remainingS, bests } = input;
   if (!(remainingS > 0)) throw new Error("Remaining time must be positive.");
 
   const usable = Math.max(balanceJ, 0);
   const over = targetPower - model.cp;
-  const maxSeconds = over <= 0 ? Number.POSITIVE_INFINITY : usable / over;
-  const maxPowerToFinish = model.cp + usable / remainingS;
+  const maxSeconds = over <= 0 ? Number.POSITIVE_INFINITY : Math.min(usable / over, believableSeconds(targetPower, bests));
+  const maxPowerToFinish = maxPowerFor(model, balanceJ, remainingS, bests);
 
   return {
     targetPower,

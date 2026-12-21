@@ -2,27 +2,25 @@ import fs from "node:fs";
 import type { Llm } from "../src/coach/coach";
 import { AnthropicLlm } from "./anthropicLlm";
 import { createCoachServer } from "./app";
+import { DEV_TOKEN, readConfig } from "./config";
 
 // Secrets live in server/.env (never committed). See server/.env.example.
 if (fs.existsSync("server/.env")) process.loadEnvFile("server/.env");
 
 // --fake: simulated model (no paid calls), to test the app without a key.
 const fake = process.argv.includes("--fake");
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (!apiKey && !fake) {
-  console.error("ANTHROPIC_API_KEY is missing: copy server/.env.example to server/.env and fill it in.");
-  process.exit(1);
+const { apiKey, tokens, host, port, model, perHour } = (() => {
+  try {
+    return readConfig(process.env, fake);
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    process.exit(1);
+  }
+})();
+
+if (!fake && tokens.has(DEV_TOKEN)) {
+  console.warn(`Warning: COACH_TOKENS holds "${DEV_TOKEN}", which is public. Do not put this server behind a public address.`);
 }
-const tokens = new Set((process.env.COACH_TOKENS ?? "").split(",").map((t) => t.trim()).filter(Boolean));
-if (fake && tokens.size === 0) tokens.add("dev-token");
-if (tokens.size === 0) {
-  console.error("COACH_TOKENS is empty: add at least one access token to server/.env.");
-  process.exit(1);
-}
-const host = process.env.HOST ?? "127.0.0.1";
-const port = Number(process.env.PORT ?? 8787);
-const model = process.env.COACH_MODEL ?? "claude-haiku-4-5-20251001";
-const perHour = Number(process.env.COACH_PER_HOUR ?? 120);
 
 const fakeLlm: Llm = {
   async complete({ user }) {

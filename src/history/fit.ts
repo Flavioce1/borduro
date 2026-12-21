@@ -43,6 +43,21 @@ function readableFit(buffer: Buffer | ArrayBuffer): Buffer | ArrayBuffer {
   return copy;
 }
 
+/** No ride lasts this long: a record further than this from the middle of the file has a wrong clock. */
+const MAX_FROM_MIDDLE_MS = 48 * 3_600_000;
+
+/**
+ * Drops records dated far from the rest of the ride. A device whose clock is not set yet writes its first records
+ * in 1989; kept, one of them would stretch the ride over decades and make the whole file unusable.
+ */
+export function withoutStrayTimes<T extends { timestamp?: Date | string }>(records: readonly T[]): T[] {
+  const times = records.map((r) => (r.timestamp === undefined ? NaN : new Date(r.timestamp).getTime()));
+  const known = times.filter(Number.isFinite).sort((a, b) => a - b);
+  const middle = known[Math.floor(known.length / 2)];
+  if (middle === undefined) return [...records];
+  return records.filter((_, i) => !(Math.abs((times[i] as number) - middle) > MAX_FROM_MIDDLE_MS));
+}
+
 /** Like parseFit, but also returns the absolute time of the first record (Unix epoch ms). */
 export function parseFitDetailed(
   buffer: Buffer | ArrayBuffer,
@@ -54,7 +69,7 @@ export function parseFitDetailed(
         reject(error instanceof Error ? error : new Error(String(error)));
         return;
       }
-      const records = (data as { records?: RawRecord[] } | undefined)?.records ?? [];
+      const records = withoutStrayTimes((data as { records?: RawRecord[] } | undefined)?.records ?? []);
       const first = records.find((r) => r.timestamp !== undefined)?.timestamp;
       resolve({
         startMs: first === undefined ? undefined : new Date(first).getTime(),

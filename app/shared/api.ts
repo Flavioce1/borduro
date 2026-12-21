@@ -373,7 +373,8 @@ export interface CoachApi {
   syncStrava(): Promise<StravaSyncMessage>;
   onStravaSyncProgress(callback: (progress: { done: number; total: number }) => void): () => void;
   /** Revokes access on Strava and deletes the Strava data kept on this computer. */
-  disconnectStrava(): Promise<StravaStatusMessage>;
+  /** `revoked` is false when Strava could not be told: the access stays listed there until the rider removes it. */
+  disconnectStrava(): Promise<StravaStatusMessage & { revoked: boolean }>;
   /** `recheck` starts the speech engine again to check it, after a failure. */
   whisperStatus(options?: { recheck?: boolean }): Promise<WhisperStatusMessage>;
   transcribeAudio(wav: Uint8Array): Promise<TranscribeMessage>;

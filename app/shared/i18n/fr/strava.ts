@@ -52,4 +52,12 @@ export const FR_STRAVA: Readonly<Record<string, string>> = {
 
   // Profile
   "{rides}, {n} from Strava": "{rides}, {n} de Strava",
+
+  // Disconnecting and partial updates
+  "Disconnected on this computer, but Strava could not be told. Remove Borduro in your Strava settings, under My Apps.":
+    "Déconnecté sur cet ordinateur, mais Strava n’a pas pu être prévenu. Retire Borduro dans tes réglages Strava, rubrique Mes applications.",
+  "Could not disconnect Strava. Try again.": "Impossible de déconnecter Strava. Réessaie.",
+  "The rides read from Strava will be erased from this computer.": "Les sorties lues depuis Strava seront effacées de cet ordinateur.",
+  "Strava is up to date, except {n} ride whose power could not be read.": "Strava est à jour, sauf {n} sortie dont la puissance n’a pas pu être lue.",
+  "Strava is up to date, except {n} rides whose power could not be read.": "Strava est à jour, sauf {n} sorties dont la puissance n’a pas pu être lue.",
 };

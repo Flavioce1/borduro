@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fitCriticalPower,
+  profileDoubt,
   sustainablePower,
   timeToExhaustion,
 } from "../src/engine/criticalPower";
@@ -8,6 +9,21 @@ import { WBalanceTracker } from "../src/engine/wBalance";
 import { assessAttack } from "../src/engine/assessAttack";
 
 const profile = { best5min: 330, best20min: 280 };
+
+describe("profileDoubt", () => {
+  const doubt = (best5min: number, best20min: number) => profileDoubt(fitCriticalPower({ best5min, best20min }));
+
+  it("trusts ordinary riders, from a beginner to a sprinter", () => {
+    expect(doubt(200, 165)).toBeUndefined();
+    expect(doubt(330, 280)).toBeUndefined();
+    expect(doubt(450, 360)).toBeUndefined();
+  });
+
+  it("names the effort missing from the rides", () => {
+    expect(doubt(205, 200)).toBe("short-effort");
+    expect(doubt(600, 200)).toBe("long-effort");
+  });
+});
 
 describe("fitCriticalPower", () => {
   it("recovers cp and wPrime on a case worked out by hand", () => {

@@ -1,7 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const http = require("node:http");
-const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { app, BrowserWindow } = require("electron");
@@ -46,7 +45,7 @@ async function writeSettings() {
     ...current,
     setupDone: true,
     language: "en",
-    activitiesDir: path.join(os.homedir(), "Documents", "Zwift", "Activities"),
+    activitiesDir: process.env.E2E_ACTIVITIES_DIR,
     recentKm: current.recentKm ?? [23.5],
     serverUrl: `http://127.0.0.1:${server.address().port}`,
     token: "ui-test",
@@ -146,6 +145,7 @@ async function run() {
     assert.notEqual(clock, "0:00", "the race clock carries on");
     assert.ok(await button("Finish"));
     await waitText("Confirm");
+    await pause(600); // The app ignores a second click that comes too soon after the first.
     assert.ok(await button("Confirm"));
     await waitText("Race review");
     await waitText("“can I attack?”");

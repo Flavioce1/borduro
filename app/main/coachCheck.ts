@@ -7,6 +7,8 @@ import { checkServer } from "./serverCheck";
 /** Message shown for a failure of the rider's own model. */
 function failureMessage(error: string, mode: DirectMode): string {
   switch (error) {
+    case "No API address":
+      return t("Enter the address first.");
     case "No API key":
       return t("Enter your API key first.");
     case "No model chosen":

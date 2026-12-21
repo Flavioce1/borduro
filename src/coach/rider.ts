@@ -61,6 +61,8 @@ const HR_CP_DAYS = 180;
 const HR_CP_MIN_MINUTES = 10;
 /** The highest heart rate seen counts over two years: maximum heart rate changes slowly. */
 const MAX_HR_DAYS = 730;
+/** Rides with heart rate needed before the highest value seen counts as the rider's own (or one hard ride). */
+const MAX_HR_MIN_RIDES = 5;
 /** Freshness needs most of the recent riding to have a power-based load, and riding in most of the last 6 weeks. */
 const FORM_MIN_POWER_SHARE = 0.8;
 const FORM_MIN_WEEKS = 4;
@@ -149,9 +151,10 @@ export function buildRiderFacts(input: {
 
   const newest = past.reduce<number | undefined>((m, r) => (m === undefined || r.startMs > m ? r.startMs : m), undefined);
   const lastHard = past.filter((r) => isHard(r, cp)).reduce<number | undefined>((m, r) => (m === undefined || r.startMs > m ? r.startMs : m), undefined);
-  const maxHrSeen = past
-    .filter((r) => nowMs - r.startMs <= MAX_HR_DAYS * DAY_MS && r.maxHr !== undefined)
-    .reduce<number | undefined>((m, r) => Math.max(m ?? 0, r.maxHr as number), undefined);
+  const withHr = past.filter((r) => nowMs - r.startMs <= MAX_HR_DAYS * DAY_MS && r.maxHr !== undefined);
+  // One easy ride says nothing about the rider's highest heart rate: taking it as such would refuse every effort.
+  const maxHrKnown = withHr.length >= MAX_HR_MIN_RIDES || withHr.some((r) => isHard(r, cp));
+  const maxHrSeen = maxHrKnown ? withHr.reduce((m, r) => Math.max(m, r.maxHr as number), 0) : undefined;
   const hrAtCp = heartRateAtCp(past, cp, nowMs);
   const form = freshness(past, cp, nowMs);
 

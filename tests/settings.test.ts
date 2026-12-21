@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readAddress } from "../app/shared/address";
 import { DEFAULT_SETTINGS, normalizeSettings, pushRecentKm } from "../app/shared/settings";
 
 describe("normalizeSettings", () => {
@@ -16,7 +17,7 @@ describe("normalizeSettings", () => {
     const s = normalizeSettings({ safety: 0.3, attackDeltaW: 5000, serverUrl: "ftp://intruder", weightKg: 12, profileDays: 42 });
     expect(s.safety).toBe(0.95);
     expect(s.attackDeltaW).toBe(100);
-    expect(s.serverUrl).toBe(DEFAULT_SETTINGS.serverUrl);
+    expect(s.serverUrl).toBe("");
     expect(s.weightKg).toBeUndefined();
     expect(s.profileDays).toBe(90);
   });
@@ -25,6 +26,36 @@ describe("normalizeSettings", () => {
     const s = normalizeSettings({ profileDays: 0, weightKg: 71.44, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true, startMode: "ride" });
     expect(s).toMatchObject({ profileDays: 0, weightKg: 71.4, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true, startMode: "ride" });
     expect(normalizeSettings({ startMode: "sprint" }).startMode).toBe("race");
+  });
+});
+
+describe("addresses", () => {
+  it("completes a missing scheme without changing the host", () => {
+    expect(readAddress("api.mistral.ai/v1")).toEqual({ url: "https://api.mistral.ai/v1" });
+    expect(readAddress(" https://coach.example.com// ")).toEqual({ url: "https://coach.example.com" });
+    expect(readAddress("localhost:11434/v1")).toEqual({ url: "http://localhost:11434/v1" });
+    expect(readAddress("127.0.0.1:8787")).toEqual({ url: "http://127.0.0.1:8787" });
+    expect(readAddress("192.168.1.20:8787")).toEqual({ url: "http://192.168.1.20:8787" });
+    expect(readAddress("nas.local:8787")).toEqual({ url: "http://nas.local:8787" });
+  });
+
+  it("refuses plain http outside the home network, and what is not an address", () => {
+    expect(readAddress("http://api.example.com/v1")).toEqual({ problem: "insecure" });
+    expect(readAddress("http://172.32.0.1")).toEqual({ problem: "insecure" });
+    expect(readAddress("http://10.evil.com")).toEqual({ problem: "insecure" });
+    for (const local of ["http://localhost:1234/v1", "http://[::1]:8787", "http://172.20.0.2:8787", "http://coach:8787", "http://nas.lan:8787", "http://100.101.2.3:8787"]) {
+      expect(readAddress(local), local).toEqual({ url: local });
+    }
+    expect(readAddress("")).toEqual({ problem: "missing" });
+    for (const bad of ["ftp://intruder", "mistral", "api mistral ai", "https://", "javascript:alert(1)"]) {
+      expect(readAddress(bad), bad).toEqual({ problem: "invalid" });
+    }
+  });
+
+  it("never replaces a provider's address by another provider's", () => {
+    expect(normalizeSettings({ openaiBaseUrl: "api.mistral.ai/v1" }).openaiBaseUrl).toBe("https://api.mistral.ai/v1");
+    expect(normalizeSettings({ openaiBaseUrl: "http://api.mistral.ai/v1" }).openaiBaseUrl).toBe("");
+    expect(normalizeSettings({}).openaiBaseUrl).toBe(DEFAULT_SETTINGS.openaiBaseUrl);
   });
 });
 
