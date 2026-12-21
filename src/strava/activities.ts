@@ -82,7 +82,9 @@ export function summaryFromStreams(body: unknown): { curve: PowerCurvePoint[]; n
     samples.push({ t, power: w !== undefined && w >= 0 && w < MAX_POWER_W ? w : 0 });
   }
   const perSecond = toPerSecondPower(samples);
-  const np = normalizedPower(perSecond);
+  // Over the seconds recorded only: Strava's duration leaves the stops out too (see rideStatsFromSamples).
+  const recorded = new Set(samples.map((s) => Math.floor(s.t)));
+  const np = normalizedPower(perSecond.filter((_, i) => recorded.has(i)));
   return { curve: powerCurve(perSecond), ...(np !== undefined && { npW: Math.round(np) }) };
 }
 

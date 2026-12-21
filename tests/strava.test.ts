@@ -122,6 +122,8 @@ describe("Strava activities", () => {
   it("keeps the normalized power of a ride long enough to have one", () => {
     const time = Array.from({ length: 600 }, (_, i) => i);
     expect(summaryFromStreams({ time: { data: time }, watts: { data: time.map(() => 240) } }).npW).toBe(240);
+    // An hour's stop in the middle: the stream has no point for it.
+    expect(summaryFromStreams({ time: { data: time.map((t, i) => (i < time.length / 2 ? t : t + 3600)) }, watts: { data: time.map(() => 240) } }).npW).toBe(240);
     expect(summaryFromStreams({ time: { data: [0, 1] }, watts: { data: [200, 200] } }).npW).toBeUndefined();
   });
 

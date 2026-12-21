@@ -34,6 +34,13 @@ describe("rideStatsFromSamples", () => {
     expect(s.npW).toBeGreaterThan(290);
   });
 
+  it("leaves a stop out of the normalized power, as out of the duration", () => {
+    const stop = (t: number) => t + (t >= 1800 ? 3600 : 0);
+    const s = rideStatsFromSamples(ride(() => 250, 3600).map((p) => ({ ...p, t: stop(p.t) })), NOW)!;
+    expect(s).toMatchObject({ durationS: 3600, avgPowerW: 250, npW: 250 });
+    expect(rideLoad(s, 250)).toBeCloseTo(100);
+  });
+
   it("gives no normalized power under 5 minutes", () => {
     expect(normalizedPower(new Array(299).fill(200))).toBeUndefined();
   });
