@@ -118,6 +118,7 @@ export class NeuralVoiceService {
   private pending = new Map<number, Pending>();
   private nextId = 1;
   private crashes = 0;
+  private lastVoice?: NeuralVoice;
 
   constructor(private readonly options: NeuralVoiceOptions) {
     this.engine = options.engine ?? "supertonic";
@@ -177,12 +178,13 @@ export class NeuralVoiceService {
 
   private ensureStarted(voice: NeuralVoice): Promise<boolean> {
     if (this.modelStatus(voice.model).model !== "ready") return Promise.resolve(false);
+    this.lastVoice = voice;
     if (this.worker && this.state.engine === "ready") return Promise.resolve(true);
     if (this.starting) return this.starting;
     const addonPath = this.options.addonPath;
     if (!addonPath || this.state.engine === "failed") return Promise.resolve(false);
     const starting = new Promise<boolean>((resolve) => {
-      this.set({ engine: "starting", engineError: undefined });
+      this.set({ engine: "starting" });
       let worker: WorkerHandle;
       try {
         worker = this.options.fork();
@@ -266,7 +268,10 @@ export class NeuralVoiceService {
     this.stopWorker(message);
     this.crashes++;
     if (this.crashes >= MAX_CRASHES) this.fail(message);
-    else this.set({ engine: "idle", engineError: message });
+    else {
+      this.set({ engine: "idle", engineError: message });
+      if (this.lastVoice) void this.ensureStarted(this.lastVoice);
+    }
   }
 
   private stopWorker(message = "Cancelled"): void {
