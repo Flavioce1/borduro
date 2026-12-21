@@ -1,8 +1,4 @@
-/**
- * The neural voice: a local text-to-speech model (Supertonic 3, run by sherpa-onnx) that speaks English and
- * French without the network. The model is downloaded once into the user's data folder, never shipped in the
- * repository; the system voices remain the fallback. See docs/AI-DESIGN.md, "Written for the ear".
- */
+/** Local natural voices. Settings store the catalog id, never a runtime speaker index. */
 import type { Language } from "./i18n";
 import type { Settings } from "./settings";
 
@@ -49,6 +45,39 @@ export const NEURAL_MODEL: NeuralModelSpec = {
   ],
 };
 
+export const NEURAL_MODELS = {
+  supertonic: NEURAL_MODEL,
+  "pocket-fr": {
+    id: "pocket-fr-84541283",
+    baseUrl: "https://huggingface.co/Vincweb/pocket-tts-french-onnx/resolve/84541283b060685dbc7f9f9d8066f4b00235820c/",
+    files: [
+      { name: "flow_lm_flow_int8.onnx", size: 9_966_003, sha256: "edee960ed0d3783bc31c9d3ae182884562193d78bbc3ab28fefa23bd2949e0e4" },
+      { name: "flow_lm_main_int8.onnx", size: 76_063_417, sha256: "fbdafb5f3f004565114aca628ebf96c4c5c6e861d953f293351c2c585fbc211f" },
+      { name: "mimi_decoder_int8.onnx", size: 22_688_110, sha256: "b7fd081d6ee991521553a32ffc19981bc40a68042c3219cd1b6845c983c84e21" },
+      { name: "manifest.json", size: 5_318, sha256: "feeefe94c2accd81f4f4d87901dc0fe2d318bab5c073ff4fd38bed1b6aa584d8" },
+      { name: "tokenizer.json", size: 246_403, sha256: "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f" },
+      { name: "text_embeddings.f16", size: 8_194_048, sha256: "00cbfe5ea0e0a93689e07917750cc99193af02800e35190333dbbcef50a6d2af" },
+      { name: "voices/estelle.f16", size: 3_784_704, sha256: "24b8fed0f9b0b959960c05008b77c1df7d436bd269121dc235b1cc8bd48b26f1" },
+    ],
+  },
+  "pocket-en": {
+    id: "pocket-en-c7cd567b",
+    baseUrl: "https://huggingface.co/Vincweb/pocket-tts-english-onnx/resolve/c7cd567b25ddd2b7c1646256e9eb3ab50a342a27/",
+    files: [
+      { name: "flow_lm_flow_int8.onnx", size: 9_966_003, sha256: "146edf833ee6838b0da35f0ae5d330fd6c4321f97749ede0a036a8620cc87fc4" },
+      { name: "flow_lm_main_int8.onnx", size: 76_063_417, sha256: "0c6f17cdd3ededd83ff9d989599a2dfde3f16f779f456e6ca9630186d28a3731" },
+      { name: "mimi_decoder_int8.onnx", size: 22_688_110, sha256: "016a9644e17749a7bb74e293d4aa8333f08efd3a4225ab4db194fd5f9c4ba8c8" },
+      { name: "manifest.json", size: 5_096, sha256: "9cf498079e8f45a54792737eb09af89a9346a3db238c05d1b2ae1281a74b8e16" },
+      { name: "tokenizer.json", size: 245_020, sha256: "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687" },
+      { name: "text_embeddings.f16", size: 8_194_048, sha256: "1c2d5991bb3a7d029e025dfce0801c95bb25a5c9a8a2f4c7bbc1afa6c85c852d" },
+      { name: "voices/alba.f16", size: 3_096_576, sha256: "85d8fac411bcff6194acfe502f116da4c42e004b75e8ca923db5157e5feb6737" },
+    ],
+  },
+} satisfies Record<string, NeuralModelSpec>;
+
+export type ModelKey = keyof typeof NEURAL_MODELS;
+export type VoiceEngine = "supertonic" | "pocket";
+
 /** Download size in megabytes, as shown to the rider. */
 export const NEURAL_MODEL_MB = Math.round(NEURAL_MODEL.files.reduce((sum, file) => sum + file.size, 0) / 1e6);
 
@@ -61,25 +90,22 @@ export const NEURAL_SYNTHESIS = { numSteps: 5, numThreads: 2, speed: 1.05 } as c
 /** Prefix of a neural voice in Settings.voiceName; any other non-empty value names a system voice. */
 export const NEURAL_PREFIX = "neural:";
 
-export interface NeuralVoice {
-  /** Settings value: "neural:M3". */
+export type NeuralVoice = {
   id: string;
-  /** The model's name for the voice style. */
-  style: string;
-  /** Speaker index in the model's voice table (the styles sorted by name: F1-F5, then M1-M5). */
-  sid: number;
-  gender: "female" | "male";
-  /** Number within its gender, for the label. */
-  number: number;
-}
+  languages: readonly Language[];
+} & (
+  | { engine: "supertonic"; model: "supertonic"; style: string; sid: number; gender: "female" | "male"; number: number }
+  | { engine: "pocket"; model: "pocket-fr" | "pocket-en"; stateFile: string; name: string }
+);
 
-export const NEURAL_VOICES: readonly NeuralVoice[] = (["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"] as const).map((style, sid) => ({
-  id: `${NEURAL_PREFIX}${style}`,
-  style,
-  sid,
-  gender: style.startsWith("F") ? "female" : "male",
-  number: Number(style.slice(1)),
-}));
+export const NEURAL_VOICES: readonly NeuralVoice[] = [
+  ...["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"].map((style, sid): NeuralVoice => ({
+    id: NEURAL_PREFIX + style, engine: "supertonic", languages: ["en", "fr"], model: "supertonic",
+    style, sid, gender: style.startsWith("F") ? "female" : "male", number: Number(style.slice(1)),
+  })),
+  { id: "neural:pocket-estelle", engine: "pocket", languages: ["fr"], model: "pocket-fr", stateFile: "voices/estelle.f16", name: "Estelle" },
+  { id: "neural:pocket-alba", engine: "pocket", languages: ["en"], model: "pocket-en", stateFile: "voices/alba.f16", name: "Alba" },
+];
 
 /** The voice the coach uses by default in each language (chosen by an intelligibility test, see docs/AI-DESIGN.md). */
 export const DEFAULT_NEURAL_VOICE: Record<Language, string> = { en: "neural:M4", fr: "neural:M2" };
@@ -91,7 +117,7 @@ export const neuralVoice = (id: string): NeuralVoice | undefined => NEURAL_VOICE
 /** Neural voices in the order the picker lists them: the language's default first. */
 export function neuralVoicesFor(language: Language): NeuralVoice[] {
   const first = DEFAULT_NEURAL_VOICE[language];
-  return [...NEURAL_VOICES].sort((a, b) => Number(b.id === first) - Number(a.id === first));
+  return NEURAL_VOICES.filter((voice) => voice.languages.includes(language)).sort((a, b) => Number(b.id === first) - Number(a.id === first));
 }
 
 /** What the main process knows of the neural voice, sent to every window when it changes. */
@@ -110,6 +136,19 @@ export interface NeuralVoiceStatus {
   engineError?: string;
 }
 
+export type ModelStatus = Pick<NeuralVoiceStatus, "model" | "percent" | "downloadError">;
+export type EngineStatus = Pick<NeuralVoiceStatus, "engine" | "engineError">;
+
+export interface VoiceStatus {
+  models: Record<ModelKey, ModelStatus>;
+  engines: Record<VoiceEngine, EngineStatus>;
+}
+
+export function statusFor(status: VoiceStatus | undefined, id: string): NeuralVoiceStatus | undefined {
+  const voice = neuralVoice(id) ?? neuralVoice(DEFAULT_NEURAL_VOICE.en)!;
+  return status && { ...status.models[voice.model], ...status.engines[voice.engine] };
+}
+
 /** True when a sentence can be given to the neural voice now. */
 export const neuralUsable = (status: NeuralVoiceStatus | undefined): boolean =>
   status !== undefined && status.model === "ready" && status.engine !== "unavailable" && status.engine !== "failed";
@@ -121,7 +160,7 @@ export function shouldAutoDownloadNeuralVoice(
 ): boolean {
   return (
     settings.voiceEnabled &&
-    (settings.voiceName === "" || isNeuralVoiceId(settings.voiceName)) &&
+    (settings.voiceName === "" || neuralVoice(settings.voiceName)?.engine === "supertonic") &&
     status.model === "missing" &&
     status.engine !== "unavailable"
   );
