@@ -313,8 +313,6 @@ See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap
 
-- Output guardrail: check that every number in the model's answer appears in the facts, and fall back to the
-  deterministic answer otherwise.
 - Evaluation set: more situations, and live ratings from the race journal next to the offline scores
   (synthetic scenarios and a local-model script are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
