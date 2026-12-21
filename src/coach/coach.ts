@@ -4,8 +4,15 @@ import { SYSTEM_PROMPT, buildUserMessage } from "./prompt";
 
 /** Minimal language model interface: easy to fake in tests. */
 export interface Llm {
-  complete(input: { system: string; user: string }): Promise<string>;
-  completeStream?(input: { system: string; user: string }, onDelta: (chunk: string) => void): Promise<string>;
+  /** `signal`: nobody waits for the answer any more, so the model can stop writing it. */
+  complete(input: LlmInput): Promise<string>;
+  completeStream?(input: LlmInput, onDelta: (chunk: string) => void): Promise<string>;
+}
+
+export interface LlmInput {
+  system: string;
+  user: string;
+  signal?: AbortSignal;
 }
 
 export interface CoachAnswer {

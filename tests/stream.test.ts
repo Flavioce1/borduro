@@ -255,6 +255,23 @@ describe("server stream errors and AnthropicLlm", () => {
     await expect(llm.completeStream({ system: "s", user: "u" }, () => undefined)).rejects.toThrow();
   });
 
+  it("cancels the Anthropic request when the caller stops waiting", async () => {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      signals.push(init.signal as AbortSignal);
+      return new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+    });
+    const llm = new AnthropicLlm("sk-test", "claude-haiku-4-5");
+    const gone = new AbortController();
+    const calls = [
+      llm.complete({ system: "s", user: "u", signal: gone.signal }),
+      llm.completeStream({ system: "s", user: "u", signal: gone.signal }, () => undefined),
+    ];
+    gone.abort(new Error("gone"));
+    for (const call of calls) await expect(call).rejects.toThrow("gone");
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
+  });
+
   it("lets AnthropicLlm finish after the first-text timeout once text has arrived", async () => {
     vi.useFakeTimers();
     const encoder = new TextEncoder();
