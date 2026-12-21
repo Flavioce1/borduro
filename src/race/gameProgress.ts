@@ -1,3 +1,4 @@
+import type { TimedPower } from "./resume";
 import type { Sample } from "../types";
 
 /**
@@ -30,6 +31,8 @@ export interface GameProgress {
    * so they can be that old, while a live estimate is stamped with the current time.
    */
   fileSampleMs?: number;
+  /** New FIT records on a file write only. Distance ticks carry just the latest readings. */
+  fileRecords?: TimedPower[];
 }
 
 /** Distance over which the gradient is measured: long enough to smooth the altitude steps of the file. */
@@ -69,7 +72,7 @@ function validSpeed(speed: number | undefined): number | undefined {
   return speed !== undefined && Number.isFinite(speed) && speed >= 0 ? speed : undefined;
 }
 
-export function progressFromSamples(startMs: number, samples: readonly Sample[]): GameProgress | undefined {
+export function progressFromSamples(startMs: number, samples: readonly Sample[], afterMs = -Infinity): GameProgress | undefined {
   const withDistance = samples.filter((s) => typeof s.distanceM === "number");
   const last = withDistance[withDistance.length - 1];
   if (!last || last.distanceM === undefined) return undefined;
@@ -85,6 +88,9 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[])
     ...(typeof last.hr === "number" && Number.isFinite(last.hr) && { lastHr: Math.round(last.hr) }),
     ...(typeof last.cadence === "number" && Number.isFinite(last.cadence) && { lastCadence: Math.round(last.cadence) }),
     ...(gradePct !== undefined && { gradePct }),
+    fileRecords: samples
+      .filter(s => startMs + s.t * 1000 > afterMs)
+      .map(s => ({ atMs: startMs + s.t * 1000, power: s.power, hr: s.hr })),
     fileSampleMs: startMs + last.t * 1000,
   };
 }

@@ -8,7 +8,7 @@ import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { averageSpeed, estimateRemaining, fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
-import { AutosaveThrottle, fillGap, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
+import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
 import { FinishLine, type FinishLineState } from "../../../../src/race/routeFinish";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
@@ -124,6 +124,7 @@ export class RaceEngine {
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
+  private lastFileRecordMs: number;
   private pendingStreams = new Map<string, Exchange>();
   private reqCounter = 0;
   private readonly monitor: AlertMonitor | undefined;
@@ -163,6 +164,7 @@ export class RaceEngine {
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
     this.startedAt = resume?.state.resume.startedAtMs ?? Date.now();
     this.resumed = resume && this.restore(resume);
+    this.lastFileRecordMs = this.resumed?.lastSampleMs ?? resume?.state.resume.balanceAtMs ?? this.startedAt - 1;
   }
 
   /**
@@ -379,16 +381,29 @@ export class RaceEngine {
     }
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     this.game = p;
-    // Last resort: if neither Bluetooth nor Sauce provides power, read the latest value from the FIT file being recorded.
+    if (now - this.lastBlePowerMs <= 5000 || now - this.lastSaucePowerMs <= 8000) return;
+
+    const atMs = p.fileSampleMs ?? p.lastSampleMs;
+    if (now - atMs >= MAX_FILE_LAG_S * 1000) return;
+    const after = Math.max(this.lastFileRecordMs, this.lastBlePowerMs, this.lastSaucePowerMs);
+    // A cached distance tick at startup may have only the last record.
     const file = fileReadings(p, now);
-    if (file && now - this.lastBlePowerMs > 5000 && now - this.lastSaucePowerMs > 8000) {
-      this.readings.set("power", file.powerW, now);
-      this.session.addPower(file.powerW, performance.now() / 1000);
-      if (file.hr !== undefined && now - this.lastBleHrMs > 5000) {
-        this.readings.set("hr", file.hr, now);
-        this.session.addHr(file.hr, performance.now() / 1000);
+    const records = p.fileRecords ?? (file ? [{ atMs, power: file.powerW, hr: file.hr }] : []);
+    const nowT = performance.now() / 1000;
+    for (const s of recordedPower(records, after, now + 1000)) {
+      // FIT timestamps have second precision. Keep the original time for deduplication even when clamped.
+      if (s.atMs <= this.lastFileRecordMs) continue;
+      this.lastFileRecordMs = s.atMs;
+      const ms = Math.min(s.atMs, now);
+      const t = nowT - (now - ms) / 1000;
+      const fileUntilMs = ms + MAX_FILE_LAG_S * 1000;
+      this.session.addPower(s.power, t);
+      this.readings.set("power", s.power, ms, fileUntilMs);
+      if (s.hr !== undefined && now - this.lastBleHrMs > 5000 && s.atMs > this.lastBleHrMs) {
+        this.session.addHr(s.hr, t);
+        this.readings.set("hr", s.hr, ms, fileUntilMs);
       }
-      if (file.cadence !== undefined) this.readings.set("cadence", file.cadence, now);
+      if (s.atMs === atMs && p.lastCadence !== undefined) this.readings.set("cadence", p.lastCadence, ms, fileUntilMs);
     }
   }
 
@@ -530,6 +545,7 @@ export class RaceEngine {
         model: this.model,
         balanceJ: this.session.balanceJ,
         live,
+        fileActive: { power: power.fileActive, hr: hr.fileActive },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
         ...(course && { course }),

@@ -151,6 +151,7 @@ function watchFitFile(
   onRide?: (file: string, startMs: number | undefined, samples: Sample[]) => void,
 ): () => void {
   let previousMtimeMs: number | undefined;
+  let lastRecordMs = -Infinity;
   let reading = false;
   let pendingMtimeMs: number | undefined;
   let stopped = false;
@@ -167,7 +168,8 @@ function watchFitFile(
     try {
       const { startMs, samples } = await parseFitDetailed(await fs.promises.readFile(file));
       if (stopped) return;
-      const progress = startMs === undefined ? undefined : progressFromSamples(startMs, samples);
+      const progress = startMs === undefined ? undefined : progressFromSamples(startMs, samples, lastRecordMs);
+      for (const record of progress?.fileRecords ?? []) lastRecordMs = Math.max(lastRecordMs, record.atMs);
       send({ progress, fileMtimeMs: mtimeMs, writeIntervalS });
       onRide?.(file, startMs, samples);
     } catch (e) {
