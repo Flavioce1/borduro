@@ -155,6 +155,30 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(ride.quickText).toBe("Yes: up to 263 W for 20 min, you're at 240 W.");
   });
 
+  it("falls back to the 20-minute horizon when remaining distance is zero or negative", () => {
+    for (const [question, ctx] of [
+      ["what power can I hold?", { ...base, progress: { remainingM: 0, speedKmh: 36 } }],
+      ["what power can I hold? 0 km to go", base],
+      ["how hard can I keep going?", { ...base, progress: { remainingM: -10, speedKmh: 36 } }],
+    ] as const) {
+      const r = prepareAnswer(question, ctx);
+      if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();
+      expect(r.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263, verdict: "go" });
+      expect(r.quickText).toBe("Yes: up to 263 W for 20 min, you're at 240 W.");
+      expect(r.request.live?.remainingS).toBeUndefined();
+      expect(r.request.live?.finishBasis).toBeUndefined();
+      expect(roundTrip(r.request)).toEqual(r.request);
+    }
+    const fr = prepareAnswer("quelle puissance je peux tenir ?", {
+      ...base,
+      progress: { remainingM: 0, speedKmh: 36 },
+      language: "fr",
+    });
+    if (fr.kind !== "ready" || fr.request.kind !== "hold") throw new Error();
+    expect(fr.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263 });
+    expect(fr.quickText).toBe("Oui : jusqu'à 263 W sur 20 min, tu es à 240 W.");
+  });
+
   it("turns an attack into a hold question in a ride, which has no finish", () => {
     const r = prepareAnswer("can I go at 300 W?", { ...base, mode: "ride", progress: undefined });
     if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();

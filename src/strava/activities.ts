@@ -1,4 +1,4 @@
-import { powerCurve, toPerSecondPower, type PowerCurvePoint } from "../engine/powerCurve";
+import { MAX_POWER_W, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../engine/powerCurve";
 import { normalizedPower, type RideStats } from "../history/rideStats";
 import type { Sample } from "../types";
 
@@ -79,7 +79,7 @@ export function summaryFromStreams(body: unknown): { curve: PowerCurvePoint[]; n
     const t = num(time[i]);
     if (t === undefined || t < 0) continue;
     const w = num(watts[i]);
-    samples.push({ t, power: w !== undefined && w >= 0 && w < 3000 ? w : 0 });
+    samples.push({ t, power: w !== undefined && w >= 0 && w < MAX_POWER_W ? w : 0 });
   }
   const perSecond = toPerSecondPower(samples);
   const np = normalizedPower(perSecond);

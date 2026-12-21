@@ -1,5 +1,8 @@
 import type { Sample } from "../types";
 
+/** Recorded power at or above this is implausible (glitch spike) and dropped on import. */
+export const MAX_POWER_W = 3000;
+
 /**
  * Resamples timestamped samples to one power value per second (regular 1 s grid).
  * Seconds without a sample (pauses, dropouts) count as 0 W. This is the conservative choice:

@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { listModels, phraseDirect, visibleAnswer } from "../app/main/directLlm";
 import type { CoachRequest } from "../src/coach/request";
 import { DEFAULT_SETTINGS, normalizeSettings, SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks, type Settings } from "../app/shared/settings";
@@ -15,6 +15,8 @@ interface Seen {
 
 const servers: http.Server[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   await Promise.all(servers.splice(0).map((s) => new Promise<void>((r) => s.close(() => r()))));
 });
 
@@ -164,5 +166,154 @@ describe("own AI settings", () => {
     expect(shown.openaiKey).toBe("");
     expect(JSON.stringify(shown)).not.toContain("sk-ant-secret");
     expect(withoutKeyMasks({ anthropicKey: SAVED_KEY_MASK, openaiKey: "sk-new" })).toEqual({ openaiKey: "sk-new" });
+  });
+});
+
+describe("own AI: incomplete and failing streams", () => {
+  it("fails an Anthropic stream that emits an error event after partial text", async () => {
+    const provider = await fakeProvider((_seen, res) =>
+      sse(res, [
+        { type: "content_block_delta", delta: { type: "text_delta", text: "Réserve pleine, " } },
+        { type: "error", error: { type: "overloaded_error", message: "Overloaded" } },
+      ]),
+    );
+    const res = await phraseDirect(
+      request,
+      "anthropic",
+      settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
+      () => undefined,
+      provider.url,
+    );
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Overloaded");
+  });
+
+  it("fails an Anthropic stream that ends without message_stop after partial text", async () => {
+    const provider = await fakeProvider((_seen, res) =>
+      sse(res, [{ type: "content_block_delta", delta: { type: "text_delta", text: "Réserve pleine, " } }]),
+    );
+    const res = await phraseDirect(
+      request,
+      "anthropic",
+      settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
+      () => undefined,
+      provider.url,
+    );
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBeTruthy();
+  });
+
+  it("fails an OpenAI stream that emits an error after partial text", async () => {
+    const provider = await fakeProvider((_seen, res) =>
+      sse(res, [{ choices: [{ delta: { content: "Go " } }] }, { error: { message: "Upstream dropped" } }]),
+    );
+    const res = await phraseDirect(
+      request,
+      "openai",
+      settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }),
+    );
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Upstream dropped");
+  });
+
+  it("fails an OpenAI stream that ends without [DONE] or finish_reason after partial text", async () => {
+    const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Go " } }] }]));
+    const res = await phraseDirect(
+      request,
+      "openai",
+      settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }),
+    );
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBeTruthy();
+  });
+
+  it("accepts an OpenAI stream that ends with finish_reason stop even without [DONE]", async () => {
+    const provider = await fakeProvider((_seen, res) =>
+      sse(res, [{ choices: [{ delta: { content: "Go now." }, finish_reason: "stop" }] }]),
+    );
+    const res = await phraseDirect(
+      request,
+      "openai",
+      settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }),
+    );
+    expect(res.error).toBeUndefined();
+    expect(res.text).toBe("Go now.");
+  });
+
+  it("lets a cloud stream finish after the first-text timeout once visible text arrives", async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    vi.stubGlobal("fetch", async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          setTimeout(
+            () => controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "Go " } }] })}\n\n`)),
+            4000,
+          );
+          setTimeout(() => {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "now." } }] })}\n\n`));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+          }, 9000);
+        },
+      });
+      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+    });
+
+    const pending = phraseDirect(
+      request,
+      "openai",
+      settings({ openaiBaseUrl: "http://example.invalid/v1", openaiKey: "sk-test", openaiModel: "some-model" }),
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(9500);
+    const res = await pending;
+    expect(res.error).toBeUndefined();
+    expect(res.text).toBe("Go now.");
+  });
+
+  it("times out a cloud stream that emits no visible text within the first-text timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")));
+      });
+    });
+
+    const pending = phraseDirect(
+      request,
+      "openai",
+      settings({ openaiBaseUrl: "http://example.invalid/v1", openaiKey: "sk-test", openaiModel: "some-model" }),
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(6100);
+    const res = await pending;
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Model too slow");
+  });
+
+  it("times out a started cloud stream that stalls past the total timeout", async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "Go " } }] })}\n\n`));
+          init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason ?? new Error("aborted")));
+        },
+      });
+      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+    });
+
+    const pending = phraseDirect(
+      request,
+      "openai",
+      settings({ openaiBaseUrl: "http://example.invalid/v1", openaiKey: "sk-test", openaiModel: "some-model" }),
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(15_100);
+    const res = await pending;
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Model too slow");
   });
 });

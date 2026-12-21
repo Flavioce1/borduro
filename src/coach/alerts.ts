@@ -62,6 +62,8 @@ export interface AlertCandidate {
   text: string;
   /** The alert this one closes ("power-back" closes "power-lost"): it may follow it within the cap. */
   closes?: string;
+  /** True when the alert may follow another one within the cap, still after the minimum gap. */
+  ignoresCap?: boolean;
 }
 
 /** What the rules share on one tick: the input, plus what is worked out once for all of them. */
@@ -149,6 +151,7 @@ const SIGNAL_COOLDOWN_S = 120;
 /** Race milestones, in km to go. A milestone seen more than 25 % past its distance is no longer news. */
 export const MILESTONES_KM = [5, 2, 1] as const;
 const MILESTONE_LATE_SHARE = 0.25;
+const FINALE_KM = 2;
 /** Ride: the 30-second power above CP this long, then under it this long before it can be said again. */
 export const OVER_CP_AFTER_S = 300;
 export const OVER_CP_CLEAR_S = 60;
@@ -212,7 +215,7 @@ export class AlertMonitor {
     if (!this.last) return true;
     const gap = nowS - this.last.atS;
     if (gap < ALERT_MIN_GAP_S) return false;
-    return gap >= ALERT_CAP_S || candidate.priority > this.last.priority || candidate.closes === this.last.id;
+    return gap >= ALERT_CAP_S || candidate.priority > this.last.priority || candidate.closes === this.last.id || candidate.ignoresCap === true;
   }
 }
 
@@ -460,7 +463,13 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
         passed.add(level);
         return undefined;
       }
-      return { id: `to-go-${level}km`, priority: PRIORITY.milestone, cooldownS: 0, text: milestoneText(f, level) };
+      return {
+        id: `to-go-${level}km`,
+        priority: PRIORITY.milestone,
+        cooldownS: 0,
+        text: milestoneText(f, level),
+        ...(level <= FINALE_KM && { ignoresCap: true }),
+      };
     },
     handled(candidate) {
       const level = Number(/^to-go-([\d.]+)km$/.exec(candidate.id)?.[1]);
