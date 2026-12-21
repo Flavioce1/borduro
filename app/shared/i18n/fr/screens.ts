@@ -276,6 +276,12 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Interrupted: Borduro closed before the end of the ride. The summary covers it up to {time}, as last saved.":
     "Interrompue : Borduro s’est fermé avant la fin de la sortie. Le bilan la couvre jusqu’à {time}, telle qu’enregistrée en dernier.",
 
+  // Profile without a real effort
+  "Your best 5 minutes barely beat your best 20, so this reserve is probably too small. Ride 5 minutes flat out for advice you can trust.":
+    "Tes 5 meilleures minutes dépassent à peine tes 20 meilleures : cette réserve est sans doute trop petite. Roule 5 minutes à fond pour des conseils fiables.",
+  "Your best 20 minutes are far below your best 5, so this reserve is probably too big. Ride 20 minutes flat out for advice you can trust.":
+    "Tes 20 meilleures minutes sont loin de tes 5 meilleures : cette réserve est sans doute trop grande. Roule 20 minutes à fond pour des conseils fiables.",
+
   // Errors and unsaved settings
   "Something went wrong on this screen.": "Cet écran a rencontré un problème.",
   "Reload Borduro: a race in progress is saved and can be resumed.": "Recharge Borduro : une course en cours est enregistrée et peut être reprise.",

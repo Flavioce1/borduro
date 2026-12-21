@@ -2,6 +2,7 @@ import { useState, type PointerEvent, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { profileDoubt } from "../../../../src/engine/criticalPower";
 import type { ProfileMessage, StravaStatusMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -65,6 +66,7 @@ export function Profile({
             <>
               <Panel>
                 <ProfileMetrics profile={profile} weightKg={weightKg} />
+                <ProfileDoubtNote profile={profile} />
                 <p className="mt-4 border-t border-border pt-3 text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
               </Panel>
               <Panel className="grid gap-4" aria-labelledby="best-efforts">
@@ -137,6 +139,7 @@ export function ProfilePreview({ profile, weightKg, onProfile, children }: {
         {profile?.ok ? (
           <>
             <ProfileMetrics profile={profile} weightKg={weightKg} />
+            <ProfileDoubtNote profile={profile} />
             <p className="text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
           </>
         ) : <ProfileStatus profile={profile} />}
@@ -165,6 +168,21 @@ function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightK
       </Metric>
       <Metric label={t("W′ reserve")} value={<AnimatedNumber value={profile.model.wPrime / 1000} from={0} format={(n) => fmtFixed(n, 1)} durationMs={700} />} unit="kJ" />
     </div>
+  );
+}
+
+/** Says when the figures come from rides without a real effort, and which one to ride. */
+function ProfileDoubtNote({ profile }: { profile: LoadedProfile }) {
+  const doubt = profileDoubt(profile.model);
+  if (!doubt) return null;
+  return (
+    <Alert className="mt-3">
+      <AlertDescription>
+        {doubt === "short-effort"
+          ? t("Your best 5 minutes barely beat your best 20, so this reserve is probably too small. Ride 5 minutes flat out for advice you can trust.")
+          : t("Your best 20 minutes are far below your best 5, so this reserve is probably too big. Ride 20 minutes flat out for advice you can trust.")}
+      </AlertDescription>
+    </Alert>
   );
 }
 
