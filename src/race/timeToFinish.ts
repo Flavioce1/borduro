@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { effortCap, type ShortBests } from "../engine/shortEfforts";
 import { steadySpeedMs, type CalibrationPoint, type RideParams } from "../game/virtualSpeed";
 import { altitudesBetween, covers, type CourseProfile } from "./course";
 
@@ -129,17 +130,18 @@ export function finishClock(course: CourseProfile | undefined, fromM: number, to
  * The highest power that can be held to the finish on this road: P such that P = CP + W′bal / time(P).
  * The time falls as the power rises, so the answer is found by bisection between CP and 3000 W.
  */
-export function maxPowerOnCourse(model: CriticalPowerModel, balanceJ: number, clock: FinishClock): number {
+export function maxPowerOnCourse(model: CriticalPowerModel, balanceJ: number, clock: FinishClock, bests?: ShortBests): number {
   const usable = Math.max(balanceJ, 0);
   const gap = (p: number) => p - (model.cp + usable / clock(p));
   let lo = model.cp;
   let hi = 3000;
   if (gap(lo) >= 0) return lo;
-  if (gap(hi) <= 0) return hi;
+  if (gap(hi) <= 0) return Math.min(hi, effortCap(clock(hi), bests));
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
     if (gap(mid) < 0) lo = mid;
     else hi = mid;
   }
-  return lo;
+  // Close to the line, the rider's best short efforts limit the model (see src/engine/shortEfforts.ts).
+  return Math.max(model.cp, Math.min(lo, effortCap(clock(lo), bests)));
 }

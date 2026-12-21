@@ -63,7 +63,8 @@ export function assessRival(input: {
     ...(rider.powerW !== undefined && { livePowerW: Math.round(rider.powerW) }),
     ...(rider.wkg !== undefined && { liveWkg: Math.round(rider.wkg * 100) / 100 }),
     ...(rider.hr !== undefined && { liveHr: Math.round(rider.hr) }),
-    ...(effortPctFtp !== undefined && { effortPctFtp }),
+    // Past the allow-list bound the public FTP is wrong: better no figure than a refused request.
+    ...(effortPctFtp !== undefined && effortPctFtp <= 400 && { effortPctFtp }),
     ...(rider.category && { category: rider.category }),
     ...(rider.racingScore !== undefined && { racingScore: Math.round(rider.racingScore) }),
     ...(rider.ftpWkg !== undefined && { ftpWkg: Math.round(rider.ftpWkg * 100) / 100 }),
