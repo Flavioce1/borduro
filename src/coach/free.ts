@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { holdSeconds } from "./hold";
+import { MAX_DURATION_S } from "./live";
 
 /**
  * A question the rules do not recognize ("Other" or a voice question). The model gets the rider's words with every
@@ -64,10 +65,13 @@ export function buildFreeFacts(
     maxPower5minW: forDuration(300),
     maxPower20minW: forDuration(1200),
   };
-  if (input.remainingS !== undefined && input.remainingS > 0) facts.maxPowerToFinishW = forDuration(input.remainingS);
+  if (input.remainingS !== undefined && input.remainingS > 0) {
+    facts.maxPowerToFinishW = forDuration(input.remainingS);
+  }
   if (input.avg30s !== undefined) {
     const hold = holdSeconds(model, input.balanceJ, input.avg30s);
-    if (Number.isFinite(hold)) facts.holdCurrentS = Math.round(hold);
+    const holdS = Number.isFinite(hold) ? Math.round(hold) : undefined;
+    if (holdS !== undefined && holdS <= MAX_DURATION_S) facts.holdCurrentS = holdS;
   }
   return facts;
 }

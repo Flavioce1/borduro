@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import type { Verdict } from "./decide";
+import { MAX_DURATION_S } from "./live";
 
 /**
  * "How long can I hold this?" and "how hard can I keep going?": the questions of a ride without a finish line
@@ -35,12 +36,13 @@ export function holdSeconds(model: CriticalPowerModel, balanceJ: number, powerW:
 /** How long a power can be held: "go" for 20 minutes or more, "partial" from 30 seconds, "no" below. */
 export function decideHold(model: CriticalPowerModel, balanceJ: number, powerW: number, current: boolean): HoldFacts {
   const hold = holdSeconds(model, balanceJ, powerW);
+  const holdS = Number.isFinite(hold) ? Math.round(hold) : undefined;
   const verdict: Verdict = hold >= LONG_HOLD_S ? "go" : hold >= MIN_USEFUL_S ? "partial" : "no";
   return {
     verdict,
     powerW: Math.round(powerW),
     current,
-    ...(Number.isFinite(hold) && { holdS: Math.round(hold) }),
+    ...(holdS !== undefined && holdS <= MAX_DURATION_S && { holdS }),
   };
 }
 
@@ -59,11 +61,12 @@ export function decideHorizon(
   const maxPowerW = model.cp + Math.max(balanceJ, 0) / durationS;
   const verdict: Verdict = currentW <= maxPowerW ? "go" : currentW <= 1.1 * maxPowerW ? "partial" : "no";
   const hold = holdSeconds(model, balanceJ, currentW);
+  const holdS = Number.isFinite(hold) ? Math.round(hold) : undefined;
   return {
     verdict,
     powerW: Math.round(currentW),
     current: true,
-    ...(Number.isFinite(hold) && { holdS: Math.round(hold) }),
+    ...(holdS !== undefined && holdS <= MAX_DURATION_S && { holdS }),
     durationS: Math.round(durationS),
     ...(assumed && { durationAssumed: true }),
     maxPowerW: Math.round(maxPowerW),
