@@ -1,4 +1,5 @@
 import type { RaceSession } from "../live/session";
+import { LIMITS } from "../sensors/liveReadings";
 
 /**
  * A race that survives a crash, a quit or a restart.
@@ -107,9 +108,6 @@ export interface GapReport {
   lastSampleMs?: number;
 }
 
-/** Above this, a recorded power value is implausible and left out (same bound as the coach's facts). */
-const MAX_POWER_W = 3000;
-
 /**
  * Replays the power recorded while the app was closed into a restored session, through the same W′ model as live
  * samples. `toT` maps a wall-clock time to the session's clock. Samples outside the gap or implausible are left out;
@@ -125,7 +123,7 @@ export function fillGap(
   const before = session.snapshot().ridingS;
   let lastSampleMs: number | undefined;
   const usable = samples
-    .filter((s) => s.atMs > fromMs && s.atMs <= nowMs && Number.isFinite(s.power) && s.power >= 0 && s.power <= MAX_POWER_W)
+    .filter((s) => s.atMs > fromMs && s.atMs <= nowMs && Number.isFinite(s.power) && s.power >= LIMITS.power.min && s.power <= LIMITS.power.max)
     .sort((a, b) => a.atMs - b.atMs);
   for (const s of usable) {
     const t = toT(s.atMs);
