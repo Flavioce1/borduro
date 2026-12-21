@@ -33,6 +33,8 @@ export interface AlertInput {
   balanceJ: number;
   /** The ride right now, as the coach sees it: stale or implausible signals are in `lost` and their values left out. */
   live: LiveFacts;
+  /** Normal gaps between FIT writes hide stale values but do not mean the file stopped updating. */
+  fileActive?: Partial<Record<"power" | "hr", boolean>>;
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
@@ -378,13 +380,15 @@ export function cautionRule(): AlertRule {
   };
 }
 
-const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back", Record<Language, string>>> = {
+const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back" | "fileBack", Record<Language, string>>> = {
   power: {
     lost: { en: "Power signal lost: the numbers are paused.", fr: "Signal de puissance perdu : les chiffres sont en pause." },
+    fileBack: { en: "Recorded power is available again.", fr: "La puissance enregistrée est de nouveau disponible." },
     back: { en: "Power is back: the numbers are live again.", fr: "La puissance est revenue : les chiffres repartent." },
   },
   hr: {
     lost: { en: "Heart rate signal lost.", fr: "Signal cardio perdu." },
+    fileBack: { en: "Recorded heart rate is available again.", fr: "Le cardio enregistré est de nouveau disponible." },
     back: { en: "Heart rate is back.", fr: "Le cardio est revenu." },
   },
 };
@@ -400,7 +404,8 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
   let lostSaid = false;
   return {
     check(f) {
-      const lost = f.live.lost?.includes(signal) ?? false;
+      const file = f.fileActive?.[signal];
+      const lost = !file && f.live.lost?.includes(signal);
       const ok = signal === "power" ? f.live.powerW !== undefined : f.live.hr !== undefined;
       if (lost) {
         okSince = undefined;
@@ -409,7 +414,7 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal].lost[f.language] };
       }
       lostSince = undefined;
-      if (!ok) return undefined;
+      if (!file && !ok) return undefined;
       okSince ??= f.nowS;
       const okFor = f.nowS - okSince;
       if (okFor < SIGNAL_CONFIRM_S) return undefined;
@@ -424,7 +429,7 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         id: `${signal}-back`,
         priority: PRIORITY.signalBack,
         cooldownS: SIGNAL_COOLDOWN_S,
-        text: SIGNAL_TEXT[signal].back[f.language],
+        text: SIGNAL_TEXT[signal][file ? "fileBack" : "back"][f.language],
         closes: `${signal}-lost`,
       };
     },
