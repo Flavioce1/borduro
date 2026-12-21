@@ -78,7 +78,12 @@ interface CacheEntry {
   curve: PowerCurvePoint[];
   /** Ride aggregates; absent from caches written before the coach used the history (the file is read again). */
   stats?: RideStats;
+  /** STATS_VERSION the aggregates were computed with. */
+  statsV?: number;
 }
+
+/** To raise when the aggregates are computed differently: the files are then read once more. 2: pauses left out of NP. */
+const STATS_VERSION = 2;
 
 type CurveCache = Record<string, CacheEntry>;
 
@@ -166,7 +171,7 @@ export async function computeProfile(
     const source: Source = imported ? "imported" : "local";
     const hit = cache[key];
     const cached = hit && hit.sizeBytes === ride.sizeBytes && hit.mtimeMs === ride.mtimeMs && Array.isArray(hit.curve) ? hit : undefined;
-    if (cached?.stats) {
+    if (cached?.stats && cached.statsV === STATS_VERSION) {
       nextCache[key] = cached;
       parsed.push({ startMs: rideStartMs(ride, imported, cached.stats.startMs), source, curve: cached.curve });
       rideStats.push(cached.stats);
@@ -177,14 +182,16 @@ export async function computeProfile(
       const stats = rideStatsFromSamples(samples, startMs ?? rideTimestampMs(ride));
       // A cached curve whose file no longer yields samples is kept: the profile does not lose a ride it had.
       const curve = stats?.curve ?? (cached?.curve.length ? cached.curve : powerCurve(toPerSecondPower(samples)));
-      nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve, ...(stats && { stats }) };
+      nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve, ...(stats && { stats, statsV: STATS_VERSION }) };
       cacheDirty = true;
       parsed.push({ startMs: rideStartMs(ride, imported, startMs), source, curve });
       if (stats) rideStats.push(stats);
     } catch {
       if (cached) {
         nextCache[key] = cached;
-        parsed.push({ startMs: rideTimestampMs(ride), source, curve: cached.curve });
+        parsed.push({ startMs: rideStartMs(ride, imported, cached.stats?.startMs), source, curve: cached.curve });
+        // Computed the former way, but the file can no longer be read: better than losing the ride.
+        if (cached.stats) rideStats.push(cached.stats);
       } else {
         skipped += 1;
       }

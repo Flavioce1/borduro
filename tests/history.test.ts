@@ -78,12 +78,44 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     ];
     const stats = { startMs: Date.UTC(2026, 10, 20, 17), durationS: 3600, workKJ: 800, npW: 240, curve };
     const cacheFile = path.join(dir, "fit-cache.json");
-    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats } }));
+    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats, statsV: 2 } }));
 
     const res = await computeProfile(dir, { cacheFile, nowMs: Date.UTC(2026, 11, 1) });
     expect(res.rides).toBe(1);
     expect(res.skipped).toBe(0);
     expect(res.rideStats).toEqual([stats]);
+  });
+
+  it("computes the aggregates of an older cache again, and keeps them when the file can no longer be read", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-version-"));
+    dirs.push(dir);
+    const names = ["2026-11-20-18-00-00.fit", "2026-11-22-18-00-00.fit"];
+    for (const [i, name] of names.entries()) {
+      const startS = Date.UTC(2026, 10, 20 + 2 * i, 17) / 1000;
+      // 5 minutes above the rest, for a critical power.
+      const points = Array.from({ length: 1500 }, (_, t) => ({ atS: startS + t, distanceM: 10 * t, power: t < 300 ? 300 : 240 }));
+      await fs.writeFile(path.join(dir, name), fitFile(points, false));
+    }
+    const cacheFile = path.join(dir, "fit-cache.json");
+    const options = { cacheFile, windowDays: 0 };
+    const fresh = await computeProfile(dir, options);
+    expect(fresh.rideStats.map((s) => s.npW)).toEqual([fresh.rideStats[0]?.npW, fresh.rideStats[0]?.npW]);
+
+    type Entry = { stats: { npW: number }; statsV?: number; sizeBytes: number; mtimeMs: number };
+    const cache = JSON.parse(await fs.readFile(cacheFile, "utf8")) as Record<string, Entry>;
+    for (const entry of Object.values(cache)) {
+      delete entry.statsV;
+      entry.stats.npW = 1;
+    }
+    const damaged = path.join(dir, names[0] as string);
+    const entry = cache[`${dir}:${names[0]}`] as Entry;
+    await fs.writeFile(damaged, Buffer.alloc(entry.sizeBytes, 0x41));
+    entry.mtimeMs = (await fs.stat(damaged)).mtimeMs;
+    await fs.writeFile(cacheFile, JSON.stringify(cache));
+
+    const again = await computeProfile(dir, options);
+    expect(again.rides).toBe(2);
+    expect(again.rideStats.map((s) => s.npW).sort()).toEqual([1, fresh.rideStats[0]?.npW].sort());
   });
 
   it("falls back to the full history when no ride falls within the last 90 days", async () => {
