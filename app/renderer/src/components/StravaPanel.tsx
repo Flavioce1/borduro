@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import type { StravaStatusMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { fmtDecimal } from "../format";
+import { useConfirm } from "../lib/confirm";
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 
@@ -111,8 +112,17 @@ export function StravaPanel({
     }
   };
 
+  const disconnection = useConfirm(6000);
   const disconnect = async () => {
-    onChange(await window.coach.disconnectStrava());
+    disconnection.disarm();
+    setError("");
+    try {
+      const { revoked, ...next } = await window.coach.disconnectStrava();
+      onChange(next);
+      if (!revoked) setError(t("Disconnected on this computer, but Strava could not be told. Remove Borduro in your Strava settings, under My Apps."));
+    } catch {
+      setError(t("Could not disconnect Strava. Try again."));
+    }
   };
 
   if (status?.connected) {
@@ -142,10 +152,18 @@ export function StravaPanel({
             </Button>
           </div>
         )}
-        <div>
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => void disconnect()}>
-            {t("Disconnect Strava")}
-          </Button>
+        <div className="grid justify-items-start gap-1">
+          {disconnection.armed ? (
+            <>
+              <p className="text-xs text-muted-foreground" role="status">{t("The rides read from Strava will be erased from this computer.")}</p>
+              <Button type="button" variant="destructive" size="sm" onClick={() => disconnection.confirm(() => void disconnect())}>{t("Confirm")}</Button>
+            </>
+          ) : (
+            <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={disconnection.arm}>
+              {t("Disconnect Strava")}
+            </Button>
+          )}
+          {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
       </div>
     );
