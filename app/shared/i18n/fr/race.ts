@@ -6,6 +6,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Zwift live · file": "Direct Zwift · fichier",
   "+{gap} s ({n} rider{watts})": "+{gap} s ({n} cour.{watts})",
   "+{gap} s ({n} riders{watts})": "+{gap} s ({n} cour.{watts})",
+  "Could not compute an answer.": "Impossible de calculer une réponse.",
 
   // Live sensors
   "Could not connect: {error}": "Connexion impossible : {error}",

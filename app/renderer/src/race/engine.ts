@@ -1,7 +1,7 @@
 import { ReplaySource } from "../../../../src/adapters/replay";
 import type { CourseContext } from "../../../../src/coach/ahead";
 import { AlertMonitor } from "../../../../src/coach/alerts";
-import { prepareAnswer } from "../../../../src/coach/answer";
+import { prepareAnswer, type Prepared } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
 import { buildLiveFacts } from "../../../../src/coach/live";
 import type { RiderFacts } from "../../../../src/coach/rider";
@@ -632,32 +632,38 @@ export class RaceEngine {
   async ask(question: string, options?: { transcribeMs?: number; targetRiderId?: string }): Promise<Exchange> {
     const t0 = performance.now();
     const now = Date.now();
-    const prepared = prepareAnswer(question, {
-      model: this.model,
-      power: this.readings.get("power", now),
-      hr: this.readings.get("hr", now),
-      cadence: this.readings.get("cadence", now),
-      balanceJ: this.session.balanceJ,
-      avg30s: this.session.average(30),
-      avg3min: this.session.average(180),
-      avg5min: this.session.average(300),
-      balanceTrend: this.session.balanceTrendPercent(),
-      hrDriftPct: this.session.hrDriftPercent(),
-      weightKg: this.weightKg,
-      mode: this.mode,
-      ...(this.rider && { rider: this.rider }),
-      speedKmh: this.liveSpeedKmh(),
-      elapsedS: this.elapsedS(),
-      doneM: this.doneM(),
-      gradePct: this.gradePct(),
-      progress: this.progress(),
-      course: this.courseContext(),
-      rivals: this.rivalsSnapshot,
-      targetRiderId: options?.targetRiderId,
-      nowMs: now,
-      defaultDeltaW: this.attackDeltaW,
-      language: getLanguage(),
-    });
+    let prepared: Prepared;
+    try {
+      prepared = prepareAnswer(question, {
+        model: this.model,
+        power: this.readings.get("power", now),
+        hr: this.readings.get("hr", now),
+        cadence: this.readings.get("cadence", now),
+        balanceJ: this.session.balanceJ,
+        avg30s: this.session.average(30),
+        avg3min: this.session.average(180),
+        avg5min: this.session.average(300),
+        balanceTrend: this.session.balanceTrendPercent(),
+        hrDriftPct: this.session.hrDriftPercent(),
+        weightKg: this.weightKg,
+        mode: this.mode,
+        ...(this.rider && { rider: this.rider }),
+        speedKmh: this.liveSpeedKmh(),
+        elapsedS: this.elapsedS(),
+        doneM: this.doneM(),
+        gradePct: this.gradePct(),
+        progress: this.progress(),
+        course: this.courseContext(),
+        rivals: this.rivalsSnapshot,
+        targetRiderId: options?.targetRiderId,
+        nowMs: now,
+        defaultDeltaW: this.attackDeltaW,
+        language: getLanguage(),
+      });
+    } catch (e) {
+      console.error("Could not prepare answer:", e);
+      prepared = { kind: "refuse", text: t("Could not compute an answer.") };
+    }
     const ex: Exchange = {
       at: this.elapsedS(),
       atMs: now,
