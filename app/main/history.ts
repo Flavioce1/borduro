@@ -119,6 +119,18 @@ function rideTimestampMs(ride: RideInfo): number {
   return ride.mtimeMs;
 }
 
+/** Two recordings of the same ride start within this of each other. */
+const SAME_RIDE_MS = 10 * 60_000;
+
+/**
+ * When a ride started. The game's own files are dated by their name, in the rider's local time. An imported file has
+ * any name ("7654321_ACTIVITY.fit") and the date of its copy, so only the time recorded inside says when it was
+ * ridden: dated by its copy, an old ride would count as today's form.
+ */
+function rideStartMs(ride: RideInfo, imported: boolean, recordedMs: number | undefined): number {
+  return imported && recordedMs !== undefined ? recordedMs : rideTimestampMs(ride);
+}
+
 /** Computes the profile (best efforts and critical power) from local rides, with caching and error tolerance. */
 export async function computeProfile(
   dir: string,
@@ -156,7 +168,7 @@ export async function computeProfile(
     const cached = hit && hit.sizeBytes === ride.sizeBytes && hit.mtimeMs === ride.mtimeMs && Array.isArray(hit.curve) ? hit : undefined;
     if (cached?.stats) {
       nextCache[key] = cached;
-      parsed.push({ startMs: rideTimestampMs(ride), source, curve: cached.curve });
+      parsed.push({ startMs: rideStartMs(ride, imported, cached.stats.startMs), source, curve: cached.curve });
       rideStats.push(cached.stats);
       continue;
     }
@@ -167,7 +179,7 @@ export async function computeProfile(
       const curve = stats?.curve ?? (cached?.curve.length ? cached.curve : powerCurve(toPerSecondPower(samples)));
       nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve, ...(stats && { stats }) };
       cacheDirty = true;
-      parsed.push({ startMs: rideTimestampMs(ride), source, curve });
+      parsed.push({ startMs: rideStartMs(ride, imported, startMs), source, curve });
       if (stats) rideStats.push(stats);
     } catch {
       if (cached) {
@@ -184,8 +196,11 @@ export async function computeProfile(
   }
 
   // Strava rides that are not already among the FIT files (a Zwift ride is also on Strava).
-  const localStarts = parsed.map((item) => item.startMs);
-  for (const ride of withoutLocalDuplicates(opts.stravaRides ?? [], localStarts)) {
+  const startsOf = (source: Source) => parsed.filter((item) => item.source === source).map((item) => item.startMs);
+  // The game's files are dated in local time, imported ones in universal time (see rideStartMs).
+  const importedStarts = startsOf("imported");
+  const notImported = (ride: StravaRide) => !importedStarts.some((start) => Math.abs(start - ride.startMs) <= SAME_RIDE_MS);
+  for (const ride of withoutLocalDuplicates(opts.stravaRides ?? [], startsOf("local"), SAME_RIDE_MS).filter(notImported)) {
     if (ride.curve.length > 0) parsed.push({ startMs: ride.startLocalMs, source: "strava", curve: ride.curve });
     rideStats.push(stravaRideStats(ride));
   }
@@ -223,16 +238,28 @@ export async function computeProfile(
   return { ...result, safety, skipped, windowDays: 0, usedAllHistory: false, rideStats };
 }
 
+/**
+ * Where to copy an imported file. Exports often share one name ("activity.fit"): a different ride gets a number
+ * instead of replacing the first one; the same file imported again keeps its place.
+ */
+async function importDestination(src: string, importDir: string): Promise<string> {
+  const { name, ext } = path.parse(src);
+  const content = await fs.promises.readFile(src);
+  for (let n = 1; ; n++) {
+    const dest = path.join(importDir, n === 1 ? `${name}${ext}` : `${name} (${n})${ext}`);
+    const existing = await fs.promises.readFile(dest).catch(() => undefined);
+    if (!existing || existing.equals(content)) return dest;
+  }
+}
+
 /** Copies external .fit files (Garmin Connect, Strava export...) into the local import folder. */
 export async function importFitFiles(filePaths: readonly string[], importDir: string): Promise<number> {
   await fs.promises.mkdir(importDir, { recursive: true });
   let count = 0;
   for (const src of filePaths) {
     if (!src.toLowerCase().endsWith(".fit")) continue;
-    const base = path.basename(src);
-    const dest = path.join(importDir, base);
     try {
-      await fs.promises.copyFile(src, dest);
+      await fs.promises.copyFile(src, await importDestination(src, importDir));
       count += 1;
     } catch {
       // Skip inaccessible files.
