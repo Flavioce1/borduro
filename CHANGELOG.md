@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
-  citation metadata, third-party notices, issue and pull request templates, Dependabot.
+  citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
 - Borduro interface: profile and race journal screens, floating race window, light and dark themes.
 - Peloton mode: group clustering, bridge-or-stay and rival assessment.
