@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LiveDistance } from "../src/race/liveDistance";
 import { parseLogPositions } from "../src/race/zwiftOdometer";
 
 const NOW = new Date(2026, 11, 6, 10, 30, 0).getTime();
@@ -35,5 +36,60 @@ describe("parseLogPositions", () => {
   it("dates a future time to the previous day (ride started before midnight)", () => {
     const [point] = parseLogPositions("[23:59:50] FPS 60.0, 0, 0, 0", new Date(2026, 11, 7, 0, 0, 10).getTime());
     expect(point?.atMs).toBe(new Date(2026, 11, 6, 23, 59, 50).getTime());
+  });
+});
+
+describe("parseLogPositions on DST days (Europe/Paris)", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "Europe/Paris");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const cases = [
+    { label: "spring forward (2026-03-29)", y: 2026, m: 2, d: 29 },
+    { label: "autumn fall-back (2026-10-25)", y: 2026, m: 9, d: 25 },
+    { label: "ordinary day (2026-06-15)", y: 2026, m: 5, d: 15 },
+  ];
+
+  for (const { label, y, m, d } of cases) {
+    it(`keeps positions usable by LiveDistance after 02:00 on ${label}`, () => {
+      const log = [
+        "[09:59:55] FPS 60, 0, 0, 0",
+        "[10:00:05] FPS 60, 10000, 0, 0",
+        "[10:00:15] FPS 60, 20000, 0, 0",
+      ].join("\n");
+      const nowMs = new Date(y, m, d, 10, 0, 15).getTime();
+      const positions = parseLogPositions(log, nowMs);
+      expect(positions.map((p) => p.atMs)).toEqual([
+        new Date(y, m, d, 9, 59, 55).getTime(),
+        new Date(y, m, d, 10, 0, 5).getTime(),
+        new Date(y, m, d, 10, 0, 15).getTime(),
+      ]);
+
+      const live = new LiveDistance();
+      live.onFit({
+        distanceM: 5000,
+        speedKmh: 0,
+        trendSpeedKmh: 0,
+        lastSampleMs: new Date(y, m, d, 10, 0, 0).getTime(),
+      });
+      for (const p of positions) live.onPosition(p);
+      const est = live.estimate(nowMs);
+      expect(est?.estimated).toBe(false);
+      // 15 s from 10:00:00 to 10:00:15 at 10 m/s (10000 cm / 10 s).
+      expect(est?.distanceM).toBeCloseTo(5150, 3);
+    });
+  }
+
+  it("steps back one calendar day across midnight into spring forward day", () => {
+    const [point] = parseLogPositions("[23:59:50] FPS 60, 0, 0, 0", new Date(2026, 2, 29, 0, 0, 10).getTime());
+    expect(point?.atMs).toBe(new Date(2026, 2, 28, 23, 59, 50).getTime());
+  });
+
+  it("steps back one calendar day across midnight into autumn fall-back day", () => {
+    const [point] = parseLogPositions("[23:59:50] FPS 60, 0, 0, 0", new Date(2026, 9, 25, 0, 0, 10).getTime());
+    expect(point?.atMs).toBe(new Date(2026, 9, 24, 23, 59, 50).getTime());
   });
 });

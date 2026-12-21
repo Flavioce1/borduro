@@ -1,4 +1,5 @@
 import type { RouteKey } from "./course";
+import { localClockMs } from "./zwiftOdometer";
 
 /**
  * The routes named in a Zwift Log.txt, with the time each was set, so that each saved ride can be told which route
@@ -68,29 +69,28 @@ const CHECKPOINT = /\[Route\]\s+Hit checkpoint (\d+) out of (\d+) on route:\s*"\
 const COMPLETE = /\[Route\]\s+Route complete\b/;
 const FINISH = /\[Route\]\s+RouteProgressInfo\(\)\s+Crossed finish line,\s*(.*?)\s*$/;
 const HALF_DAY_MS = 12 * 3_600_000;
-const DAY_MS = 24 * 3_600_000;
 
 export function parseRouteLog(content: string): RouteLog | undefined {
   const header = content.match(HEADER);
   if (!header) return undefined;
   const [, , , , y, mo, d] = header.map(Number) as number[];
-  const day0 = new Date(y as number, (mo as number) - 1, d as number).getTime();
   let dayOffset = 0;
   let previousTod: number | undefined;
   let startMs: number | undefined;
-  let endMs = day0;
+  let endMs = localClockMs(y as number, (mo as number) - 1, d as number, 0, 0, 0);
   const events: RouteEvent[] = [];
   const progress: RouteProgressEvent[] = [];
   let pending: { atMs: number; name: string; worldId?: number; routeHash?: number } | undefined;
   for (const line of content.split(/\r?\n/)) {
     const time = line.match(TIME);
     if (!time) continue;
-    const tod = ((Number(time[1]) * 60 + Number(time[2])) * 60 + Number(time[3])) * 1000;
-    if (previousTod !== undefined && tod < previousTod - HALF_DAY_MS) dayOffset += DAY_MS;
+    const h = Number(time[1]);
+    const mi = Number(time[2]);
+    const s = Number(time[3]);
+    const tod = ((h * 60 + mi) * 60 + s) * 1000;
+    if (previousTod !== undefined && tod < previousTod - HALF_DAY_MS) dayOffset += 1;
     previousTod = tod;
-    // Midnight is crossed by the clock, not by daylight saving: a local date is rebuilt from the day and time.
-    const base = new Date(day0 + dayOffset + HALF_DAY_MS);
-    const atMs = new Date(base.getFullYear(), base.getMonth(), base.getDate()).getTime() + tod;
+    const atMs = localClockMs(y as number, (mo as number) - 1, (d as number) + dayOffset, h, mi, s);
     startMs ??= atMs;
     endMs = atMs;
     if (!line.includes("[Route]")) continue;
