@@ -183,6 +183,28 @@ describe("neural voice service", () => {
     expect(voice.engineStatus().engine).toBe("ready");
   });
 
+  it("releases the previous voice engine when switching in either direction", async () => {
+    const slot = {};
+    const options = {
+      slot, modelDir: "/models", addonPath: "/runtime", isInstalled: async () => true,
+      fork: () => new FakeWorker({ synth: () => undefined }),
+    };
+    const supertonic = new NeuralVoiceService(options);
+    const pocket = new NeuralVoiceService({ ...options, engine: "pocket" });
+    await Promise.all([supertonic.refresh(), pocket.refresh()]);
+    const old = supertonic.synthesize(request);
+    await flush();
+    pocket.prepare("neural:pocket-alba");
+    await flush();
+    expect(supertonic.engineStatus().engine).toBe("idle");
+    expect((await old).ok).toBe(false);
+    expect(pocket.engineStatus().engine).toBe("ready");
+    supertonic.prepare();
+    await flush();
+    expect(pocket.engineStatus().engine).toBe("idle");
+    expect(supertonic.engineStatus().engine).toBe("ready");
+  });
+
   it("treats a sentence that never comes back as a hung worker", async () => {
     const { voice, workers } = service({ synth: () => undefined });
     await voice.refresh();

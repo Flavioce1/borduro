@@ -577,7 +577,9 @@ const voicesDir = path.join(app.getPath("userData"), "voices");
 const runtime = app.isPackaged
   ? path.join(process.resourcesPath, "tts-runtime", "pocket")
   : path.resolve(import.meta.dirname, "../../node_modules/onnxruntime-node");
+const voiceWorkerSlot = {};
 const pocket = new NeuralVoiceService({
+  slot: voiceWorkerSlot,
   engine: "pocket",
   modelDir: voicesDir,
   addonPath: fs.existsSync(path.join(runtime, "bin", "napi-v6", process.platform, process.arch, "onnxruntime_binding.node")) ? runtime : undefined,
@@ -603,6 +605,7 @@ async function refreshVoices() {
 }
 
 const neuralVoice = new NeuralVoiceService({
+  slot: voiceWorkerSlot,
   modelDir: modelDir(voicesDir, NEURAL_MODEL),
   addonPath: sherpaAddonPath(),
   fork: forkVoiceWorker,
