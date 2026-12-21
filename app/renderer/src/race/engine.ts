@@ -1,7 +1,7 @@
 import { ReplaySource } from "../../../../src/adapters/replay";
 import type { CourseContext } from "../../../../src/coach/ahead";
 import { AlertMonitor } from "../../../../src/coach/alerts";
-import { prepareAnswer } from "../../../../src/coach/answer";
+import { prepareAnswer, type Prepared } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
 import { buildLiveFacts } from "../../../../src/coach/live";
 import type { RiderFacts } from "../../../../src/coach/rider";
@@ -75,6 +75,8 @@ export interface AlertEntry {
   useful?: boolean;
 }
 
+/** A repeat of the same question is ignored for this long while its answer is still pending. */
+const REPEAT_ASK_MS = 1500;
 /** The alert rules look at the ride this often. */
 const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
@@ -126,6 +128,7 @@ export class RaceEngine {
   private lastBleHrMs = 0;
   private pendingStreams = new Map<string, Exchange>();
   private reqCounter = 0;
+  private lastTargetRiderId: string | undefined;
   private readonly monitor: AlertMonitor | undefined;
   /** When the last answer to a question arrived (ms): alerts let it sink in. */
   private lastAnswerMs: number | undefined;
@@ -632,32 +635,49 @@ export class RaceEngine {
   async ask(question: string, options?: { transcribeMs?: number; targetRiderId?: string }): Promise<Exchange> {
     const t0 = performance.now();
     const now = Date.now();
-    const prepared = prepareAnswer(question, {
-      model: this.model,
-      power: this.readings.get("power", now),
-      hr: this.readings.get("hr", now),
-      cadence: this.readings.get("cadence", now),
-      balanceJ: this.session.balanceJ,
-      avg30s: this.session.average(30),
-      avg3min: this.session.average(180),
-      avg5min: this.session.average(300),
-      balanceTrend: this.session.balanceTrendPercent(),
-      hrDriftPct: this.session.hrDriftPercent(),
-      weightKg: this.weightKg,
-      mode: this.mode,
-      ...(this.rider && { rider: this.rider }),
-      speedKmh: this.liveSpeedKmh(),
-      elapsedS: this.elapsedS(),
-      doneM: this.doneM(),
-      gradePct: this.gradePct(),
-      progress: this.progress(),
-      course: this.courseContext(),
-      rivals: this.rivalsSnapshot,
-      targetRiderId: options?.targetRiderId,
-      nowMs: now,
-      defaultDeltaW: this.attackDeltaW,
-      language: getLanguage(),
-    });
+    const prev = this.exchanges[0];
+    if (
+      prev &&
+      !prev.restored &&
+      prev.ms === undefined &&
+      now - prev.atMs < REPEAT_ASK_MS &&
+      prev.question.trim().toLowerCase() === question.trim().toLowerCase() &&
+      this.lastTargetRiderId === options?.targetRiderId
+    ) {
+      return prev;
+    }
+    let prepared: Prepared;
+    try {
+      prepared = prepareAnswer(question, {
+        model: this.model,
+        power: this.readings.get("power", now),
+        hr: this.readings.get("hr", now),
+        cadence: this.readings.get("cadence", now),
+        balanceJ: this.session.balanceJ,
+        avg30s: this.session.average(30),
+        avg3min: this.session.average(180),
+        avg5min: this.session.average(300),
+        balanceTrend: this.session.balanceTrendPercent(),
+        hrDriftPct: this.session.hrDriftPercent(),
+        weightKg: this.weightKg,
+        mode: this.mode,
+        ...(this.rider && { rider: this.rider }),
+        speedKmh: this.liveSpeedKmh(),
+        elapsedS: this.elapsedS(),
+        doneM: this.doneM(),
+        gradePct: this.gradePct(),
+        progress: this.progress(),
+        course: this.courseContext(),
+        rivals: this.rivalsSnapshot,
+        targetRiderId: options?.targetRiderId,
+        nowMs: now,
+        defaultDeltaW: this.attackDeltaW,
+        language: getLanguage(),
+      });
+    } catch (e) {
+      console.error("Could not prepare answer:", e);
+      prepared = { kind: "refuse", text: t("Could not compute an answer.") };
+    }
     const ex: Exchange = {
       at: this.elapsedS(),
       atMs: now,
@@ -666,6 +686,7 @@ export class RaceEngine {
       ...(options?.transcribeMs !== undefined && { transcribeMs: options.transcribeMs }),
     };
     this.exchanges.unshift(ex);
+    this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") {
       ex.refused = true;
       ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
@@ -687,8 +708,12 @@ export class RaceEngine {
     try {
       const r = await window.coach.phrase(prepared.request, requestId);
       if (r.text) ex.text = r.text;
-      else ex.error = r.error ?? "No response from the server";
+      else {
+        delete ex.text;
+        ex.error = r.error ?? "No response from the server";
+      }
     } catch (e) {
+      delete ex.text;
       ex.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.pendingStreams.delete(requestId);

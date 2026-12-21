@@ -17,23 +17,32 @@ interface Endpoint {
   baseUrl: string;
   key: string;
   model: string;
-  timeoutMs: number;
+  firstTextTimeoutMs: number;
+  totalTimeoutMs: number;
 }
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1";
 
-/** A cloud model answers in a couple of seconds; a local one can be slower, and loads on its first question. */
-const TIMEOUT_MS: Record<DirectMode, number> = { anthropic: 6000, openai: 6000, local: 20000 };
+/**
+ * First bound waits for the first piece of visible text; the second bounds the whole answer.
+ * A cloud model starts in a couple of seconds; a local one can load on its first question and stream slower.
+ */
+const TIMEOUT_MS: Record<DirectMode, { firstText: number; total: number }> = {
+  anthropic: { firstText: 6000, total: 15_000 },
+  openai: { firstText: 6000, total: 15_000 },
+  local: { firstText: 20_000, total: 35_000 },
+};
 
 /** `anthropicUrl` only changes in tests, which answer from a local fake server. */
 export function endpointFor(mode: DirectMode, s: Settings, anthropicUrl = ANTHROPIC_URL): Endpoint {
+  const { firstText, total } = TIMEOUT_MS[mode];
   if (mode === "anthropic") {
-    return { protocol: "anthropic", baseUrl: anthropicUrl, key: s.anthropicKey, model: s.anthropicModel, timeoutMs: TIMEOUT_MS.anthropic };
+    return { protocol: "anthropic", baseUrl: anthropicUrl, key: s.anthropicKey, model: s.anthropicModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
   }
   if (mode === "openai") {
-    return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel, timeoutMs: TIMEOUT_MS.openai };
+    return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
   }
-  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, timeoutMs: TIMEOUT_MS.local };
+  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
 }
 
 /** Error raised with a message that can be shown as is. */
@@ -67,20 +76,34 @@ export function visibleAnswer(raw: string): string {
   return (open === -1 ? text : text.slice(0, open)).trimStart();
 }
 
-/** Reads a server-sent event stream and hands over the JSON of each `data:` line. */
-async function readSse(body: ReadableStream<Uint8Array>, onData: (data: unknown) => void): Promise<void> {
+/** Reads a server-sent event stream and hands over each event's JSON (and name) or `[DONE]`. */
+async function readSse(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (data: unknown, eventName?: string) => void,
+  onDone: () => void,
+): Promise<void> {
   const decoder = new TextDecoder();
   let buffer = "";
   const reader = body.getReader();
   const handle = (block: string) => {
-    for (const line of block.split("\n")) {
-      if (!line.startsWith("data:")) continue;
+    const lines = block.split("\n");
+    const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
+    const dataLines = lines.filter((line) => line.startsWith("data:"));
+    if (dataLines.length === 0) {
+      if (eventName === "error") onEvent({ type: "error" }, eventName);
+      return;
+    }
+    for (const line of dataLines) {
       const raw = line.slice(5).trim();
-      if (!raw || raw === "[DONE]") continue;
+      if (!raw) continue;
+      if (raw === "[DONE]") {
+        onDone();
+        continue;
+      }
       try {
-        onData(JSON.parse(raw));
+        onEvent(JSON.parse(raw), eventName);
       } catch {
-        // Skip a non-JSON line
+        if (eventName === "error") onEvent({ type: "error" }, eventName);
       }
     }
   };
@@ -105,46 +128,92 @@ async function readSse(body: ReadableStream<Uint8Array>, onData: (data: unknown)
 /** One streamed completion; `onText` receives the visible answer so far. */
 async function complete(e: Endpoint, system: string, user: string, onText: (text: string) => void): Promise<string> {
   const anthropic = e.protocol === "anthropic";
-  const res = await fetch(`${e.baseUrl}/${anthropic ? "messages" : "chat/completions"}`, {
-    method: "POST",
-    signal: AbortSignal.timeout(e.timeoutMs),
-    headers: headersFor(e),
-    body: JSON.stringify(
-      anthropic
-        ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
-        : // No token limit here: OpenAI's newer models refuse `max_tokens`, and the prompt already asks for 35 words at most.
-          { model: e.model, stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
-    ),
-  });
-  if (!res.ok || !res.body) throw statusError(res.status);
-
-  let raw = "";
-  let shown = "";
-  let streamError: string | undefined;
-  await readSse(res.body, (data) => {
-    const event = data as {
-      type?: string;
-      delta?: { type?: string; text?: string };
-      choices?: { delta?: { content?: string | null } }[];
-      error?: { message?: string } | string;
-    };
-    if (event.error) streamError = typeof event.error === "string" ? event.error : (event.error.message ?? "Model error");
-    const piece = anthropic
-      ? event.type === "content_block_delta" && event.delta?.type === "text_delta"
-        ? event.delta.text
-        : undefined
-      : event.choices?.[0]?.delta?.content;
-    if (!piece) return;
-    raw += piece;
-    const visible = visibleAnswer(raw);
-    if (visible !== shown) {
-      shown = visible;
-      if (visible.trim()) onText(visible);
+  const controller = new AbortController();
+  let timedOut = false;
+  const abortForTimeout = () => {
+    timedOut = true;
+    controller.abort(new DOMException("The operation timed out.", "TimeoutError"));
+  };
+  let firstTextTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(abortForTimeout, e.firstTextTimeoutMs);
+  const totalTimer = setTimeout(abortForTimeout, e.totalTimeoutMs);
+  const onFirstText = () => {
+    if (firstTextTimer !== undefined) {
+      clearTimeout(firstTextTimer);
+      firstTextTimer = undefined;
     }
-  });
-  const text = visibleAnswer(raw).trim();
-  if (!text && streamError) throw new AiError(streamError.slice(0, 200));
-  return text;
+  };
+
+  try {
+    const res = await fetch(`${e.baseUrl}/${anthropic ? "messages" : "chat/completions"}`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: headersFor(e),
+      body: JSON.stringify(
+        anthropic
+          ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
+          : // No token limit here: OpenAI's newer models refuse `max_tokens`, and the prompt already asks for 35 words at most.
+            { model: e.model, stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+      ),
+    });
+    if (!res.ok || !res.body) throw statusError(res.status);
+
+    let raw = "";
+    let shown = "";
+    let finished = false;
+    let streamError: string | undefined;
+    await readSse(
+      res.body,
+      (data, eventName) => {
+        const event = data as {
+          type?: string;
+          delta?: { type?: string; text?: string };
+          choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
+          error?: { message?: string } | string;
+        };
+        if (event.error || eventName === "error" || (anthropic && event.type === "error")) {
+          streamError = typeof event.error === "string" ? event.error : (event.error?.message ?? "Model error");
+          return;
+        }
+        if (anthropic && event.type === "message_stop") {
+          finished = true;
+          return;
+        }
+        const finishReason = !anthropic ? event.choices?.[0]?.finish_reason : undefined;
+        if (finishReason === "error") {
+          streamError ??= "Model error";
+        } else if (typeof finishReason === "string" && finishReason.length > 0) {
+          finished = true;
+        }
+        const piece = anthropic
+          ? event.type === "content_block_delta" && event.delta?.type === "text_delta"
+            ? event.delta.text
+            : undefined
+          : event.choices?.[0]?.delta?.content;
+        if (!piece) return;
+        raw += piece;
+        const visible = visibleAnswer(raw);
+        if (visible !== shown) {
+          shown = visible;
+          if (visible.trim()) {
+            onFirstText();
+            onText(visible);
+          }
+        }
+      },
+      () => {
+        if (!anthropic) finished = true;
+      },
+    );
+    if (streamError) throw new AiError(streamError.slice(0, 200));
+    if (!finished) throw new AiError("Incomplete response from the model");
+    return visibleAnswer(raw).trim();
+  } catch (error) {
+    if (timedOut) throw new DOMException("The operation timed out.", "TimeoutError");
+    throw error;
+  } finally {
+    clearTimeout(firstTextTimer);
+    clearTimeout(totalTimer);
+  }
 }
 
 function missingSetting(mode: DirectMode, e: Endpoint): string | undefined {
