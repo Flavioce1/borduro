@@ -85,7 +85,7 @@ async function fetchFile(
   if (have < file.size) {
     let res: Response;
     try {
-      res = await fetchImpl(baseUrl + file.name, { headers: have > 0 ? { Range: `bytes=${have}-` } : {}, signal });
+      res = await fetchImpl(file.url ?? baseUrl + file.name, { headers: have > 0 ? { Range: `bytes=${have}-` } : {}, signal });
     } catch (e) {
       if (signal?.aborted) throw e;
       throw new RetryableError(e instanceof Error ? e.message : String(e));

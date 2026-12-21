@@ -558,14 +558,27 @@ function forkVoiceWorker(): WorkerHandle {
   };
 }
 
+const voicesDir = path.join(app.getPath("userData"), "voices");
 const neuralVoice = new NeuralVoiceService({
-  modelDir: modelDir(path.join(app.getPath("userData"), "voices"), NEURAL_MODEL),
+  modelDir: modelDir(voicesDir, NEURAL_MODEL),
   addonPath: sherpaAddonPath(),
   fork: forkVoiceWorker,
   onStatus: (status) => {
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
+    if (status.model === "ready") pruneOtherVoiceModels();
   },
 });
+
+let otherVoiceModelsPruned = false;
+/** Once the current model is on disk, the folders of earlier models (another id under voices/) are dead weight. */
+function pruneOtherVoiceModels(): void {
+  if (otherVoiceModelsPruned) return;
+  otherVoiceModelsPruned = true;
+  void fs.promises
+    .readdir(voicesDir)
+    .then((names) => Promise.all(names.filter((name) => name !== NEURAL_MODEL.id).map((name) => fs.promises.rm(path.join(voicesDir, name), { recursive: true, force: true }))))
+    .catch(() => undefined);
+}
 const neuralVoiceRefresh = neuralVoice.refresh();
 function maybeAutoDownloadNeuralVoice(settings: Settings): void {
   if (!process.env.COACH_USER_DATA && shouldAutoDownloadNeuralVoice(settings, neuralVoice.status())) {
