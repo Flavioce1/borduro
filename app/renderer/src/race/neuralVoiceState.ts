@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import type { NeuralVoiceStatus } from "../../../shared/neuralVoice";
+import type { VoiceStatus } from "../../../shared/neuralVoice";
 
 /**
  * The window's copy of the neural voice status (download and engine), kept up to date by the main process.
  * The voice (speech.ts) reads it to choose an engine; Settings and the setup show it.
  */
 
-let status: NeuralVoiceStatus | undefined;
+let status: VoiceStatus | undefined;
 let subscribed = false;
-const listeners = new Set<(status: NeuralVoiceStatus) => void>();
+const listeners = new Set<(status: VoiceStatus) => void>();
 
-function update(next: NeuralVoiceStatus): void {
+function update(next: VoiceStatus): void {
   status = next;
   listeners.forEach((listener) => listener(next));
 }
@@ -23,12 +23,12 @@ function subscribe(): void {
 }
 
 /** The latest status, or undefined before the main process answered. */
-export function neuralVoiceStatus(): NeuralVoiceStatus | undefined {
+export function neuralVoiceStatus(): VoiceStatus | undefined {
   subscribe();
   return status;
 }
 
-export function onNeuralVoiceStatus(listener: (status: NeuralVoiceStatus) => void): () => void {
+export function onNeuralVoiceStatus(listener: (status: VoiceStatus) => void): () => void {
   subscribe();
   listeners.add(listener);
   return () => {
@@ -36,7 +36,7 @@ export function onNeuralVoiceStatus(listener: (status: NeuralVoiceStatus) => voi
   };
 }
 
-export function useNeuralVoiceStatus(): NeuralVoiceStatus | undefined {
+export function useNeuralVoiceStatus(): VoiceStatus | undefined {
   const [value, setValue] = useState(neuralVoiceStatus);
   useEffect(() => {
     setValue(neuralVoiceStatus());

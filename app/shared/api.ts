@@ -16,7 +16,7 @@ import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { SensorLogEvent } from "../../src/sensors/sensorLog";
 import type { Sample } from "../../src/types";
-import type { NeuralSynthesisRequest, NeuralSynthesisResult, NeuralVoiceStatus } from "./neuralVoice";
+import type { NeuralSynthesisRequest, NeuralSynthesisResult, VoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
 import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
 
@@ -382,13 +382,13 @@ export interface CoachApi {
   /** Every change of the voice status, in every window (download progress included). */
   onWhisperStatus(callback: (status: WhisperStatusMessage) => void): () => void;
   /** Download and engine state of the neural voice (see app/shared/neuralVoice.ts). */
-  neuralVoiceStatus(): Promise<NeuralVoiceStatus>;
+  neuralVoiceStatus(): Promise<VoiceStatus>;
   /** Every change of the neural voice status, download progress included. */
-  onNeuralVoiceStatus(callback: (status: NeuralVoiceStatus) => void): () => void;
+  onNeuralVoiceStatus(callback: (status: VoiceStatus) => void): () => void;
   /** Downloads the neural voice model (resumed, retried and checked); resolves with the final status. */
-  downloadNeuralVoice(): Promise<NeuralVoiceStatus>;
+  downloadNeuralVoice(): Promise<VoiceStatus>;
   /** Lets the neural voice start again after it failed. */
-  resetNeuralVoice(): Promise<NeuralVoiceStatus>;
+  resetNeuralVoice(): Promise<VoiceStatus>;
   /** Starts the neural voice ahead of the first sentence. */
   prepareNeuralVoice(): void;
   /** Synthesizes one sentence with the neural voice, on this computer. */

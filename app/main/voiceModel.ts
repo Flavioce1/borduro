@@ -158,6 +158,7 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
     await fsp.rm(path.join(dir, MARKER), { force: true });
     for (const file of spec.files) {
       const target = path.join(dir, file.name);
+      await fsp.mkdir(path.dirname(target), { recursive: true });
       // A file kept from an earlier download is reused only if it still matches.
       if ((await sizeOf(target)) === file.size && (await sha256File(target)) === file.sha256) {
         report(file.size);

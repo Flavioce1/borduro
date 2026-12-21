@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { t, type Language } from "../../../shared/i18n";
 import {
   DEFAULT_NEURAL_VOICE,
+  statusFor,
   isNeuralVoiceId,
   NEURAL_MODEL_MB,
   neuralVoice,
@@ -30,6 +31,7 @@ function upgradeHint(platform: string): string | undefined {
 
 /** "Natural voice, male 2", with "(recommended)" for the language's default. */
 export function neuralVoiceLabel(voice: NeuralVoice, language: Language): string {
+  if (voice.engine === "pocket") return voice.name;
   const label = voice.gender === "male"
     ? t("Natural voice, male {number}", { number: voice.number })
     : t("Natural voice, female {number}", { number: voice.number });
@@ -103,7 +105,7 @@ export function VoicePicker({ id, language, value, onChange, autoDownload = fals
   autoDownload?: boolean;
 }) {
   const [voices, setVoices] = useState(() => voicesFor(language));
-  const status = useNeuralVoiceStatus();
+  const status = statusFor(useNeuralVoiceStatus(), value);
   const autoStarted = useRef(false);
 
   useEffect(() => {
@@ -139,7 +141,7 @@ export function VoicePicker({ id, language, value, onChange, autoDownload = fals
           <NativeSelectOption value="">{autoName ? t("Automatic ({voice})", { voice: autoName }) : t("Automatic")}</NativeSelectOption>
           {neuralAvailable && (
             <NativeSelectOptGroup label={t("Natural voices (Borduro)")}>
-              {neuralVoicesFor(language).map((voice) => (
+              {neuralVoicesFor(language).filter((voice) => voice.engine === "supertonic").map((voice) => (
                 <NativeSelectOption key={voice.id} value={voice.id}>{neuralVoiceLabel(voice, language)}</NativeSelectOption>
               ))}
             </NativeSelectOptGroup>

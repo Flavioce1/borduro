@@ -25,10 +25,10 @@ import { whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { SensorLogWriter } from "./sensorLogFile";
-import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
+import { NeuralVoiceService, VoiceModel, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { modelDir } from "./voiceModel";
-import { NEURAL_MODEL, shouldAutoDownloadNeuralVoice, type NeuralSynthesisRequest } from "../shared/neuralVoice";
+import { NEURAL_MODEL, NEURAL_MODELS, type VoiceStatus, shouldAutoDownloadNeuralVoice, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
@@ -559,12 +559,31 @@ function forkVoiceWorker(): WorkerHandle {
 }
 
 const voicesDir = path.join(app.getPath("userData"), "voices");
+const french = new VoiceModel(modelDir(voicesDir, NEURAL_MODELS["pocket-fr"]), NEURAL_MODELS["pocket-fr"], broadcastVoiceStatus);
+const english = new VoiceModel(modelDir(voicesDir, NEURAL_MODELS["pocket-en"]), NEURAL_MODELS["pocket-en"], broadcastVoiceStatus);
+function voiceStatus(): VoiceStatus {
+  return {
+    models: { supertonic: neuralVoice.model.status(), "pocket-fr": french.status(), "pocket-en": english.status() },
+    engines: { supertonic: neuralVoice.engineStatus(), pocket: { engine: "unavailable" } },
+  };
+}
+
+function broadcastVoiceStatus(): void {
+  const status = voiceStatus();
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
+}
+
+async function refreshVoices() {
+  await Promise.all([neuralVoice.refresh(), french.refresh(), english.refresh()]);
+  return voiceStatus();
+}
+
 const neuralVoice = new NeuralVoiceService({
   modelDir: modelDir(voicesDir, NEURAL_MODEL),
   addonPath: sherpaAddonPath(),
   fork: forkVoiceWorker,
   onStatus: (status) => {
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
+    broadcastVoiceStatus();
     if (status.model === "ready") pruneOtherVoiceModels();
   },
 });
@@ -576,19 +595,19 @@ function pruneOtherVoiceModels(): void {
   otherVoiceModelsPruned = true;
   void fs.promises
     .readdir(voicesDir)
-    .then((names) => Promise.all(names.filter((name) => name !== NEURAL_MODEL.id).map((name) => fs.promises.rm(path.join(voicesDir, name), { recursive: true, force: true }))))
+    .then((names) => Promise.all(names.filter((name) => !Object.values(NEURAL_MODELS).some((spec) => name === spec.id)).map((name) => fs.promises.rm(path.join(voicesDir, name), { recursive: true, force: true }))))
     .catch(() => undefined);
 }
-const neuralVoiceRefresh = neuralVoice.refresh();
+const neuralVoiceRefresh = refreshVoices();
 function maybeAutoDownloadNeuralVoice(settings: Settings): void {
   if (!process.env.COACH_USER_DATA && shouldAutoDownloadNeuralVoice(settings, neuralVoice.status())) {
     void neuralVoice.download();
   }
 }
 
-ipcMain.handle("voice:status", () => neuralVoice.refresh());
-ipcMain.handle("voice:download", () => neuralVoice.download());
-ipcMain.handle("voice:reset", () => neuralVoice.resetEngine());
+ipcMain.handle("voice:status", refreshVoices);
+ipcMain.handle("voice:download", () => neuralVoice.download().then(voiceStatus));
+ipcMain.handle("voice:reset", () => { neuralVoice.resetEngine(); return voiceStatus(); });
 ipcMain.on("voice:prepare", () => neuralVoice.prepare());
 ipcMain.handle("voice:synthesize", (_event, request: NeuralSynthesisRequest) => {
   if (typeof request?.text !== "string" || typeof request.voice !== "string" || !isLanguage(request.language)) {

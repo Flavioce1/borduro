@@ -228,3 +228,7 @@ describe("shouldAutoDownloadNeuralVoice", () => {
     expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:M2" }, { model: "missing", engine: "unavailable" })).toBe(false);
   });
 });
+
+it("never auto-downloads for an explicit Pocket choice", () => {
+  expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:pocket-alba" }, { model: "missing", engine: "idle" })).toBe(false);
+});

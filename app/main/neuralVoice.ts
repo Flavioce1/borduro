@@ -5,6 +5,8 @@ import {
   NEURAL_SYNTHESIS,
   neuralVoice,
   type NeuralModelSpec,
+  type ModelStatus,
+  type EngineStatus,
   type NeuralSynthesisRequest,
   type NeuralSynthesisResult,
   type NeuralVoiceStatus,
@@ -51,47 +53,42 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
-export class NeuralVoiceService {
-  private state: NeuralVoiceStatus;
-  private worker: WorkerHandle | undefined;
-  private starting: Promise<boolean> | undefined;
-  private onReady: ((reply: WorkerReply) => void) | undefined;
-  private downloading: Promise<NeuralVoiceStatus> | undefined;
-  private pending = new Map<number, Pending>();
-  private nextId = 1;
-  private crashes = 0;
-  private readonly spec: NeuralModelSpec;
+/** Downloads are independent even when two languages share a worker. */
+export class VoiceModel {
+  private state: ModelStatus = { model: "missing" };
+  private downloading: Promise<ModelStatus> | undefined;
 
-  constructor(private readonly options: NeuralVoiceOptions) {
-    this.spec = options.spec ?? NEURAL_MODEL;
-    this.state = { model: "missing", engine: options.addonPath ? "idle" : "unavailable" };
-  }
+  constructor(
+    readonly dir: string,
+    private readonly spec: NeuralModelSpec,
+    private readonly changed: () => void,
+    private readonly options: Pick<NeuralVoiceOptions, "download" | "isInstalled"> = {},
+  ) {}
 
-  status(): NeuralVoiceStatus {
+  status(): ModelStatus {
     return { ...this.state };
   }
 
-  private set(patch: Partial<NeuralVoiceStatus>): void {
-    const next = { ...this.state, ...patch };
-    for (const key of Object.keys(patch) as (keyof NeuralVoiceStatus)[]) if (patch[key] === undefined) delete next[key];
-    this.state = next;
-    this.options.onStatus?.(this.status());
+  private set(patch: Partial<ModelStatus>): void {
+    this.state = { ...this.state, ...patch };
+    this.changed();
   }
 
   /** Reads whether the model is on disk (at startup, and after the folder may have changed). */
-  async refresh(): Promise<NeuralVoiceStatus> {
+  async refresh(): Promise<ModelStatus> {
     if (this.downloading) return this.status();
-    const installed = await (this.options.isInstalled ?? isModelInstalled)(this.options.modelDir, this.spec);
+    const installed = await (this.options.isInstalled ?? isModelInstalled)(this.dir, this.spec);
+    if (this.downloading) return this.status();
     if (installed) this.set({ model: "ready", percent: undefined, downloadError: undefined });
     else if (this.state.model === "ready") this.set({ model: "missing" });
     return this.status();
   }
 
   /** Downloads the model; a second call while one runs waits for the same download. */
-  download(): Promise<NeuralVoiceStatus> {
+  download(): Promise<ModelStatus> {
     this.downloading ??= (async () => {
       this.set({ model: "downloading", percent: 0, downloadError: undefined });
-      const result = await (this.options.download ?? downloadModel)(this.options.modelDir, this.spec, {
+      const result = await (this.options.download ?? downloadModel)(this.dir, this.spec, {
         onProgress: (percent) => this.set({ percent }),
       });
       if (result.ok) this.set({ model: "ready", percent: undefined });
@@ -101,6 +98,47 @@ export class NeuralVoiceService {
       this.downloading = undefined;
     });
     return this.downloading;
+  }
+
+}
+
+export class NeuralVoiceService {
+  private state: EngineStatus;
+  private worker: WorkerHandle | undefined;
+  private starting: Promise<boolean> | undefined;
+  private onReady: ((reply: WorkerReply) => void) | undefined;
+  readonly model: VoiceModel;
+  private pending = new Map<number, Pending>();
+  private nextId = 1;
+  private crashes = 0;
+
+
+  constructor(private readonly options: NeuralVoiceOptions) {
+    this.model = new VoiceModel(options.modelDir, options.spec ?? NEURAL_MODEL, () => options.onStatus?.(this.status()), options);
+    this.state = { engine: options.addonPath ? "idle" : "unavailable" };
+  }
+
+  engineStatus(): EngineStatus {
+    return { ...this.state };
+  }
+
+  status(): NeuralVoiceStatus {
+    return { ...this.model.status(), ...this.state };
+  }
+
+  private set(patch: Partial<EngineStatus>): void {
+    const next = { ...this.state, ...patch };
+    for (const key of Object.keys(patch) as (keyof EngineStatus)[]) if (patch[key] === undefined) delete next[key];
+    this.state = next;
+    this.options.onStatus?.(this.status());
+  }
+
+  refresh(): Promise<NeuralVoiceStatus> {
+    return this.model.refresh().then(() => this.status());
+  }
+
+  download(): Promise<NeuralVoiceStatus> {
+    return this.model.download().then(() => this.status());
   }
 
   /** Starts the engine ahead of the first sentence (the race window opens, a voice is tested). */
@@ -120,7 +158,7 @@ export class NeuralVoiceService {
     if (this.worker && this.state.engine === "ready") return Promise.resolve(true);
     if (this.starting) return this.starting;
     const addonPath = this.options.addonPath;
-    if (!addonPath || this.state.model !== "ready" || this.state.engine === "failed") return Promise.resolve(false);
+    if (!addonPath || this.model.status().model !== "ready" || this.state.engine === "failed") return Promise.resolve(false);
     this.starting = new Promise<boolean>((resolve) => {
       this.set({ engine: "starting", engineError: undefined });
       let worker: WorkerHandle;
@@ -217,12 +255,12 @@ export class NeuralVoiceService {
   /** Synthesizes one sentence; never throws. */
   async synthesize(request: NeuralSynthesisRequest): Promise<NeuralSynthesisResult> {
     const voice = neuralVoice(request.voice);
-    if (!voice) return { ok: false, error: t("Unknown voice.") };
+    if (voice?.engine !== "supertonic") return { ok: false, error: t("Unknown voice.") };
     const text = spellNumbers(request.text, request.language).trim();
     if (!text) return { ok: false, error: t("Nothing to say.") };
     if (text.length > MAX_TEXT) return { ok: false, error: t("Text too long for one sentence.") };
     if (!(await this.ensureStarted())) {
-      return { ok: false, error: this.state.engineError ?? this.state.downloadError ?? t("The natural voice is not ready.") };
+      return { ok: false, error: this.state.engineError ?? this.model.status().downloadError ?? t("The natural voice is not ready.") };
     }
     const worker = this.worker;
     if (!worker) return { ok: false, error: t("The natural voice is not ready.") };

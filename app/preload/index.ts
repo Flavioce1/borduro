@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage, WhisperStatusMessage } from "../shared/api";
-import type { NeuralVoiceStatus } from "../shared/neuralVoice";
+import type { VoiceStatus } from "../shared/neuralVoice";
 import type { ShortcutFailure } from "../shared/shortcuts";
 
 /** Subscribes a callback to a channel and returns an unsubscribe function. */
@@ -64,7 +64,7 @@ const api: CoachApi = {
   downloadWhisperModel: (options) => ipcRenderer.invoke("whisper:download", options),
   onWhisperStatus: (cb) => listen<WhisperStatusMessage>("whisper:status", cb),
   neuralVoiceStatus: () => ipcRenderer.invoke("voice:status"),
-  onNeuralVoiceStatus: (cb) => listen<NeuralVoiceStatus>("voice:status-changed", cb),
+  onNeuralVoiceStatus: (cb) => listen<VoiceStatus>("voice:status-changed", cb),
   downloadNeuralVoice: () => ipcRenderer.invoke("voice:download"),
   resetNeuralVoice: () => ipcRenderer.invoke("voice:reset"),
   prepareNeuralVoice: () => ipcRenderer.send("voice:prepare"),

@@ -88,7 +88,7 @@ describe("voice choice with the natural voice", () => {
   it("lists the language's default natural voice first, then the others", () => {
     expect(neuralVoicesFor("fr")[0]?.id).toBe(DEFAULT_NEURAL_VOICE.fr);
     expect(neuralVoicesFor("en")[0]?.id).toBe(DEFAULT_NEURAL_VOICE.en);
-    expect(neuralVoicesFor("en")).toHaveLength(NEURAL_VOICES.length);
+    expect(neuralVoicesFor("en")).toHaveLength(NEURAL_VOICES.filter((v) => v.languages.includes("en")).length);
   });
 
   it("counts the natural voice usable only when downloaded and its engine has not failed", () => {
@@ -100,4 +100,10 @@ describe("voice choice with the natural voice", () => {
     expect(neuralUsable({ model: "downloading", engine: "idle", percent: 40 })).toBe(false);
     expect(neuralUsable({ model: "failed", engine: "idle" })).toBe(false);
   });
+});
+
+it("offers each Pocket voice only in its own language", () => {
+  expect(neuralVoicesFor("fr").filter(v => v.engine === "pocket").map(v => v.id)).toEqual(["neural:pocket-estelle"]);
+  expect(neuralVoicesFor("en").filter(v => v.engine === "pocket").map(v => v.id)).toEqual(["neural:pocket-alba"]);
+  expect(chooseVoice("neural:pocket-estelle", "en", true, [])).toEqual({ kind: "system" });
 });
