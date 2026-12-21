@@ -20,6 +20,10 @@ const SPEECH_LANG: Record<Language, string> = { en: "en-US", fr: "fr-FR" };
 const RATE = 1.04;
 /** The system voice takes a moment to start: until then `speechSynthesis.speaking` is still false. */
 const START_GRACE_MS = 1500;
+/** Generous speaking time per character (at rate 1) for the hard cap on a stuck system utterance. */
+const MS_PER_CHAR = 90;
+/** Extra margin above the estimated duration before cancelling a stuck system utterance. */
+const MAX_DURATION_PAD_MS = 3000;
 
 /** Voice chosen in Settings: a neural voice id, a system voice name, or empty for the best available one. */
 let preferredVoice = "";
@@ -43,12 +47,25 @@ function speakWithSystem(text: string, language: Language, voiceName: string | u
   const done = new Promise<void>((resolve) => {
     settle = resolve;
   });
+  const maxDurationMs = START_GRACE_MS + (text.length * MS_PER_CHAR) / RATE + MAX_DURATION_PAD_MS;
   const started = Date.now();
   const watchdog = setInterval(() => {
     if (Date.now() - started > START_GRACE_MS && !synth.speaking && !synth.pending) finish();
   }, 250);
+  const cancelSynth = () => {
+    try {
+      synth.cancel();
+    } catch {
+      // Ignore
+    }
+  };
+  const hardCap = setTimeout(() => {
+    finish();
+    cancelSynth();
+  }, maxDurationMs);
   const finish = () => {
     clearInterval(watchdog);
+    clearTimeout(hardCap);
     settle();
   };
   utterance.onend = finish;
@@ -59,11 +76,7 @@ function speakWithSystem(text: string, language: Language, voiceName: string | u
     done,
     stop: () => {
       finish();
-      try {
-        synth.cancel();
-      } catch {
-        // Ignore
-      }
+      cancelSynth();
     },
   };
 }
