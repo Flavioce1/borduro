@@ -50,7 +50,7 @@ export interface NeuralVoiceOptions {
 
 /** Longer text is cut into sentences by the window; this only protects the worker from a runaway string. */
 const MAX_TEXT = 1000;
-/** After this many crashes the neural voice stays off until the rider asks to try again. */
+/** After this many consecutive crashes the neural voice stays off until the rider asks to try again. */
 const MAX_CRASHES = 2;
 
 interface Pending {
@@ -243,6 +243,7 @@ export class NeuralVoiceService {
     this.pending.delete(reply.id ?? -1);
     clearTimeout(pending.timer);
     if (reply.type === "end" || reply.type === "audio") {
+      this.crashes = 0;
       if (this.state.engineError) this.set({ engineError: undefined });
       if (reply.type === "end") pending.resolve({ ok: true, streamed: true });
       else pending.resolve({ ok: true, samples: reply.samples, sampleRate: reply.sampleRate, ms: reply.ms });

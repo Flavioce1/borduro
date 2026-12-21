@@ -139,17 +139,24 @@ describe("neural voice service", () => {
     expect(voice.status().engineError).toMatch(/too long to start/);
   });
 
-  it("answers the waiting sentence when the worker crashes, restarts once, then stays off", async () => {
-    const { voice, workers } = service({ synth: (_r, worker) => worker.exit(1) });
+  it("keeps speaking after timeouts separated by a successful sentence", async () => {
+    const behaviour: Behaviour = {};
+    const { voice } = service(behaviour);
     await voice.refresh();
-    const first = await voice.synthesize(request);
-    expect(first).toEqual({ ok: false, error: "The natural voice stopped unexpectedly (code 1)." });
-    expect(voice.status().engine).toBe("idle");
+    for (let i = 0; i < 2; i++) {
+      behaviour.synth = () => undefined;
+      expect((await voice.synthesize(request)).ok).toBe(false);
+      delete behaviour.synth;
+      expect((await voice.synthesize(request)).ok).toBe(true);
+    }
+  });
+
+  it("stays off after two consecutive startup failures", async () => {
+    const { voice } = service({ init: "silent" });
+    await voice.refresh();
     await voice.synthesize(request);
-    expect(workers).toHaveLength(2);
+    await voice.synthesize(request);
     expect(voice.status().engine).toBe("failed");
-    await voice.synthesize(request);
-    expect(workers).toHaveLength(2);
   });
 
   it("treats a sentence that never comes back as a hung worker", async () => {
