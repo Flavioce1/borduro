@@ -78,7 +78,7 @@ export function chooseVoice<T extends VoiceInfo>(
     const system = rankVoices(systemVoices, language)[0];
     return system ? { kind: "system", name: system.name } : { kind: "system" };
   };
-  if (isNeuralVoiceId(setting)) return neuralReady && neuralVoice(setting) ? { kind: "neural", id: setting } : bestSystem();
+  if (isNeuralVoiceId(setting)) return neuralReady && neuralVoice(setting)?.languages.includes(language) ? { kind: "neural", id: setting } : bestSystem();
   if (setting && systemVoices.some((voice) => voice.name === setting)) return { kind: "system", name: setting };
   return neuralReady ? { kind: "neural", id: DEFAULT_NEURAL_VOICE[language] } : bestSystem();
 }

@@ -28,7 +28,7 @@ import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { modelDir } from "./voiceModel";
-import { NEURAL_MODEL, shouldAutoDownloadNeuralVoice, type NeuralSynthesisRequest } from "../shared/neuralVoice";
+import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, shouldAutoDownloadNeuralVoice, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
@@ -546,8 +546,8 @@ function sherpaAddonPath(): string | undefined {
 }
 
 /** Runs the neural voice worker in an Electron utility process (a crash there cannot take the app down). */
-function forkVoiceWorker(): WorkerHandle {
-  const child = utilityProcess.fork(path.join(import.meta.dirname, "neuralVoiceWorker.js"), [], { serviceName: "Borduro voice" });
+function forkVoiceWorker(entry = "neuralVoiceWorker.js"): WorkerHandle {
+  const child = utilityProcess.fork(path.join(import.meta.dirname, entry), [], { serviceName: "Borduro voice" });
   return {
     postMessage: (message) => child.postMessage(message),
     onMessage: (callback) => child.on("message", (message: WorkerReply) => callback(message)),
@@ -559,12 +559,40 @@ function forkVoiceWorker(): WorkerHandle {
 }
 
 const voicesDir = path.join(app.getPath("userData"), "voices");
+const runtime = app.isPackaged
+  ? path.join(process.resourcesPath, "tts-runtime", "pocket")
+  : path.resolve(import.meta.dirname, "../../node_modules/onnxruntime-node");
+const pocket = new NeuralVoiceService({
+  engine: "pocket",
+  modelDir: voicesDir,
+  addonPath: fs.existsSync(path.join(runtime, "bin", "napi-v6", process.platform, process.arch, "onnxruntime_binding.node")) ? runtime : undefined,
+  fork: () => forkVoiceWorker("pocketVoiceWorker.js"),
+  onStatus: broadcastVoiceStatus,
+});
+
+function voiceStatus(): VoiceStatus {
+  return {
+    models: { supertonic: neuralVoice.modelStatus("supertonic"), "pocket-fr": pocket.modelStatus("pocket-fr"), "pocket-en": pocket.modelStatus("pocket-en") },
+    engines: { supertonic: neuralVoice.engineStatus(), pocket: pocket.engineStatus() },
+  };
+}
+
+function broadcastVoiceStatus(): void {
+  const status = voiceStatus();
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
+}
+
+async function refreshVoices() {
+  await Promise.all([neuralVoice.refresh(), pocket.refresh()]);
+  return voiceStatus();
+}
+
 const neuralVoice = new NeuralVoiceService({
   modelDir: modelDir(voicesDir, NEURAL_MODEL),
   addonPath: sherpaAddonPath(),
   fork: forkVoiceWorker,
   onStatus: (status) => {
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send("voice:status-changed", status);
+    broadcastVoiceStatus();
     if (status.model === "ready") pruneOtherVoiceModels();
   },
 });
@@ -576,25 +604,55 @@ function pruneOtherVoiceModels(): void {
   otherVoiceModelsPruned = true;
   void fs.promises
     .readdir(voicesDir)
-    .then((names) => Promise.all(names.filter((name) => name !== NEURAL_MODEL.id).map((name) => fs.promises.rm(path.join(voicesDir, name), { recursive: true, force: true }))))
+    .then((names) => Promise.all(names.filter((name) => !Object.values(NEURAL_MODELS).some((spec) => name === spec.id)).map((name) => fs.promises.rm(path.join(voicesDir, name), { recursive: true, force: true }))))
     .catch(() => undefined);
 }
-const neuralVoiceRefresh = neuralVoice.refresh();
+const neuralVoiceRefresh = refreshVoices();
 function maybeAutoDownloadNeuralVoice(settings: Settings): void {
   if (!process.env.COACH_USER_DATA && shouldAutoDownloadNeuralVoice(settings, neuralVoice.status())) {
     void neuralVoice.download();
   }
 }
 
-ipcMain.handle("voice:status", () => neuralVoice.refresh());
-ipcMain.handle("voice:download", () => neuralVoice.download());
-ipcMain.handle("voice:reset", () => neuralVoice.resetEngine());
-ipcMain.on("voice:prepare", () => neuralVoice.prepare());
-ipcMain.handle("voice:synthesize", (_event, request: NeuralSynthesisRequest) => {
-  if (typeof request?.text !== "string" || typeof request.voice !== "string" || !isLanguage(request.language)) {
+ipcMain.handle("voice:status", refreshVoices);
+const engines = { supertonic: neuralVoice, pocket };
+ipcMain.handle("voice:download", async (_event, id = "neural:M4") => {
+  const voice = findVoice(id);
+  if (voice) await engines[voice.engine].download(voice.model);
+  return voiceStatus();
+});
+ipcMain.handle("voice:reset", (_event, id = "neural:M4") => {
+  const voice = findVoice(id);
+  if (voice) engines[voice.engine].resetEngine();
+  return voiceStatus();
+});
+ipcMain.on("voice:prepare", (_event, id = "neural:M4") => {
+  const voice = findVoice(id);
+  if (voice) engines[voice.engine].prepare(voice.id);
+});
+
+const streams = new Map<string, AbortController>();
+ipcMain.on("voice:cancel", ({ sender }, id: number) => streams.get(`${sender.id}:${id}`)?.abort());
+ipcMain.handle("voice:synthesize", async ({ sender }, request: NeuralSynthesisRequest, id?: number) => {
+  const voice = findVoice(request?.voice);
+  if (!voice || typeof request.text !== "string" || !isLanguage(request.language)) {
     return { ok: false, error: t("Invalid request.") };
   }
-  return neuralVoice.synthesize({ text: request.text, voice: request.voice, language: request.language });
+  if (voice.engine === "supertonic") return neuralVoice.synthesize(request);
+  if (!Number.isSafeInteger(id)) return { ok: false, error: t("Invalid request.") };
+  const key = `${sender.id}:${id}`;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  streams.set(key, controller);
+  sender.once("destroyed", cancel);
+  try {
+    return await pocket.synthesize(request, samples => {
+      if (!sender.isDestroyed()) sender.send(`voice:chunk:${id}`, samples);
+    }, controller.signal);
+  } finally {
+    streams.delete(key);
+    sender.removeListener("destroyed", cancel);
+  }
 });
 
 ipcMain.on("window:mode", (event, mode: WindowMode) => {
@@ -692,6 +750,7 @@ app.on("before-quit", (event) => {
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   neuralVoice.dispose();
+  pocket.dispose();
   stopRivals?.();
 });
 
