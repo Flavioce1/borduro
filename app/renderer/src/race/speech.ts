@@ -9,9 +9,9 @@
 import { speechChunks, splitSentences } from "../../../../src/coach/speechChunks";
 import { toSpokenText } from "../../../../src/coach/spoken";
 import { getLanguage, type Language } from "../../../shared/i18n";
-import { neuralUsable, statusFor } from "../../../shared/neuralVoice";
+import { neuralUsable, neuralVoice, statusFor } from "../../../shared/neuralVoice";
 import { neuralVoiceStatus, onNeuralVoiceStatus } from "./neuralVoiceState";
-import { playPcm } from "./pcmPlayer";
+import { playPcm, preparePcmStream } from "./pcmPlayer";
 import { SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
 import { chooseVoice, isRoboticVoice, rankVoices, type VoiceChoice } from "./voices";
 
@@ -76,8 +76,11 @@ const systemEngine = (language: Language, voiceName: string | undefined): Speech
 });
 
 const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
-  prepare: async (text) => {
+  prepare: async (text, signal) => {
     if (typeof AudioContext === "undefined") throw new Error("No audio output");
+    if (neuralVoice(voice)?.engine === "pocket") {
+      return preparePcmStream((chunk, end) => window.coach.streamNeural({ text, language, voice }, chunk, end), signal);
+    }
     const result = await window.coach.synthesizeNeural({ text, language, voice });
     if (!result.ok) throw new Error(result.error);
     if ("streamed" in result) throw new Error("Expected complete audio");
@@ -139,7 +142,8 @@ export function setPreferredVoice(name: string): void {
 /** Starts the neural voice ahead of the first sentence when it is the one that will speak (the race starts). */
 export function prepareVoice(): void {
   const prepare = () => {
-    if (resolveVoice().kind === "neural") window.coach.prepareNeuralVoice();
+    const choice = resolveVoice();
+    if (choice.kind === "neural") window.coach.prepareNeuralVoice(choice.id);
   };
   if (neuralVoiceStatus()) {
     prepare();
