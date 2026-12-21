@@ -173,8 +173,16 @@ describe("buildRiderFacts", () => {
   });
 
   it("keeps the highest heart rate of the last two years", () => {
-    const rides = [stats(3, { maxHr: 181 }), stats(100, { maxHr: 188 }), stats(900, { maxHr: 199 })];
-    expect(buildRiderFacts({ model, curve, profileRides: 3, rides, nowMs: NOW }).maxHrSeen).toBe(188);
+    const easy = [4, 5, 6].map((days) => stats(days, { maxHr: 150 }));
+    const rides = [...easy, stats(3, { maxHr: 181 }), stats(100, { maxHr: 188 }), stats(900, { maxHr: 199 })];
+    expect(buildRiderFacts({ model, curve, profileRides: 6, rides, nowMs: NOW }).maxHrSeen).toBe(188);
+  });
+
+  it("does not take the peak of a few easy rides for the rider's highest heart rate", () => {
+    const seen = (rides: RideStats[]) => buildRiderFacts({ model, curve, profileRides: 1, rides, nowMs: NOW }).maxHrSeen;
+    expect(seen([stats(3, { maxHr: 135 })])).toBeUndefined();
+    // One hard ride is enough: 5 minutes well above CP.
+    expect(seen([stats(3, { maxHr: 186, curve: [{ windowS: 300, watts: 300 }] })])).toBe(186);
   });
 
   it("summarizes the latest races", () => {

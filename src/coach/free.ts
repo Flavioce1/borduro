@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
 import { holdSeconds } from "./hold";
 import { MAX_DURATION_S } from "./live";
 
@@ -44,21 +45,37 @@ export function cleanQuestion(text: string): string {
   return out;
 }
 
+/** "José" matches "Jose" and the other way round: a rider types names without accents, speech recognition adds them. */
+const anyAccent = (name: string) =>
+  [...name.normalize("NFD").replace(/\p{M}/gu, "")]
+    .map((c) => (/\p{L}/u.test(c) ? `${c}\\p{M}*` : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .join("");
+
+/** Whole names only: "Al" is not in "rival". Longest first, so "Anna Smith" goes before "Anna". */
+function namePattern(names: readonly (string | undefined)[]): RegExp | undefined {
+  const known = names.flatMap((n) => (n && n.trim().length >= 2 ? [n.trim()] : []));
+  if (known.length === 0) return undefined;
+  const sorted = [...new Set(known)].sort((a, b) => b.length - a.length).map(anyAccent);
+  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${sorted.join("|")})(?![\\p{L}\\p{M}\\p{N}])`, "giu");
+}
+
+/** True when the text holds one of these names. */
+export function mentionsName(text: string, names: readonly (string | undefined)[]): boolean {
+  return namePattern(names)?.test(text.normalize("NFD")) ?? false;
+}
+
 /** Replaces the names of nearby riders: they never leave the computer. */
 export function withoutNames(text: string, names: readonly string[], replacement: string): string {
-  // Longest first, in a single pass: "Anna Smith" before "Anna", and never inside the replacement itself.
-  const sorted = [...new Set(names.map((n) => n.trim()).filter((n) => n.length >= 2))].sort((a, b) => b.length - a.length);
-  if (sorted.length === 0) return text;
-  const escaped = sorted.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join("|")})(?![\\p{L}\\p{N}])`, "giu"), replacement);
+  const pattern = namePattern(names);
+  // In a single pass, so a name is never looked for inside the replacement itself.
+  return pattern ? text.normalize("NFD").replace(pattern, replacement).normalize("NFC") : text;
 }
 
 export function buildFreeFacts(
   model: CriticalPowerModel,
-  input: { question: string; balanceJ: number; avg30s?: number; remainingS?: number },
+  input: { question: string; balanceJ: number; avg30s?: number; remainingS?: number; bests?: ShortBests },
 ): FreeFacts {
-  const usable = Math.max(input.balanceJ, 0);
-  const forDuration = (s: number) => Math.round(model.cp + usable / s);
+  const forDuration = (s: number) => Math.round(maxPowerFor(model, input.balanceJ, s, input.bests));
   const facts: FreeFacts = {
     question: input.question,
     maxPower1minW: forDuration(60),
@@ -69,7 +86,7 @@ export function buildFreeFacts(
     facts.maxPowerToFinishW = forDuration(input.remainingS);
   }
   if (input.avg30s !== undefined) {
-    const hold = holdSeconds(model, input.balanceJ, input.avg30s);
+    const hold = holdSeconds(model, input.balanceJ, input.avg30s, input.bests);
     const holdS = Number.isFinite(hold) ? Math.round(hold) : undefined;
     if (holdS !== undefined && holdS <= MAX_DURATION_S) facts.holdCurrentS = holdS;
   }

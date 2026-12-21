@@ -56,7 +56,8 @@ export function assessBridge(input: {
   const costJ = Math.max(0, bridgePowerW - model.cp) * bridgeSeconds;
   const afterBridgeJ = balanceJ - costJ;
   const balancePercent = Math.round((balanceJ / model.wPrime) * 100);
-  const afterBridgeBalancePercent = Math.round((afterBridgeJ / model.wPrime) * 100);
+  // Same floor as the allow-list: a hopeless bridge must still get an answer, not a refused request.
+  const afterBridgeBalancePercent = Math.max(-1000, Math.round((afterBridgeJ / model.wPrime) * 100));
 
   let verdict: BridgeVerdict;
   if (!check.holdsToFinish || afterBridgeBalancePercent < 10) {

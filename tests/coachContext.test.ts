@@ -117,6 +117,9 @@ describe("free question", () => {
       "is the rider faster than the rider?",
     );
     expect(withoutNames("Annabel", ["Anna"], "x")).toBe("Annabel");
+    // Typed without the accents, or heard with them.
+    expect(withoutNames("is Jose Muller tired?", ["José Müller"], "the rider")).toBe("is the rider tired?");
+    expect(withoutNames("est-ce que Élodie est fatiguée ?", ["Elodie"], "le coureur")).toBe("est-ce que le coureur est fatiguée ?");
   });
 
   it("computes the numbers any answer may need", () => {

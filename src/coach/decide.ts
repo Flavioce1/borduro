@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { assessAttack } from "../engine/assessAttack";
+import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
 import { maxPowerOnCourse, type FinishClock } from "../race/timeToFinish";
 
 export interface RaceSituation {
@@ -49,11 +50,11 @@ const MIN_USEFUL_ATTACK_S = 30;
  * and the time reported is the time at that power. Without one, the time is distance left ÷ speed, as if the road
  * ahead were like the road behind.
  */
-export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock?: FinishClock): CoachFacts {
-  if (clock) return decideOnCourse(model, s, targetPower, clock);
+export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock?: FinishClock, bests?: ShortBests): CoachFacts {
+  if (clock) return decideOnCourse(model, s, targetPower, clock, bests);
   if (!(s.speedKmh > 0)) throw new Error("Speed must be positive to estimate the remaining time.");
   const remainingS = s.distanceRemainingM / (s.speedKmh / 3.6);
-  const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS });
+  const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS, bests });
 
   let verdict: Verdict;
   let attackSeconds: number;
@@ -81,10 +82,10 @@ export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower:
   };
 }
 
-function decideOnCourse(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock: FinishClock): CoachFacts {
-  const maxPower = maxPowerOnCourse(model, s.balanceJ, clock);
+function decideOnCourse(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock: FinishClock, bests?: ShortBests): CoachFacts {
+  const maxPower = maxPowerOnCourse(model, s.balanceJ, clock, bests);
   const atTarget = clock(targetPower);
-  const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS: atTarget });
+  const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS: atTarget, bests });
   const verdict: Verdict = a.holdsToFinish ? "go" : a.maxSeconds >= MIN_USEFUL_ATTACK_S ? "partial" : "no";
   return {
     verdict,
@@ -105,9 +106,10 @@ export function decideForDuration(
   input: { balanceJ: number; hr?: number; remainingS?: number },
   targetPower: number,
   durationS: number,
+  bests?: ShortBests,
 ): CoachFacts {
   if (!(durationS > 0)) throw new Error("Effort duration must be positive.");
-  const a = assessAttack({ model, balanceJ: input.balanceJ, targetPower, remainingS: durationS });
+  const a = assessAttack({ model, balanceJ: input.balanceJ, targetPower, remainingS: durationS, bests });
   const minUseful = Math.min(MIN_USEFUL_ATTACK_S, Math.max(10, Math.floor(durationS / 2)));
 
   let verdict: Verdict;
@@ -125,7 +127,7 @@ export function decideForDuration(
 
   const finishPower =
     input.remainingS !== undefined && input.remainingS > 0
-      ? model.cp + Math.max(input.balanceJ, 0) / input.remainingS
+      ? maxPowerFor(model, input.balanceJ, input.remainingS, bests)
       : a.maxPowerToFinish;
 
   return {
