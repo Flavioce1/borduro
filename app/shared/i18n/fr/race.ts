@@ -158,6 +158,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "how strong is {name}?": "quel est l’état de forme de {name} ?",
   "Ask the coach how strong this rider is": "Demander au coach l’état de forme de ce coureur",
   "No data": "Aucune mesure",
+  "Waiting for file": "En attente du fichier",
   "Signal lost": "Signal perdu",
   "Value rejected": "Valeur rejetée",
 

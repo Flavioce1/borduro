@@ -11,8 +11,9 @@ function ride(): Sample[] {
 
 describe("progressFromSamples", () => {
   it("returns the distance, the recent average speed and the last power", () => {
-    const p = progressFromSamples(1_000_000, ride());
+    const p = progressFromSamples(1_000_000, ride(), 1_598_000);
     expect(p).toEqual({
+      fileRecords: [{ atMs: 1_599_000, power: 250 }, { atMs: 1_600_000, power: 250 }],
       distanceM: 6000,
       speedKmh: 36,
       trendSpeedKmh: 36,

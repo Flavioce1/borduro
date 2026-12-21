@@ -16,6 +16,8 @@ export interface Reading {
   lastRaw?: number;
   /** Age of the last reading, in milliseconds. */
   ageMs?: number;
+  /** A game file is still updating normally, even when its last number is too old to display. */
+  fileActive?: boolean;
 }
 
 /** Physiological bounds and the longest allowed time without a new reading. */
@@ -26,10 +28,10 @@ export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number 
 };
 
 export class LiveReadings {
-  private readonly last = new Map<Metric, { value: number; atMs: number }>();
+  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number }>();
 
-  set(metric: Metric, value: number, nowMs: number): void {
-    this.last.set(metric, { value, atMs: nowMs });
+  set(metric: Metric, value: number, nowMs: number, fileUntilMs?: number): void {
+    this.last.set(metric, { value, atMs: nowMs, fileUntilMs });
   }
 
   /** Forgets a metric: it reads as missing until a new value arrives. */
@@ -45,8 +47,9 @@ export class LiveReadings {
     if (!Number.isFinite(entry.value) || entry.value < min || entry.value > max) {
       return { status: "aberrant", lastRaw: entry.value, ageMs };
     }
-    if (ageMs > staleMs) return { status: "stale", lastRaw: entry.value, ageMs };
-    return { status: "ok", value: entry.value, lastRaw: entry.value, ageMs };
+    const file = entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs ? { fileActive: true } : {};
+    if (ageMs > staleMs) return { status: "stale", lastRaw: entry.value, ageMs, ...file };
+    return { status: "ok", value: entry.value, lastRaw: entry.value, ageMs, ...file };
   }
 
   snapshot(nowMs: number): Record<Metric, Reading> {
