@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, powerSaveBlocker, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { validateCoachRequest } from "../../src/coach/request";
@@ -6,11 +6,13 @@ import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
+import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
+import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace } from "./raceJournal";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
@@ -141,10 +143,7 @@ function syncRivalsWatcher(win: BrowserWindow) {
   });
 }
 
-let pendingBleChoice: ((deviceId: string) => void) | undefined;
-/** Sensor type being searched for (announced by the UI just before). */
-let expectedKind: "power" | "hr" | undefined;
-let lastDevices: { id: string; name: string }[] = [];
+const blePicker = new BleDevicePicker();
 
 /**
  * Global keyboard shortcuts: they work even when Zwift has keyboard focus. The question follows the app language.
@@ -174,6 +173,7 @@ const NORMAL_SIZE = { width: 1060, height: 790 };
 const RACE_SIZE = { width: 352, height: 560 };
 const RACE_EXPANDED_SIZE = { width: 840, height: 610 };
 const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
+const racePowerBlocker = createRacePowerBlocker(powerSaveBlocker);
 /** The canvas color of each theme (--canvas in tokens.css), shown while the page loads or the window resizes. */
 const WINDOW_BACKGROUND = { light: "#f1f4ee", dark: "#07130d" };
 const windowBackground = () => (nativeTheme.shouldUseDarkColors ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light);
@@ -203,16 +203,12 @@ function createWindow(): BrowserWindow {
   // so the list arrives here and is forwarded to the UI, which renders it in our style.
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
-    pendingBleChoice = callback;
-    lastDevices = devices.map((d) => ({ id: d.deviceId, name: d.deviceName || t("Unnamed sensor") }));
-    // Sensor already chosen once: reconnect to it directly, without showing the list.
-    const known = expectedKind ? getSettingsStore().get().devices[expectedKind] : undefined;
-    const match = known && lastDevices.find((d) => d.id === known.id || d.name === known.name);
-    if (match) {
-      chooseDevice(match.id);
+    const result = blePicker.select(devices, callback, getSettingsStore().get().devices);
+    if (result.matched) {
+      saveRememberedDevice(result.saved);
       return;
     }
-    win.webContents.send("ble:devices", lastDevices);
+    win.webContents.send("ble:devices", result.devices);
   });
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -238,26 +234,24 @@ function createWindow(): BrowserWindow {
     syncRivalsWatcher(win);
   });
   win.on("closed", () => {
+    blePicker.reset();
     stopWatcher?.();
     stopRivals?.();
+    racePowerBlocker.stop();
   });
   return win;
 }
 
-function chooseDevice(id: string) {
-  const device = lastDevices.find((d) => d.id === id);
-  if (device && expectedKind) {
-    const store = getSettingsStore();
-    store.update({ devices: { ...store.get().devices, [expectedKind]: device } });
-  }
-  pendingBleChoice?.(id);
-  pendingBleChoice = undefined;
+function saveRememberedDevice(saved: SavedBleDevice | undefined) {
+  if (!saved) return;
+  const store = getSettingsStore();
+  store.update({ devices: { ...store.get().devices, [saved.kind]: saved.device } });
 }
 
-ipcMain.on("ble:expect", (_event, kind: "power" | "hr") => {
-  expectedKind = kind;
+ipcMain.on("ble:expect", (_event, kind: BleKind) => {
+  blePicker.expect(kind);
 });
-ipcMain.on("ble:choose", (_event, id: string) => chooseDevice(id));
+ipcMain.on("ble:choose", (_event, id: string) => saveRememberedDevice(blePicker.choose(id)));
 // Sensor log file: drop-outs analysed after the ride (scripts/sensor-log-report.ts). Local only.
 const APP_START_MS = Date.now() - Math.round(process.uptime() * 1000);
 let sensorLog: SensorLogWriter | undefined;
@@ -681,12 +675,16 @@ ipcMain.on("window:mode", (event, mode: WindowMode) => {
   if (!win) return;
   const race = mode === "race";
   if (race) {
+    racePowerBlocker.start();
     globalShortcut.unregisterAll();
     const failed = registerShortcuts(raceShortcuts(win), shortcutHost);
     if (failed.length > 0 && !win.isDestroyed()) win.webContents.send("shortcut:warning", failed);
   } else {
+    racePowerBlocker.stop();
     globalShortcut.unregisterAll();
   }
+  // During a race, keep sensor reconnect timers and alert intervals running while the window is hidden.
+  win.webContents.setBackgroundThrottling(!race);
   win.setAlwaysOnTop(race, alwaysOnTopLevel());
   if (process.platform === "darwin") {
     win.setVisibleOnAllWorkspaces(race, { visibleOnFullScreen: true });
@@ -779,6 +777,7 @@ app.on("will-quit", () => {
   neuralVoice.dispose();
   pocket.dispose();
   stopRivals?.();
+  racePowerBlocker.stop();
 });
 
 app.on("window-all-closed", () => {

@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { WBalanceTracker } from "../engine/wBalance";
+import { LIMITS } from "../sensors/liveReadings";
 
 /**
  * Tracks a live race: W′ balance, power averages, data gaps.
@@ -104,8 +105,9 @@ export class RaceSession {
     this.baselineTried = saved.baselineTried === true || saved.durationS > DRIFT_BASELINE_FROM_S;
   }
 
-  /** Adds a power sample at time tS (seconds, monotonic clock). */
+  /** Adds a power sample at time tS (seconds, monotonic clock). Out-of-range values are ignored like missing samples. */
   addPower(power: number, tS: number): void {
+    if (!Number.isFinite(power) || power < LIMITS.power.min || power > LIMITS.power.max) return;
     if (this.startT === undefined) this.startT = tS;
     const previous = this.lastT;
     if (previous !== undefined && tS <= previous) return;
