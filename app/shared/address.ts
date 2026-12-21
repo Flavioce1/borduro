@@ -3,16 +3,18 @@
  * is sent, so an address is completed or refused, never replaced by another host.
  */
 
-/** This computer or the home network: names without a dot, .local names, loopback and private addresses. */
+/** This computer or the home network: names without a dot, names a home router gives, loopback and private addresses. */
 function isLocalHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return (
     host === "[::1]" ||
     (!host.includes(".") && !host.includes(":")) ||
-    host.endsWith(".local") ||
+    /\.(?:local|lan|home|internal|localdomain|home\.arpa)$/.test(host) ||
     /^(?:127|10)\.\d+\.\d+\.\d+$/.test(host) ||
     /^192\.168\.\d+\.\d+$/.test(host) ||
     /^172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host) ||
+    // Shared address space (100.64.0.0/10): private networks such as Tailscale, never the internet.
+    /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(host) ||
     /^\[f[cd][0-9a-f]{2}:/.test(host)
   );
 }

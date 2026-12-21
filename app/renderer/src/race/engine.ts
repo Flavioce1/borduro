@@ -276,7 +276,7 @@ export class RaceEngine {
     const now = Date.now();
     this.corrected = true;
     const fileLagS = this.game ? Math.max(0, (now - this.game.lastSampleMs) / 1000) : Infinity;
-    // Zwift file too old: anchoring to it would give an unusable distance ("—"). The typed value moves on by itself.
+    // Zwift file too old: anchoring to it would leave the distance unknown. The typed value moves on by itself.
     if (this.source.kind === "sensors" && this.game && fileLagS <= MAX_FILE_LAG_S) {
       const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * fileLagS;
       this.startDistanceM = currentM - (this.raceDistanceM + correctionM - remainingM);
