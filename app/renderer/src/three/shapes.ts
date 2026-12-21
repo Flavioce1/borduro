@@ -49,7 +49,7 @@ export function rod(a: Vector3, b: Vector3, radius: number, material: Material, 
 }
 
 export function roundedBox(width: number, height: number, depth: number, radius: number, material: Material): Mesh {
-  return new Mesh(new RoundedBoxGeometry(width, height, depth, 3, radius), material);
+  return new Mesh(new RoundedBoxGeometry(width, height, depth, 1, radius), material);
 }
 
 /** A flat ring, or a sector of one, around the origin of the plane z = 0, with a thickness. */
@@ -412,7 +412,9 @@ export function bake(parent: Object3D, moving: Object3D[] = []): void {
     if (object instanceof Mesh && !(object instanceof InstancedMesh)) {
       const material = object.material as Material;
       const source = object.geometry as BufferGeometry;
-      const geometry = source.index ? source.toNonIndexed() : source.clone();
+      // Keep shared vertices on lofts and turned parts when batching with extrusions.
+      const geometry = source.clone();
+      if (!geometry.index) geometry.setIndex(Array.from({ length: geometry.getAttribute("position").count }, (_, i) => i));
       geometry.applyMatrix4(new Matrix4().multiplyMatrices(toParent, object.matrixWorld));
       for (const name of Object.keys(geometry.attributes)) {
         if (name !== "position" && name !== "normal" && name !== "color") geometry.deleteAttribute(name);
