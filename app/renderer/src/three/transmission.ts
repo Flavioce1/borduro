@@ -85,7 +85,7 @@ export function transmission(root: Group, m: Finishes, flywheel: Group) {
     const arm = (x: number, z: number) => v(x * side, 0, z * side);
     loft(crank, alloy, [[arm(-18, 62), 21, 15], [arm(0, 62), 40, 20], [arm(103, 65), 26, 15],
       [arm(crankLength, 67), 26, 14], [arm(185, 67), 13, 11]]);
-    crank.add(disc(arm(0, 73), 14, 3, carbon), disc(arm(crankLength, 88), 6, 46, steel, 12));
+    crank.add(disc(arm(0, 73), 14, 3, steel), disc(arm(0, 75), 11, 2, alloy), disc(arm(crankLength, 88), 6, 46, steel, 12));
     const pedal = new Group();
     pedal.position.copy(arm(crankLength, 120));
     crank.add(pedal);
@@ -100,7 +100,7 @@ export function transmission(root: Group, m: Finishes, flywheel: Group) {
   const cassette = pivot(rear);
   cassette.add(disc(v(0, 0, line), 17.8, 41, alloy));
   CASSETTE.forEach((n, i) => {
-    const gear = new Mesh(sprocket(n, 17), steel);
+    const gear = new Mesh(sprocket(n, 17), i % 2 ? steel : carbon);
     gear.position.z = line + (i - ENGAGED) * 3.76;
     cassette.add(gear);
   });
