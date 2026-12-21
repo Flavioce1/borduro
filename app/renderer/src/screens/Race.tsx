@@ -23,6 +23,7 @@ import { completeSentences } from "../../../../src/coach/speechChunks";
 import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech, type SpokenStream } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
 import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
+import { useConfirm } from "../lib/confirm";
 
 /** The verdict as a one-word headline, in the current language. */
 export function verdictWord(verdict: Verdict): string {
@@ -65,6 +66,16 @@ export function alertTitle(rule: string): string {
   return t("Coach");
 }
 
+/** Why the microphone could not be opened, in the rider's language (the browser's own messages are in English). */
+function microphoneProblem(error: unknown): string {
+  if (error instanceof DOMException) {
+    if (error.name === "NotFoundError") return t("No microphone found. Plug one in, then try again.");
+    if (error.name === "NotAllowedError") return t("Borduro may not use the microphone: allow it in the system's privacy settings.");
+    return t("Microphone unavailable.");
+  }
+  return error instanceof Error ? error.message : t("Microphone unavailable.");
+}
+
 export function Race({
   engine,
   voiceEnabled,
@@ -85,7 +96,7 @@ export function Race({
   const [typing, setTyping] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [riderFilter, setRiderFilter] = useState<"all" | "ahead" | "group">("all");
-  const [confirmEnd, setConfirmEnd] = useState(false);
+  const end = useConfirm(4000);
   const [recalKm, setRecalKm] = useState("");
   const [shortcutWarning, setShortcutWarning] = useState(false);
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
@@ -135,7 +146,7 @@ export function Race({
       setVoiceState("recording");
     } catch (e) {
       setVoiceState("idle");
-      setVoiceNotice(e instanceof Error ? e.message : t("Microphone unavailable."));
+      setVoiceNotice(microphoneProblem(e));
     }
   }, [voiceState, stopAndTranscribe]);
 
@@ -167,11 +178,6 @@ export function Race({
     stopSpeech();
     if (spoken.current) spoken.current.ended = true;
   }, [voiceEnabled]);
-  useEffect(() => {
-    if (!confirmEnd) return;
-    const id = setTimeout(() => setConfirmEnd(false), 4000);
-    return () => clearTimeout(id);
-  }, [confirmEnd]);
   useEffect(() => {
     if (typing) input.current?.focus();
     else if (returnFocus.current) {
@@ -249,7 +255,7 @@ export function Race({
   const finished = progress?.finished === true;
   // The game logged the finish: the end of the race is offered straight away.
   useEffect(() => {
-    if (finished) setConfirmEnd(true);
+    if (finished) end.arm();
   }, [finished]);
   const { power, hr, cadence } = engine.readings.snapshot(now);
   const speed = engine.liveSpeedKmh();
@@ -318,7 +324,7 @@ export function Race({
                 variant={expanded ? "secondary" : "ghost"}
                 size="xs"
                 aria-pressed={expanded}
-                aria-label={expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables")}
+                aria-label={`${riders.length > 0 ? riders.length : t("Peloton")}: ${expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables")}`}
                 onClick={toggleExpanded}
               >
                 <Users className="size-3.5" aria-hidden />
@@ -472,7 +478,7 @@ export function Race({
             >
               {voiceState === "recording" ? <Square className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
             </Button>
-            <Button ref={otherQuestion} type="button" variant="outline" className="h-full rounded-[12px] px-3" onClick={() => setTyping(true)} aria-label={t("Ask another question")}>{t("Other")}</Button>
+            <Button ref={otherQuestion} type="button" variant="outline" className="h-full rounded-[12px] px-3" onClick={() => setTyping(true)} aria-label={t("Other question")}>{t("Other")}</Button>
           </div>
         )}
 
@@ -516,10 +522,10 @@ export function Race({
               </CollapsibleContent>
             </Collapsible>
           </div>
-          {confirmEnd ? (
-            <Button type="button" variant="destructive" size="sm" onClick={onFinish} data-sfx="none">{t("Confirm")}</Button>
+          {end.armed ? (
+            <Button type="button" variant="destructive" size="sm" onClick={() => end.confirm(onFinish)} data-sfx="none">{t("Confirm")}</Button>
           ) : (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmEnd(true)}>{t("Finish")}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={end.arm}>{t("Finish")}</Button>
           )}
         </footer>
       </div>

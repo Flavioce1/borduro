@@ -57,7 +57,7 @@ Sentence case everywhere. No all-caps labels, no monospace for data.
 | `--line` / `--line-strong` | `#DCE3D9` / `#7D8D81` | `#1C3224` / `#567862` | Hairlines; control borders (3:1 on the surface) |
 | `--primary` | `#0E2F1E` forest | `#E2B35A` gold | The one primary action of a screen |
 | `--ring` | `#2E6A3D` | `#E2B35A` | Keyboard focus |
-| `--reserve` | `#B9831F` | `#E2B35A` | W′ reserve, and nothing else |
+| `--reserve` | `#A8771C` | `#E2B35A` | W′ reserve, and nothing else |
 | `--go` / `--partial` / `--no` | `#176B37` / `#835600` / `#A8301F` | `#7FD68C` / `#F3C063` / `#F48A75` | The three verdicts, each with a soft background |
 | `--series` | `#3F7A45` | `#7FBF7A` | Chart marks |
 | `--stage-*` | `#1D4A33` → `#081A11`, ink `#EEF1D6`, gold `#E2B35A` | slightly deeper | The stage |
