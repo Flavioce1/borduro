@@ -12,7 +12,7 @@ import { getLanguage, type Language } from "../../../shared/i18n";
 import { neuralUsable, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { neuralVoiceStatus, onNeuralVoiceStatus } from "./neuralVoiceState";
 import { playPcm, preparePcmStream } from "./pcmPlayer";
-import { SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
+import { FIRST_AUDIO_TIMEOUT_MS, SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
 import { chooseVoice, isRoboticVoice, rankVoices, type VoiceChoice } from "./voices";
 
 const SPEECH_LANG: Record<Language, string> = { en: "en-US", fr: "fr-FR" };
@@ -20,6 +20,10 @@ const SPEECH_LANG: Record<Language, string> = { en: "en-US", fr: "fr-FR" };
 const RATE = 1.04;
 /** The system voice takes a moment to start: until then `speechSynthesis.speaking` is still false. */
 const START_GRACE_MS = 1500;
+/** Generous speaking time per character (at rate 1) for the hard cap on a stuck system utterance. */
+const MS_PER_CHAR = 90;
+/** Extra margin above the estimated duration before cancelling a stuck system utterance. */
+const MAX_DURATION_PAD_MS = 3000;
 
 /** Voice chosen in Settings: a neural voice id, a system voice name, or empty for the best available one. */
 let preferredVoice = "";
@@ -43,12 +47,25 @@ function speakWithSystem(text: string, language: Language, voiceName: string | u
   const done = new Promise<void>((resolve) => {
     settle = resolve;
   });
+  const maxDurationMs = START_GRACE_MS + (text.length * MS_PER_CHAR) / RATE + MAX_DURATION_PAD_MS;
   const started = Date.now();
   const watchdog = setInterval(() => {
     if (Date.now() - started > START_GRACE_MS && !synth.speaking && !synth.pending) finish();
   }, 250);
+  const cancelSynth = () => {
+    try {
+      synth.cancel();
+    } catch {
+      // Ignore
+    }
+  };
+  const hardCap = setTimeout(() => {
+    finish();
+    cancelSynth();
+  }, maxDurationMs);
   const finish = () => {
     clearInterval(watchdog);
+    clearTimeout(hardCap);
     settle();
   };
   utterance.onend = finish;
@@ -59,11 +76,7 @@ function speakWithSystem(text: string, language: Language, voiceName: string | u
     done,
     stop: () => {
       finish();
-      try {
-        synth.cancel();
-      } catch {
-        // Ignore
-      }
+      cancelSynth();
     },
   };
 }
@@ -81,7 +94,14 @@ const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
     if (neuralVoice(voice)?.engine === "pocket") {
       return preparePcmStream((chunk, end) => window.coach.streamNeural({ text, language, voice }, chunk, end), signal);
     }
-    const result = await window.coach.synthesizeNeural({ text, language, voice });
+    let cancel: (() => void) | undefined;
+    const result = await window.coach.synthesizeNeural({ text, language, voice }, stop => {
+      cancel = stop;
+      if (signal.aborted) stop();
+      else signal.addEventListener("abort", stop, { once: true });
+    }).finally(() => {
+      if (cancel) signal.removeEventListener("abort", cancel);
+    });
     if (!result.ok) throw new Error(result.error);
     if ("streamed" in result) throw new Error("Expected complete audio");
     return () => playPcm(result.samples, result.sampleRate);
@@ -97,7 +117,14 @@ export function resolveVoice(language: Language = getLanguage(), setting = prefe
 function enginesFor(language: Language, setting: string): Engines {
   const choice = resolveVoice(language, setting);
   const bestSystem = rankVoices(systemVoices(), language)[0]?.name;
-  if (choice.kind === "neural") return { primary: neuralEngine(language, choice.id), fallback: systemEngine(language, bestSystem) };
+  if (choice.kind === "neural") {
+    const loaded = statusFor(neuralVoiceStatus(), choice.id)?.engine === "ready";
+    return {
+      primary: neuralEngine(language, choice.id),
+      fallback: systemEngine(language, bestSystem),
+      ...(loaded && { firstAudioTimeoutMs: FIRST_AUDIO_TIMEOUT_MS }),
+    };
+  }
   return { primary: systemEngine(language, choice.name) };
 }
 
@@ -140,21 +167,18 @@ export function setPreferredVoice(name: string): void {
   preferredVoice = name;
 }
 
-/** Starts the neural voice ahead of the first sentence when it is the one that will speak (the race starts). */
-export function prepareVoice(): void {
+/** Warm the selected voice on race entry and when a download makes it available. */
+export function prepareVoice(): () => void {
+  let prepared: string | undefined;
   const prepare = () => {
     const choice = resolveVoice();
-    if (choice.kind === "neural") window.coach.prepareNeuralVoice(choice.id);
+    const id = choice.kind === "neural" ? choice.id : undefined;
+    if (id && id !== prepared) window.coach.prepareNeuralVoice(id);
+    prepared = id;
   };
-  if (neuralVoiceStatus()) {
-    prepare();
-    return;
-  }
-  // The window has just opened: wait for the main process to say whether the model is there.
-  const off = onNeuralVoiceStatus(() => {
-    off();
-    prepare();
-  });
+  const off = onNeuralVoiceStatus(prepare);
+  prepare();
+  return off;
 }
 
 /** An answer read while it is still being written: sentences are added as they arrive. */

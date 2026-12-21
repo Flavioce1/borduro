@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { SpeechQueue, type PlayHandle, type SpeechEngine } from "../app/renderer/src/race/speechQueue";
+import { describe, expect, it, vi } from "vitest";
+import { FIRST_AUDIO_TIMEOUT_MS, SpeechQueue, type PlayHandle, type SpeechEngine } from "../app/renderer/src/race/speechQueue";
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -42,11 +42,11 @@ function fakeEngine(name: string, failOn: (text: string) => boolean = () => fals
   return { engine, prepared, played, stopped, finish };
 }
 
-function queueWith(primary: SpeechEngine, fallback?: SpeechEngine) {
+function queueWith(primary: SpeechEngine, fallback?: SpeechEngine, firstAudioTimeoutMs?: number) {
   const activity: boolean[] = [];
   const fallbacks: unknown[] = [];
   const queue = new SpeechQueue({
-    engines: () => ({ primary, fallback }),
+    engines: () => ({ primary, fallback, firstAudioTimeoutMs }),
     onActivity: (speaking) => activity.push(speaking),
     onFallback: (error) => fallbacks.push(error),
   });
@@ -175,5 +175,135 @@ describe("speech queue", () => {
     await flush();
     await flush();
     expect(queue.speaking).toBe(false);
+  });
+
+  it("falls back after the first-audio timeout when neural stalls, frees the queue, and tries neural again next phrase", async () => {
+    vi.useFakeTimers();
+    try {
+      const neuralPrepared: string[] = [];
+      const neuralPlayed: string[] = [];
+      const systemPlayed: string[] = [];
+      const aborts: boolean[] = [];
+      let stall = true;
+      const neural: SpeechEngine = {
+        prepare: (text, signal) => {
+          neuralPrepared.push(text);
+          if (stall) {
+            return new Promise<() => PlayHandle>(() => {
+              signal.addEventListener("abort", () => aborts.push(true), { once: true });
+            });
+          }
+          return Promise.resolve(() => {
+            neuralPlayed.push(text);
+            return { done: Promise.resolve(), stop: () => undefined };
+          });
+        },
+      };
+      const system: SpeechEngine = {
+        prepare: async (text) => () => {
+          systemPlayed.push(text);
+          return { done: Promise.resolve(), stop: () => undefined };
+        },
+      };
+      const { queue, fallbacks } = queueWith(neural, system, FIRST_AUDIO_TIMEOUT_MS);
+
+      queue.speak(["One.", "Two."]);
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(systemPlayed).toEqual([]);
+      expect(queue.speaking).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(aborts).toEqual([true]);
+      expect(fallbacks).toHaveLength(1);
+      expect(systemPlayed).toEqual(["One.", "Two."]);
+      expect(queue.speaking).toBe(false);
+
+      // Next phrase tries neural again and succeeds immediately.
+      stall = false;
+      queue.speak(["Next."]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(neuralPrepared).toEqual(["One.", "Next."]);
+      expect(neuralPlayed).toEqual(["Next."]);
+      expect(queue.speaking).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits for a voice that is still loading instead of falling back after the first-audio limit", async () => {
+    vi.useFakeTimers();
+    try {
+      const neural: SpeechEngine = {
+        prepare: (text) => new Promise<() => PlayHandle>((resolve) => {
+          setTimeout(() => resolve(() => {
+            neuralPlayed.push(text);
+            return { done: Promise.resolve(), stop: () => undefined };
+          }), 8000);
+        }),
+      };
+      const neuralPlayed: string[] = [];
+      const system = fakeEngine("system");
+      const { queue, fallbacks } = queueWith(neural, system.engine);
+
+      queue.speak(["One."]);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(fallbacks).toHaveLength(0);
+      expect(neuralPlayed).toEqual(["One."]);
+      expect(queue.speaking).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a fast neural voice unaffected and does not bound later pieces", async () => {
+    vi.useFakeTimers();
+    try {
+      const neuralPlayed: string[] = [];
+      const finishPiece = new Map<string, () => void>();
+      let releaseSecond: ((play: () => PlayHandle) => void) | undefined;
+      const neural: SpeechEngine = {
+        prepare: (text) => {
+          const makePlay = () => (): PlayHandle => {
+            neuralPlayed.push(text);
+            const done = new Promise<void>((resolve) => {
+              finishPiece.set(text, resolve);
+            });
+            return { done, stop: () => finishPiece.get(text)?.() };
+          };
+          if (text === "Second.") {
+            return new Promise<() => PlayHandle>((resolve) => {
+              releaseSecond = (play) => resolve(play);
+            });
+          }
+          return new Promise<() => PlayHandle>((resolve) => {
+            setTimeout(() => resolve(makePlay()), 100);
+          });
+        },
+      };
+      const system = fakeEngine("system");
+      const { queue, fallbacks } = queueWith(neural, system.engine, FIRST_AUDIO_TIMEOUT_MS);
+
+      queue.speak(["First.", "Second."]);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(neuralPlayed).toEqual(["First."]);
+      expect(system.played).toEqual([]);
+
+      // Longer than the first-audio timeout passes while waiting on the first piece's playback and second piece's prep.
+      await vi.advanceTimersByTimeAsync(4000);
+      finishPiece.get("First.")?.();
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(fallbacks).toHaveLength(0);
+      expect(system.played).toEqual([]);
+
+      releaseSecond?.(() => {
+        neuralPlayed.push("Second.");
+        return { done: Promise.resolve(), stop: () => undefined };
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(neuralPlayed).toEqual(["First.", "Second."]);
+      expect(queue.speaking).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

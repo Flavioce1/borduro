@@ -161,8 +161,7 @@ export function Race({
   useEffect(() => {
     if (voiceEnabled) {
       // The natural voice loads its model now rather than before the first answer.
-      prepareVoice();
-      return;
+      return prepareVoice();
     }
     stopSpeech();
     if (spoken.current) spoken.current.ended = true;

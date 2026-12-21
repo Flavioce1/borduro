@@ -139,17 +139,70 @@ describe("neural voice service", () => {
     expect(voice.status().engineError).toMatch(/too long to start/);
   });
 
-  it("answers the waiting sentence when the worker crashes, restarts once, then stays off", async () => {
-    const { voice, workers } = service({ synth: (_r, worker) => worker.exit(1) });
+  it("keeps speaking after timeouts separated by a successful sentence", async () => {
+    const behaviour: Behaviour = {};
+    const { voice } = service(behaviour);
     await voice.refresh();
-    const first = await voice.synthesize(request);
-    expect(first).toEqual({ ok: false, error: "The natural voice stopped unexpectedly (code 1)." });
-    expect(voice.status().engine).toBe("idle");
+    for (let i = 0; i < 2; i++) {
+      behaviour.synth = () => undefined;
+      expect((await voice.synthesize(request)).ok).toBe(false);
+      delete behaviour.synth;
+      expect((await voice.synthesize(request)).ok).toBe(true);
+    }
+  });
+
+  it("stays off after two consecutive startup failures", async () => {
+    const { voice } = service({ init: "silent" });
+    await voice.refresh();
     await voice.synthesize(request);
-    expect(workers).toHaveLength(2);
+    await voice.synthesize(request);
     expect(voice.status().engine).toBe("failed");
-    await voice.synthesize(request);
-    expect(workers).toHaveLength(2);
+  });
+
+  it.each(["loading", "speaking"])("answers interrupted requests on reset while %s and protects the replacement", async phase => {
+    const behaviour: Behaviour = { init: phase === "loading" ? "silent" : "ready", synth: () => undefined };
+    const { voice } = service(behaviour);
+    await voice.refresh();
+    const old = voice.synthesize(request);
+    await flush();
+    voice.resetEngine();
+    behaviour.init = "ready";
+    delete behaviour.synth;
+    const next = voice.synthesize(request);
+    expect(await Promise.race([old, flush()])).toMatchObject({ ok: false });
+    expect((await next).ok).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 70));
+    expect(voice.engineStatus().engine).toBe("ready");
+  });
+
+  it("warms the replacement before another sentence is requested", async () => {
+    const { voice } = service({ synth: (_, worker) => worker.exit(1) });
+    await voice.refresh();
+    expect((await voice.synthesize(request)).ok).toBe(false);
+    await flush();
+    expect(voice.engineStatus().engine).toBe("ready");
+  });
+
+  it("releases the previous voice engine when switching in either direction", async () => {
+    const slot = {};
+    const options = {
+      slot, modelDir: "/models", addonPath: "/runtime", isInstalled: async () => true,
+      fork: () => new FakeWorker({ synth: () => undefined }),
+    };
+    const supertonic = new NeuralVoiceService(options);
+    const pocket = new NeuralVoiceService({ ...options, engine: "pocket" });
+    await Promise.all([supertonic.refresh(), pocket.refresh()]);
+    const old = supertonic.synthesize(request);
+    await flush();
+    pocket.prepare("neural:pocket-alba");
+    await flush();
+    expect(supertonic.engineStatus().engine).toBe("idle");
+    expect((await old).ok).toBe(false);
+    expect(pocket.engineStatus().engine).toBe("ready");
+    supertonic.prepare();
+    await flush();
+    expect(pocket.engineStatus().engine).toBe("idle");
+    expect(supertonic.engineStatus().engine).toBe("ready");
   });
 
   it("treats a sentence that never comes back as a hung worker", async () => {
@@ -237,11 +290,12 @@ describe("Pocket worker", () => {
   const alba = { ...request, voice: "neural:pocket-alba" };
   const estelle = { language: "fr" as const, voice: "neural:pocket-estelle", text: "Tiens 340 watts." };
 
-  function pocket(behaviour: Behaviour) {
+  function pocket(behaviour: Behaviour, timeoutMs?: number) {
     const workers: FakeWorker[] = [];
     const downloads: string[] = [];
     const voice = new NeuralVoiceService({
       engine: "pocket",
+      timeoutMs,
       modelDir: "/models",
       addonPath: "/runtime",
       fork: () => {
@@ -276,6 +330,26 @@ describe("Pocket worker", () => {
     expect(workers).toHaveLength(1);
   });
 
+  it("keeps a long Pocket sentence and its lookahead alive while audio arrives", async () => {
+    const { voice } = pocket({ synth: (r, worker) => {
+      if (r.text === "Next.") {
+        setTimeout(() => worker.reply({ type: "end", id: r.id }), 150);
+        return;
+      }
+      for (const ms of [60, 120]) {
+        setTimeout(() => worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(ms) }), ms);
+      }
+      setTimeout(() => worker.reply({ type: "end", id: r.id }), 140);
+    } }, 100);
+    await voice.download("pocket-en");
+    const samples: number[] = [];
+    const current = voice.synthesize(alba, chunk => samples.push(...chunk));
+    const next = voice.synthesize({ ...alba, text: "Next." });
+    expect((await current).ok).toBe(true);
+    expect((await next).ok).toBe(true);
+    expect(samples).toEqual([60, 120]);
+  });
+
   it("cancels a request and ignores its late chunks", async () => {
     const { voice, workers } = pocket({ synth: () => undefined });
     await voice.download("pocket-en");
@@ -291,14 +365,16 @@ describe("Pocket worker", () => {
     expect(voice.engineStatus().engine).toBe("ready");
   });
 
-  it("settles a partial stream on crash and gives the engine one restart", async () => {
-    const { voice, workers } = pocket({ synth: (r, worker) => {
+  it("settles partial streams and turns the voice off when it crashes on every sentence", async () => {
+    const behaviour: Behaviour = { synth: (r, worker) => {
       worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(1) });
       worker.exit(1);
-    } });
+    } };
+    const { voice } = pocket(behaviour);
     await voice.download("pocket-en");
-    for (let i = 0; i < 3; i++) expect((await voice.synthesize(alba)).ok).toBe(false);
-    expect(workers).toHaveLength(2);
-    expect(voice.status("pocket-en")).toMatchObject({ engine: "failed", model: "ready" });
+    for (let i = 0; i < 2; i++) expect((await voice.synthesize(alba)).ok).toBe(false);
+    expect(voice.engineStatus().engine).toBe("failed");
+    behaviour.synth = (r, worker) => worker.reply({ type: "end", id: r.id });
+    expect((await voice.synthesize(alba)).ok).toBe(false);
   });
 });

@@ -577,7 +577,9 @@ const voicesDir = path.join(app.getPath("userData"), "voices");
 const runtime = app.isPackaged
   ? path.join(process.resourcesPath, "tts-runtime", "pocket")
   : path.resolve(import.meta.dirname, "../../node_modules/onnxruntime-node");
+const voiceWorkerSlot = {};
 const pocket = new NeuralVoiceService({
+  slot: voiceWorkerSlot,
   engine: "pocket",
   modelDir: voicesDir,
   addonPath: fs.existsSync(path.join(runtime, "bin", "napi-v6", process.platform, process.arch, "onnxruntime_binding.node")) ? runtime : undefined,
@@ -603,6 +605,7 @@ async function refreshVoices() {
 }
 
 const neuralVoice = new NeuralVoiceService({
+  slot: voiceWorkerSlot,
   modelDir: modelDir(voicesDir, NEURAL_MODEL),
   addonPath: sherpaAddonPath(),
   fork: forkVoiceWorker,
@@ -653,7 +656,6 @@ ipcMain.handle("voice:synthesize", async ({ sender }, request: NeuralSynthesisRe
   if (!voice || typeof request.text !== "string" || !isLanguage(request.language)) {
     return { ok: false, error: t("Invalid request.") };
   }
-  if (voice.engine === "supertonic") return neuralVoice.synthesize(request);
   if (!Number.isSafeInteger(id)) return { ok: false, error: t("Invalid request.") };
   const key = `${sender.id}:${id}`;
   const controller = new AbortController();
@@ -661,7 +663,7 @@ ipcMain.handle("voice:synthesize", async ({ sender }, request: NeuralSynthesisRe
   streams.set(key, controller);
   sender.once("destroyed", cancel);
   try {
-    return await pocket.synthesize(request, samples => {
+    return await engines[voice.engine].synthesize(request, samples => {
       if (!sender.isDestroyed()) sender.send(`voice:chunk:${id}`, samples);
     }, controller.signal);
   } finally {
