@@ -48,6 +48,23 @@ export function encodeWav16k(samples: Float32Array, inputSampleRate: number): Ui
   return new Uint8Array(buffer);
 }
 
+type CaptureResources = {
+  stream?: MediaStream;
+  audioCtx?: AudioContext;
+  source?: MediaStreamAudioSourceNode;
+  processor?: ScriptProcessorNode;
+};
+
+async function releaseCapture(resources: CaptureResources): Promise<void> {
+  if (resources.processor) resources.processor.onaudioprocess = null;
+  resources.processor?.disconnect();
+  resources.source?.disconnect();
+  resources.stream?.getTracks().forEach((track) => track.stop());
+  if (resources.audioCtx && resources.audioCtx.state !== "closed") {
+    await resources.audioCtx.close().catch(() => undefined);
+  }
+}
+
 export class VoiceRecorder {
   private stream: MediaStream | undefined;
   private audioCtx: AudioContext | undefined;
@@ -56,61 +73,104 @@ export class VoiceRecorder {
   private chunks: Float32Array[] = [];
   private sampleRate = 48_000;
   private active = false;
+  /** Bumped on every new capture and every stop so late async work drops itself. */
+  private session = 0;
+  private starting: Promise<void> | undefined;
+  private limitTimer: ReturnType<typeof setTimeout> | undefined;
 
   get recording(): boolean {
     return this.active;
   }
 
-  async start(): Promise<void> {
-    if (this.active) return;
+  start(onLimit?: () => void): Promise<void> {
+    if (this.active) return Promise.resolve();
+    if (this.starting) return this.starting;
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error(t("Microphone unavailable on this device."));
+      return Promise.reject(new Error(t("Microphone unavailable on this device.")));
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    const session = ++this.session;
+    const attempt = this.openCapture(session, onLimit).finally(() => {
+      if (this.starting === attempt) this.starting = undefined;
     });
-    const audioCtx = new AudioContext();
-    const source = audioCtx.createMediaStreamSource(stream);
-    const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+    this.starting = attempt;
+    return attempt;
+  }
 
-    this.chunks = [];
-    this.sampleRate = audioCtx.sampleRate;
-    processor.onaudioprocess = (event) => {
-      if (!this.active) return;
-      const channel = event.inputBuffer.getChannelData(0);
-      this.chunks.push(new Float32Array(channel));
-    };
+  private async openCapture(session: number, onLimit?: () => void): Promise<void> {
+    const resources: CaptureResources = {};
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      resources.stream = stream;
+      if (session !== this.session) {
+        await releaseCapture(resources);
+        return;
+      }
 
-    source.connect(processor);
-    processor.connect(audioCtx.destination);
-    this.stream = stream;
-    this.audioCtx = audioCtx;
-    this.source = source;
-    this.processor = processor;
-    this.active = true;
+      const audioCtx = new AudioContext();
+      resources.audioCtx = audioCtx;
+      const source = audioCtx.createMediaStreamSource(stream);
+      resources.source = source;
+      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      resources.processor = processor;
+
+      this.chunks = [];
+      this.sampleRate = audioCtx.sampleRate;
+      processor.onaudioprocess = (event) => {
+        if (!this.active || this.session !== session) return;
+        const channel = event.inputBuffer.getChannelData(0);
+        this.chunks.push(new Float32Array(channel));
+      };
+
+      source.connect(processor);
+      processor.connect(audioCtx.destination);
+      this.stream = stream;
+      this.audioCtx = audioCtx;
+      this.source = source;
+      this.processor = processor;
+      this.active = true;
+      if (onLimit) {
+        this.limitTimer = setTimeout(() => {
+          if (this.session === session && this.active) onLimit();
+        }, MAX_RECORDING_MS);
+      }
+    } catch (error) {
+      await releaseCapture(resources);
+      throw error;
+    }
   }
 
   async stop(): Promise<Uint8Array> {
+    this.session++;
+    this.starting = undefined;
     this.active = false;
-    this.processor?.disconnect();
-    this.source?.disconnect();
-    this.stream?.getTracks().forEach((track) => track.stop());
-    const ctx = this.audioCtx;
+    clearTimeout(this.limitTimer);
+    this.limitTimer = undefined;
+
+    const resources: CaptureResources = {
+      processor: this.processor,
+      source: this.source,
+      stream: this.stream,
+      audioCtx: this.audioCtx,
+    };
     this.processor = undefined;
     this.source = undefined;
     this.stream = undefined;
     this.audioCtx = undefined;
-    if (ctx && ctx.state !== "closed") await ctx.close().catch(() => undefined);
+    const chunks = this.chunks;
+    const sampleRate = this.sampleRate;
+    this.chunks = [];
+    await releaseCapture(resources);
 
-    const total = this.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
     const merged = new Float32Array(total);
     let offset = 0;
-    for (const chunk of this.chunks) {
+    for (const chunk of chunks) {
       merged.set(chunk, offset);
       offset += chunk.length;
     }
-    this.chunks = [];
-    return encodeWav16k(merged, this.sampleRate);
+    return encodeWav16k(merged, sampleRate);
   }
 
   cancel(): void {

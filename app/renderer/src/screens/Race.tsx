@@ -18,7 +18,7 @@ import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceEngine, ResumeReport } from "../race/engine";
-import { MAX_RECORDING_MS, VoiceRecorder } from "../race/recorder";
+import { VoiceRecorder } from "../race/recorder";
 import { completeSentences } from "../../../../src/coach/speechChunks";
 import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech, type SpokenStream } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
@@ -98,10 +98,8 @@ export function Race({
   /** The answer being read aloud: which exchange, what was already given to the voice, and whether it is all there. */
   const spoken = useRef<{ atMs: number; stream: SpokenStream; said: string; ended: boolean } | undefined>(undefined);
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
-  const recordLimitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const stopAndTranscribe = useCallback(async () => {
-    clearTimeout(recordLimitTimer.current);
     const active = recorder.current;
     if (!active?.recording) return;
     setVoiceState("transcribing");
@@ -132,9 +130,9 @@ export function Race({
     stopSpeech();
     try {
       recorder.current ??= new VoiceRecorder();
-      await recorder.current.start();
+      await recorder.current.start(() => void stopAndTranscribe());
+      if (!recorder.current.recording) return;
       setVoiceState("recording");
-      recordLimitTimer.current = setTimeout(() => void stopAndTranscribe(), MAX_RECORDING_MS);
     } catch (e) {
       setVoiceState("idle");
       setVoiceNotice(e instanceof Error ? e.message : t("Microphone unavailable."));
@@ -157,7 +155,6 @@ export function Race({
     engine.listening = voiceState !== "idle";
   }, [engine, voiceState]);
   useEffect(() => () => {
-    clearTimeout(recordLimitTimer.current);
     recorder.current?.cancel();
     stopSpeech();
   }, []);
