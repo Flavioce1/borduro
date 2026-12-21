@@ -111,6 +111,7 @@ export function createCoachServer({
             res.write(`event: delta\ndata: ${JSON.stringify({ delta })}\n\n`);
           })
         ).trim();
+        if (!text) throw new Error("Empty model response");
         const ms = Date.now() - started;
         log(`${request.kind} stream ${ms} ms`);
         res.write(`event: done\ndata: ${JSON.stringify({ text, modelMs: ms })}\n\n`);

@@ -708,8 +708,12 @@ export class RaceEngine {
     try {
       const r = await window.coach.phrase(prepared.request, requestId);
       if (r.text) ex.text = r.text;
-      else ex.error = r.error ?? "No response from the server";
+      else {
+        delete ex.text;
+        ex.error = r.error ?? "No response from the server";
+      }
     } catch (e) {
+      delete ex.text;
       ex.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.pendingStreams.delete(requestId);

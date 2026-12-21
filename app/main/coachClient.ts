@@ -11,16 +11,36 @@ export interface PhraseResult {
   ms: number;
 }
 
+/** Wait for the first piece of text (slightly above the server's 4 s) and the whole answer (above the server's 10 s). */
+const FIRST_TEXT_TIMEOUT_MS = 5000;
+const TOTAL_TIMEOUT_MS = 12_000;
+
 export async function phrase(
   request: CoachRequest,
   config: { serverUrl: string; token: string; timeoutMs?: number },
   onDelta?: (partialText: string) => void,
 ): Promise<PhraseResult> {
   const started = Date.now();
+  const firstTextTimeoutMs = config.timeoutMs ?? FIRST_TEXT_TIMEOUT_MS;
+  const totalTimeoutMs = TOTAL_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
+  const abortForTimeout = () => {
+    timedOut = true;
+    controller.abort(new DOMException("The operation timed out.", "TimeoutError"));
+  };
+  let firstTextTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(abortForTimeout, firstTextTimeoutMs);
+  const totalTimer = setTimeout(abortForTimeout, totalTimeoutMs);
+  const onFirstText = () => {
+    if (firstTextTimer !== undefined) {
+      clearTimeout(firstTextTimer);
+      firstTextTimer = undefined;
+    }
+  };
   try {
     const res = await fetch(`${config.serverUrl}/v1/phrase`, {
       method: "POST",
-      signal: AbortSignal.timeout(config.timeoutMs ?? 4000),
+      signal: controller.signal,
       headers: {
         "content-type": "application/json",
         accept: onDelta ? "text/event-stream, application/json" : "application/json",
@@ -35,6 +55,7 @@ export async function phrase(
       let buffer = "";
       let accumulated = "";
       let finalText: string | undefined;
+      let finished = false;
       let streamError: string | undefined;
 
       const reader = res.body.getReader();
@@ -57,11 +78,13 @@ export async function phrase(
               const payload = JSON.parse(dataRaw) as { delta?: string; text?: string; error?: string };
               if (eventName === "delta" && payload.delta) {
                 accumulated += payload.delta;
+                if (accumulated.trim()) onFirstText();
                 onDelta?.(accumulated);
-              } else if (eventName === "done" && payload.text) {
-                finalText = payload.text;
-              } else if (eventName === "error" && payload.error) {
-                streamError = payload.error;
+              } else if (eventName === "done") {
+                finished = true;
+                if (typeof payload.text === "string") finalText = payload.text;
+              } else if (eventName === "error") {
+                streamError = payload.error || "The model did not respond.";
               }
             } catch {
               // Skip malformed block
@@ -71,9 +94,11 @@ export async function phrase(
       } finally {
         reader.releaseLock();
       }
-      const text = (finalText ?? accumulated).trim();
+      if (streamError) return { error: streamError, ms: Date.now() - started };
+      if (!finished) return { error: "Incomplete response from server", ms: Date.now() - started };
+      const text = (finalText ?? "").trim();
       if (text) return { text, ms: Date.now() - started };
-      return { error: streamError ?? "Empty response from server", ms: Date.now() - started };
+      return { error: "Empty response from server", ms: Date.now() - started };
     }
 
     let body: { text?: string; error?: string } = {};
@@ -85,7 +110,10 @@ export async function phrase(
     if (!res.ok || !body.text) return { error: body.error ?? `Error ${res.status}`, ms: Date.now() - started };
     return { text: body.text, ms: Date.now() - started };
   } catch (e) {
-    const timeout = e instanceof Error && e.name === "TimeoutError";
+    const timeout = timedOut || (e instanceof Error && e.name === "TimeoutError");
     return { error: timeout ? "Server too slow" : "Server unreachable", ms: Date.now() - started };
+  } finally {
+    clearTimeout(firstTextTimer);
+    clearTimeout(totalTimer);
   }
 }
