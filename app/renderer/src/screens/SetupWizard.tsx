@@ -17,7 +17,7 @@ import { TrainerHero } from "../components/TrainerHero";
 import { aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
-import { statusFor } from "../../../shared/neuralVoice";
+import { statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { fmtDecimal, parsePositive } from "../format";
@@ -488,7 +488,7 @@ function SummaryStep({
   onEdit: (step: StepId) => void;
 }) {
   const language = LANGUAGES.find((l) => l.code === settings.language)?.label ?? settings.language;
-  const neural = statusFor(useNeuralVoiceStatus(), settings.voiceName);
+  const neural = statusFor(useNeuralVoiceStatus(), voiceForLanguage(settings.voiceName, settings.language));
   const voiceKind =
     neural?.model === "ready" && neural.engine !== "unavailable" && neural.engine !== "failed" ? t("natural voice")
     : neural?.model === "downloading" ? t("natural voice downloading ({percent}%)", { percent: neural.percent ?? 0 })

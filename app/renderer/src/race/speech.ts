@@ -9,7 +9,7 @@
 import { speechChunks, splitSentences } from "../../../../src/coach/speechChunks";
 import { toSpokenText } from "../../../../src/coach/spoken";
 import { getLanguage, type Language } from "../../../shared/i18n";
-import { neuralUsable, neuralVoice, statusFor } from "../../../shared/neuralVoice";
+import { neuralUsable, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { neuralVoiceStatus, onNeuralVoiceStatus } from "./neuralVoiceState";
 import { playPcm, preparePcmStream } from "./pcmPlayer";
 import { SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
@@ -90,7 +90,8 @@ const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
 
 /** The voice that would read a sentence now, for the given setting. */
 export function resolveVoice(language: Language = getLanguage(), setting = preferredVoice): VoiceChoice {
-  return chooseVoice(setting, language, neuralUsable(statusFor(neuralVoiceStatus(), setting)), systemVoices());
+  const id = voiceForLanguage(setting, language);
+  return chooseVoice(id, language, neuralUsable(statusFor(neuralVoiceStatus(), id)), systemVoices());
 }
 
 function enginesFor(language: Language, setting: string): Engines {

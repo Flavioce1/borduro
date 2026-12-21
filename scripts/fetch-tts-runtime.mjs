@@ -88,7 +88,7 @@ let runtime, api;
 for (const target of targets) {
   const [os, arch] = target.split("-");
   const bin = `bin/napi-v6/${os === "win" ? "win32" : os}/${arch}/`;
-  const library = os === "win" ? "onnxruntime.dll" : os === "darwin" ? `libonnxruntime.${node.version}.dylib` : `libonnxruntime.so.${node.version}`;
+  const library = os === "win" ? "onnxruntime.dll" : os === "darwin" ? `libonnxruntime.${node.version}.dylib` : `libonnxruntime.so.1`;
   const native = [bin + "onnxruntime_binding.node", bin + library];
   const dest = path.join(root, "build", "tts-runtime", target, "pocket");
   const stamp = path.join(root, "build", "tts-runtime", target + ".pocket.integrity");
@@ -116,4 +116,26 @@ for (const target of targets) {
   }
   fs.writeFileSync(stamp, integrity);
   console.log(`Pocket ${target} onnxruntime-node@${node.version}: ${native.join(", ")}`);
+}
+
+// The runtime tarballs omit Microsoft's license and third-party notices.
+const notices = {
+  "LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+  "ThirdPartyNotices.txt": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+};
+for (const [file, digest] of Object.entries(notices)) {
+  const cached = path.join(root, "build", "tts-runtime", file);
+  const valid = data => createHash("sha256").update(data).digest("hex") === digest;
+  if (!fs.existsSync(cached) || !valid(fs.readFileSync(cached))) {
+    const response = await fetch(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${node.version}/${file}`);
+    const data = Buffer.from(await response.arrayBuffer());
+    if (!response.ok || !valid(data)) throw new Error(`Invalid ONNX Runtime ${file}`);
+    fs.writeFileSync(cached, data);
+  }
+  for (const target of targets) fs.copyFileSync(cached, path.join(root, "build", "tts-runtime", target, "pocket", file));
+}
+for (const target of targets) {
+  const dest = path.join(root, "build", "tts-runtime", target, "pocket");
+  fs.copyFileSync(path.join(root, "node_modules/@huggingface/tokenizers/LICENSE"), path.join(dest, "tokenizers-LICENSE"));
+  fs.copyFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), path.join(dest, "THIRD_PARTY_NOTICES.md"));
 }

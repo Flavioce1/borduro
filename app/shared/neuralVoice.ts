@@ -79,7 +79,7 @@ export type ModelKey = keyof typeof NEURAL_MODELS;
 export type VoiceEngine = "supertonic" | "pocket";
 
 /** Download size in megabytes, as shown to the rider. */
-export const NEURAL_MODEL_MB = Math.round(NEURAL_MODEL.files.reduce((sum, file) => sum + file.size, 0) / 1e6);
+export const modelMB = (key: ModelKey) => Math.round(NEURAL_MODELS[key].files.reduce((sum, file) => sum + file.size, 0) / 1e6);
 
 /**
  * How the model is run. Five flow-matching steps: four lose a little clarity in French, eight double the time
@@ -113,6 +113,12 @@ export const DEFAULT_NEURAL_VOICE: Record<Language, string> = { en: "neural:M4",
 export const isNeuralVoiceId = (value: string) => value.startsWith(NEURAL_PREFIX);
 
 export const neuralVoice = (id: string): NeuralVoice | undefined => NEURAL_VOICES.find((voice) => voice.id === id);
+
+/** Switching language leaves the saved choice intact for the rider's return. */
+export function voiceForLanguage(id: string, language: Language): string {
+  const voice = neuralVoice(id);
+  return voice && !voice.languages.includes(language) ? "" : id;
+}
 
 /** Neural voices in the order the picker lists them: the language's default first. */
 export function neuralVoicesFor(language: Language): NeuralVoice[] {

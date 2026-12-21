@@ -346,7 +346,7 @@ first, with a test sentence and, for a system voice, a pointer to the system's h
 
 #### The natural voice
 
-The natural voice is [Supertonic 3](https://github.com/supertone-inc/supertonic) (int8, with the full-precision fp32 vocoder), run by
+The default natural voice uses [Supertonic 3](https://github.com/supertone-inc/supertonic) (int8, with the full-precision fp32 vocoder), run by
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in an Electron utility process
 ([`neuralVoiceWorker.ts`](../app/main/neuralVoiceWorker.ts)): a crash in native code silences the natural voice, never
 the app, and synthesis never holds up the window. The window plays the samples with the Web Audio API. One model of
@@ -357,15 +357,38 @@ because the int8 one sounded more metallic in a side-by-side listening test, at 
 Apple Silicon (real-time factor 0.10 both ways). If the model is missing, the engine fails or a sentence cannot be synthesized, the best system voice
 reads it without a word to the rider, and Settings say why.
 
-The options compared on an Apple M5 Pro (two threads), for a coach answer of about 30 words:
+Settings also offers Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning).
+Picking Estelle in French or Alba in English downloads only that language's seven files. Automatic selection and
+startup downloads stay with Supertonic. Both engines use the same verified downloader and number spelling.
+[The Pocket worker](../app/main/pocketVoiceWorker.ts) runs Vincweb's int8 graphs directly through ONNX Runtime
+on the CPU. It loads the fixed voice state and switches sessions when the language changes. The two engines
+have separate utility processes and native libraries.
+
+Pocket sends 80 ms frames of mono PCM at 24 kHz. The [player](../app/renderer/src/race/pcmPlayer.ts) keeps
+30 ms before the first 10 ms window above −40 dBFS RMS, buffers 60 ms and schedules successive frames on the
+Web Audio clock. Interruption cancels the current synthesis and the next piece, and stops scheduled audio.
+If a stream fails before playback the system voice reads that piece. After playback starts, queued sound drains
+and the system voice takes over at the next piece so the rider hears no repeated advice.
+
+The options compared on an Apple M5 Pro (two threads). The Pocket rows use the French race answer and English
+tank cue respectively. Other timings use a coach answer of about 30 words.
 
 | Option | First audio | Total | Download | Code / voice licenses | Outcome |
 | --- | --- | --- | --- | --- | --- |
 | Piper (VITS) via sherpa-onnx 1.x, fr `siwis`, en `joe` | 85–120 ms | 0.3–0.4 s | ~67 MB per voice, plus 18 MB phoneme data | Apache-2.0 / CC-BY 4.0, CC0; needs espeak-ng (GPL-3.0) | Fastest, but espeak-ng would make the app GPL; sherpa-onnx 2.x dropped it |
 | Kokoro int8 v1.0 | 1.4–1.7 s | 4.6–5.0 s | ~140 MB | Apache-2.0 | Too slow; without espeak-ng it skips words missing from its lexicon ("340", "minutes") |
-| Pocket TTS int8 | 280 ms (streams) | 1.0 s | ~100 MB | CC-BY-4.0 | English only in sherpa-onnx |
+| Pocket TTS int8, Estelle (French) | 37 ms | 848 ms for 8.64 s | 120.95 MB | MIT, Apache-2.0 / CC BY 4.0, CC0 | Optional, direct ONNX, 0.098 RTF |
+| Pocket TTS int8, Alba (English) | 37 ms | 411 ms for 4.56 s | 120.26 MB | MIT, Apache-2.0 / CC BY 4.0 | Optional, direct ONNX, 0.090 RTF |
 | Kitten | — | — | small | Apache-2.0 | English only, needs a phonemizer |
-| **Supertonic 3 (int8 + fp32 vocoder)** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~221 MB, both languages** | MIT / OpenRAIL-M | **Chosen**: reads characters (no phonemizer), 31 languages, natural prosody |
+| **Supertonic 3 (int8 + fp32 vocoder)** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~221 MB, both languages** | MIT / OpenRAIL-M | **Default**. Reads characters (no phonemizer), 31 languages, natural prosody |
+
+Pocket timings are single Electron worker runs with cached files. First audio measures delivery of the first frame
+containing speech. Raw frames arrived in 15–16 ms but began with 240–280 ms of quiet. Worker setup took 180 ms
+in French and 178 ms in English, with peak memory of 417 and 374 MiB respectively. The table excludes setup,
+IPC and audio output. RTF divides synthesis time by generated duration including pauses. For an end-to-end
+check through the window, run `npm run build && node scripts/check-pocket.cjs`. With a fresh French download
+the window received trimmed PCM in 49.7 ms after startup and measured 0.109 RTF. Listening preference remains
+a rider choice.
 
 Supertonic synthesizes a whole piece before the first sound (real-time factor about 0.13), so the first piece of an
 answer is kept short: its first sentence, or the first clause of a long one ("Partly:", "Yes,"). The next pieces are
@@ -381,7 +404,7 @@ The model reads digits unreliably ("340" came out as 350, 320 or 344), so figure
 with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
 evaluation below.
 
-The voices were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
+The Supertonic defaults were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
 twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
 French, M2 (sid 6) had 4.5 %, the lowest with F3, and every figure right (12 of 12, against 11 for F3). Both are
 male voices, closer to a sports director on the radio. The other eight styles stay selectable.

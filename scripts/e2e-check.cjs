@@ -195,6 +195,12 @@ async function run() {
     await waitText("Appearance and racing");
     await waitText("Voice input");
     await waitText("Live rivals");
+    await evaluate('document.querySelector("#voice-enabled").click()');
+    await until(() => evaluate(`!!document.querySelector('#voice-name option[value="neural:pocket-alba"]')`), "English Pocket voice");
+    assert.equal(await evaluate('document.querySelector("#voice-name").value'), "");
+    assert.equal(await evaluate('document.querySelector("#voice-name").innerText.includes("Estelle")'), false);
+    assert.equal(await evaluate('(async () => (await window.coach.neuralVoiceStatus()).models["pocket-en"].model)()'), "missing");
+    await evaluate('document.querySelector("#voice-enabled").click()');
     await waitText("Strava");
     assert.ok(await button("Dark"));
     await until(() => evaluate('document.documentElement.dataset.theme === "dark"'), "global dark theme");
