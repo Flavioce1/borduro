@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     strategy:
@@ -23,6 +26,43 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # The real app, driven from the setup to the review, then killed in a race and resumed. Made-up rides, no network.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The runner does not allow Chromium's own sandbox; the app keeps it everywhere else.
+      - run: xvfb-run -a node scripts/run-e2e.mjs --no-sandbox
+
+  # The image of docs/DEPLOYMENT.md builds, starts and answers (simulated model, no key).
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f server/Dockerfile -t borduro-server .
+      - name: Ask the server a question
+        run: |
+          docker run -d --name server -p 127.0.0.1:8787:8787 borduro-server --fake
+          trap 'docker logs server' EXIT
+          curl -sf --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8787/health
+          curl -sf -H "authorization: Bearer dev-token" \
+            -d '{"kind":"status","facts":{"balancePercent":82,"cp":230,"profileLikelyLow":false}}' \
+            http://127.0.0.1:8787/v1/phrase | grep "82%"
+          test "$(docker exec server id -un)" = node
+      - name: Refuse to start open
+        run: |
+          if docker run --rm -e ANTHROPIC_API_KEY=x -e COACH_TOKENS=dev-token borduro-server; then
+            echo "The server started with the public token." && exit 1
+          fi
 
   # Unsigned installers with the whisper-cli binary inside, so voice questions work without installing anything.
   package:
