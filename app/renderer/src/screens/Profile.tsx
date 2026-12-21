@@ -176,8 +176,8 @@ function ProfileDoubtNote({ profile }: { profile: LoadedProfile }) {
   const doubt = profileDoubt(profile.model);
   if (!doubt) return null;
   return (
-    <Alert className="mt-3">
-      <AlertDescription>
+    <Alert className="mt-3" role="note">
+      <AlertDescription className="text-foreground">
         {doubt === "short-effort"
           ? t("Your best 5 minutes barely beat your best 20, so this reserve is probably too small. Ride 5 minutes flat out for advice you can trust.")
           : t("Your best 20 minutes are far below your best 5, so this reserve is probably too big. Ride 20 minutes flat out for advice you can trust.")}
