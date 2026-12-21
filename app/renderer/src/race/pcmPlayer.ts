@@ -113,7 +113,12 @@ export function preparePcmStream(start: StartStream, signal: AbortSignal, contex
       sources.add(source);
       next = at + buffer.duration;
       clearTimeout(watchdog);
-      watchdog = setTimeout(stop, (next - audio.currentTime) * 1000 + 2000);
+      watchdog = setTimeout(() => {
+        // Either synthesis stopped sending audio, or the audio clock never reached the end of what was scheduled
+        // (a context that never started running): in both cases the rider did not hear the whole piece.
+        if (!ended || audio.currentTime < next - 0.05) failure ??= new Error("Stalled");
+        stop();
+      }, (next - audio.currentTime) * 1000 + 2000);
     }
 
     function play(): PlayHandle {

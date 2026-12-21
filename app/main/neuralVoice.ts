@@ -35,6 +35,8 @@ export interface WorkerHandle {
 export interface NeuralVoiceOptions {
   modelDir: string;
   engine?: VoiceEngine;
+  /** Services sharing this slot keep only one model process resident. */
+  slot?: { current?: NeuralVoiceService };
   /** Native addon or runtime package. */
   addonPath: string | undefined;
   fork: () => WorkerHandle;
@@ -42,7 +44,7 @@ export interface NeuralVoiceOptions {
   spec?: NeuralModelSpec;
   download?: (dir: string, spec: NeuralModelSpec, options: DownloadOptions) => Promise<DownloadResult>;
   isInstalled?: (dir: string, spec: NeuralModelSpec) => Promise<boolean>;
-  /** Longest wait for one sentence before the worker is considered stuck. */
+  /** Longest silence during synthesis before the worker is considered stuck. */
   timeoutMs?: number;
   /** Longest wait for the model to load. */
   startTimeoutMs?: number;
@@ -50,7 +52,7 @@ export interface NeuralVoiceOptions {
 
 /** Longer text is cut into sentences by the window; this only protects the worker from a runaway string. */
 const MAX_TEXT = 1000;
-/** After this many crashes the neural voice stays off until the rider asks to try again. */
+/** After this many consecutive crashes the neural voice stays off until the rider asks to try again. */
 const MAX_CRASHES = 2;
 
 interface Pending {
@@ -111,13 +113,14 @@ export class NeuralVoiceService {
   private state: EngineStatus;
   private worker: WorkerHandle | undefined;
   private starting: Promise<boolean> | undefined;
-  private onReady: ((reply: WorkerReply) => void) | undefined;
+  private onReady: ((reply?: WorkerReply) => void) | undefined;
   private readonly models = new Map<ModelKey, VoiceModel>();
   private readonly engine: VoiceEngine;
   private readonly defaultKey: ModelKey;
   private pending = new Map<number, Pending>();
   private nextId = 1;
   private crashes = 0;
+  private lastVoice?: NeuralVoice;
 
   constructor(private readonly options: NeuralVoiceOptions) {
     this.engine = options.engine ?? "supertonic";
@@ -177,16 +180,23 @@ export class NeuralVoiceService {
 
   private ensureStarted(voice: NeuralVoice): Promise<boolean> {
     if (this.modelStatus(voice.model).model !== "ready") return Promise.resolve(false);
+    this.lastVoice = voice;
     if (this.worker && this.state.engine === "ready") return Promise.resolve(true);
     if (this.starting) return this.starting;
     const addonPath = this.options.addonPath;
     if (!addonPath || this.state.engine === "failed") return Promise.resolve(false);
-    this.starting = new Promise<boolean>((resolve) => {
-      this.set({ engine: "starting", engineError: undefined });
+    const slot = this.options.slot;
+    if (slot) {
+      slot.current?.resetEngine();
+      slot.current = this;
+    }
+    const starting = new Promise<boolean>((resolve) => {
+      this.set({ engine: "starting" });
       let worker: WorkerHandle;
       try {
         worker = this.options.fork();
       } catch (e) {
+        this.stopWorker();
         this.fail(e instanceof Error ? e.message : String(e));
         resolve(false);
         return;
@@ -200,6 +210,7 @@ export class NeuralVoiceService {
       this.onReady = (reply) => {
         clearTimeout(timer);
         this.onReady = undefined;
+        if (!reply) return resolve(false);
         if (reply.type === "ready") {
           this.set({ engine: "ready", engineError: undefined });
           resolve(true);
@@ -222,13 +233,16 @@ export class NeuralVoiceService {
       });
       worker.postMessage({ type: "init", addonPath, voice: voice.id, modelDir: this.options.modelDir, numThreads: NEURAL_SYNTHESIS.numThreads });
     }).finally(() => {
-      this.starting = undefined;
+      if (this.starting === starting) this.starting = undefined;
     });
-    return this.starting;
+    this.starting = starting;
+    return starting;
   }
 
   private handle(worker: WorkerHandle, reply: WorkerReply): void {
     if (worker !== this.worker) return;
+    // The worker speaks one sentence at a time. Lookahead waits while the current one streams.
+    for (const request of this.pending.values()) request.timer.refresh();
     if (reply.type === "ready" || (reply.type === "error" && reply.id === undefined)) {
       this.onReady?.(reply);
       return;
@@ -236,13 +250,13 @@ export class NeuralVoiceService {
     const pending = this.pending.get(reply.id ?? -1);
     if (!pending) return;
     if (reply.type === "chunk") {
-      pending.timer.refresh();
       pending.chunk?.(reply.samples);
       return;
     }
     this.pending.delete(reply.id ?? -1);
     clearTimeout(pending.timer);
     if (reply.type === "end" || reply.type === "audio") {
+      this.crashes = 0;
       if (this.state.engineError) this.set({ engineError: undefined });
       if (reply.type === "end") pending.resolve({ ok: true, streamed: true });
       else pending.resolve({ ok: true, samples: reply.samples, sampleRate: reply.sampleRate, ms: reply.ms });
@@ -259,20 +273,26 @@ export class NeuralVoiceService {
 
   /** The worker died or hung: answer every waiting sentence, and allow one restart before giving up. */
   private crash(message: string): void {
-    this.stopWorker();
+    this.stopWorker(message);
     this.crashes++;
+    if (this.crashes >= MAX_CRASHES) this.fail(message);
+    else {
+      this.set({ engine: "idle", engineError: message });
+      if (this.lastVoice) void this.ensureStarted(this.lastVoice);
+    }
+  }
+
+  private stopWorker(message = "Cancelled"): void {
+    if (this.options.slot?.current === this) delete this.options.slot.current;
+    const worker = this.worker;
+    this.worker = undefined;
+    this.onReady?.();
+    this.starting = undefined;
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timer);
       pending.resolve({ ok: false, error: message });
       this.pending.delete(id);
     }
-    if (this.crashes >= MAX_CRASHES) this.fail(message);
-    else this.set({ engine: "idle", engineError: message });
-  }
-
-  private stopWorker(): void {
-    const worker = this.worker;
-    this.worker = undefined;
     try {
       worker?.kill();
     } catch {

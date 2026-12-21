@@ -85,5 +85,6 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The natural voice stopped answering.": "La voix naturelle ne répond plus.",
   "{file} is larger than expected.": "{file} est plus gros que prévu.",
   "{file} was cut short.": "{file} est incomplet.",
+  "{file} stalled.": "{file} s’est bloqué.",
   "{file} is damaged (checksum mismatch).": "{file} est endommagé (somme de contrôle différente).",
 };

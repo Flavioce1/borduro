@@ -22,12 +22,17 @@ export interface DownloadOptions {
   attempts?: number;
   /** Delay before the second attempt; doubled for each further one. */
   retryDelayMs?: number;
+  /** Abort an attempt when no response or body chunk arrives within this time. */
+  stallTimeoutMs?: number;
 }
 
 export type DownloadResult = { ok: true } | { ok: false; error: string };
 
 /** Written last: its presence means every file was downloaded and checked. */
 const MARKER = "installed.json";
+
+/** Abort an attempt when neither the response nor the next body chunk arrives in time. */
+const STALL_TIMEOUT_MS = 30_000;
 
 export const modelDir = (root: string, spec: NeuralModelSpec) => path.join(root, spec.id);
 
@@ -66,6 +71,36 @@ const wait = (ms: number, signal?: AbortSignal) =>
     }, { once: true });
   });
 
+/** Races an attempt step against a per-step no-data timer, aborting `controller` if it stalls. */
+function withStallTimeout<T>(promise: Promise<T>, ms: number, controller: AbortController, fileName: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      controller.signal.removeEventListener("abort", onAbort);
+      fn();
+    };
+    const onAbort = () =>
+      finish(() => reject(controller.signal.reason instanceof Error ? controller.signal.reason : new Error("Aborted")));
+    const timer = setTimeout(() => {
+      const error = new RetryableError(t("{file} stalled.", { file: fileName }));
+      finish(() => reject(error));
+      controller.abort(error);
+    }, ms);
+    if (controller.signal.aborted) {
+      onAbort();
+      return;
+    }
+    controller.signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => finish(() => resolve(value)),
+      (error) => finish(() => reject(error)),
+    );
+  });
+}
+
 /** Downloads one file to `<name>.part`, resuming a partial one, then checks it and gives it its final name. */
 async function fetchFile(
   dir: string,
@@ -73,6 +108,7 @@ async function fetchFile(
   file: NeuralModelSpec["files"][number],
   fetchImpl: FetchLike,
   onBytes: (bytes: number) => void,
+  stallTimeoutMs: number,
   signal?: AbortSignal,
 ): Promise<void> {
   const target = path.join(dir, file.name);
@@ -83,50 +119,68 @@ async function fetchFile(
     have = 0;
   }
   if (have < file.size) {
-    let res: Response;
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("Aborted");
+    const controller = new AbortController();
+    const onAbort = () => controller.abort(signal?.reason);
+    signal?.addEventListener("abort", onAbort, { once: true });
     try {
-      res = await fetchImpl(file.url ?? baseUrl + file.name, { headers: have > 0 ? { Range: `bytes=${have}-` } : {}, signal });
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      throw new RetryableError(e instanceof Error ? e.message : String(e));
-    }
-    if (res.status >= 500 || res.status === 429) throw new RetryableError(t("Download refused ({status}).", { status: res.status }));
-    if (!res.ok || !res.body) throw new Error(t("Download refused ({status}).", { status: res.status }));
-    // A server that ignores the range sends the whole file again: start over.
-    if (have > 0 && res.status !== 206) {
-      onBytes(-have);
-      have = 0;
-    }
-    const out = fs.createWriteStream(part, { flags: have > 0 ? "a" : "w" });
-    let writeError: Error | undefined;
-    out.on("error", (error) => {
-      writeError ??= error;
-    });
-    // Closed after the last write, or after destroy(): the file is never left open behind an error.
-    const closed = new Promise<void>((resolve) => out.once("close", () => resolve()));
-    let received = have;
-    try {
-      const reader = res.body.getReader();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        received += value.byteLength;
-        if (received > file.size) throw new Error(t("{file} is larger than expected.", { file: file.name }));
-        if (writeError) throw writeError;
-        if (!out.write(value)) await Promise.race([new Promise<void>((resolve) => out.once("drain", () => resolve())), closed]);
-        onBytes(value.byteLength);
+      let res: Response;
+      try {
+        res = await withStallTimeout(
+          fetchImpl(file.url ?? baseUrl + file.name, { headers: have > 0 ? { Range: `bytes=${have}-` } : {}, signal: controller.signal }),
+          stallTimeoutMs,
+          controller,
+          file.name,
+        );
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        throw e instanceof RetryableError ? e : new RetryableError(e instanceof Error ? e.message : String(e));
       }
-    } catch (e) {
-      out.destroy();
+      if (res.status >= 500 || res.status === 429) throw new RetryableError(t("Download refused ({status}).", { status: res.status }));
+      if (!res.ok || !res.body) throw new Error(t("Download refused ({status}).", { status: res.status }));
+      // A server that ignores the range sends the whole file again: start over.
+      if (have > 0 && res.status !== 206) {
+        onBytes(-have);
+        have = 0;
+      }
+      const out = fs.createWriteStream(part, { flags: have > 0 ? "a" : "w" });
+      let writeError: Error | undefined;
+      out.on("error", (error) => {
+        writeError ??= error;
+      });
+      // Closed after the last write, or after destroy(): the file is never left open behind an error.
+      const closed = new Promise<void>((resolve) => out.once("close", () => resolve()));
+      let received = have;
+      const reader = res.body.getReader();
+      try {
+        while (true) {
+          const { done, value } = await withStallTimeout(reader.read(), stallTimeoutMs, controller, file.name);
+          if (done) break;
+          received += value.byteLength;
+          if (received > file.size) throw new Error(t("{file} is larger than expected.", { file: file.name }));
+          if (writeError) throw writeError;
+          if (!out.write(value)) await Promise.race([new Promise<void>((resolve) => out.once("drain", () => resolve())), closed]);
+          onBytes(value.byteLength);
+        }
+      } catch (e) {
+        const retryable = !signal?.aborted && !writeError && (e instanceof RetryableError || e instanceof TypeError);
+        if (retryable) out.end();
+        else out.destroy();
+        await closed;
+        if (writeError) throw writeError;
+        if (!retryable) throw e;
+        // A connection cut or stalled mid-file keeps what arrived: the next attempt resumes from there.
+        throw e instanceof RetryableError ? e : new RetryableError(e.message);
+      } finally {
+        void reader.cancel().catch(() => undefined);
+      }
+      out.end();
       await closed;
-      if (signal?.aborted || !(e instanceof TypeError)) throw e;
-      // A connection cut mid-file keeps what arrived: the next attempt resumes from there.
-      throw new RetryableError(e.message);
+      if (writeError) throw writeError;
+      if (received < file.size) throw new RetryableError(t("{file} was cut short.", { file: file.name }));
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
     }
-    out.end();
-    await closed;
-    if (writeError) throw writeError;
-    if (received < file.size) throw new RetryableError(t("{file} was cut short.", { file: file.name }));
   }
   if ((await sha256File(part)) !== file.sha256) {
     await fsp.rm(part, { force: true });
@@ -141,6 +195,7 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
   const fetchImpl = options.fetch ?? ((url, init) => fetch(url, { ...init, redirect: "follow" }));
   const attempts = options.attempts ?? 4;
   const retryDelayMs = options.retryDelayMs ?? 1500;
+  const stallTimeoutMs = options.stallTimeoutMs ?? STALL_TIMEOUT_MS;
   const total = spec.files.reduce((sum, file) => sum + file.size, 0);
   let done = 0;
   let lastPercent = -1;
@@ -168,7 +223,7 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
       report(await sizeOf(`${target}.part`));
       for (let attempt = 1; ; attempt++) {
         try {
-          await fetchFile(dir, spec.baseUrl, file, fetchImpl, report, options.signal);
+          await fetchFile(dir, spec.baseUrl, file, fetchImpl, report, stallTimeoutMs, options.signal);
           break;
         } catch (e) {
           if (!(e instanceof RetryableError) || attempt >= attempts || options.signal?.aborted) throw e;
