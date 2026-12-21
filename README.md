@@ -98,7 +98,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - Power profile (CP, W′) computed from local FIT files and, optionally, your Strava rides, with a configurable safety margin.
 - Live W′ balance and its trend, 30 s, 3 min and 5 min power, heart-rate drift, sensor drop-out detection.
 - No sensor connected? On Zwift, the power, heart rate and cadence the game records in its activity file are used
-  as a last resort, as long as the file's last record is under 90 s old.
+  as a last resort, as long as the file's last record is under 90 s old. The game writes it about every 40 s: each
+  answer says how old the power is.
 - Race or ride: a race has a finish line and a target distance; a ride has neither, and its own questions (*"how
   hard can I keep going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*).
 - A coach that knows the rider: best efforts, training load and freshness over the last weeks, usual heart rate at

@@ -129,6 +129,7 @@ they add up to 10 minutes. Without enough steady riding near CP there is no valu
 | Fact | Meaning | Bounds |
 | --- | --- | --- |
 | `powerW`, `avg30sW`, `avg3minW`, `avg5minW` | Power now and averaged | 0–3000 W |
+| `powerAgeS` | Without a sensor: age of the power figures and of the reserve, read from the game's activity file | 0–600 s |
 | `balancePercent`, `balanceTrend` | W′ balance, and its change over the last minute in points | −1000 to 100 %, −1000 to 200 |
 | `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate per watt over the last 5 minutes against minutes 5–10, only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
 | `cadenceRpm`, `speedKmh` | | 0–250 rpm, 0–150 km/h |
