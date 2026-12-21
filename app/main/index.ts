@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, powerSaveBlocker, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
@@ -18,7 +19,7 @@ import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, res
 import { buildRiderFacts } from "../../src/coach/rider";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
-import { connectStrava, deauthorize } from "./stravaAuth";
+import { connectStrava, revokeAccess } from "./stravaAuth";
 import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
@@ -26,6 +27,7 @@ import { VoiceInput } from "./voiceInput";
 import { whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
+import { guardWindow } from "./windowGuard";
 import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
@@ -38,6 +40,17 @@ if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_
 // The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
 // Tokens encrypted by the keychain under the old name can no longer be read: they must be entered again, once.
 else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
+
+// One Borduro at a time per user data folder: two would each keep the settings in memory and overwrite the other's.
+const firstInstance = app.requestSingleInstanceLock();
+if (!firstInstance) app.quit();
+app.on("second-instance", () => {
+  const [win] = BrowserWindow.getAllWindows();
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
 
 // Values written by the former synchronous API (encryptString) decrypt the same way.
 const secretCodec: SecretCodec = {
@@ -193,6 +206,8 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
+  const appUrl = process.env.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
+  guardWindow(win.webContents, win.webContents.session, appUrl);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
@@ -211,8 +226,7 @@ function createWindow(): BrowserWindow {
     win.webContents.send("ble:devices", result.devices);
   });
 
-  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
-  else void win.loadFile(path.join(import.meta.dirname, "../renderer/index.html"));
+  void win.loadURL(appUrl);
 
   // Dev tool: COACH_SCREENSHOT=/path/image.png saves a screenshot, then quits.
   const shot = process.env.COACH_SCREENSHOT;
@@ -334,7 +348,9 @@ ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   const store = getSettingsStore();
   const before = store.get();
-  const after = store.update(withoutKeyMasks(patch));
+  // These two name programs the app runs: they are set in the settings file only, never by the page.
+  const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);
+  const after = store.update(allowed);
   setLanguage(after.language);
   if (
     before.safety !== after.safety ||
@@ -540,8 +556,8 @@ ipcMain.handle("strava:disconnect", async () => {
   // The rides read so far are deleted too: Strava data stays only while access is granted.
   store.update({ account: undefined, rides: [], lastSyncMs: undefined });
   profileCache = undefined;
-  if (account) await deauthorize(account.accessToken);
-  return stravaStatus();
+  const revoked = account === undefined || (await revokeAccess(account));
+  return { ...stravaStatus(), revoked };
 });
 
 ipcMain.handle("whisper:status", (_event, options?: { recheck?: boolean }) => voiceInput.status({ recheck: options?.recheck === true }));
@@ -745,7 +761,15 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 });
 
 void app.whenReady().then(async () => {
-  await loadStores();
+  if (!firstInstance) return;
+  try {
+    await loadStores();
+  } catch (error) {
+    setLanguage(languageFromLocale(app.getLocale()));
+    dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: error instanceof Error ? error.message : String(error) }));
+    app.quit();
+    return;
+  }
   createWindow();
   // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
   if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);

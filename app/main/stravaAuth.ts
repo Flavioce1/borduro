@@ -184,16 +184,22 @@ export async function connectStrava(options: {
   return { clientId, clientSecret, scope, ...tokens, ...athlete };
 }
 
-/** Revokes Borduro's access on Strava. Errors are ignored: the local tokens are deleted anyway. */
-export async function deauthorize(accessToken: string, web = STRAVA_WEB): Promise<void> {
+/**
+ * Revokes Borduro's access on Strava; false when Strava did not confirm it. The local tokens are deleted anyway, so the
+ * rider is then told to remove the access on Strava's site. An access token lasts six hours: an expired one is renewed
+ * first, or Strava refuses the request.
+ */
+export async function revokeAccess(account: StravaAccount, web = STRAVA_WEB): Promise<boolean> {
   try {
-    await fetch(`${web}/oauth/deauthorize`, {
+    const { accessToken } = await refreshIfNeeded(account, Date.now(), web);
+    const res = await fetch(`${web}/oauth/deauthorize`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ access_token: accessToken }),
       signal: AbortSignal.timeout(10_000),
     });
+    return res.ok;
   } catch {
-    // Offline: the rider can still revoke access from strava.com/settings/apps.
+    return false;
   }
 }
