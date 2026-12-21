@@ -175,6 +175,14 @@ describe("neural voice service", () => {
     expect(voice.engineStatus().engine).toBe("ready");
   });
 
+  it("warms the replacement before another sentence is requested", async () => {
+    const { voice } = service({ synth: (_, worker) => worker.exit(1) });
+    await voice.refresh();
+    expect((await voice.synthesize(request)).ok).toBe(false);
+    await flush();
+    expect(voice.engineStatus().engine).toBe("ready");
+  });
+
   it("treats a sentence that never comes back as a hung worker", async () => {
     const { voice, workers } = service({ synth: () => undefined });
     await voice.refresh();
@@ -335,14 +343,16 @@ describe("Pocket worker", () => {
     expect(voice.engineStatus().engine).toBe("ready");
   });
 
-  it("settles a partial stream on crash and gives the engine one restart", async () => {
-    const { voice, workers } = pocket({ synth: (r, worker) => {
+  it("settles partial streams and turns the voice off when it crashes on every sentence", async () => {
+    const behaviour: Behaviour = { synth: (r, worker) => {
       worker.reply({ type: "chunk", id: r.id, samples: Float32Array.of(1) });
       worker.exit(1);
-    } });
+    } };
+    const { voice } = pocket(behaviour);
     await voice.download("pocket-en");
-    for (let i = 0; i < 3; i++) expect((await voice.synthesize(alba)).ok).toBe(false);
-    expect(workers).toHaveLength(2);
-    expect(voice.status("pocket-en")).toMatchObject({ engine: "failed", model: "ready" });
+    for (let i = 0; i < 2; i++) expect((await voice.synthesize(alba)).ok).toBe(false);
+    expect(voice.engineStatus().engine).toBe("failed");
+    behaviour.synth = (r, worker) => worker.reply({ type: "end", id: r.id });
+    expect((await voice.synthesize(alba)).ok).toBe(false);
   });
 });

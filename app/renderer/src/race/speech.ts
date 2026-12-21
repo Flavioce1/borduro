@@ -147,21 +147,18 @@ export function setPreferredVoice(name: string): void {
   preferredVoice = name;
 }
 
-/** Starts the neural voice ahead of the first sentence when it is the one that will speak (the race starts). */
-export function prepareVoice(): void {
+/** Warm the selected voice on race entry and when a download makes it available. */
+export function prepareVoice(): () => void {
+  let prepared: string | undefined;
   const prepare = () => {
     const choice = resolveVoice();
-    if (choice.kind === "neural") window.coach.prepareNeuralVoice(choice.id);
+    const id = choice.kind === "neural" ? choice.id : undefined;
+    if (id && id !== prepared) window.coach.prepareNeuralVoice(id);
+    prepared = id;
   };
-  if (neuralVoiceStatus()) {
-    prepare();
-    return;
-  }
-  // The window has just opened: wait for the main process to say whether the model is there.
-  const off = onNeuralVoiceStatus(() => {
-    off();
-    prepare();
-  });
+  const off = onNeuralVoiceStatus(prepare);
+  prepare();
+  return off;
 }
 
 /** An answer read while it is still being written: sentences are added as they arrive. */
