@@ -19,13 +19,13 @@ export function finishes() {
     new MeshStandardMaterial({ color, metalness, roughness });
   return {
     paint: new MeshPhysicalMaterial({
-      color: 0xc3d7ab, vertexColors: true, metalness: 0.42, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.14,
+      color: 0xa7c699, vertexColors: true, metalness: 0.42, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.14,
     }),
     carbon: metal(0x23272a, 0.32, 0.42),
     rubber: metal(0x101112, 0, 0.87),
     sidewall: metal(0x936741, 0, 0.8),
     alloy: metal(0x232529, 0.74, 0.34),
-    steel: metal(0xbcc1c6, 0.89, 0.36),
+    steel: metal(0x8b9094, 0.83, 0.46),
     shell: metal(0x233d34, 0.17, 0.54),
     mat: metal(0x18251f, 0, 0.98),
   };

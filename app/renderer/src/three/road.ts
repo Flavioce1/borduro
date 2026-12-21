@@ -9,16 +9,17 @@ export function roadBike(root: Group, m: Finishes) {
   const forward = v(1, 0);
   const crown = steer(148);
   loft(root, paint, [[head, 52, 48], [steer(70), 48, 44], [crown, 58, 52]], forward);
-  loft(root, paint, [[seat(503), 31, 31], [seat(503).lerp(head, 0.45), 26, 34],
+  root.add(rod(steer(144), steer(149), 27, alloy));
+  loft(root, paint, [[seat(503), 31, 31], [seat(503).lerp(steer(21), 0.45), 26, 34],
     [steer(18).lerp(seat(503), 0.13), 34, 40], [steer(21), 43, 46]]);
-  loft(root, paint, [[bb, 59, 64], [bb.clone().lerp(crown, 0.21), 53, 54],
-    [bb.clone().lerp(crown, 0.79), 47, 45], [steer(111), 67, 45]]);
+  loft(root, paint, [[bb, 59, 64], [bb.clone().lerp(steer(101), 0.21), 53, 54],
+    [bb.clone().lerp(steer(101), 0.79), 47, 45], [steer(101), 67, 45]]);
   loft(root, paint, [[bb, 48, 54], [seat(120), 41, 36], [seat(390), 34, 32], [seat(525), 34, 32]], forward);
   root.add(disc(bb, 30, 70, paint), disc(bb, 22, 76, alloy));
   // Paired mounting bosses on the down tube.
   for (const t of [0.35, 0.46]) {
-    const p = bb.clone().lerp(steer(125), t).add(v(-19, 19));
-    root.add(rod(p, p.clone().add(v(-3, 3)), 4, steel));
+    const p = bb.clone().lerp(steer(101), t).add(v(-15, 15));
+    root.add(rod(p, p.clone().add(v(-5, 5)), 4, steel));
   }
 
   for (const side of [-1, 1]) {
@@ -61,6 +62,7 @@ export function roadBike(root: Group, m: Finishes) {
     const grip = (x: number, y: number, z = 201) => bar.clone().add(v(x, y, side * z));
     tube(root, rubber, 15.6, [grip(0, 0, 119), grip(2, 0, 170), grip(22, 0, 196), grip(67, -4),
       grip(82, -34), grip(74, -80, 207), grip(39, -113, 211), grip(-32, -124, 215)], 42);
+    root.add(rod(grip(-32, -124, 215), grip(-36, -125, 215), 16, alloy));
     for (let i = 0; i < 6; i++) {
       const seam = new Mesh(new TorusGeometry(15.5, 0.75, 4, 16), carbon);
       seam.position.copy(grip(-26 + i * 11, -123 + i * 1.65, 215 - i * 0.6));
@@ -88,7 +90,7 @@ function frontWheel(root: Group, m: Finishes) {
   }
   turn(m.carbon, [[316, 12], [315, 14], [294, 14.5], [280, 11], [274, 5], [273, 0],
     [274, -5], [280, -11], [294, -14.5], [315, -14], [316, -12]]);
-  turn(m.sidewall, [[333, 13], [327, 15], [316, 12], [316, -12], [327, -15], [333, -13]].reverse());
+  turn(m.sidewall, [[333, 13], [327, 15], [316, 12], [316, -12], [327, -15], [333, -13]]);
   turn(m.rubber, [[332, -14], [337, -11], [340, -6], [341, 0], [340, 6], [337, 11], [332, 14]]);
   wheel.add(rod(v(0, -274), v(0, -243), 3, m.alloy), disc(v(0, 0), 11, 100, m.alloy));
   const spokes = new InstancedMesh(new BoxGeometry(1.9, 1, 1.2), m.alloy, 24);
