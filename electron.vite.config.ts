@@ -5,11 +5,17 @@ import tailwindcss from "@tailwindcss/vite";
 
 // Three parts: "main" (Node, windows and files), "preload" (secure bridge),
 // "renderer" (the React UI). The computation engine (src/) is shared.
-// The main part has a second entry: the neural voice worker, run in a utility process.
+// The main part has a utility process entry for each voice engine.
 export default defineConfig({
   main: {
     build: {
-      rolldownOptions: { input: { index: resolve("app/main/index.ts"), neuralVoiceWorker: resolve("app/main/neuralVoiceWorker.ts") } },
+      rolldownOptions: {
+        input: {
+          index: resolve("app/main/index.ts"),
+          neuralVoiceWorker: resolve("app/main/neuralVoiceWorker.ts"),
+          pocketVoiceWorker: resolve("app/main/pocketVoiceWorker.ts"),
+        },
+      },
     },
   },
   preload: {

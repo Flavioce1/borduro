@@ -386,12 +386,13 @@ export interface CoachApi {
   /** Every change of the neural voice status, download progress included. */
   onNeuralVoiceStatus(callback: (status: VoiceStatus) => void): () => void;
   /** Downloads the neural voice model (resumed, retried and checked); resolves with the final status. */
-  downloadNeuralVoice(): Promise<VoiceStatus>;
+  downloadNeuralVoice(voice?: string): Promise<VoiceStatus>;
   /** Lets the neural voice start again after it failed. */
-  resetNeuralVoice(): Promise<VoiceStatus>;
+  resetNeuralVoice(voice?: string): Promise<VoiceStatus>;
   /** Starts the neural voice ahead of the first sentence. */
-  prepareNeuralVoice(): void;
+  prepareNeuralVoice(voice?: string): void;
   /** Synthesizes one sentence with the neural voice, on this computer. */
+  streamNeural(request: NeuralSynthesisRequest, chunk: (samples: Float32Array) => void, end: (error?: string) => void): () => void;
   synthesizeNeural(request: NeuralSynthesisRequest): Promise<NeuralSynthesisResult>;
   /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
