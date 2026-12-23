@@ -375,7 +375,7 @@ export class RaceEngine {
     const now = Date.now();
     const lagS = (now - p.lastSampleMs) / 1000;
     if (this.source.kind === "sensors" && this.source.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
-    if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined) {
+    if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
       // The game started another ride (it restarted while the race was saved): the start distance belongs to the old
       // file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
       const remainingM = this.progress()?.remainingM ?? this.resumedRemainingM;
@@ -493,14 +493,14 @@ export class RaceEngine {
 
   /**
    * The finish as the game's log places it, for a race on the route being ridden: a correction of the race distance
-   * and whether the game logged the finish. Nothing before the start is aligned with the ride file, or when the
-   * course comes from another ride.
+   * and whether the game logged the finish. While the course of this ride is not known (just after a restart, or once
+   * the ride is saved in the game), what was already learned holds: dropping it would make the distance jump.
    */
   private finishState(now = Date.now()): FinishLineState {
     const c = this.course;
     const g = this.game;
-    if (this.mode === "ride" || this.source.kind === "demo" || this.startDistanceM === undefined) return { correctionM: 0, finished: false };
-    if (!c?.finish || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return { correctionM: 0, finished: false };
+    if (this.mode === "ride" || this.source.kind === "demo") return { correctionM: 0, finished: false };
+    if (this.startDistanceM === undefined || !c?.finish || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return this.finishLine.state();
     return this.finishLine.update(c.route, c.finish, this.startDistanceM + this.raceDistanceM, now);
   }
 
