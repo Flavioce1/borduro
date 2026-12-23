@@ -7,6 +7,8 @@ import type { GameProgressMessage } from "../shared/api";
 
 const WATCH_RETRY_MS = 5000;
 
+type OnRide = (file: string, startMs: number | undefined, samples: Sample[], recording: boolean) => void;
+
 export interface WatchDirDeps {
   watch?: (
     dir: string,
@@ -92,8 +94,11 @@ function watchDir(
 export function watchGameFile(
   activitiesDir: string,
   send: (m: GameProgressMessage) => void,
-  /** The samples of the dated ride file, on each read (the course profile uses the road ridden so far). */
-  onRide?: (file: string, startMs: number | undefined, samples: Sample[]) => void,
+  /**
+   * The samples of the dated ride file, on each read (the course profile uses the road ridden so far);
+   * `recording` is false once the game has saved the ride.
+   */
+  onRide?: OnRide,
   deps?: WatchDirDeps,
 ): () => void {
   const stopInProgress = watchFitFile(path.join(activitiesDir, "inProgressActivity.fit"), send);
@@ -148,7 +153,7 @@ export function isRecording(file: string): boolean {
 function watchFitFile(
   file: string,
   send: (m: GameProgressMessage) => void,
-  onRide?: (file: string, startMs: number | undefined, samples: Sample[]) => void,
+  onRide?: OnRide,
 ): () => void {
   let previousMtimeMs: number | undefined;
   let lastRecordMs = -Infinity;
@@ -166,12 +171,16 @@ function watchFitFile(
     const writeIntervalS = previousMtimeMs === undefined ? undefined : (mtimeMs - previousMtimeMs) / 1000;
     previousMtimeMs = mtimeMs;
     try {
-      const { startMs, samples } = await parseFitDetailed(await fs.promises.readFile(file));
+      const buffer = await fs.promises.readFile(file);
+      const { startMs, samples } = await parseFitDetailed(buffer);
       if (stopped) return;
       const progress = startMs === undefined ? undefined : progressFromSamples(startMs, samples, lastRecordMs);
+      // Only the dated file tells: nothing is known of the header of the recovery copy once the ride is over.
+      const recording = !onRide || isRecordingFit(buffer);
+      if (progress && !recording) progress.saved = true;
       for (const record of progress?.fileRecords ?? []) lastRecordMs = Math.max(lastRecordMs, record.atMs);
       send({ progress, fileMtimeMs: mtimeMs, writeIntervalS });
-      onRide?.(file, startMs, samples);
+      onRide?.(file, startMs, samples, recording);
     } catch (e) {
       if (!stopped) {
         // Zwift is still writing the file: report it and retry on the next write.

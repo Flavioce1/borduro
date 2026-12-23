@@ -371,7 +371,8 @@ export class RaceEngine {
   }
 
   private onGame(p: GameProgress | undefined) {
-    if (!p) return;
+    // A ride already over when the race started is not the one being raced.
+    if (!p || (p.saved && p.rideStartMs !== this.anchorRideStartMs)) return;
     const now = Date.now();
     const lagS = (now - p.lastSampleMs) / 1000;
     if (this.source.kind === "sensors" && this.source.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
