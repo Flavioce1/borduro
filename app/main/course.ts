@@ -87,8 +87,16 @@ export class CourseService {
     this.update();
   }
 
-  /** The ride file being recorded was read. */
-  onRide(file: string, startMs: number | undefined, samples: readonly Sample[]): void {
+  /**
+   * The ride file being recorded was read. Once the game has saved it, it is an earlier ride like the others: it is
+   * indexed, so the next ride on the route knows its road and its finish without restarting the app.
+   */
+  onRide(file: string, startMs: number | undefined, samples: readonly Sample[], recording = true): void {
+    if (!recording) {
+      this.ride = undefined;
+      this.onNewRide();
+      return;
+    }
     this.ride = { file: path.basename(file), ...(startMs !== undefined && { startMs }), samples };
     this.update();
   }
