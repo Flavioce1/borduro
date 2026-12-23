@@ -280,6 +280,7 @@ export function isRaceInProgress(value: unknown): value is RaceInProgress {
   const finish = r.finishLine;
   const finishOk = finish === undefined || (
     isRecord(finish) && isNumber(finish.targetM) && isNumber(finish.appliedM) && typeof finish.manual === "boolean" &&
+    (finish.finished === undefined || typeof finish.finished === "boolean") &&
     (finish.laps === undefined || finish.laps === null || isNumber(finish.laps))
   );
   return isNumber(r.startedAtMs) && (r.mode === "race" || r.mode === "ride") && isNumber(r.raceDistanceM) && sourceOk &&
