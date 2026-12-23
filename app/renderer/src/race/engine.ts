@@ -84,6 +84,12 @@ const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
 const AUTOSAVE_TICK_MS = 1000;
 
+/**
+ * The game first writes a ride file about 40 s into the ride: a ride this young when Start is pressed (or one that
+ * begins after it) is raced from its start.
+ */
+const RIDE_JUST_STARTED_MS = 60_000;
+
 /** A gradient read from the game file is passed on for this long after its record. */
 const GRADE_MAX_AGE_MS = 60_000;
 
@@ -394,7 +400,9 @@ export class RaceEngine {
         this.startDistanceM = currentM - (this.raceDistanceM + this.finishState(now).correctionM - manualM);
         this.manual = undefined;
       } else {
-        this.startDistanceM = currentM;
+        // What was ridden before the file first showed up belongs to the race too.
+        const fromItsStart = p.rideStartMs !== undefined && p.rideStartMs >= this.startedAt - RIDE_JUST_STARTED_MS;
+        this.startDistanceM = fromItsStart ? 0 : currentM;
       }
       this.notes.push("Start aligned with the Zwift odometer.");
     }

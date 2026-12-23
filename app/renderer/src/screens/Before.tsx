@@ -132,9 +132,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
     if (!autoStartRace || autoStarted.current || inProgress) return;
     if (ready && zwiftActive && newRide) {
       autoStarted.current = true;
-      onStart({ kind: "sensors" }, meters, mode);
+      // A distance filled in from the route counts from the start of the ride, already under way.
+      const fromRoute = !userEditedKm && !freshSauceSelf?.remainingM && routeTotalM !== undefined;
+      onStart({ kind: "sensors", ...(mode === "race" && fromRoute && { fromRideStart: true }) }, meters, mode);
     }
-  }, [autoStartRace, ready, zwiftActive, newRide, meters, mode, onStart, inProgress]);
+  }, [autoStartRace, ready, zwiftActive, newRide, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")
