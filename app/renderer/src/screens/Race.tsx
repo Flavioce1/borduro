@@ -241,6 +241,11 @@ export function Race({
     lastRelief.current = reliefNow(course, progress && { distanceM: engine.raceDistanceM, remainingM: progress.remainingM });
   }
   const relief = lastRelief.current;
+  // The demo has been played: its review opens by itself, once the visitor is done asking and the coach has spoken.
+  const demoDone = engine.tourOver && !pending && !typing && voiceState === "idle" && !isSpeaking();
+  useEffect(() => {
+    if (demoDone) onFinish();
+  }, [demoDone]);
   // The game logged the finish: the end of the race is offered straight away.
   useEffect(() => {
     if (finished) end.arm();
@@ -373,7 +378,9 @@ export function Race({
             <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
               <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
               <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
-                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
+                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : engine.isTour
+                  ? t("This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.")
+                  : t("Ask a question during the race.")}
               </p>
             </div>
             {voiceState !== "idle" ? (
