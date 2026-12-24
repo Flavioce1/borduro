@@ -1,4 +1,4 @@
-import { runningGame, gameWindow, type GameApp } from "../../src/game/running";
+import { chooseGame, gameWindows, runningGames, type GameApp } from "../../src/game/running";
 import { HUD_REGION, readDisplay, type DisplayValues, type ScreenGame } from "../../src/screen/display";
 import type { Token } from "../../src/screen/ocr";
 import { ScreenTracker, type ScreenReading } from "../../src/screen/tracker";
@@ -31,7 +31,10 @@ export interface ScreenReaderDeps {
   enabled: () => boolean;
   /** Test recording asked for. */
   pictures: () => boolean;
-  programs: () => Promise<string[]>;
+  /** Undefined when the system could not say what runs. */
+  programs: () => Promise<string[] | undefined>;
+  /** What Zwift's own files say: its rider moves, a ride is open in it. */
+  zwift?: () => { moving: boolean; open: boolean };
   windows: () => Promise<{ id: string; name: string }[]>;
   /** macOS: whether Borduro may see other windows. */
   permitted: () => boolean;
@@ -52,6 +55,16 @@ const TICK_MS = 4000;
 const LOST_MS = 6000;
 /** A worker that fails this many times in a row is not started again. */
 const MAX_FAILURES = 3;
+/** A worker that takes longer than this to start, or to read one picture, is stuck. */
+const START_LIMIT_MS = 60_000;
+const READ_LIMIT_MS = 20_000;
+/**
+ * The very same picture for this long while the game shows a speed: its window is no longer drawn (hidden, minimized,
+ * crashed), and its numbers are not those of now. In a ride, the clock and the road never stop changing.
+ */
+const FROZEN_MS = 5000;
+/** Without the numbers for this long in one window, the game's next window is tried, or this one captured again. */
+const TRY_MS = 20_000;
 
 const readOnScreen = (game: GameApp | undefined): game is ScreenGame => game === "rouvy" || game === "mywhoosh";
 
@@ -62,9 +75,14 @@ export class ScreenReader {
   private modelReady = false;
   private capture: ScreenCaptureRequest | undefined;
   private tracker: ScreenTracker | undefined;
-  private worker: { handle: ScreenWorkerHandle; ready: boolean } | undefined;
+  private worker: { handle: ScreenWorkerHandle; ready: boolean; startedMs: number } | undefined;
   /** The picture being read: one at a time, those that come meanwhile are dropped. */
-  private reading: ScreenFrame | undefined;
+  private reading: { frame: ScreenFrame; sinceMs: number } | undefined;
+  /** The picture last seen to change, and since when it is the same. */
+  private picture: { data: Uint8Array; sinceMs: number } | undefined;
+  private frozen = false;
+  private captureMs = 0;
+  private running: GameApp[] = [];
   private lastValueMs = 0;
   private failures = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -103,11 +121,8 @@ export class ScreenReader {
     if (this.ticking) return;
     this.ticking = true;
     try {
-      const game = runningGame(await this.deps.programs(), this.game);
-      if (game !== this.game) {
-        this.game = game;
-        this.stopCapture();
-      }
+      const programs = await this.deps.programs();
+      if (programs) this.choose(runningGames(programs));
       await this.follow();
     } finally {
       this.ticking = false;
@@ -115,9 +130,31 @@ export class ScreenReader {
     }
   }
 
+  private choose(running: GameApp[]): void {
+    const zwift = this.deps.zwift?.();
+    const speedKmh = this.last && Date.now() - this.last.atMs <= LOST_MS ? (this.last.speedKmh ?? 0) : 0;
+    const game = chooseGame(running, {
+      ...(this.game && { current: this.game }),
+      before: this.running,
+      moving: (g) => (g === "zwift" ? zwift?.moving === true : g === this.game && speedKmh > 0),
+      zwiftOpen: zwift?.open === true,
+    });
+    this.running = running;
+    if (game === this.game) return;
+    this.game = game;
+    this.stopCapture();
+    this.tracker = undefined;
+    this.picture = undefined;
+    this.frozen = false;
+  }
+
   private async follow(): Promise<void> {
     if (this.state === "downloading") return;
-    if (!this.deps.enabled()) return this.pause("idle");
+    if (!this.deps.enabled()) {
+      // Turning it off and on again is how a rider retries.
+      this.failures = 0;
+      return this.pause("idle");
+    }
     if (!this.deps.addonPath || this.failures >= MAX_FAILURES) return this.pause("unavailable");
     this.modelReady ||= await (this.deps.installed ?? ((dir) => isModelInstalled(dir, SCREEN_MODEL)))(this.deps.modelDir);
     if (!this.modelReady) return this.pause(this.state === "download-failed" ? "download-failed" : "needs-model");
@@ -125,15 +162,46 @@ export class ScreenReader {
     if (!this.deps.permitted()) return this.pause("needs-permission");
     if (this.capture) {
       if (this.capture.pictures !== this.deps.pictures()) this.setCapture({ ...this.capture, pictures: this.deps.pictures() });
-      if (Date.now() - this.lastValueMs > LOST_MS) this.state = "searching";
+      if (this.stuck()) return this.workerFailed();
+      if (Date.now() - this.lastValueMs > LOST_MS) {
+        this.state = "searching";
+        this.last = undefined;
+        await this.lookAgain(this.capture);
+      }
       return;
     }
-    const window = gameWindow(await this.deps.windows(), this.game);
+    const [window] = gameWindows(await this.deps.windows(), this.game);
     if (!window) return this.pause("no-window");
-    this.tracker = new ScreenTracker(this.game);
+    // Kept from one window to the next of the same game: it goes full screen in another one, the ride goes on.
+    this.tracker ??= new ScreenTracker(this.game);
     this.state = "searching";
     this.startWorker(this.deps.addonPath);
     this.setCapture({ sourceId: window.id, game: this.game, region: HUD_REGION[this.game], pictures: this.deps.pictures() });
+  }
+
+  /** The numbers are not found: the game may have drawn them in another window, or stopped drawing in this one. */
+  private async lookAgain(capture: ScreenCaptureRequest): Promise<void> {
+    const windows = gameWindows(await this.deps.windows(), capture.game);
+    if (this.capture !== capture) return;
+    const now = Date.now();
+    const at = windows.findIndex((w) => w.id === capture.sourceId);
+    const next = windows[(at + 1) % windows.length];
+    const tried = now - this.captureMs > TRY_MS;
+    const silent = now - Math.max(this.captureMs, this.picture?.sinceMs ?? 0) > TRY_MS;
+    if (next && next.id !== capture.sourceId && (at < 0 || tried)) this.setCapture({ ...capture, sourceId: next.id });
+    else if (silent && at >= 0) this.setCapture({ ...capture });
+    else if (silent) this.pause("no-window");
+  }
+
+  private stuck(): boolean {
+    const now = Date.now();
+    if (this.reading) return now - this.reading.sinceMs > READ_LIMIT_MS;
+    return this.worker !== undefined && !this.worker.ready && now - this.worker.startedMs > START_LIMIT_MS;
+  }
+
+  private workerFailed(): void {
+    this.failures++;
+    this.pause(this.failures >= MAX_FAILURES ? "unavailable" : "searching");
   }
 
   private pause(state: ScreenState): void {
@@ -143,12 +211,12 @@ export class ScreenReader {
 
   private setCapture(request: ScreenCaptureRequest | undefined): void {
     this.capture = request;
+    this.captureMs = Date.now();
     this.deps.onCapture(request);
   }
 
   private stopCapture(): void {
     if (this.capture) this.setCapture(undefined);
-    this.tracker = undefined;
     this.reading = undefined;
     this.last = undefined;
     const { worker } = this;
@@ -164,19 +232,28 @@ export class ScreenReader {
   }
 
   frame(frame: ScreenFrame): void {
-    if (!this.capture || !this.worker?.ready || this.reading) return;
-    this.reading = frame;
+    if (!this.capture) return;
+    this.watchPicture(frame);
+    if (this.frozen || !this.worker?.ready || this.reading) return;
+    this.reading = { frame, sinceMs: Date.now() };
     this.worker.handle.postMessage({ type: "read", game: this.capture.game, width: frame.width, height: frame.height, data: frame.data });
+  }
+
+  private watchPicture({ data }: ScreenFrame): void {
+    const now = Date.now();
+    if (!this.picture || Buffer.compare(this.picture.data, data) !== 0) {
+      this.picture = { data, sinceMs: now };
+      this.frozen = false;
+    } else if (now - this.picture.sinceMs > FROZEN_MS && (this.last?.speedKmh ?? 0) > 0) this.frozen = true;
   }
 
   private startWorker(addonPath: string): void {
     const handle = this.deps.fork();
-    const worker = { handle, ready: false };
+    const worker = { handle, ready: false, startedMs: Date.now() };
     this.worker = worker;
     const failed = () => {
       if (this.worker !== worker) return;
-      this.failures++;
-      this.pause(this.failures >= MAX_FAILURES ? "unavailable" : "searching");
+      this.workerFailed();
       this.publish();
     };
     handle.onExit(failed);
@@ -190,7 +267,8 @@ export class ScreenReader {
   }
 
   private onTokens(tokens: readonly Token[]): void {
-    const { reading: frame, capture, tracker } = this;
+    const { capture, tracker } = this;
+    const frame = this.reading?.frame;
     this.reading = undefined;
     if (!frame || !capture || !tracker) return;
     this.failures = 0;

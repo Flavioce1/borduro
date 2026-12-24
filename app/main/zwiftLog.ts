@@ -41,6 +41,9 @@ function rideState(content: string): { riding: boolean; atStart: boolean } {
   return { riding: true, atStart: positions.length > 0 && positions.every((p) => p === positions[0]) };
 }
 
+/** The rider went back to the menu: the last ride is over, whether the game saves it or not. */
+export const rideClosed = (content: string): boolean => lastMatch(content, GAME_STATE_RE)?.[1] === "ZSF_DROPIN_SCREEN";
+
 /** Parses the last "Route stats" line of a Zwift Log.txt file. */
 export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLogRoute | undefined {
   let last: RegExpExecArray | null = null;
@@ -96,8 +99,9 @@ export function watchZwiftLog(
       onRoute(parseZwiftLogRoute(content, mtimeMs));
       onPositions?.(parseLogPositions(content, Date.now()));
       onContent?.(content, mtimeMs);
-    } catch {
-      if (!stopped) onRoute(undefined);
+    } catch (error) {
+      // Windows may refuse a read while the game writes: what was known holds until the next one.
+      if (!stopped && (error as NodeJS.ErrnoException).code === "ENOENT") onRoute(undefined);
     }
   };
 

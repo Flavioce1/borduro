@@ -18,9 +18,19 @@ export interface Models {
 /** More text than any display holds: the picture is something else (a menu, a map), not worth the time. */
 const MAX_BOXES = 40;
 
+/** Width of the picture given to the detector, for a 16:9 window. */
+const DETECTOR_WIDTH = 960;
+
+/** On a wider window the same width would shrink the text: it grows with it, up to a 32:9 screen. */
+function detectorWidth(image: Bitmap, game: ScreenGame): number {
+  const { w, h } = HUD_REGION[game];
+  const wider = image.width / image.height / ((16 * w) / (9 * h));
+  return Math.round(DETECTOR_WIDTH * Math.min(2, Math.max(1, wider)));
+}
+
 export async function readPicture(image: Bitmap, game: ScreenGame, models: Models): Promise<Token[]> {
   const whole = { x: 0, y: 0, w: image.width, h: image.height };
-  const map = await models.detect(detectorInput(image, whole));
+  const map = await models.detect(detectorInput(image, whole, detectorWidth(image, game)));
   const boxes = boxesFromMap(map.data, map.dims[3]!, map.dims[2]!, whole).slice(0, MAX_BOXES);
   const tokens: Token[] = [];
   for (const box of boxes) tokens.push(...(await readLine(image, box, models)));
@@ -50,7 +60,7 @@ async function readMyWhooshValues(image: Bitmap, words: readonly Token[], models
   /** A number that may come with its unit: left out when it reads as anything else. */
   const readWithUnit = async (field: ValueField, box: Box | undefined, unit: string) => {
     const token = box && (await read(field, box, unit));
-    const [, number] = /^([\d.,]+) *(?:km\/?h|kph|mph|km|mi)?$/i.exec(token?.text ?? "") ?? [];
+    const [, number] = /^([\d.,]+) *(?:km\/?h|km\/u|kph|mph|km|mi)?$/i.exec(token?.text ?? "") ?? [];
     if (token && number) values.push({ ...token, text: number });
   };
   await readWithUnit("speedKmh", speedText(image, speedUnit), found.text);
