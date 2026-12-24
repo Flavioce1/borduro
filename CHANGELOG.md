@@ -137,6 +137,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
+  the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
   the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
   numbers and wording rules more often, and no longer mixes up the limits it was given.

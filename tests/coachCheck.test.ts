@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkCoach } from "../app/main/coachCheck";
+import { DEFAULT_SETTINGS, type Settings } from "../app/shared/settings";
+
+/** "Save and ask a test question" in Settings: each failure must tell the rider what to fix. */
+
+const settings = (patch: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, language: "en", ...patch });
+const answer = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("checking the Borduro server", () => {
+  const server = settings({ aiMode: "server", serverUrl: "https://coach.example", token: "secret" });
+
+  it("sends the token and says how many questions are left", async () => {
+    const fetch = vi.fn(answer(200, { remainingThisHour: 118, perHour: 120 }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await checkCoach(server)).toEqual({ ok: true, message: expect.stringContaining("118/120") });
+    expect(fetch).toHaveBeenCalledWith("https://coach.example/v1/me", expect.objectContaining({ headers: { authorization: "Bearer secret" } }));
+  });
+
+  it("accepts an older server that does not give the quota", async () => {
+    vi.stubGlobal("fetch", async () => new Response("ok"));
+    expect(await checkCoach(server)).toEqual({ ok: true, message: "Server reachable, token accepted." });
+  });
+
+  it.each([
+    [401, "access token was rejected"],
+    [500, "error 500"],
+  ])("explains a %i", async (status, message) => {
+    vi.stubGlobal("fetch", answer(status, {}));
+    expect(await checkCoach(server)).toEqual({ ok: false, message: expect.stringContaining(message) });
+  });
+
+  it("explains a server that is not running, or no address", async () => {
+    const fetch = vi.fn(async () => Promise.reject(new TypeError("fetch failed")));
+    vi.stubGlobal("fetch", fetch);
+    expect(await checkCoach(server)).toEqual({ ok: false, message: expect.stringContaining("Server unreachable") });
+    fetch.mockClear();
+    expect(await checkCoach({ ...server, serverUrl: "" })).toEqual({ ok: false, message: "Enter the address first." });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("checking the rider's own model", () => {
+  const own = settings({ aiMode: "openai", openaiBaseUrl: "https://api.example/v1", openaiKey: "key", openaiModel: "small" });
+
+  it.each<[string, Partial<Settings>, string]>([
+    ["no address", { openaiBaseUrl: "" }, "Enter the address first."],
+    ["no key", { openaiKey: "" }, "Enter your API key first."],
+    ["no model", { openaiModel: "" }, "Choose a model first."],
+  ])("asks for what is missing: %s", async (_name, patch, message) => {
+    vi.stubGlobal("fetch", answer(200, { data: [] }));
+    expect(await checkCoach({ ...own, ...patch })).toMatchObject({ ok: false, message });
+  });
+
+  it.each([
+    [401, "rejected the API key"],
+    [404, "Model or address not found"],
+    [429, "rate limit or quota"],
+    [500, "returned an error"],
+  ])("explains a %i of the provider", async (status, message) => {
+    vi.stubGlobal("fetch", answer(status, {}));
+    expect(await checkCoach(own)).toEqual({ ok: false, message: expect.stringContaining(message) });
+  });
+
+  it("points to Ollama when no local model answers", async () => {
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
+    const local = settings({ aiMode: "local", localBaseUrl: "http://127.0.0.1:11434/v1", localModel: "llama3.2" });
+    expect(await checkCoach(local)).toEqual({ ok: false, message: expect.stringContaining("Ollama") });
+  });
+
+  it("shows the sample answer and the models to choose from", async () => {
+    const chunk = { choices: [{ delta: { content: "Reserve at 64%, hold 250 watts." } }] };
+    vi.stubGlobal("fetch", async (url: string | URL) =>
+      String(url).endsWith("/models")
+        ? new Response(JSON.stringify({ data: [{ id: "small" }, { id: "large" }] }))
+        : new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } }),
+    );
+    const result = await checkCoach(own);
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain("Reserve at 64%");
+    expect(result.models).toEqual(expect.arrayContaining(["small", "large"]));
+  });
+});
