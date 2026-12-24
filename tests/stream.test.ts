@@ -112,6 +112,30 @@ describe("SSE streaming", () => {
     expect(res.error).toBe("Empty response from server");
   });
 
+  it("gives up on an answer far longer than asked, streamed or not", async () => {
+    const long = "Keep breathing, stay calm and seated. ".repeat(60);
+    const streamed = await startHttp((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (let i = 0; i < 60; i++) res.write(`event: delta\ndata: ${JSON.stringify({ delta: long.slice(0, 38) })}\n\n`);
+      res.end(`event: done\ndata: ${JSON.stringify({ text: "Short." })}\n\n`);
+    });
+    const plain = await startHttp((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ text: long }));
+    });
+    const partials: string[] = [];
+    for (const url of [streamed, plain]) {
+      const res = await phrase(
+        { kind: "status", facts: { balancePercent: 82, cp: 230, profileLikelyLow: false } },
+        { serverUrl: url, token: "tok" },
+        (partial) => partials.push(partial),
+      );
+      expect(res).toMatchObject({ error: "Answer too long" });
+      expect(res.text).toBeUndefined();
+    }
+    expect(Math.max(...partials.map((p) => p.length))).toBeLessThanOrEqual(2000);
+  });
+
   it("bounds only the first text with timeoutMs and allows the full answer to finish later", async () => {
     vi.useFakeTimers();
     const encoder = new TextEncoder();
