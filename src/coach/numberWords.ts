@@ -107,18 +107,23 @@ function decimalWords(whole: string, fraction: string, language: Language): stri
   return `${head} point ${[...fraction].map((d) => integerWords(Number(d), "en")).join(" ")}`;
 }
 
+/** Feminine nouns the coach counts: "une minute", "vingt et une secondes". */
+const FRENCH_FEMININE = /^[\s\u00a0]+(?:minute|seconde|heure|pulsation|semaine|fois|course|sortie|montée|descente)s?(?!\p{L})/u;
+
 /**
- * Replaces each number of the text by its words. Group separators are understood the way the language writes
- * them ("1,200" in English; "1 200" with a no-break space in French), and so is the decimal mark ("4.2", "4,2").
- * A number glued to letters ("A340", "3x") is left alone: it is a name, not a quantity.
+ * A number in digits, read as the check of the coach's sentences reads it (figures.ts), whatever the language: a comma
+ * or a space before exactly three digits groups thousands ("1,200", "1 200"), any other comma or point is a decimal
+ * mark. The voice must say the number that was checked. Letters glued to it make it a name ("A340", "3x").
  */
+const DIGITS = /(?<![\p{L}\d])(\d{1,3}(?:[,\u00a0\u202f ]\d{3})+(?!\d)|\d+)(?:[.,](\d+))?(?![\p{L}\d])/gu;
+
+/** Replaces each number of the text by its words. */
 export function spellNumbers(text: string, language: Language): string {
-  const group = language === "fr" ? "[  ]" : ",";
-  const decimal = language === "fr" ? "[,.]" : "\\.";
-  const pattern = new RegExp(String.raw`(?<![\p{L}\d])(\d{1,3}(?:${group}\d{3})+|\d+)(?:${decimal}(\d+))?(?![\p{L}\d])`, "gu");
-  return text.replace(pattern, (match, whole: string, fraction: string | undefined) => {
-    const digits = whole.replace(/[^\d]/g, "");
+  return text.replace(DIGITS, (match, whole: string, fraction: string | undefined, at: number) => {
+    const digits = whole.replace(/\D/g, "");
     if (digits.length > 12) return match;
-    return fraction ? decimalWords(digits, fraction, language) : integerWords(Number(digits), language);
+    if (fraction) return decimalWords(digits, fraction, language);
+    const words = integerWords(Number(digits), language);
+    return language === "fr" && FRENCH_FEMININE.test(text.slice(at + match.length)) ? words.replace(/un$/, "une") : words;
   });
 }

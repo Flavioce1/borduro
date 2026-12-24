@@ -111,6 +111,28 @@ describe("CourseService", () => {
     expect(during?.calibratedS).toBeGreaterThan(180);
   });
 
+  it("leaves the file of a ride no log covers unread, until one does", async () => {
+    const { activities, logs, indexFile } = setup();
+    const past = new Date(2026, 2, 10, 18, 0, 0);
+    const file = path.join(activities, fileName(past));
+    fs.writeFileSync(file, fitFile(past.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    const read = vi.spyOn(fs.promises, "readFile");
+    const reads = () => read.mock.calls.filter(([name]) => name === file).length;
+    const scan = async () => {
+      await new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined }).scan();
+      const index = JSON.parse(fs.readFileSync(indexFile, "utf8")) as { rides: Record<string, { route?: { name: string } }> };
+      return index.rides[fileName(past)];
+    };
+
+    expect(await scan()).toMatchObject({ startMs: past.getTime() });
+    await scan();
+    expect(reads()).toBe(0);
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(past));
+    expect((await scan())?.route?.name).toBe("Test Loop");
+    await scan();
+    expect(reads()).toBe(1);
+  });
+
   it("sends nothing for a route nobody rode, and the route only", async () => {
     const { activities, indexFile } = setup();
     const now = new Date(2026, 2, 14, 21, 55, 30);
