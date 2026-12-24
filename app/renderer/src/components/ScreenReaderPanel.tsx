@@ -46,6 +46,7 @@ export const screenNotice = () =>
 
 /** One sentence on what is happening, and the one button that moves it forward. */
 export function ScreenReaderState({ status, reading, onDownload }: { status: ScreenStatus; reading?: ScreenReading; onDownload: () => void }) {
+  const [asked, setAsked] = useState(false);
   const game = status.game ? GAME_NAMES[status.game] : "";
   const text = {
     idle: t("Waiting for Rouvy or MyWhoosh."),
@@ -53,7 +54,9 @@ export function ScreenReaderState({ status, reading, onDownload }: { status: Scr
     downloading: t("Downloading the number reader…"),
     "download-failed": t("Download failed."),
     unavailable: t("The number reader does not work on this computer."),
-    "needs-permission": t("macOS must allow Borduro to see the game's window. If Borduro is already in the list (after an update), remove it and add it again, then restart it."),
+    "needs-permission": asked
+      ? t("Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.")
+      : t("macOS must allow Borduro to see the game's window."),
     "no-window": t("{game} is running, its window is not found.", { game }),
     searching: t("Looking for the numbers of {game}: they show once you ride.", { game }),
     reading: reading ? readingText(reading) : "",
@@ -66,7 +69,10 @@ export function ScreenReaderState({ status, reading, onDownload }: { status: Scr
         <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 w-fit max-w-full whitespace-normal py-1.5 text-left" onClick={onDownload}>{t("Download the number reader ({mb} MB)", { mb: SCREEN_MODEL_MB })}</Button>
       )}
       {status.state === "needs-permission" && (
-        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 w-fit max-w-full whitespace-normal py-1.5 text-left" onClick={() => void window.coach.allowScreenReading()}>{t("Allow in macOS")}</Button>
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 w-fit max-w-full whitespace-normal py-1.5 text-left" onClick={() => {
+          setAsked(true);
+          void window.coach.allowScreenReading(asked ? "settings" : "ask");
+        }}>{asked ? t("Open macOS settings") : t("Allow in macOS")}</Button>
       )}
     </div>
   );
