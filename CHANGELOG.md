@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
+  curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
+  until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
+  distance, the route's name and the relief ridden; races saved before show the distance aimed for, without relief.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,

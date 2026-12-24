@@ -8,6 +8,7 @@ import { locale, t } from "../../../shared/i18n";
 import { followUp, type RaceTrace } from "../../../../src/live/trace";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { RaceCurves, type AdviceMark } from "../components/RaceCurves";
+import { ShareImage } from "../components/ShareImage";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
@@ -158,6 +159,8 @@ export function RaceReport({
       </section>
 
       {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} />}
+
+      <ShareImage race={race} />
 
       <section className="panel panel-pad min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

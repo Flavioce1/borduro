@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,6 +15,7 @@ import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir, hiddenMenu } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
+import { imageFileName, pngBytes } from "./shareImage";
 import { RaceWindow } from "./raceWindow";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
@@ -493,6 +494,23 @@ ipcMain.handle("journal:export", async (event, markdown: string) => {
   if (r.canceled || !r.filePath) return undefined;
   await fs.promises.writeFile(r.filePath, markdown, "utf8");
   return r.filePath;
+});
+
+ipcMain.handle("image:save", async (event, png: unknown, name: unknown) => {
+  const bytes = pngBytes(png);
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const options = {
+    title: t("Save the image"),
+    defaultPath: path.join(app.getPath("pictures"), imageFileName(name)),
+    filters: [{ name: "PNG", extensions: ["png"] }],
+  };
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (r.canceled || !r.filePath) return undefined;
+  await fs.promises.writeFile(r.filePath, bytes);
+  return r.filePath;
+});
+ipcMain.handle("image:copy", async (_event, png: unknown) => {
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(pngBytes(png))], { type: "image/png" }) })]);
 });
 
 ipcMain.handle("coach:check", () => checkCoach(getSettingsStore().get()));

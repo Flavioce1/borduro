@@ -124,6 +124,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
   silently if the natural voice is not downloaded or fails. A second natural voice, Pocket TTS (~121 MB for one language), can be chosen instead.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.
+- An [image of the race to share](docs/images/share-image.jpg) (route, relief, distance, time, power), made on your computer: save it or copy it. Heart rate,
+  W/kg and weight stay off it unless you turn them on.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
 - A designed interface in light and dark themes ([design system](docs/DESIGN-SYSTEM.md)): an original 3D home trainer
   on the start screen (an aero road bike on a direct-drive trainer, built in code, turning at your live cadence),
