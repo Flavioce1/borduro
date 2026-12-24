@@ -200,6 +200,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A heart rate given by the language model without its unit ("your heart rate now is 207", from a power of 207 watts,
+  with the sensor lost) is checked against the heart rate of the facts, and the computed answer is read instead.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
