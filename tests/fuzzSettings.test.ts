@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SettingsStore, type SecretCodec } from "../app/main/settingsStore";
+import { readAddress, sameOrigin } from "../app/shared/address";
 import { normalizeSettings, type Settings } from "../app/shared/settings";
 import { canonicalAccelerator } from "../app/shared/shortcuts";
 import { forSeeds, type Random } from "./fixtures/random";
@@ -47,6 +48,19 @@ describe("settings read back from disk", () => {
       const read = normalizeSettings({ ...saved, [key]: random.chance(0.3) ? random.pick(ADDRESSES) : random.json(2) });
       expect({ ...read, [key]: null, remoteStatusKey: "" }).toEqual({ ...saved, [key]: null, remoteStatusKey: "" });
       expect(normalizeSettings(read)).toEqual(read);
+    });
+  });
+
+  it("only hold addresses to which a path can be added, on the host that was typed", async () => {
+    await forSeeds(3000, (random) => {
+      const typed = random.chance(0.5) ? random.pick(ADDRESSES) : random.damageText(random.pick(ADDRESSES)).replaceAll("\0", "");
+      const read = readAddress(typed);
+      if (!("url" in read)) return;
+      expect(readAddress(read.url)).toEqual(read);
+      expect(sameOrigin(typed, read.url)).toBe(true);
+      const used = new URL(`${read.url}/v1/ask`);
+      expect(used.host).toBe(new URL(read.url).host);
+      expect(used.pathname.endsWith("/v1/ask"), used.href).toBe(true);
     });
   });
 
@@ -123,4 +137,10 @@ describe("the settings file", () => {
     await store.flush();
     expect((await SettingsStore.load(file, codec)).get().weightKg).toBe(70);
   });
+});
+
+it("refuses an address copied from a browser with a query or a fragment", () => {
+  for (const copied of ["https://coach.example.com/?tab=keys", "http://localhost:3000/#/chat"]) {
+    expect(readAddress(copied), copied).toEqual({ problem: "invalid" });
+  }
 });
