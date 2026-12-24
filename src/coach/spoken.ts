@@ -21,6 +21,7 @@ const UNITS: Unit[] = [
   { pattern: "km/h", en: ["kilometer per hour", "kilometers per hour"], fr: ["kilomètre-heure", "kilomètres-heure"] },
   { pattern: "kJ", en: ["kilojoule", "kilojoules"], fr: ["kilojoule", "kilojoules"] },
   { pattern: "km", en: ["kilometer", "kilometers"], fr: ["kilomètre", "kilomètres"] },
+  { pattern: "rpm", en: ["revolution per minute", "revolutions per minute"], fr: ["tour par minute", "tours par minute"] },
   { pattern: "bpm", en: ["beat per minute", "beats per minute"], fr: ["pulsation", "pulsations"] },
   { pattern: "min", en: ["minute", "minutes"], fr: ["minute", "minutes"] },
   { pattern: "W", en: ["watt", "watts"], fr: ["watt", "watts"] },
@@ -45,9 +46,20 @@ const WORDS: Record<Language, Words> = {
   fr: { about: "environ", percent: "pour cent", plus: "plus", minus: "moins", category: "catégorie", reserve: "réserve" },
 };
 
+/** Units and percentages in full words ("230 W" becomes "230 watts"); everything else is left as it is. */
+export function unitsInWords(text: string, language: Language = "en"): string {
+  let out = text.replace(new RegExp(String.raw`${NUMBER}\s?%`, "g"), `$1 ${WORDS[language].percent}`);
+  for (const unit of UNITS) {
+    const [one, many] = unit[language];
+    const pattern = new RegExp(String.raw`${NUMBER}\s?${escape(unit.pattern)}(?![\p{L}\d/])`, "gu");
+    out = out.replace(pattern, (_match, value: string) => `${value} ${Number(value.replace(",", ".")) === 1 ? one : many}`);
+  }
+  return out;
+}
+
 export function toSpokenText(text: string, language: Language = "en"): string {
   const words = WORDS[language];
-  let out = text
+  const out = text
     // Markdown, emoji and quotation marks are never read well.
     .replace(/[*_#`]/g, "")
     .replace(/\p{Extended_Pictographic}/gu, "")
@@ -60,17 +72,10 @@ export function toSpokenText(text: string, language: Language = "en"): string {
     .replace(/[≈~]\s*(?=\d)/g, `${words.about} `)
     .replace(new RegExp(String.raw`(^|[\s(])\+\s?(?=\d)`, "g"), `$1${words.plus} `)
     .replace(new RegExp(String.raw`(^|[\s(])[−-]\s?(?=\d)`, "g"), `$1${words.minus} `)
-    .replace(new RegExp(String.raw`${NUMBER}\s?%`, "g"), `$1 ${words.percent}`)
     .replace(/\bcat\.\s*/gi, `${words.category} `)
     .replace(/\bmax\b\.?/gi, "maximum");
 
-  for (const unit of UNITS) {
-    const [one, many] = unit[language];
-    const pattern = new RegExp(String.raw`${NUMBER}\s?${escape(unit.pattern)}(?![\p{L}\d/])`, "gu");
-    out = out.replace(pattern, (_match, value: string) => `${value} ${Number(value.replace(",", ".")) === 1 ? one : many}`);
-  }
-
-  return out
+  return unitsInWords(out, language)
     // Separators meant for the eye become short pauses.
     .replace(/\s*[·•|—–]\s*/g, ", ")
     .replace(/\s*\(\s*/g, ", ")

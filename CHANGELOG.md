@@ -111,6 +111,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
+  the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
+  numbers and wording rules more often, and no longer mixes up the limits it was given.
 - Only one Borduro runs at a time: opening it again brings its window forward.
 - CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
   question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
