@@ -148,6 +148,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
+  nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
   few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
   profile.
