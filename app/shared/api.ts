@@ -201,7 +201,7 @@ export interface JournalAlert {
 /** Voice questions: what is happening, and the one button that fixes it (see app/main/whisper.ts). */
 export interface WhisperStatusMessage {
   ready: boolean;
-  state: "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed";
+  state: "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed" | "unsupported";
   message: string;
   /** Download progress, 0 to 100, while the speech model downloads. */
   percent?: number;

@@ -153,7 +153,8 @@ describe("voice status", () => {
     const missing = describeWhisper({ engine: {}, modelPath: model, packaged: true });
     expect(all(missing)).toBe("engine-missing: The speech engine is missing from this copy of Borduro. Reinstall Borduro to ask by voice.");
     expect(missing.action).toBeUndefined();
-    const failed = describeWhisper({ engine: { failure: { binaryPath: "/app/whisper/whisper-cli", error: "signal SIGKILL" } }, packaged: true });
+    const failure = { binaryPath: "/app/whisper/whisper-cli", error: "signal SIGKILL" };
+    const failed = describeWhisper({ engine: { failure }, packaged: true, platform: "darwin" });
     expect(failed).toMatchObject({ state: "engine-failed", action: "retry" });
     expect(failed.message).toContain("(signal SIGKILL)");
 
@@ -166,6 +167,14 @@ describe("voice status", () => {
     ];
     for (const status of states) expect(status.message).not.toMatch(/install whisper|brew/i);
     expect(failed.message).toMatch(/install whisper-cpp/);
+    // No such package on Windows, where the antivirus is the usual reason.
+    const onWindows = describeWhisper({ engine: { failure }, packaged: true, platform: "win32" });
+    expect(onWindows.message).toMatch(/antivirus/);
+    expect(onWindows.message).not.toMatch(/install whisper/);
+    // The processor may already stop it there: reinstalling would change nothing.
+    const old = describeWhisper({ engine: { failure: { ...failure, error: "0xC000001D" } }, packaged: true, platform: "win32" });
+    expect(old).toMatchObject({ ready: false, state: "unsupported" });
+    expect(old.action).toBeUndefined();
   });
 
   it("speaks the app language", () => {
@@ -342,6 +351,29 @@ describe("voice input in the main process", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(published.map((s) => s.state)).toContain("downloading");
     expect(published.some((s) => s.percent === 40)).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("says that the processor is too old, in the answer then in the status, once the engine was stopped by it", async () => {
+    const bundledDir = path.join(dir, "bundled");
+    // As whisper-cli on a processor without AVX2: it prints its usage, and dies on a question.
+    await touch(path.join(bundledDir, "whisper-cli"), '#!/bin/sh\n[ "$1" = -h ] && echo "usage:" && exit 0\nkill -ILL $$\n');
+    await touch(path.join(dir, "models", "ggml-base-q5_1.bin"), Buffer.alloc(WHISPER_MODELS.base.bytes));
+    const published: WhisperStatus[] = [];
+    const voice = new VoiceInput({ config: () => ({ userDataDir: dir, bundledDir }), packaged: true, broadcast: (s) => published.push(s) });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect((await voice.status()).state).toBe("ready");
+      const answer = await voice.transcribe(silentWav16k(100));
+      expect(answer).toMatchObject({ ok: false, unsupported: true });
+      expect(answer.error).toMatch(/processor is too old/);
+      expect(await voice.status()).toMatchObject({ ready: false, state: "unsupported", message: answer.error });
+      await vi.waitFor(() => expect(published.at(-1)?.state).toBe("unsupported"));
+      // Not asked again.
+      expect((await voice.transcribe(silentWav16k(100))).error).toBe(answer.error);
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it.skipIf(process.platform === "win32")("returns a short translated error and logs whisper details", async () => {

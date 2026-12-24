@@ -22,6 +22,8 @@ export interface TranscribeResult {
   ok: boolean;
   text?: string;
   error?: string;
+  /** The processor cannot run the engine: asking again is useless. */
+  unsupported?: true;
   ms: number;
 }
 
@@ -31,7 +33,7 @@ export interface TranscribeResult {
  */
 export type WhisperAction = "download" | "retry" | "upgrade";
 
-export type WhisperState = "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed";
+export type WhisperState = "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed" | "unsupported";
 
 export interface WhisperStatus {
   ready: boolean;
@@ -173,6 +175,19 @@ export function findWhisperModel(config: Pick<WhisperConfig, "modelPath" | "user
   return undefined;
 }
 
+/** Windows reports a crash as a large exit code, only known by its hexadecimal form (0xC0000135: a DLL is missing). */
+const exitCodeText = (code: unknown) => (typeof code === "number" && code > 0xffff ? `0x${code.toString(16).toUpperCase()}` : String(code));
+
+/** Why a program stopped: a signal (macOS, Linux) or an exit code. */
+const stopText = (err: { code?: unknown; signal?: unknown; message?: unknown }) =>
+  err.signal ? `signal ${String(err.signal)}` : exitCodeText(err.code ?? err.message ?? err);
+
+/**
+ * whisper-cli needs AVX2 on x64. An older processor stops it at the first such instruction, which is during a question:
+ * the "-h" of the probe may well pass. Windows gives this exit code, macOS and Linux this signal.
+ */
+const OLD_PROCESSOR = new Set(["0xC000001D", "signal SIGILL"]);
+
 export type BinaryProbe = (file: string) => Promise<{ ok: boolean; error?: string }>;
 
 /** Starts whisper-cli with -h: it must print its usage. Catches a damaged, unsigned or wrong-architecture binary. */
@@ -184,7 +199,7 @@ export const probeWhisperBinary: BinaryProbe = async (file) => {
     const err = e as { stdout?: string; stderr?: string; signal?: string; code?: string | number; message?: string };
     // Some builds print the usage and exit with a non-zero code.
     if (/usage:/i.test(`${err.stdout ?? ""}${err.stderr ?? ""}`)) return { ok: true };
-    return { ok: false, error: err.signal ? `signal ${err.signal}` : String(err.code ?? err.message ?? e) };
+    return { ok: false, error: stopText(err) };
   }
 };
 
@@ -241,7 +256,13 @@ export interface WhisperFacts {
   download?: ModelDownloadState;
   /** Packaged app: a missing engine means a damaged installation, not a missing build step. */
   packaged: boolean;
+  /** The engine ran and the processor could not follow. */
+  unsupported?: boolean;
+  /** This computer's system by default. */
+  platform?: NodeJS.Platform;
 }
+
+const oldProcessor = () => t("This computer's processor is too old for voice questions (it has no AVX2). Ask with the buttons or the keyboard.");
 
 /** "57 MB" / "57 Mo". */
 export const modelSize = (spec: WhisperModelSpec = RECOMMENDED_MODEL) => t("{n} MB", { n: modelMegabytes(spec) });
@@ -254,6 +275,7 @@ const modelMegabytes = (spec: WhisperModelSpec) => Math.round(spec.bytes / 1_000
 export function describeWhisper(facts: WhisperFacts): WhisperStatus {
   const { engine, modelPath, download } = facts;
   const paths = { binaryPath: engine.binaryPath, modelPath };
+  if (facts.unsupported || OLD_PROCESSOR.has(engine.failure?.error ?? "")) return { ready: false, state: "unsupported", ...paths, message: oldProcessor() };
   if (!engine.binaryPath) {
     if (engine.failure) {
       return {
@@ -261,9 +283,14 @@ export function describeWhisper(facts: WhisperFacts): WhisperStatus {
         state: "engine-failed",
         action: "retry",
         ...paths,
-        message: t("The speech engine could not start ({error}). Reinstall Borduro; if it still fails, install whisper-cpp.", {
-          error: engine.failure.error,
-        }),
+        message:
+          (facts.platform ?? process.platform) === "win32"
+            ? t("The speech engine could not start ({error}). Reinstall Borduro; if it still fails, check that your antivirus does not block whisper-cli.exe.", {
+                error: engine.failure.error,
+              })
+            : t("The speech engine could not start ({error}). Reinstall Borduro; if it still fails, install whisper-cpp.", {
+                error: engine.failure.error,
+              }),
       };
     }
     return {
@@ -378,7 +405,8 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
     return { ok: true, text, ms: Date.now() - started };
   } catch (e) {
     console.error("Whisper failed:", e);
-    const err = e as { killed?: boolean; code?: string | number };
+    const err = e as { killed?: boolean; code?: string | number; signal?: string };
+    if (OLD_PROCESSOR.has(stopText(err))) return { ok: false, unsupported: true, error: oldProcessor(), ms: Date.now() - started };
     const error =
       err.killed && err.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
         ? t("Speech recognition took too long.")
