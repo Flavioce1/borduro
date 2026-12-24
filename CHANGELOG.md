@@ -201,6 +201,9 @@ All notable changes to this project are documented here. The format follows
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
+  When saving or discarding it fails, the message says so instead of "Could not resume the race".
+- "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
