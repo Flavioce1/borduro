@@ -545,7 +545,7 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    | --- | --- | --- |
    | 240 written to be tricky | 27 / 51 / 23 % | 46 / 28 / 25 % |
    | 200 in everyday words | 39 / 51 / 11 % | 75 / 20 / 6 % |
-   | 200 more in everyday words | 34 / 57 / 10 % | 80 / 16 / 5 % |
+   | 200 more in everyday words, also used to set how close an example must be | 34 / 57 / 10 % | 80 / 16 / 5 % |
    | **300 never read, with the final version** | **34 / 54 / 12 %** | **75 / 13 / 11 %** |
 
    *Free* is a coaching question sent to the model for want of a rule, *wrong* another intent or a wrong number. The
