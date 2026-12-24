@@ -32,7 +32,7 @@ import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { modelDir } from "./voiceModel";
-import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, shouldAutoDownloadNeuralVoice, type NeuralSynthesisRequest } from "../shared/neuralVoice";
+import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
@@ -107,8 +107,6 @@ const whisperConfig = () => {
 const voiceInput = new VoiceInput({
   config: whisperConfig,
   packaged: app.isPackaged,
-  // Automated runs (tests, screenshots) never download the speech model by themselves.
-  autoDownload: !process.env.COACH_USER_DATA,
   broadcast: (status) => {
     for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("whisper:status", status);
   },
@@ -364,9 +362,6 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   if (win && (before.rivalsEnabled !== after.rivalsEnabled || before.sauceUrl !== after.sauceUrl)) {
     syncRivalsWatcher(win);
   }
-  if (!before.voiceEnabled && after.voiceEnabled) {
-    void neuralVoiceRefresh.then(() => maybeAutoDownloadNeuralVoice(getSettingsStore().get()));
-  }
   return withMaskedKeys(after);
 });
 ipcMain.handle("game:live", () => ({
@@ -562,7 +557,7 @@ ipcMain.handle("strava:disconnect", async () => {
 
 ipcMain.handle("whisper:status", (_event, options?: { recheck?: boolean }) => voiceInput.status({ recheck: options?.recheck === true }));
 ipcMain.handle("whisper:transcribe", (_event, wav: Uint8Array) => voiceInput.transcribe(wav));
-ipcMain.handle("whisper:download", (_event, options?: { automatic?: boolean }) => voiceInput.download({ automatic: options?.automatic === true }));
+ipcMain.handle("whisper:download", () => voiceInput.download());
 
 /**
  * The sherpa-onnx native addon that runs the neural voice: shipped in the app's resources by electron-builder
@@ -641,12 +636,7 @@ function pruneOtherVoiceModels(): void {
     .then((names) => Promise.all(names.filter((name) => !Object.values(NEURAL_MODELS).some((spec) => name === spec.id)).map((name) => fs.promises.rm(path.join(voicesDir, name), { recursive: true, force: true }))))
     .catch(() => undefined);
 }
-const neuralVoiceRefresh = refreshVoices();
-function maybeAutoDownloadNeuralVoice(settings: Settings): void {
-  if (!process.env.COACH_USER_DATA && shouldAutoDownloadNeuralVoice(settings, neuralVoice.status())) {
-    void neuralVoice.download();
-  }
-}
+void refreshVoices();
 
 ipcMain.handle("voice:status", refreshVoices);
 const engines = { supertonic: neuralVoice, pocket };
@@ -775,7 +765,6 @@ void app.whenReady().then(async () => {
   createWindow();
   // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
   if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);
-  void neuralVoiceRefresh.then(() => maybeAutoDownloadNeuralVoice(getSettingsStore().get()));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

@@ -41,7 +41,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
     "Les questions à la voix ont besoin d’un modèle vocal ({size}, téléchargé une seule fois).",
   "Downloading the speech model, {percent}%.": "Téléchargement du modèle vocal, {percent} %.",
   "Checking the speech model…": "Vérification du modèle vocal…",
-  "Downloading the speech model first. Ask again in a moment.": "Le modèle vocal se télécharge d’abord. Repose ta question dans un instant.",
+  "Download it in Settings.": "Télécharge-le dans les Réglages.",
   "The speech model could not be downloaded: {error}.": "Le modèle vocal n’a pas pu être téléchargé : {error}.",
   "the download stalled": "le téléchargement s’est bloqué",
   "check your Internet connection": "vérifie ta connexion Internet",

@@ -116,7 +116,7 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
   and ask "Status?" while the race window is open.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
   radio, sentence by sentence as they arrive, by a natural neural voice that runs on your computer (Supertonic 3,
-  a one-time ~221 MB download, nothing sent anywhere). The system voices remain available in Settings and take over
+  a one-time ~221 MB download that starts only when you accept it, nothing sent anywhere). The system voices remain available in Settings and take over
   silently if the natural voice is not downloaded or fails.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.
@@ -163,7 +163,7 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
    - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`); in a ride, the same keys ask
      **Keep going?** and **Zone?**;
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp`, which ships with the app; its speech
-     model (60 MB) downloads once during setup;
+     model (60 MB) downloads once, when you accept it in the setup or in Settings;
    - **Other**: a question with a duration (*"+80 W for 2 min?"*), about rivals (*"should I stay or bridge?"*,
      *"is the rider ahead strong?"*), about the road (*"what's ahead?"*: the next climbs and descents, on a route
      ridden before), or anything about the ride (*"should I eat now?"*);

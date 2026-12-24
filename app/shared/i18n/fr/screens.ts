@@ -122,7 +122,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Opens the race window as soon as a Zwift ride is detected.": "Ouvre la fenêtre de course dès qu’une sortie Zwift est détectée.",
   "Voice input (local Whisper)": "Dictée vocale (Whisper local)",
   "Downloading the speech model": "Téléchargement du modèle vocal",
-  "Download speech model": "Télécharger le modèle vocal",
+  "Download the speech model ({mb} MB)": "Télécharger le modèle vocal ({mb} Mo)",
   "Get the more accurate model": "Prendre le modèle plus précis",
   "Try again": "Réessayer",
   "Check again": "Vérifier à nouveau",

@@ -39,6 +39,8 @@ export interface WhisperStatus {
   /** Download progress, 0 to 100, while the model downloads. */
   percent?: number;
   action?: WhisperAction;
+  /** Size of the speech model in megabytes, while `action` is "download". */
+  downloadMB?: number;
   binaryPath?: string;
   modelPath?: string;
 }
@@ -239,7 +241,8 @@ export interface WhisperFacts {
 }
 
 /** "57 MB" / "57 Mo". */
-export const modelSize = (spec: WhisperModelSpec = RECOMMENDED_MODEL) => t("{n} MB", { n: Math.round(spec.bytes / 1_000_000) });
+export const modelSize = (spec: WhisperModelSpec = RECOMMENDED_MODEL) => t("{n} MB", { n: modelMegabytes(spec) });
+const modelMegabytes = (spec: WhisperModelSpec) => Math.round(spec.bytes / 1_000_000);
 
 /**
  * The status shown to the rider: what is happening, and at most one button to fix it. Installing something
@@ -295,6 +298,7 @@ export function describeWhisper(facts: WhisperFacts): WhisperStatus {
       ready: false,
       state: "needs-model",
       action: "download",
+      downloadMB: modelMegabytes(RECOMMENDED_MODEL),
       ...paths,
       message: t("Voice questions need a speech model ({size}, downloaded once).", { size: modelSize() }),
     };

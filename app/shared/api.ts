@@ -196,6 +196,8 @@ export interface WhisperStatusMessage {
   /** Download progress, 0 to 100, while the speech model downloads. */
   percent?: number;
   action?: "download" | "retry" | "upgrade";
+  /** Size of the speech model in megabytes, while `action` is "download": shown before the rider accepts it. */
+  downloadMB?: number;
   binaryPath?: string;
   modelPath?: string;
 }
@@ -379,7 +381,7 @@ export interface CoachApi {
   whisperStatus(options?: { recheck?: boolean }): Promise<WhisperStatusMessage>;
   transcribeAudio(wav: Uint8Array): Promise<TranscribeMessage>;
   /** Downloads the speech model (or joins the download running); resolves with the status once it ends. */
-  downloadWhisperModel(options?: { automatic?: boolean }): Promise<WhisperStatusMessage>;
+  downloadWhisperModel(): Promise<WhisperStatusMessage>;
   /** Every change of the voice status, in every window (download progress included). */
   onWhisperStatus(callback: (status: WhisperStatusMessage) => void): () => void;
   /** Download and engine state of the neural voice (see app/shared/neuralVoice.ts). */
