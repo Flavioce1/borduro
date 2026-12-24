@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
+  records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
+  little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
 - When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
   offer now shows after a reload or a closed window, not only after a restart of the app.
 - The race window says when the race can no longer be saved (disk full), and a race report that could not be saved can

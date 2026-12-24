@@ -63,16 +63,22 @@ export interface TrainingLoad {
   freshness: number;
 }
 
+export interface DailyLoad extends TrainingLoad {
+  /** Day number since the Unix epoch, in UTC. */
+  day: number;
+}
+
 /**
- * Runs the two exponential averages day by day, from the first ride to `nowMs` (the day of `nowMs` included).
+ * Runs the two exponential averages day by day, from the first ride to `nowMs` (the day of `nowMs` included), and
+ * gives the values at the end of each day.
  * Days are counted in UTC: a ride late in the evening may land on the next day, which does not change the trend.
  */
-export function trainingLoad(rides: readonly { startMs: number; load: number }[], nowMs: number): TrainingLoad | undefined {
-  if (rides.length === 0) return undefined;
+export function dailyTrainingLoad(rides: readonly { startMs: number; load: number }[], nowMs: number): DailyLoad[] {
+  if (rides.length === 0) return [];
   const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
   const today = dayOf(nowMs);
   const first = Math.min(...rides.map((r) => dayOf(r.startMs)));
-  if (first > today) return undefined;
+  if (first > today) return [];
   const daily = new Map<number, number>();
   for (const r of rides) {
     const d = dayOf(r.startMs);
@@ -83,12 +89,20 @@ export function trainingLoad(rides: readonly { startMs: number; load: number }[]
   seed /= CHRONIC_DAYS;
   let chronic = seed;
   let acute = seed;
+  const days: DailyLoad[] = [];
   for (let d = first; d <= today; d++) {
     const load = daily.get(d) ?? 0;
     chronic += (load - chronic) / CHRONIC_DAYS;
     acute += (load - acute) / ACUTE_DAYS;
+    days.push({ day: d, chronic, acute, freshness: chronic - acute });
   }
-  return { chronic, acute, freshness: chronic - acute };
+  return days;
+}
+
+/** The two averages at the end of the day of `nowMs`. */
+export function trainingLoad(rides: readonly { startMs: number; load: number }[], nowMs: number): TrainingLoad | undefined {
+  const last = dailyTrainingLoad(rides, nowMs).at(-1);
+  return last && { chronic: last.chronic, acute: last.acute, freshness: last.freshness };
 }
 
 export const LOAD_HISTORY_DAYS = CHRONIC_DAYS;
