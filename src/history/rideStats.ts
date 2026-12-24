@@ -15,8 +15,8 @@ export interface RideStats {
   workKJ?: number;
   avgPowerW?: number;
   /**
-   * Normalized power: fourth-power mean of the 30-second rolling average (Coggan). Weighs surges the way the body
-   * feels them, so it is the power used for the training load. Only for rides of 5 minutes or more.
+   * Normalized power: fourth-power mean of the 30-second rolling average (Coggan). It weighs surges more than the
+   * average does, so it is the power used for the training load. Only for rides of 5 minutes or more.
    */
   npW?: number;
   avgHr?: number;
