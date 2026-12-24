@@ -8,6 +8,9 @@ import { t } from "../../../shared/i18n";
 /** A repeat of the same question is ignored for this long while its answer is still pending. */
 const REPEAT_ASK_MS = 1500;
 
+/** The model got a figure or the decision wrong: the text computed by the code is the answer. */
+const UNFAITHFUL = "The model's sentence did not match the facts";
+
 export interface Exchange {
   /** When the question was asked, in race time (s). */
   at: number;
@@ -52,7 +55,7 @@ export class Questions {
   readonly exchanges: Exchange[] = [];
   /** When the last answer to a question arrived (ms): alerts let it sink in. */
   lastAnswerMs: number | undefined;
-  private readonly pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest }>();
+  private readonly pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest; refuse: () => void }>();
   private reqCounter = 0;
   private lastTargetRiderId: string | undefined;
 
@@ -109,7 +112,10 @@ export class Questions {
     if (!stream) return;
     // Shown and read sentence by sentence, each one checked against the facts first (see src/coach/guard.ts).
     const checked = faithfulSoFar(text, stream.request);
-    if (checked === undefined) this.pendingStreams.delete(requestId);
+    if (checked === undefined) {
+      this.pendingStreams.delete(requestId);
+      stream.refuse();
+    }
     if (!checked || checked === stream.exchange.text) return;
     stream.exchange.text = checked;
     this.o.onChange();
@@ -170,14 +176,16 @@ export class Questions {
   /** Has the model phrase the answer; the text computed by the code stays when it fails. */
   private async phrase(ex: Exchange, request: CoachRequest, note: string | undefined): Promise<void> {
     const requestId = `req-${++this.reqCounter}`;
-    this.pendingStreams.set(requestId, { exchange: ex, request });
+    // One wrong sentence is enough: the computed answer is given at once, without waiting for the rest.
+    const refused = new Promise<{ text?: string; error: string }>((resolve) => {
+      this.pendingStreams.set(requestId, { exchange: ex, request, refuse: () => resolve({ error: UNFAITHFUL }) });
+    });
     try {
-      const r = await window.coach.phrase(request, requestId);
+      const r = await Promise.race([window.coach.phrase(request, requestId), refused]);
       if (r.text && faithful(r.text, request)) ex.text = note ? `${r.text} ${note}` : r.text;
       else if (r.text) {
-        // The model got a figure or the decision wrong: the text computed by the code is the answer.
         delete ex.text;
-        ex.error = "The model's sentence did not match the facts";
+        ex.error = UNFAITHFUL;
       } else {
         delete ex.text;
         ex.error = r.error ?? "No response from the server";
