@@ -7,6 +7,7 @@ import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { crossFade } from "./lib/motion";
+import { goToScreenStart } from "./lib/screenStart";
 import { demoRace } from "../../../src/demo/demoRace";
 import { RaceEngine, tourSource, type RaceSource } from "./race/engine";
 import { followScreenCapture } from "./race/screenCapture";
@@ -125,10 +126,10 @@ export function App() {
   useEffect(() => {
     if (firstScreen.current || screen === "setup" || screen === "race") {
       firstScreen.current = false;
+      document.documentElement.scrollTop = 0;
       return;
     }
-    const title = [...document.querySelectorAll<HTMLElement>("main h1")].find((h1) => h1.offsetParent !== null);
-    title?.focus({ preventScroll: true });
+    goToScreenStart();
   }, [screen]);
 
   useEffect(() => {
