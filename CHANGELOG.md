@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
+  descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
+  power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
+  the screen says which. Not yet compared with a real race.
 - On a route ridden before, the race window shows the course from start to finish, the rider's position on it and the
   next climb with its distance, length and grade. The window is 80 px taller to keep the coach's answer readable.
 - Race review: the whole race as curves (power, heart rate, W′ reserve), with the coach's answers and alerts at the
