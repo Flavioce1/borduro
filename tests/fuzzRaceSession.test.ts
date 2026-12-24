@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessAttack } from "../src/engine/assessAttack";
+import { bestAverage, toPerSecondPower } from "../src/engine/powerCurve";
 import { believableSeconds, effortCap, maxPowerFor } from "../src/engine/shortEfforts";
 import { RaceSession, type SessionSnapshot } from "../src/live/session";
 import { followUp, isRaceTrace, TRACE_MAX_STEPS, traceRows, type RaceTrace } from "../src/live/trace";
@@ -176,6 +177,32 @@ describe("what the rider can still do", () => {
       expect(maxPowerFor(model, balanceJ, remainingS * 1.5, bests)).toBeLessThanOrEqual(most + 1e-9);
       expect(effortCap(remainingS * 1.5, bests)).toBeLessThanOrEqual(effortCap(remainingS, bests) + 1e-9);
       expect(believableSeconds(most, bests)).toBeGreaterThanOrEqual(0);
+    });
+  });
+});
+
+describe("the best efforts of a ride", () => {
+  it("are the best of every window, pauses counted as 0 W, whatever the order of the samples", async () => {
+    await forSeeds(150, (random) => {
+      const samples: { t: number; power: number }[] = [];
+      let t = 0;
+      for (let i = random.int(0, 120); i > 0; i--) {
+        samples.push({ t, power: random.int(0, 1200) });
+        t += random.chance(0.05) ? random.int(2, 60) : 1;
+      }
+      const watts = Array<number>(samples.length ? (samples.at(-1)?.t ?? 0) + 1 : 0).fill(0);
+      for (const s of samples) watts[s.t] = s.power;
+      for (let i = random.int(0, 5); i > 0 && samples.length; i--) samples.push(samples.splice(random.int(0, samples.length - 1), 1)[0]!);
+      const perSecond = toPerSecondPower(samples);
+      expect(perSecond).toEqual(watts);
+      const windowS = random.int(1, 150);
+      let best: number | undefined;
+      for (let from = 0; from + windowS <= watts.length; from++) {
+        const average = watts.slice(from, from + windowS).reduce((a, b) => a + b, 0) / windowS;
+        best = Math.max(best ?? 0, average);
+      }
+      if (best === undefined) expect(bestAverage(perSecond, windowS)).toBeUndefined();
+      else expect(bestAverage(perSecond, windowS)).toBeCloseTo(best, 6);
     });
   });
 });
