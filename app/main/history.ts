@@ -256,9 +256,8 @@ export async function computeProfile(
  * Where to copy an imported file. Exports often share one name ("activity.fit"): a different ride gets a number
  * instead of replacing the first one; the same file imported again keeps its place.
  */
-async function importDestination(src: string, importDir: string): Promise<string> {
+export async function importDestination(src: string, importDir: string, content: Buffer): Promise<string> {
   const { name, ext } = path.parse(src);
-  const content = await fs.promises.readFile(src);
   for (let n = 1; ; n++) {
     const dest = path.join(importDir, n === 1 ? `${name}${ext}` : `${name} (${n})${ext}`);
     const existing = await fs.promises.readFile(dest).catch(() => undefined);
@@ -273,7 +272,7 @@ export async function importFitFiles(filePaths: readonly string[], importDir: st
   for (const src of filePaths) {
     if (!src.toLowerCase().endsWith(".fit")) continue;
     try {
-      await fs.promises.copyFile(src, await importDestination(src, importDir));
+      await fs.promises.copyFile(src, await importDestination(src, importDir, await fs.promises.readFile(src)));
       count += 1;
     } catch {
       // Skip inaccessible files.
