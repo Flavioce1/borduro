@@ -54,6 +54,11 @@ export class StravaStore {
     return this.state;
   }
 
+  /** True while a saved connection cannot be decrypted on this computer. */
+  get unreadable(): boolean {
+    return this.sealedAccount !== undefined;
+  }
+
   /** Applies the change at once; the file is written in the background (see `flush`). */
   update(patch: Partial<StravaState>): StravaState {
     this.state = { ...this.state, ...patch };
