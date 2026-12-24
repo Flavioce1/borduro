@@ -115,7 +115,9 @@ export class RaceDistance {
     const fileLagS = this.game ? Math.max(0, (now - this.game.lastSampleMs) / 1000) : Infinity;
     // Zwift file too old: anchoring to it would leave the distance unknown. The typed value moves on by itself.
     if (this.o.live && this.game && fileLagS <= MAX_FILE_LAG_S) {
-      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * fileLagS;
+      // Placed like progress() places it, or the figure shown would not be the one typed.
+      const lagS = Math.max(0, (this.sampleNow(now) - this.game.lastSampleMs) / 1000);
+      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
       this.startDistanceM = currentM - (this.o.raceDistanceM + correctionM - remainingM);
       this.manual = undefined;
     } else {

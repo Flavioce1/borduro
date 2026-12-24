@@ -86,4 +86,13 @@ describe("found by these races", () => {
     expect(engine.progress()?.remainingM).toBeCloseTo(2900);
     engine.stop();
   });
+
+  it("shows the distance to go just typed, between two readings of the screen", () => {
+    const engine = start();
+    onScreen(24_800);
+    vi.advanceTimersByTime(4000);
+    engine.calibrateRemainingKm(5);
+    expect(engine.progress()?.remainingM).toBeCloseTo(5000);
+    engine.stop();
+  });
 });
