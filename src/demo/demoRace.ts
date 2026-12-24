@@ -80,7 +80,7 @@ const EFFORT: readonly (readonly [number, number])[] = [
   [3200, 150],
   [3900, 262],
   [4200, 275],
-  [DISTANCE_M, 370],
+  [DISTANCE_M, 420],
   [Infinity, 130],
 ];
 
