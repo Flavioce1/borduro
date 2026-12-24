@@ -35,6 +35,13 @@ describe("autosave throttling", () => {
     expect(throttle.due(600 + AUTOSAVE_INTERVAL_MS, "tick")).toBe(true);
   });
 
+  it("goes on saving when the computer's clock is set back", () => {
+    const throttle = new AutosaveThrottle();
+    throttle.due(7200_000, "tick");
+    expect(throttle.due(3600_000, "tick")).toBe(true);
+    expect(throttle.due(3601_000, "tick")).toBe(false);
+  });
+
   it("keeps the interval between 10 and 15 seconds", () => {
     expect(AUTOSAVE_INTERVAL_MS).toBeGreaterThanOrEqual(10_000);
     expect(AUTOSAVE_INTERVAL_MS).toBeLessThanOrEqual(15_000);
