@@ -200,6 +200,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
+  access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
