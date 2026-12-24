@@ -4,7 +4,8 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
-const { writeDemoData } = createRequire(import.meta.url)("./screenshots/demo-data.cjs");
+const require = createRequire(import.meta.url);
+const { writeDemoData } = require("./screenshots/demo-data.cjs");
 
 /**
  * Runs the Electron E2E check the same way on macOS, Windows and Linux, on made-up rides: it needs no Zwift folder
@@ -13,15 +14,15 @@ const { writeDemoData } = createRequire(import.meta.url)("./screenshots/demo-dat
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 
-const isWin = process.platform === "win32";
-const electronBin = path.resolve("node_modules", ".bin", isWin ? "electron.cmd" : "electron");
+// The program itself: npm's electron.cmd needs a shell on Windows, which breaks when the repository's path has a space.
+const electronBin = require("electron");
 const electron = (script, extraEnv = {}) =>
-  spawnSync(electronBin, [...process.argv.slice(2), script], { stdio: "inherit", env: { ...env, ...extraEnv }, shell: isWin });
+  spawnSync(electronBin, [...process.argv.slice(2), script], { stdio: "inherit", env: { ...env, ...extraEnv } });
 
 const rides = fs.mkdtempSync(path.join(os.tmpdir(), "coach-e2e-rides-"));
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), "coach-e2e-resume-"));
 process.on("exit", () => {
-  for (const dir of [rides, userData]) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of [rides, userData]) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 env.E2E_ACTIVITIES_DIR = writeDemoData(rides).activitiesDir;
 
