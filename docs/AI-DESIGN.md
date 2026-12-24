@@ -397,7 +397,8 @@ The answer is heard, not read, so the prompt asks for a coach on the team radio 
 first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units
 are written in full, durations are said the way people say them ("about seven minutes"), and the jargon of the
 facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is no example answer in the prompt: in
-the evaluation below, a small local model repeated it word for word, figures included.
+the evaluation below, a small local model repeated it word for word, figures included. Nor are there examples of
+words to use: the same model put them in most of its answers, whatever the question.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
 read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
@@ -695,6 +696,24 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    The new situations have another rider and other questions. They were not used to write the scenarios, but their
    answers were read once before the last changes. Free questions remain the weak point: the model answers them with
    unrelated figures. No cloud model has been measured yet.
+
+   The same leak came back with words. The French instructions gave racing words as examples of the tone ("réserve,
+   relance, boucher le trou, rester dans les roues, en garder sous la pédale, cramer"). The checks above did not see
+   it, reading the answers did: qwen2.5:3b said "dans les roues" (on the wheels) in four French situations out of five,
+   to a rider alone on the road too. `compare.ts` now shows the words that come back most, and the examples are gone:
+
+   | qwen2.5:3b, 24 French situations, 3 runs | With the example words | Without | Without, last line in French |
+   | --- | --- | --- | --- |
+   | Says "dans les roues" | 52/72 | 0/72 | 0/72 |
+   | Wrong answers | 4/72 | 0/72 | 1/72 |
+   | Good answers | 34/72 | 35/72 | 30/72 |
+   | Answers in English | 0/72 | 5/72 | 2/72 |
+   | Symbols, abbreviations or jargon | 1/72 | 8/72 | 12/72 |
+
+   The shares of good answers are too close to be told apart (47 and 49 %, each give or take 17 points), so the second
+   version was kept for what it no longer says, not for its score. It pays with a few answers in English, one of them
+   the decision line of the facts repeated as it is written. These situations served to choose the wording: they no
+   longer prove anything about it.
 
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.

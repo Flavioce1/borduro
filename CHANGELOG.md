@@ -265,6 +265,9 @@ All notable changes to this project are documented here. The format follows
 - The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
   riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
   refused these requests, and only the computed text was given.
+- In French, a small local model (measured with Qwen2.5 3B) no longer says "reste dans les roues" whatever the question,
+  to a rider alone on the road too: it repeated the racing words given as examples in its instructions. They give none
+  any more.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,

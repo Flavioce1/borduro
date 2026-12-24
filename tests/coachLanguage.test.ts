@@ -84,6 +84,8 @@ describe("answer language sent to the server", () => {
   it("asks the model to answer in the rider's language, from facts written in English", () => {
     expect(systemPrompt("en")).toContain("You answer in English");
     expect(systemPrompt("fr")).toContain("You answer in French");
+    // No racing word given as an example: a small model put them in most answers, to a rider alone on the road too.
+    expect(systemPrompt("fr")).not.toMatch(/roues|relance|cram|pédale|boucher/i);
     // Written for the ear: units in full and no invented numbers.
     expect(systemPrompt("en")).toContain("write units in full");
     expect(systemPrompt("fr")).toContain("never invent a number");
