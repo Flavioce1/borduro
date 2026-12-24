@@ -223,7 +223,7 @@ replace the ride below.
 **Status: not yet run.** The reading was tried on public screenshots and on a simulated game window
 (`tests/screenReader.test.ts`, `tests/screenGames.test.ts`), never on a real ride.
 
-1. Open the game, then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
+1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
 2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
    macOS allow Screen Recording (then restart Borduro). Turn on **Record a test**.
 3. Ride 10 minutes. The start screen, then the race window, should show the game's numbers. Include a sprint, a stop,
