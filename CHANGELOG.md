@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 - A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
   the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
+- **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
+  back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
+  is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
+  a confirmation; the games' own files are never touched.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
@@ -140,6 +144,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
+  vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
+  made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
+  moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
@@ -180,6 +188,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
+  "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
@@ -236,6 +246,12 @@ All notable changes to this project are documented here. The format follows
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
 - Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
 - The server's Docker image builds again, and no longer runs as root.
+- Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
+  empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
+  there is no strap, is no longer announced as a lost sensor.
+- Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
+  chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
+  the game stayed open overnight.
 
 ### Security
 

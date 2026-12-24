@@ -10,7 +10,8 @@ describe("parseQuestion", () => {
     expect(parseQuestion("Should I go now?")).toEqual({ intent: "attack" });
     expect(parseQuestion("can I go?")).toEqual({ intent: "attack" });
     expect(parseQuestion("time to sprint?")).toEqual({ intent: "attack" });
-    expect(parseQuestion("can I make it to the line?")).toEqual({ intent: "attack" });
+    // The effort of the moment, not a harder one: a yes or no about the power now.
+    expect(parseQuestion("can I make it to the line?")).toEqual({ intent: "hold" });
     expect(parseQuestion("is it time to go?")).toEqual({ intent: "attack" });
     expect(parseQuestion("Can I go at 350 W?")).toEqual({ intent: "attack", targetPower: 350 });
     expect(parseQuestion("can I hold 350 W for 2 min?")).toEqual({ intent: "attack", targetPower: 350, durationS: 120 });
@@ -94,7 +95,7 @@ describe("parseQuestion", () => {
       durationS: 120,
       remainingKm: 5,
     });
-    expect(parseQuestion("sprint with 500 m to go")).toEqual({ intent: "attack" });
+    expect(parseQuestion("sprint with 500 m to go")).toEqual({ intent: "attack", remainingKm: 0.5 });
   });
 
   it("reads the remaining distance without taking it as an intent", () => {

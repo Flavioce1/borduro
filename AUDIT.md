@@ -187,6 +187,7 @@ pie showData
 | S6 | Jeton de moins de 16 caractères refusé quand le serveur est ouvert au réseau ; les essais ne sont pas comptés, car ils n'aboutissent pas contre un jeton long et aléatoire | `dc2b8d8` |
 | S7 | Actions GitHub fixées par empreinte, en plus des droits en lecture seule et de l'utilisateur simple | `69d28e4` |
 | Q2 | La formule est partagée ; `prepareAnswer`, `validateFacts` et `RaceEngine` sont découpées, à comportement égal | `c46f7cb`, `14a2a3c`, `92bff94` |
+| R4 | Réglages, « Tes données » : sauvegarde sans clés ni jetons, restauration qui ajoute sans rien supprimer, effacement complet au redémarrage | `app/main/backup.ts`, `app/main/erase.ts` |
 | Q3 | `npm run lint` et `npm run test:coverage`, lancés aussi par la CI ; seuil de 95 % des lignes de `src/` et `server/` | `67966fa` |
 
 ### Ce qui reste
@@ -196,7 +197,6 @@ pie showData
 | D3 | Non traité | Publier, signer et protéger `main` demandent vos comptes et vos décisions |
 | R5 | Non traité | Réécrire un historique public est votre choix |
 | B17 | Non traité | Un test existant ignore volontairement les puissances négatives ; il faut un essai avec un vrai capteur |
-| R4 | Non traité | Effacement global et sauvegarde : une nouvelle fonction à concevoir |
 
 ### Contrôles après correction
 

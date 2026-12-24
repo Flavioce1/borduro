@@ -348,6 +348,8 @@ locally and the audio file is deleted right away; the coach's voice is synthesiz
 race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
 leaves the computer. API keys and the access token are encrypted with the system keychain, never sent back to the interface, and
 forgotten when you change the address they were saved for.
+**Settings → Your data** saves your races, imported rides and preferences to a file (never a key or a token), restores
+it, or erases everything Borduro keeps about you.
 See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap

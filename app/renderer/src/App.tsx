@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { CriticalPowerModel } from "../../../src/engine/criticalPower";
-import type { PendingRace, ProfileMessage, ResumeMessage, RideMode, StravaStatusMessage } from "../../shared/api";
+import type { PendingRace, ProfileMessage, RestoreMessage, ResumeMessage, RideMode, StravaStatusMessage } from "../../shared/api";
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
@@ -47,6 +47,10 @@ export function App() {
   /** The settings form holds unsaved changes; where the rider wanted to go when they were found. */
   const settingsDirty = useRef(false);
   const [leavingTo, setLeavingTo] = useState<Screen>();
+  /** The backup just restored, told in the settings until the rider leaves them. */
+  const [restored, setRestored] = useState<RestoreMessage>();
+  /** Raised when a backup replaces the settings: the form opens again with them. */
+  const [settingsVersion, reopenSettings] = useReducer((version: number) => version + 1, 0);
 
   useEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -283,6 +287,7 @@ export function App() {
       return;
     }
     setLeavingTo(undefined);
+    setRestored(undefined);
     setScreen(next);
   };
   const navigate = (page: Page) => {
@@ -423,6 +428,7 @@ export function App() {
       {(screen === "settings" || screen === "bench") && (
         <div hidden={screen !== "settings"} className="page-enter">
           <SettingsScreen
+            key={settingsVersion}
             settings={settings}
             onSaved={onSaved}
             onProfileReload={loadProfile}
@@ -436,6 +442,14 @@ export function App() {
             }}
             strava={strava}
             onStravaChange={setStrava}
+            restored={restored}
+            onRestored={(result) => {
+              setSettings(result.settings);
+              setRestored(result);
+              reopenSettings();
+              loadProfile();
+              bumpJournal();
+            }}
           />
         </div>
       )}
