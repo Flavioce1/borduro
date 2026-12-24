@@ -6,11 +6,12 @@ const { pathToFileURL } = require("node:url");
 const { app, BrowserWindow } = require("electron");
 
 /**
- * A race that survives the app being killed. Run four times by scripts/run-e2e.mjs on the same data folder:
+ * A race that survives the app being killed. Run five times by scripts/run-e2e.mjs on the same data folder:
  * - window-crash: only the window's process dies in a race; the window comes back and offers the race, which goes on;
  * - crash: start a demo race, ask a question, wait for the autosave, then kill the app (SIGKILL, no clean exit);
  * - resume: the start screen offers the race, which resumes with its question and finishes into the review;
- * - interrupted: a race left hours ago is saved to the history as interrupted, its alert ready to rate.
+ * - interrupted: a race left hours ago is saved to the history as interrupted, its alert ready to rate;
+ * - erase: the last session asked to erase the rider's data; the app starts as on the first day.
  */
 const phase = process.env.E2E_RESUME_PHASE;
 const userData = process.env.E2E_USER_DATA;
@@ -94,6 +95,10 @@ async function run() {
   process.env.COACH_DEMO_SPEED = "60";
   await writeSettings();
   if (phase === "interrupted") await writeStaleRace();
+  if (phase === "erase") {
+    assert.ok((await fs.readdir(path.join(userData, "courses"))).length > 0, "races to erase");
+    await fs.writeFile(path.join(userData, "erase-requested"), "");
+  }
 
   await import(pathToFileURL(path.resolve("out/main/index.js")).href);
   await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "Electron window");
@@ -194,6 +199,13 @@ async function run() {
     await waitText("1 of 1 rated useful");
     assert.equal(await readProgress(), undefined, "the stale race left progress");
     console.log("Electron E2E (interrupted) passed: a stale race is saved as interrupted and rated in the review.");
+    return;
+  }
+  if (phase === "erase") {
+    await waitText("Step 1 of 9");
+    const left = await fs.readdir(userData);
+    for (const name of ["settings.json", "courses", "erase-requested"]) assert.ok(!left.includes(name), `${name} erased`);
+    console.log("Electron E2E (erase) passed: the rider's data is gone and the first-time setup is back.");
     return;
   }
   throw new Error(`Unknown phase ${phase}`);

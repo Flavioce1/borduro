@@ -4,7 +4,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { app, BrowserWindow, globalShortcut, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain } = require("electron");
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stamp = "2026-01-03T16:39:44.000Z";
@@ -411,6 +411,39 @@ async function run() {
     await confirm("Confirm delete");
     await until(() => evaluate('document.querySelectorAll("main table tbody tr").length === 1'), "race deleted");
 
+    // 5b. The rider's data: a backup brings the deleted race back and leaves the race kept alone, a damaged file
+    // changes nothing.
+    const backupFile = path.join(userData, "..", `${path.basename(userData)}.borduro`);
+    const showSaveDialog = dialog.showSaveDialog;
+    const showOpenDialog = dialog.showOpenDialog;
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: backupFile });
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backupFile] });
+    try {
+      const races = () => evaluate("window.coach.listRaces().then((list) => list.length)");
+      assert.equal(await races(), 1);
+      assert.ok(await button("Settings"));
+      await waitText("Your data");
+      assert.ok(await button("Save backup"));
+      await waitText("Backup saved with 1 race and 0 imported rides");
+      const kept = await evaluate("window.coach.listRaces()");
+      assert.ok(await evaluate(`window.coach.deleteRace(${JSON.stringify(kept[0].date)})`));
+      assert.ok(await button("Light"));
+      assert.ok(await button("Choose file"));
+      await waitText("Backup restored: 1 race and 0 imported rides added.");
+      assert.equal(await evaluate('document.activeElement?.textContent.startsWith("Backup restored")'), true, "focus on the result");
+      assert.deepEqual(await evaluate("window.coach.listRaces()"), kept);
+      assert.ok(await button("Choose file"));
+      await waitText("0 races and 0 imported rides added. 1 was already here.");
+      await fs.writeFile(backupFile, "damaged");
+      assert.ok(await button("Choose file"));
+      await waitText("This file is damaged or is not a Borduro backup. Nothing was changed.");
+      assert.equal(await races(), 1);
+      await checkFit("settings with a backup result");
+    } finally {
+      Object.assign(dialog, { showSaveDialog, showOpenDialog });
+      await fs.rm(backupFile, { force: true });
+    }
+
     // 6. Responsive check (800 -> 300 px)
     for (const width of [800, 620, 390, 300]) {
       const viewSize = { width, height: 628 };
@@ -429,6 +462,37 @@ async function run() {
       }
     }
 
+    // 6b. Erasing the rider's data asks first, says when Strava could not be told, then leaves the work to the next
+    // launch (see the "erase" phase of e2e-resume.cjs).
+    const { relaunch, quit } = app;
+    const { showMessageBox } = dialog;
+    const { fetch } = globalThis;
+    const calls = [];
+    app.relaunch = () => calls.push("relaunch");
+    app.quit = () => calls.push("quit");
+    dialog.showMessageBox = async ({ message }) => calls.push(message.slice(0, 27));
+    globalThis.fetch = async (url) => { throw new Error(`No network in this test: ${url}`); };
+    try {
+      const request = path.join(userData, "erase-requested");
+      assert.ok(await button("Erase…"));
+      await waitText("It cannot be undone.");
+      assert.equal(await evaluate("document.activeElement?.textContent"), "Keep my data");
+      await checkFit("erasure question 300 px");
+      assert.ok(await button("Keep my data"));
+      await until(() => evaluate('!document.body.innerText.includes("It cannot be undone.")'), "erasure given up");
+      await assert.rejects(fs.access(request));
+      assert.ok(await button("Erase…"));
+      await confirm("Erase everything");
+      await until(() => calls.includes("quit"), "restart to erase");
+      assert.deepEqual(calls, ["Strava could not be told th", "relaunch", "quit"]);
+      await fs.access(request);
+      assert.equal(await evaluate("window.coach.stravaStatus().then((s) => s.connected)"), false);
+    } finally {
+      Object.assign(app, { relaunch, quit });
+      Object.assign(dialog, { showMessageBox });
+      globalThis.fetch = fetch;
+    }
+
     // 7. Journal error and retry
     let rejectJournal = true;
     ipcMain.removeHandler("race:list");
@@ -443,7 +507,7 @@ async function run() {
     assert.ok(await button("Retry"));
     await waitText("No races saved yet");
 
-    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, ride mode and free question, coach alerts and remote key, 5-race tracking, dark theme, responsive 300–1060 px.");
+    console.log("Electron E2E (6 phases) passed: SVG profile/W/kg, SSE streaming, mic/Whisper, rivals, ride mode and free question, coach alerts and remote key, 5-race tracking, dark theme, backup, restore and erasure, responsive 300–1060 px.");
   } finally {
     server.close();
     localModel.close();
