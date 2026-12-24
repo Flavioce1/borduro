@@ -33,6 +33,7 @@ import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { GameIcons } from "./gameIcons";
 import { macAppIcon } from "./macAppIcon";
+import { ZWIFT_LOG_FRESH_MS } from "../../src/game/zwift";
 import { listPrograms, windowsProgramPath } from "./gameProcess";
 import { ScreenReader, type ScreenWorkerHandle, type ScreenWorkerReply } from "./screenReader";
 import { ScreenTrial } from "./screenTrial";
@@ -631,6 +632,8 @@ const gameIcons = new GameIcons({
 });
 ipcMain.handle("game:icons", () => gameIcons.urls);
 let raceWindow = false;
+/** A distance of Zwift older than this does not say that its rider moves now. */
+const ZWIFT_MOVING_MS = 15_000;
 const screenReader = new ScreenReader({
   modelDir: path.join(app.getPath("userData"), "screen-reader", SCREEN_MODEL.id),
   // The ONNX Runtime shipped for the Pocket voice also runs this reader.
@@ -639,8 +642,17 @@ const screenReader = new ScreenReader({
   pictures: () => getSettingsStore().get().screenTrial,
   programs: async () => {
     const programs = await listPrograms();
-    void gameIcons.see(programs);
+    if (programs) void gameIcons.see(programs);
     return programs;
+  },
+  zwift: () => {
+    const p = lastGameProgress?.progress;
+    const now = Date.now();
+    return {
+      // Zwift silent, its distance moves on by itself for a while: that is not a rider moving.
+      moving: p !== undefined && !p.saved && !p.estimated && p.speedKmh > 0 && now - p.lastSampleMs < ZWIFT_MOVING_MS,
+      open: lastZwiftRoute?.riding === true && now - lastZwiftRoute.logMtimeMs < ZWIFT_LOG_FRESH_MS,
+    };
   },
   // Titles only: no picture of the other windows is taken.
   windows: () => desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }),

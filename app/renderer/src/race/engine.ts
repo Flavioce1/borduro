@@ -261,7 +261,7 @@ export class RaceEngine {
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
     this.stops.push(window.coach.onScreenReading((r) => this.onScreenReading(r)));
-    this.stops.push(window.coach.onScreenStatus(({ game }) => (this.game = game)));
+    this.stops.push(window.coach.onScreenStatus(({ game }) => this.onRunningGame(game)));
     void window.coach.screenStatus().then(
       ({ game, reading }) => {
         this.game ??= game;
@@ -309,9 +309,20 @@ export class RaceEngine {
     }
   }
 
+  /** A game closed before the rider ends the race is still the one it was ridden in; so is one read on screen while another opens. */
+  private onRunningGame(game: GameApp | undefined): void {
+    if (game && !this.lastScreen) this.game = game;
+  }
+
   private onGame(p: GameProgress | undefined) {
     const now = Date.now();
-    if (p && this.distance.onGame(p, now)) this.addFilePower(p, now);
+    if (!p || !this.distance.onGame(p, now)) return;
+    // The rider went on in Zwift after another game: its numbers on screen are over.
+    if (this.lastScreen) {
+      this.lastScreen = undefined;
+      this.game = "zwift";
+    }
+    this.addFilePower(p, now);
   }
 
   /**
