@@ -253,6 +253,19 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     expect(res.rideStats).toHaveLength(1);
   });
 
+  it("counts the training of a Zwift ride once when its file is also imported", async () => {
+    const { zwiftDir, downloads, importDir, cacheFile } = await setup();
+    const startMs = Date.now() - 5 * 86_400_000;
+    await fs.writeFile(path.join(zwiftDir, `${new Date(startMs).toISOString().slice(0, 10)}-10-00-00.fit`), rideFile(startMs, 300, 250));
+    const copy = path.join(downloads, "from-strava.fit");
+    await fs.writeFile(copy, rideFile(startMs + 2000, 300, 250));
+    await importFitFiles([copy], importDir);
+    // Read once from the files, then from the cache.
+    for (let i = 0; i < 2; i++) {
+      expect((await computeProfile(zwiftDir, { extraDirs: [importDir], cacheFile })).rideStats).toHaveLength(1);
+    }
+  });
+
   it("keeps two different rides that share a file name, and one copy of the same ride", async () => {
     const { zwiftDir, downloads, importDir } = await setup();
     const paths: string[] = [];

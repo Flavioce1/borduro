@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
+  records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
+  little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a

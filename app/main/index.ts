@@ -17,6 +17,7 @@ import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace } from "./raceJournal";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
+import { buildProgress } from "../../src/history/progress";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { connectStrava, revokeAccess } from "./stravaAuth";
@@ -314,15 +315,17 @@ ipcMain.handle("profile:get", () => {
       listRaces(raceDir()).catch(() => []),
     ]);
     const { rideStats, ...profile } = p;
+    const nowMs = Date.now();
     const rider = buildRiderFacts({
       model: p.model,
       curve: p.curve,
       profileRides: p.rides,
       rides: rideStats,
       races: raceRecords(races),
-      nowMs: Date.now(),
+      nowMs,
     });
-    return { ok: true as const, ...profile, rider };
+    const progress = buildProgress(rideStats, p.model.cp, nowMs);
+    return { ok: true as const, ...profile, rider, progress };
   })().catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
   return profileCache;
 });
