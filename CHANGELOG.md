@@ -9,8 +9,14 @@ All notable changes to this project are documented here. The format follows
 
 - On a route ridden before, the race window shows the course from start to finish, the rider's position on it and the
   next climb with its distance, length and grade. The window is 80 px taller to keep the coach's answer readable.
+- Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
+  records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
+  little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
 - When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
   offer now shows after a reload or a closed window, not only after a restart of the app.
+- The race window says when the race can no longer be saved (disk full), and a race report that could not be saved can
+  be tried again. Time the computer spends asleep in a race is a gap, not riding. After two slow failures in a row,
+  the model is left alone for a minute and the computed answers come at once.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
@@ -33,6 +39,8 @@ All notable changes to this project are documented here. The format follows
   in the review; older journals stay readable.
 - In a race on a known route, the reserve and milestone alerts give the power to hold to the finish ridden on the
   course profile, like the answers, instead of distance ÷ speed.
+- On a route ridden before, the coach announces a climb about 800 m before its foot: its length, its grade and the
+  power to hold to the top with a quarter of the reserve left, or to the line when the climb is the finish.
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
@@ -202,6 +210,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
+  Node.js or with a debugger.
+- On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
+  longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
 - A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
   access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by

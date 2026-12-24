@@ -14,6 +14,8 @@ export interface CourseContext {
   road?: RoadModel;
   /** The rider's position in ride metres (the distance in the game's activity file, lead-in included). */
   positionM: number;
+  /** The game stopped logging positions: positionM moves on at the recent speed. */
+  estimated?: boolean;
 }
 
 /** How far ahead the coach looks in a ride, or in a race whose finish is further. */

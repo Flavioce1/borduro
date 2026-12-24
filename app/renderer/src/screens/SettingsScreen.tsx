@@ -367,7 +367,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="alerts-enabled">{t("The coach speaks first")}</FieldLabel>
-                  <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
+                  <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, a climb ahead, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
                 </FieldContent>
                 <Switch id="alerts-enabled" checked={alertsEnabled} onCheckedChange={toggleAlerts} />
               </Field>

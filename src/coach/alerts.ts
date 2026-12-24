@@ -1,5 +1,7 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { maxPowerFor } from "../engine/shortEfforts";
+import { featuresAhead, MIN_LENGTH_M, type FeatureAhead } from "../race/ahead";
+import { STEP_M } from "../race/course";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { trusted, type CourseContext } from "./ahead";
 import { cautionText } from "./answer";
@@ -19,8 +21,8 @@ import type { RiderFacts } from "./rider";
  * Each rule keeps its own hysteresis, so a value hovering around a threshold does not flicker; the monitor adds a
  * cooldown per alert, a global cap and silence while the rider asks or listens.
  *
- * Adding a rule (for example "climb ahead", fed by a course profile) means writing one more AlertRule and adding it
- * to defaultAlertRules(): give AlertInput the field it needs, check it, return a candidate.
+ * Adding a rule means writing one more AlertRule and adding it to defaultAlertRules(): give AlertInput the field it
+ * needs, check it, return a candidate.
  */
 
 /** What the rules see, every half second or so. */
@@ -130,6 +132,7 @@ export const PRIORITY = {
   reserveCritical: 80,
   reserveLow: 70,
   milestone: 60,
+  climbAhead: 55,
   signalBack: 50,
   reserveBack: 40,
   overCp: 30,
@@ -155,6 +158,15 @@ const SIGNAL_COOLDOWN_S = 120;
 export const MILESTONES_KM = [5, 2, 1] as const;
 const MILESTONE_LATE_SHARE = 0.25;
 const FINALE_KM = 2;
+/** A climb is announced from this far; closer than the second distance it is no longer news. */
+export const CLIMB_FROM_M = 800;
+export const CLIMB_UNTIL_M = 150;
+/** Read far enough to hold the longest climbs whole: the length said is never cut short by the reading distance. */
+const CLIMB_READ_M = 30_000;
+/** Share of W′ (percent) still there at the top of a climb ridden at the power given, unless the finish is up there. */
+export const CLIMB_KEEP_PERCENT = 25;
+/** A climb that ends this close to the finish line is the finish. */
+const FINISH_CLIMB_M = 100;
 /** Ride: the 30-second power above CP this long, then under it this long before it can be said again. */
 export const OVER_CP_AFTER_S = 300;
 export const OVER_CP_CLEAR_S = 60;
@@ -256,6 +268,7 @@ export function defaultAlertRules(): AlertRule[] {
     signalRule("hr"),
     reserveLowRule(),
     milestoneRule(),
+    climbAheadRule(),
     reserveBackRule(),
     overCpRule(),
   ];
@@ -498,6 +511,81 @@ function milestoneText(f: AlertFrame, km: number): string {
   const watts = f.powerFresh && !f.caution ? f.finishPowerW() : undefined;
   if (watts === undefined) return `${head}.`;
   return fr ? `${head} : tu peux tenir ${watts} W jusqu’à la ligne.` : `${head}: you can hold ${watts} W to the line.`;
+}
+
+/**
+ * A climb is coming, on a route the coach knows: how far, how long, how steep, and the power the rider can hold on
+ * it. The climbs are those of "what's ahead?" and of the race window (featuresAhead). Never on a profile whose
+ * passes disagree, never on an estimated position, and never for a climb whose top lies beyond the known road.
+ */
+export function climbAheadRule(): AlertRule {
+  /** Foot of the last climb handled, in ride metres. */
+  let handledM: number | undefined;
+  let candidateM: number | undefined;
+  return {
+    check(f) {
+      candidateM = undefined;
+      if (!trusted(f.course) || f.course.estimated) return undefined;
+      const { positionM } = f.course;
+      // The game started a new ride file: its distance is back to zero, and the climbs are ahead again.
+      if (handledM !== undefined && positionM < handledM - CLIMB_FROM_M - MIN_LENGTH_M) handledM = undefined;
+      const finishM = f.mode === "race" && f.progress ? positionM + f.progress.remainingM : undefined;
+      const climb = climbToAnnounce(f.course, finishM);
+      // The foot can move a little as the profile gains passes: a climb is new only a climb's length further on.
+      if (!climb || (handledM !== undefined && climb.startM < handledM + MIN_LENGTH_M)) return undefined;
+      candidateM = climb.startM;
+      return { id: "climb-ahead", priority: PRIORITY.climbAhead, cooldownS: 0, text: climbText(f, climb, finishM) };
+    },
+    handled() {
+      handledM = candidateM;
+    },
+    key: "climb-ahead",
+    save: () => handledM ?? null,
+    load(saved) {
+      if (typeof saved === "number" && Number.isFinite(saved)) handledM = saved;
+    },
+  };
+}
+
+function climbToAnnounce({ profile, positionM }: CourseContext, finishM: number | undefined): FeatureAhead | undefined {
+  const { features, knownToM } = featuresAhead(profile, positionM, CLIMB_READ_M, finishM !== undefined ? { untilM: finishM } : {});
+  const climb = features.find((x) => x.kind === "climb" && !x.underway);
+  if (!climb || climb.inM > CLIMB_FROM_M || climb.inM < CLIMB_UNTIL_M) return undefined;
+  const cut = climb.endM > knownToM - STEP_M && (finishM === undefined || knownToM < finishM - STEP_M);
+  return cut ? undefined : climb;
+}
+
+function climbText(f: AlertFrame, climb: FeatureAhead, finishM: number | undefined): string {
+  const fr = f.language === "fr";
+  const one = (value: number) => {
+    const text = String(Math.round(value * 10) / 10);
+    return fr ? text.replace(".", ",") : text;
+  };
+  const inM = Math.round(climb.inM / 50) * 50;
+  const metres = Math.round(climb.lengthM / 50) * 50;
+  const length = metres < 1000 ? `${metres} m` : `${one(climb.lengthM / 1000)} km`;
+  const head = fr
+    ? `Montée dans ${inM} m : ${length} à ${one(climb.gradePct)} %.`
+    : `Climb in ${inM} m: ${length} at ${one(climb.gradePct)}%.`;
+  const atFinish = finishM !== undefined && climb.endM >= finishM - FINISH_CLIMB_M;
+  const watts = climbPower(f, climb, atFinish);
+  if (watts === undefined) return head;
+  const where = atFinish ? (fr ? "jusqu’à la ligne" : "to the line") : fr ? "jusqu’en haut" : "to the top";
+  return fr ? `${head} Tu peux tenir ${watts} W ${where}.` : `${head} You can hold ${watts} W ${where}.`;
+}
+
+/**
+ * The power for a climb, timed on its own grades: all the reserve on a climb that ends at the finish (the same figure
+ * as the milestones, from here to the line), else what leaves CLIMB_KEEP_PERCENT of it at the top. None without fresh
+ * power, under a warning sign, or without the road model: the speed on the flat says nothing of the time on a climb.
+ */
+function climbPower(f: AlertFrame, climb: FeatureAhead, atFinish: boolean): number | undefined {
+  if (!f.powerFresh || f.caution || !f.course?.road) return undefined;
+  if (atFinish) return f.finishPowerW();
+  const clock = finishClock(f.course.profile, climb.startM, climb.endM, f.course.road);
+  if (!clock) return undefined;
+  const spendJ = f.balanceJ - (CLIMB_KEEP_PERCENT / 100) * f.model.wPrime;
+  return Math.round(maxPowerOnCourse(f.model, spendJ, clock, f.rider));
 }
 
 /** Ride: the 30-second power has stayed above critical power for 5 minutes; how long the reserve lasts at this pace. */

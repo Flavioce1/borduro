@@ -82,7 +82,10 @@ export class RaceInProgressStore {
     return undefined;
   }
 
-  /** Removes the race in progress; with a date, that race is closed for the rest of the session. */
+  /**
+   * Removes the race in progress; with a date, that race is closed for the rest of the session, and a file that
+   * already holds the next race is left alone.
+   */
   clear(date?: string): Promise<void> {
     if (date !== undefined) {
       this.closed.add(date);
@@ -92,6 +95,7 @@ export class RaceInProgressStore {
     const run = this.clearChain
       .then(async () => {
         await this.writing?.catch(() => undefined);
+        if (date !== undefined && this.known !== undefined && this.known !== date) return;
         await fs.rm(this.file, { force: true });
         this.known = undefined;
       })

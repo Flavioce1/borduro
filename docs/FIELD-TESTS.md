@@ -178,6 +178,8 @@ replace the ride below.
    game's own route profile, and the time given with the time the climb took.
 4. In a race on that route, ask "can I attack?" 5 km and 2 km out; note the time to go given and the time it took.
 5. On a route never ridden, check that "what's ahead?" says the road is unknown.
+6. With the alerts on, note when each climb is announced (distance to the foot, length, grade) against the game's
+   profile, and whether the power given left some reserve at the top.
 
 
 ## Finish from the game's route markers (not yet run)

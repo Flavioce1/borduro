@@ -56,6 +56,7 @@
   /* Data marks */
   --series: #3f7a45;
   --series-wash: rgb(63 122 69 / 0.1);
+  --series-2: #6a5fb0;
   --grid: #e6ebe3;
 
   /* The stage: the dark showroom behind the 3D trainer, the same in both themes. */
@@ -153,6 +154,7 @@
 
   --series: #7fbf7a;
   --series-wash: rgb(127 191 122 / 0.12);
+  --series-2: #a59be8;
   --grid: #18291e;
 
   --stage-top: #1a4630;

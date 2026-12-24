@@ -8,14 +8,13 @@ import { locale, t, tn } from "../../../shared/i18n";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading, Panel, StravaMark } from "../components/Shell";
 import { StravaUpdate } from "../components/StravaPanel";
-import { fmtDuration, fmtInt } from "../format";
+import { ProgressPanel } from "../components/ProgressPanel";
+import { fmtInt, fmtWindow } from "../format";
+import { axisStep } from "../lib/axis";
 
 /** Fixed number of decimals, in the current language ("12.4" or "12,4"). */
 const fmtFixed = (n: number, digits: number) =>
   n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-
-/** 300 -> "5 min"; 15 -> "15 s". */
-const fmtWindow = (windowS: number) => (windowS % 60 === 0 ? `${windowS / 60} min` : fmtDuration(windowS));
 
 export function Profile({
   profile,
@@ -69,6 +68,7 @@ export function Profile({
                 <ProfileDoubtNote profile={profile} />
                 <p className="mt-4 border-t border-border pt-3 text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
               </Panel>
+              <ProgressPanel progress={profile.progress} />
               <Panel className="grid gap-4" aria-labelledby="best-efforts">
                 <h2 className="section-title" id="best-efforts">{t("Best efforts")}</h2>
                 <PowerCurveChart curve={profile.curve} cp={profile.model.cp} weightKg={weightKg} />
@@ -108,6 +108,10 @@ export function Profile({
               <dd>{t("Above this power, you draw on your reserve.")}</dd>
               <dt>{t("W′ reserve")}</dt>
               <dd>{t("The estimated energy you can spend above your critical power.")}</dd>
+              <dt>{t("Load")}</dt>
+              <dd>{t("Time and intensity of your rides: one hour at your critical power is worth 100.")}</dd>
+              <dt>{t("Fitness and fatigue")}</dt>
+              <dd>{t("Your average daily load over 42 days and over 7 days. Freshness is the difference.")}</dd>
               <dt>{t("Safety margin")}</dt>
               <dd className="mb-0">{t("The reduction applied to your best efforts to compute these values.")}</dd>
             </dl>
@@ -207,14 +211,6 @@ function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
   return <>{ridesWithImports} ({period}) · {margin}{skipped}</>;
 }
 
-/** A round step for the watts axis: 4 gridlines or so, on values a rider reads at a glance. */
-function wattsStep(max: number): number {
-  const rough = max / 4;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
-  const unit = rough / magnitude;
-  return (unit >= 5 ? 5 : unit >= 2.5 ? 2.5 : unit >= 2 ? 2 : 1) * magnitude;
-}
-
 /**
  * Best power for each duration, on a logarithmic time axis, with critical power as a reference line.
  * Hovering shows the exact value; the table below gives every point to keyboard and screen-reader users.
@@ -231,7 +227,7 @@ function PowerCurveChart({ curve, cp, weightKg }: { curve: LoadedProfile["curve"
   const plotW = width - left - right;
   const plotH = height - top - bottom;
   const peak = Math.max(cp, ...curve.map((p) => p.watts));
-  const step = wattsStep(peak);
+  const step = axisStep(peak);
   const maxWatts = Math.ceil((peak * 1.04) / step) * step;
   const minLog = Math.log((curve[0] as LoadedProfile["curve"][number]).windowS);
   const maxLog = Math.log((curve[curve.length - 1] as LoadedProfile["curve"][number]).windowS);
