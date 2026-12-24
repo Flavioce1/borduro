@@ -286,22 +286,24 @@ rejects a question that this cleaning would change.
 The model receives a short list of facts, for example (a made-up rider):
 
 ```text
-Question: can I attack at 320 W?
-Computed verdict: go (go = sustainable, partial = sustainable for a limited time, no = not sustainable)
-Recommended attack duration: 3 min 0 s
-Estimated time remaining: about 3 min 0 s (at the current speed)
-Energy reserve: 70%
-Maximum power sustainable to the finish: 330 W
-Heart rate: 158 bpm
+Question: can I attack at 320 watts?
+Decision: yes, it is sustainable
+Recommended attack duration: 3 minutes
+Estimated time remaining: about 3 minutes (at the current speed)
+Energy reserve: 70 percent
+Maximum power sustainable to the finish: 330 watts
+Heart rate: 158 beats per minute
 
 Context:
 Session: a race.
-Rider: critical power 260 W (3.6 W/kg), reserve 18 kJ; best efforts 5 s 950 W, 1 min 480 W, 5 min 330 W, 20 min 280 W.
-Races ridden with the coach: 8, typically 50 min and 32 km; reserve emptied in 5, blew up in 2.
-Now: 262 W now; 30 s 262 W; 3 min 255 W; zone 4 threshold, 98% of critical power; reserve 70%, falling 1 point a minute.
-Heart rate: 158 bpm; 95% of the 166 bpm usual at critical power; highest ever seen 191 bpm; drift +2% since minutes 5 to 10.
-Ride: cadence 92 rpm, speed 40 km/h, 40 min 0 s ridden, 28 km done, 2 km to go, about 3 min 0 s (at the current speed) to go.
-Comparison: 320 W is above your 20 min best (280 W), below your 5 min best (330 W).
+Rider: critical power 260 watts (3.6 watts per kilo), reserve 18 kilojoules; best efforts 5 seconds 950 watts, 1 minute 480 watts, 5 minutes 330 watts, 20 minutes 280 watts.
+Races ridden with the coach: 8, typically 50 minutes and 32 kilometers; reserve emptied in 5, blew up in 2.
+Now: 262 watts now; 30 seconds 262 watts; 3 minutes 255 watts; the threshold zone, 98 percent of critical power; reserve 70 percent, falling 1 point a minute.
+Heart rate: 158 beats per minute; 95 percent of the 166 beats per minute usual at critical power; highest ever seen 191 beats per minute; drift +2 percent since minutes 5 to 10.
+Ride: cadence 92 revolutions per minute, speed 40 kilometers per hour, 40 minutes ridden, 28 kilometers done, 2 kilometers to go, about 3 minutes (at the current speed) to go.
+Comparison: 320 watts is above your 20-minute best (280 watts), below your 5-minute best (330 watts).
+
+Answer the rider now: one to three short sentences, two numbers at most, every unit in full words.
 ```
 
 and a system prompt that tells it to cite only those numbers, to compute nothing, and to use at most one item of
@@ -329,6 +331,18 @@ the rider only hears the answer. The test button asks a sample question, shows t
 lists the models the provider offers.
 
 ### Written for the ear
+
+Small models copy the wording of what they read, whatever the instructions say. So the code writes the facts the way
+the answer must say them ([`src/coach/factWording.ts`](../src/coach/factWording.ts)):
+
+- units in full ("70 percent", or "70 pour cent" for a French answer), zones by their name;
+- durations rounded as people say them: "about 7 minutes" for 7 min 5 s, "an hour and three quarters" for 105 min.
+  The computed values and the instant answer keep their seconds;
+- the decision in words ("yes, but only for about 2 minutes") instead of `partial` and a legend, from which a small
+  model picked another entry: it promised 20 minutes at a power that empties the reserve in 7;
+- the one reason worth giving, chosen by fixed rules (`mainPoint` in
+  [`src/coach/prompt.ts`](../src/coach/prompt.ts)): a warning, a lost power signal, the rider's fatigue, the climb
+  before the finish. It sits with the decision, because small models left it out when it came last.
 
 The answer is heard, not read, so the prompt asks for a coach on the team radio rather than a report: the decision
 first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units

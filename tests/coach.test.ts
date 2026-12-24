@@ -55,7 +55,7 @@ describe("askCoach", () => {
     };
     const answer = await askCoach(fake, model, base, 300);
     expect(answer.text).toBe("Yes, go, but 2 min 40 at most.");
-    expect(received).toContain("partial");
+    expect(received).toContain("only for 2 min 40 s");
     expect(received).toContain("2 min 40 s");
     expect(received).toContain("220 W");
     expect(received).toBe(buildUserMessage(answer.facts));

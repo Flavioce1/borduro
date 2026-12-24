@@ -139,6 +139,8 @@ export const SCENARIOS: Scenario[] = [
     question: "how long can I hold this?",
     context: { ...RACE, hr: ok(187) },
     expect: { kind: "hold", verdict: "go", caution: false, context: [/Note: heart rate at the highest/] },
+    // More than an hour and a half at this power: never "thirty seconds" or "twenty minutes".
+    answer: /hour|long time|all the way|to the (?:line|finish|end)|no problem/i,
   },
   {
     name: "ride: how hard can I keep going",
@@ -191,6 +193,7 @@ export const SCENARIOS: Scenario[] = [
     question: "combien de temps je tiens à 300 W ?",
     context: { ...RIDE, language: "fr" },
     expect: { kind: "hold", verdict: "partial" },
+    answer: /\b7\b|sept/i,
   },
   {
     name: "race: attack before a climbing finish (time on the road)",
@@ -224,20 +227,20 @@ export const SCENARIOS: Scenario[] = [
     question: "je suis en zone 2 ?",
     context: { ...RIDE, avg3min: 225, avg30s: 228, power: ok(230), language: "fr" },
     expect: { kind: "zone", verdict: "partial", context: [/zone 3 tempo/] },
-    answer: /endurance|tempo|lève|ralenti|baisse|calme|doucement|moins/i,
+    answer: /endurance|tempo|lève|ralenti|rédui|diminu|baisse|calme|doucement|moins/i,
   },
   {
     name: "ride (French): heart rate too high for an easy effort",
     question: "je peux rouler à 300 W ?",
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192, language: "fr" },
     expect: { kind: "hold", verdict: "no", caution: true },
-    answer: /lève|ralenti|calme|doucement|baisse|récup|bois|stop|arrête/i,
+    answer: /lève|ralenti|rédui|diminu|calme|doucement|baisse|récup|bois|stop|arrête/i,
   },
 ];
 
 /** What the prompt forbids in the wording: the answer is read aloud to someone who knows none of the app's jargon. */
 const STYLE: [name: string, pattern: RegExp][] = [
-  ["jargon", /\bverdict\b|\bpartial\b|\bC\.?P\b|\bW[ -]?prime\b|W['’′]/i],
+  ["jargon", /\bverdict\b|\bpartial\b|\bC\.?P\b|\bW[ -]?prime\b|\bW['’′]/i],
   ["bare zone number", /\bzone \d(?!\s*,?\s*\(?(?:recovery|endurance|tempo|threshold|vo2|pma|seuil|anaerobic|anaérobie|sprint|neuromuscular))/i],
   ["symbol or abbreviation", /%|\d\s?(?:W|km|m|min|s|sec|bpm|kJ|km\/h|W\/kg)(?![\p{L}\d])/u],
   ["markdown or emoji", /[*#`_]|^\s*[-•]\s|\p{Extended_Pictographic}/mu],
