@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boxesFromMap, decodeNumber, decodeText, detectorInput, readerInput, wideBlanks, type Bitmap, type Box, type Token, type ValueField } from "../src/screen/ocr";
 import { myWhooshSpeedUnit, readDisplay, type DisplayValues } from "../src/screen/display";
 import { barValues, distanceText, speedText } from "../src/screen/mywhooshLayout";
+import { readPicture } from "../src/screen/read";
 import { ScreenTracker } from "../src/screen/tracker";
 
 /** "text score x,y wxh" in thousandths of the window, as read on public screenshots of each game. */
@@ -46,6 +47,13 @@ describe("reading a game's display", () => {
     expect(readDisplay("rouvy", tokens(...without(without(ROUVY, "217"), "W", "217W 0.99 80,746 78x76"))).powerW?.value).toBe(217);
   });
 
+  it("reads Rouvy with the units of other languages, and a decimal comma", () => {
+    for (const [speed, hr, cadence] of [["KM/H", "BPM", "TR/MIN"], ["km/h", "bpm", "U/min"], ["KM/H", "PPM", "RPM"], ["KM/U", "BPM", "OMW/MIN"], ["KM/H", "UD/MIN", "OBR/MIN"]]) {
+      const words = ROUVY.map((l) => l.replace(/^KM\/H/, speed!).replace(/^BPM/, hr!).replace(/^RPM/, cadence!).replace(/^(\d+)\.(\d+) /, "$1,$2 "));
+      expect(plain(readDisplay("rouvy", tokens(...words)))).toEqual({ distanceKm: 8.45, speedKmh: 19.7, powerW: 217, hr: 140, cadence: 80 });
+    }
+  });
+
   it("converts miles", () => {
     const miles = tokens(...MYWHOOSH.map((l) => l.replace(/^km\/h/, "mph").replace(/^km /, "mi "))).map((t) => (t.field === "speedKmh" ? { ...t, unit: "mph" } : t.unit ? { ...t, unit: "mi" } : t));
     const read = readDisplay("mywhoosh", miles);
@@ -57,6 +65,14 @@ describe("reading a game's display", () => {
     expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "20.4 0.74 492,175 31x31 distanceKm"))).distanceKm).toBeUndefined();
     expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "2.0.4 0.99 492,175 31x31 distanceKm"))).distanceKm).toBeUndefined();
     expect(readDisplay("rouvy", tokens(...without(ROUVY, "217", "2 1.00 79,748 20x73", "17 1.00 104,748 34x73 cut"))).powerW).toBeUndefined();
+  });
+
+  it("leaves out a number the reader split in two, and takes a round letter for a zero", () => {
+    const speed = (...added: string[]) => readDisplay("rouvy", tokens(...without(ROUVY, "19.7", ...added))).speedKmh?.value;
+    expect(speed("6 1.00 42,909 12x35", ".7 1.00 56,909 18x35")).toBeUndefined();
+    expect(speed("1 1.00 42,909 10x35", "9.7 1.00 54,909 22x35")).toBeUndefined();
+    const coasting = readDisplay("rouvy", tokens(...without(without(ROUVY, "80"), "217", "O 0.99 195,909 19x33", "O 0.99 110,748 25x73")));
+    expect(coasting).toMatchObject({ cadence: { value: 0 }, powerW: { value: 0 } });
   });
 
   it("leaves MyWhoosh's speed out when its two readings differ", () => {
@@ -161,6 +177,52 @@ describe("following a display over time", () => {
     expect(last).toMatchObject({ distanceM: 8040, speedKmh: 36, hr: 152 });
   });
 
+  it("does not follow a misread digit that stays as long as the number", () => {
+    const tracker = new ScreenTracker("mywhoosh");
+    for (let s = 0; s < 5; s++) tracker.add({ distanceKm: v(24.8, 1), speedKmh: v(36) }, s * 1000);
+    for (let s = 5; s < 14; s++) tracker.add({ distanceKm: v(248), speedKmh: v(36) }, s * 1000);
+    expect(tracker.current(13_000)?.distanceM).toBeUndefined();
+    expect(tracker.add({ distanceKm: v(24.9, 1), speedKmh: v(36) }, 14_000)?.distanceM).toBe(24_900);
+  });
+
+  it("comes back to the right distance when the first one was misread", () => {
+    const tracker = new ScreenTracker("mywhoosh");
+    for (let s = 0; s < 3; s++) tracker.add({ distanceKm: v(4.8, 1), speedKmh: v(36) }, s * 1000);
+    expect(ride(tracker, 3000, 20, (s) => 24.8 + s * 0.01)?.distanceM).toBe(24_990);
+  });
+
+  it("asks for a second reading after a long gap", () => {
+    const tracker = new ScreenTracker("mywhoosh");
+    ride(tracker, 0, 5, () => 8);
+    expect(tracker.add({ distanceKm: v(18, 1) }, 3_600_000)).toBeUndefined();
+    expect(tracker.add({ distanceKm: v(12, 1) }, 3_601_000)).toBeUndefined();
+    expect(tracker.add({ distanceKm: v(12, 1) }, 3_602_000)?.distanceM).toBe(12_000);
+  });
+
+  it("waits before believing a power that lost a digit", () => {
+    const tracker = new ScreenTracker("mywhoosh");
+    for (let s = 0; s < 3; s++) tracker.add({ powerW: v(155) }, s * 1000);
+    expect(tracker.add({ powerW: v(55) }, 3000)?.powerW).toBe(155);
+    expect(tracker.add({ powerW: v(157) }, 4000)?.powerW).toBe(157);
+    expect(tracker.add({ powerW: v(98) }, 5000)?.powerW).toBe(157);
+    expect(tracker.add({ powerW: v(94) }, 6000)?.powerW).toBe(94);
+  });
+
+  it("waits before believing a speed that lost its decimal", () => {
+    const tracker = new ScreenTracker("rouvy");
+    for (let s = 0; s < 3; s++) tracker.add({ speedKmh: v(8.2, 1) }, s * 1000);
+    expect(tracker.add({ speedKmh: v(8) }, 3000)?.speedKmh).toBe(8.2);
+    expect(tracker.add({ speedKmh: v(8.4, 1) }, 4000)?.speedKmh).toBe(8.4);
+  });
+
+  it("does not take a zero that passes for a new ride", () => {
+    const tracker = new ScreenTracker("mywhoosh");
+    ride(tracker, 0, 5, () => 12);
+    ride(tracker, 5000, 3, () => 0);
+    expect(tracker.current(7000)?.rideStartMs).toBeUndefined();
+    expect(ride(tracker, 8000, 6, () => 0)).toMatchObject({ distanceM: 0, rideStartMs: expect.any(Number) });
+  });
+
   it("follows a real change after it is confirmed", () => {
     const tracker = new ScreenTracker("rouvy");
     for (let s = 0; s < 3; s++) tracker.add({ powerW: v(200) }, s * 1000);
@@ -229,6 +291,23 @@ describe("text reader", () => {
     const out = new Float32Array(32 * classes);
     for (const [step, digit] of [[5, 2], [19, 5], [25, 6]] as const) out[step * classes + digit + 1] = 1;
     expect(decodeText(out, 32, classes, CHARACTERS, blanks).map((p) => [p.text, p.cut])).toEqual([["2", undefined], ["56", true]]);
+  });
+
+  it("keeps the size of the text on a wide window", async () => {
+    const width = async (w: number, h: number) => {
+      let seen: number[] = [];
+      const none = async (input: { dims: readonly number[] }) => {
+        seen = [...input.dims];
+        return { data: new Float32Array(input.dims[2]! * input.dims[3]!), dims: [1, 1, input.dims[2]!, input.dims[3]!] };
+      };
+      await readPicture({ width: w, height: h, order: "rgba", data: new Uint8Array(w * h * 4) }, "rouvy", { detect: none, read: none });
+      return seen.slice(2);
+    };
+    // The part captured of a 1920 x 1080 window, then of a 3840 x 1080 one: as high, twice as wide.
+    const [h, w] = await width(1248, 410);
+    expect(await width(2496, 410)).toEqual([h, w! * 2]);
+    // Taller than 16:9, nothing changes.
+    expect((await width(800, 350))[1]).toBe(w);
   });
 
   it("finds the box of a text in the detector's map", () => {

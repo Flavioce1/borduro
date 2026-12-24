@@ -18,7 +18,7 @@ and get a spoken answer in one or two sentences, grounded in your live power, yo
   &nbsp;
   <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve, and the weekly training load with fitness and fatigue" width="32%">
   &nbsp;
-  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: answers and spoken alerts in time order, each with a usefulness rating" width="32%">
+  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: power, heart rate and reserve over the race, with the coach's advice at the moment it was given" width="32%">
 </p>
 <p align="center"><sub>Screenshots use a made-up rider and synthetic rides.</sub></p>
 
@@ -173,7 +173,8 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
    - the coach also speaks first, after a short chime: reserve thresholds, heart rate, a lost sensor, the last
      kilometres (**Settings → The coach speaks first** turns it off);
    - a handlebar remote can ask by voice and ask *Status?* (see below).
-4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
+4. After the race, see power, heart rate and reserve on one time axis with each piece of advice at the moment it was
+   given, and what you did in the two minutes that followed. Rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
 
 **Sound, motion and 3D.** Short interface sounds mark buttons, a sensor connecting, the start of a race and each

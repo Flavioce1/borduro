@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Race review: the whole race as curves (power, heart rate, W′ reserve), with the coach's answers and alerts at the
+  moment they were given, and what the rider did in the two minutes after each one. The curves are recorded in steps
+  of 5 s or more, saved with the race on the computer and never sent. Races saved before this have no curves and
+  read as before.
 - Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
   records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
   little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
@@ -20,6 +24,12 @@ All notable changes to this project are documented here. The format follows
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
   Mac with MyWhoosh standing still, not yet on a real ride. The icon of the game shown is the one of the app installed
   on the computer.
+- Safer following of the games. With two games open, Borduro follows the one the rider moves in, then the one just
+  opened. A window that is no longer drawn (minimized, hidden, crashed) no longer passes for the present, and the game
+  is found again when it changes windows. A misread digit that lasts, a lost digit, a number split in two or a zero in
+  passing are no longer believed; Rouvy is also read with the units of other languages and on very wide windows. A
+  Zwift ride left without being saved stops the distance, and a race goes on from its distance to go when the rider
+  changes games. Tested on simulated games only.
 - A ride open in Zwift can be started before the first pedal stroke, and the start screen names its route. Its length
   is rounded to the kilometre until an earlier ride gave the exact finish: the figure Zwift shows is not in its files.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,

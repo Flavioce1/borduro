@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { courseBrief, rideBriefEndM } from "../../../../src/race/brief";
 import { GAME_NAMES } from "../../../../src/game/running";
+import { ZWIFT_LOG_FRESH_MS } from "../../../../src/game/zwift";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
 import { t, tn } from "../../../shared/i18n";
@@ -29,8 +30,6 @@ export interface InProgressOffer {
 
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
-/** Zwift's log older than this: the game is closed. */
-const ZWIFT_LOG_FRESH_MS = 30_000;
 
 export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
   profile?: ProfileMessage;
