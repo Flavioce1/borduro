@@ -129,6 +129,7 @@ describe("voice status", () => {
     const missing = describeWhisper({ engine, packaged: true });
     expect(all(missing)).toBe("needs-model: Voice questions need a speech model (60 MB, downloaded once).");
     expect(missing.action).toBe("download");
+    expect(missing.downloadMB).toBe(60);
     const downloading = describeWhisper({ engine, download: { phase: "downloading", percent: 40 }, packaged: true });
     expect(all(downloading)).toBe("downloading: Downloading the speech model, 40%.");
     expect(downloading).toMatchObject({ ready: false, percent: 40 });
@@ -260,7 +261,7 @@ describe("speech model download", () => {
 });
 
 describe("voice input in the main process", () => {
-  it("starts the model download when a voice question finds it missing, once, and publishes the progress", async () => {
+  it("never downloads the model unasked: a voice question gives its size; asked twice, it downloads once and publishes the progress", async () => {
     const bundledDir = path.join(dir, "bundled");
     await touch(path.join(bundledDir, process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli"));
     const published: WhisperStatus[] = [];
@@ -268,7 +269,6 @@ describe("voice input in the main process", () => {
     const voice = new VoiceInput({
       config: () => ({ userDataDir: dir, bundledDir }),
       packaged: true,
-      autoDownload: true,
       broadcast: (s) => published.push(s),
       probe: async () => ({ ok: true }),
       download: async (_dir, _spec, options) => {
@@ -279,7 +279,11 @@ describe("voice input in the main process", () => {
       },
     });
     const first = await voice.transcribe(silentWav16k());
-    expect(first).toMatchObject({ ok: false, error: "Downloading the speech model first. Ask again in a moment." });
+    expect(first).toMatchObject({
+      ok: false,
+      error: "Voice questions need a speech model (60 MB, downloaded once). Download it in Settings.",
+    });
+    expect(downloads).toBe(0);
     const joined = voice.download();
     expect(await voice.download()).toBe(await joined);
     expect(downloads).toBe(1);
@@ -287,23 +291,6 @@ describe("voice input in the main process", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(published.map((s) => s.state)).toContain("downloading");
     expect(published.some((s) => s.percent === 40)).toBe(true);
-  });
-
-  it("does not download by itself in automated runs", async () => {
-    let downloads = 0;
-    const voice = new VoiceInput({
-      config: () => ({ userDataDir: dir }),
-      packaged: false,
-      autoDownload: false,
-      broadcast: () => undefined,
-      probe: async () => ({ ok: true }),
-      download: async () => {
-        downloads++;
-        return { ok: true };
-      },
-    });
-    await voice.download({ automatic: true });
-    expect(downloads).toBe(0);
   });
 
   it.skipIf(process.platform === "win32")("returns a short translated error and logs whisper details", async () => {

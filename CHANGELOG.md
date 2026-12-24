@@ -27,8 +27,8 @@ All notable changes to this project are documented here. The format follows
   prompt that media keys need.
 - Voice questions work out of the box: `whisper-cli` (whisper.cpp v1.9.6, Metal on Apple Silicon) ships inside the
   macOS and Windows installers, built in CI and cached (`npm run whisper:build` locally). The speech model (now
-  `base` quantized, 60 MB, more accurate in French than `tiny`) downloads by itself during setup, with progress,
-  three attempts and a SHA-256 check; Settings and the voice button start it when it is missing. The status says
+  `base` quantized, 60 MB, more accurate in French than `tiny`) downloads once the rider accepts it, with
+  progress, three attempts and a SHA-256 check. The status says
   what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
 - Pocket TTS adds Estelle in French and Alba in English. Choosing a voice downloads just its language
   (about 121 MB). Speech streams locally as it is generated. Supertonic 3 remains the default.
@@ -110,8 +110,10 @@ All notable changes to this project are documented here. The format follows
   cadence. A matching still drawing appears when WebGL is unavailable.
 - Natural voice: the full-precision (fp32) Supertonic 3 vocoder from the official repository replaces the int8
   export, which sounded more metallic side by side, at the same synthesis speed. The download grows by ~75 MB, to
-  ~221 MB; existing installs fetch the new set by themselves and drop the old folder once it is verified.
-- Natural voice: downloaded at launch for riders who set up before it existed, when it is the voice they would hear.
+  ~221 MB; the old folder is dropped once the new set is verified.
+- Nothing large downloads without asking any more. The setup gives the size of the natural voice (221 MB) and of the
+  speech model (60 MB), and downloads them only on a click, together or one by one. Launching the app, turning the
+  voice on or asking by voice no longer starts a download; Settings keeps the same buttons, with the size.
 - A full redesign of the interface, on every screen and in both themes: new design tokens (color, type, shape,
   elevation, motion), the Archivo variable typeface in place of Barlow, and a dark stage with an original 3D home
   trainer (an aero road bike on a direct-drive trainer, built in code with three.js, turning at the live cadence)

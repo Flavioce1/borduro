@@ -6,9 +6,9 @@ import { t } from "../../../shared/i18n";
 
 /**
  * The voice status from the main process, kept up to date (download progress included), and the action that
- * starts or retries the model download. `automatic` starts the download as soon as the model is found missing.
+ * starts or retries the model download. Nothing downloads until the rider asks for it.
  */
-export function useWhisperStatus({ automatic = false }: { automatic?: boolean } = {}) {
+export function useWhisperStatus() {
   const [status, setStatus] = useState<WhisperStatusMessage>();
 
   useEffect(() => {
@@ -16,9 +16,7 @@ export function useWhisperStatus({ automatic = false }: { automatic?: boolean } 
     const off = window.coach.onWhisperStatus(setStatus);
     void window.coach.whisperStatus().then(
       (current) => {
-        if (!live) return;
-        setStatus(current);
-        if (automatic && current.state === "needs-model") void window.coach.downloadWhisperModel({ automatic: true }).catch(() => undefined);
+        if (live) setStatus(current);
       },
       () => undefined,
     );
@@ -26,7 +24,7 @@ export function useWhisperStatus({ automatic = false }: { automatic?: boolean } 
       live = false;
       off();
     };
-  }, [automatic]);
+  }, []);
 
   const download = useCallback(async () => {
     try {
@@ -52,7 +50,7 @@ const actionLabel = (status: WhisperStatusMessage): string => {
   if (status.action === "upgrade") return t("Get the more accurate model");
   if (status.state === "engine-failed") return t("Check again");
   if (status.action === "retry") return t("Try again");
-  return t("Download speech model");
+  return t("Download the speech model ({mb} MB)", { mb: status.downloadMB ?? 0 });
 };
 
 /** Voice questions: what is happening in one sentence, the progress bar while downloading, and one button. */

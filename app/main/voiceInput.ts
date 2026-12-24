@@ -19,8 +19,6 @@ export interface VoiceInputDeps {
   config: () => WhisperConfig;
   /** Packaged app (a missing engine is then a damaged installation). */
   packaged: boolean;
-  /** False in automated runs, so that opening the setup does not download 57 MB. */
-  autoDownload: boolean;
   /** Sends the new status to every window. */
   broadcast: (status: WhisperStatus) => void;
   probe?: BinaryProbe;
@@ -29,7 +27,7 @@ export interface VoiceInputDeps {
 
 /**
  * Voice questions in the main process: one status for every window, a single model download at a time
- * (started by the setup, Settings or a voice question), and a warm-up run so the first real question does
+ * (started only by the rider, from a button that gives its size), and a warm-up run so the first real question does
  * not pay for loading the model and compiling the Metal shaders.
  */
 export class VoiceInput {
@@ -51,9 +49,8 @@ export class VoiceInput {
     void this.status().then(this.deps.broadcast, () => undefined);
   }
 
-  /** Starts the model download, or joins the one running. Automatic requests are skipped in test runs. */
-  download(options: { automatic?: boolean } = {}): Promise<WhisperStatus> {
-    if (options.automatic && !this.deps.autoDownload) return this.status();
+  /** Starts the model download, or joins the one running. */
+  download(): Promise<WhisperStatus> {
     if (this.downloading) return this.downloading;
     resetWhisperProbes();
     this.downloadState = { phase: "downloading", percent: 0 };
@@ -96,10 +93,9 @@ export class VoiceInput {
     const started = Date.now();
     const status = await this.status();
     if (!status.ready || !status.binaryPath || !status.modelPath) {
-      // No model yet: start the download now, the rider can ask again in a moment.
-      if (status.state === "needs-model" || status.state === "download-failed") {
-        void this.download({ automatic: true });
-        return { ok: false, error: t("Downloading the speech model first. Ask again in a moment."), ms: Date.now() - started };
+      // No model yet: say its size and where to get it, never download it unasked.
+      if (status.state === "needs-model") {
+        return { ok: false, error: `${status.message} ${t("Download it in Settings.")}`, ms: Date.now() - started };
       }
       return { ok: false, error: status.message, ms: Date.now() - started };
     }
