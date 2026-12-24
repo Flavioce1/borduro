@@ -1,0 +1,185 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { PendingRace, ZwiftRouteInfo } from "../../app/shared/api";
+import { connectPower, later, openApp, race } from "./app";
+import { bluetooth } from "./bluetooth";
+
+const start = () => screen.getByRole("button", { name: "Start the race" });
+const distance = () => screen.getByRole("textbox", { name: "Target distance" });
+const raceWindow = () => screen.findByRole("region", { name: "Coach advice" });
+
+/** Zwift open on a route of 23.5 km. */
+const route = (changes: Partial<ZwiftRouteInfo> = {}): ZwiftRouteInfo => ({
+  totalDistanceM: 23_500, routeDistanceM: 23_000, leadinM: 500, ascentM: 180, name: "Test Loop", riding: true, atStart: true, logMtimeMs: Date.now(), ...changes,
+});
+/** A ride recorded by Zwift, 2 km done. */
+const riding = () => ({
+  progress: { distanceM: 2000, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: Date.now() - 200_000 },
+  fileMtimeMs: Date.now(),
+  writeIntervalS: undefined,
+});
+
+describe("start screen", () => {
+  it("says what is missing before the race can start, one thing at a time", async () => {
+    const { rider, settings, coach } = await openApp();
+    expect(settings.recentKm).toEqual([]);
+    expect(start()).toBeDisabled();
+    expect(screen.getByText("Connect a power sensor or start a ride in your game.")).toBeVisible();
+
+    await connectPower(rider);
+    expect(start()).toBeDisabled();
+    expect(screen.getByText("Enter the target distance.")).toBeVisible();
+
+    await rider.type(distance(), "23,5");
+    expect(screen.queryByText("Enter the target distance.")).toBeNull();
+    await rider.click(start());
+    expect(within(await raceWindow()).getByRole("heading")).toHaveTextContent("Coach ready");
+    expect(coach.setWindowMode).toHaveBeenLastCalledWith("race");
+    expect(coach.setSettings).toHaveBeenCalledWith({ recentKm: [23.5] });
+  });
+
+  it("starts a ride without asking for a distance", async () => {
+    const { rider } = await openApp();
+    await connectPower(rider);
+    await rider.click(screen.getByRole("radio", { name: "Ride" }));
+    expect(screen.queryByRole("textbox", { name: "Target distance" })).toBeNull();
+    await rider.click(screen.getByRole("button", { name: "Start the ride" }));
+    await raceWindow();
+    expect(screen.getByRole("button", { name: /^Keep going\?/ })).toBeVisible();
+    expect(screen.queryByText("Remaining")).toBeNull();
+  });
+
+  it("offers the last distances", async () => {
+    const { rider } = await openApp({ recentKm: [42, 23.5] });
+    expect(distance()).toHaveValue("42.0");
+    await rider.click(screen.getByRole("button", { name: "23.5 km" }));
+    expect(distance()).toHaveValue("23.5");
+    expect(screen.getByRole("button", { name: "23.5 km" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "42.0 km" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("tells why a sensor did not connect, and lets the rider try again", async () => {
+    const { rider } = await openApp();
+    bluetooth.failure = new DOMException("Bluetooth adapter not available.", "NotFoundError");
+    await rider.click(screen.getByRole("button", { name: "Connect: Power meter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bluetooth is off or missing on this computer.");
+    bluetooth.failure = undefined;
+    await connectPower(rider);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("points to the settings when the profile cannot be computed", async () => {
+    await openApp({ recentKm: [20] }, { getProfile: async () => ({ ok: false, error: "No ride found." }) });
+    expect(screen.getByText("Check your rides folder in Settings.")).toBeVisible();
+    expect(start()).toBeDisabled();
+  });
+});
+
+describe("start screen with a game", () => {
+  it("fills in the distance of the Zwift route, and leaves the one typed by the rider", async () => {
+    const { rider, send } = await openApp();
+    await send("onZwiftRoute", route());
+    expect(screen.getByText(/^Test Loop · about 24 km · 180 m climbing$/)).toBeVisible();
+    expect(distance()).toHaveValue("23.5");
+    expect(start()).toBeEnabled();
+
+    await rider.clear(distance());
+    await rider.type(distance(), "47");
+    await send("onZwiftRoute", route({ totalDistanceM: 30_000 }));
+    expect(distance()).toHaveValue("47");
+  });
+
+  it("joins a ride under way", async () => {
+    const { rider, send } = await openApp({ recentKm: [20] });
+    expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+    await send("onGameProgress", riding());
+    expect(screen.getByText("Zwift ride in progress · 2.0 km ridden")).toBeVisible();
+    await rider.click(screen.getByRole("button", { name: "Join" }));
+    await raceWindow();
+  });
+
+  it("opens the race window by itself only when asked to", async () => {
+    const { rider, send } = await openApp({ recentKm: [20] });
+    await send("onGameProgress", riding());
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+
+    await rider.click(screen.getByRole("button", { name: "Settings" }));
+    await rider.click(screen.getByRole("switch", { name: "Auto-start when you ride" }));
+    await rider.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Settings saved.");
+    // Never over the settings form.
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+    await rider.click(screen.getByRole("button", { name: "Start" }));
+    await raceWindow();
+  });
+
+  it("asks before reading the numbers of another game", async () => {
+    const { rider, send, settings } = await openApp({ recentKm: [20] });
+    expect(settings.readGameScreen).toBe(false);
+    await send("onScreenStatus", { game: "rouvy", state: "idle" });
+    expect(screen.getByText("Rouvy detected")).toBeVisible();
+    expect(screen.getByText("Connect a power sensor, or choose “Show its numbers”.")).toBeVisible();
+    await rider.click(screen.getByRole("button", { name: "Show its numbers" }));
+    await send("onScreenStatus", { game: "rouvy", state: "reading" });
+    await send("onScreenReading", { game: "rouvy", atMs: Date.now(), distanceM: 1200, distanceDecimals: 2, speedKmh: 31, powerW: 210 });
+    expect(screen.getByTestId("screen-state")).toHaveTextContent("1.20 km · 31 km/h · 210 W");
+    expect(start()).toBeEnabled();
+  });
+});
+
+describe("a race left by the last session", () => {
+  const left = (): PendingRace => ({
+    kind: "resumable", journal: race(), mode: "race", reason: "recent", savedAtMs: Date.now() - 60_000, remainingM: 14_200,
+  });
+
+  it("is never thrown away by a double click", async () => {
+    const { rider, coach } = await openApp({}, { pendingRace: async () => left() });
+    const card = screen.getByTestId("race-in-progress");
+    expect(within(card).getByRole("heading")).toHaveTextContent("Resume the race in progress, 14.2 km to go");
+
+    await rider.dblClick(within(card).getByRole("button", { name: "Discard" }));
+    expect(coach.endPendingRace).not.toHaveBeenCalled();
+
+    later(600);
+    await rider.click(within(card).getByRole("button", { name: "Confirm discard" }));
+    expect(coach.endPendingRace).toHaveBeenCalledWith("discard");
+    await waitFor(() => expect(screen.queryByTestId("race-in-progress")).toBeNull());
+  });
+
+  it("holds back the automatic start", async () => {
+    const { send } = await openApp({ autoStartRace: true, recentKm: [20] }, { pendingRace: async () => left() });
+    await send("onGameProgress", riding());
+    expect(screen.getByRole("button", { name: "Join" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+  });
+
+  it("stays on offer when it cannot be resumed", async () => {
+    const { rider } = await openApp({}, { pendingRace: async () => left() });
+    await rider.click(screen.getByRole("button", { name: "Resume" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not resume the race.");
+    expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+  });
+
+  it("says that it could not be saved", async () => {
+    const { rider } = await openApp({}, { pendingRace: async () => left(), endPendingRace: async () => Promise.reject(new Error("Disk full")) });
+    await rider.click(screen.getByRole("button", { name: "Save as finished" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save the race report to the local history.");
+    expect(screen.getByTestId("race-in-progress")).toBeVisible();
+  });
+
+  it("does not come back in place of the history after the next race", async () => {
+    const saved = race();
+    const { rider, races, send } = await openApp({ recentKm: [20], autoStartRace: true }, { pendingRace: async () => left(), endPendingRace: vi.fn(async () => saved) });
+    races.push(saved);
+    await rider.click(screen.getByRole("button", { name: "Save as finished" }));
+    await screen.findByRole("button", { name: "Back to history" });
+
+    // The next ride starts by itself, straight from that report.
+    await send("onGameProgress", riding());
+    await rider.click(await screen.findByRole("button", { name: "Finish" }));
+    later(600);
+    await rider.click(screen.getByRole("button", { name: "Confirm" }));
+    await rider.click(await screen.findByRole("button", { name: "Open history" }));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Race history");
+  });
+});

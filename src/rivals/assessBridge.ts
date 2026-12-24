@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { assessAttack } from "../engine/assessAttack";
+import { boundedBalance } from "../coach/live";
 
 export type BridgeVerdict = "bridge" | "wait" | "stay";
 
@@ -55,9 +56,9 @@ export function assessBridge(input: {
 
   const costJ = Math.max(0, bridgePowerW - model.cp) * bridgeSeconds;
   const afterBridgeJ = balanceJ - costJ;
-  const balancePercent = Math.round((balanceJ / model.wPrime) * 100);
+  const balancePercent = boundedBalance((balanceJ / model.wPrime) * 100);
   // Same floor as the allow-list: a hopeless bridge must still get an answer, not a refused request.
-  const afterBridgeBalancePercent = Math.max(-1000, Math.round((afterBridgeJ / model.wPrime) * 100));
+  const afterBridgeBalancePercent = boundedBalance((afterBridgeJ / model.wPrime) * 100);
 
   let verdict: BridgeVerdict;
   if (!check.holdsToFinish || afterBridgeBalancePercent < 10) {

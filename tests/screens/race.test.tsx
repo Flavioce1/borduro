@@ -1,0 +1,214 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { CoachApi, PhraseMessage } from "../../app/shared/api";
+import type { Settings } from "../../app/shared/settings";
+import type { NearbyRider } from "../../src/rivals/types";
+import { connectPower, later, openApp, pedal, race } from "./app";
+
+const advice = () => screen.getByRole("region", { name: "Coach advice" });
+const measures = () => screen.getByRole("region", { name: "Key measures" });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
+/** Starts a race of 20 km with a power meter, and 10 km left to ride. */
+async function inRace(saved: Partial<Settings> = {}, answers: Partial<CoachApi> = {}) {
+  const app = await openApp({ recentKm: [20], alertsEnabled: false, ...saved }, answers);
+  await connectPower(app.rider);
+  await app.rider.click(button("Start the race"));
+  await app.rider.click(await screen.findByRole("button", { name: "Details" }));
+  await app.rider.type(screen.getByRole("textbox", { name: "Correct the remaining distance (km)" }), "10");
+  await app.rider.click(button("OK"));
+  // 36 km/h in the game: without a speed, the coach cannot tell how long is left and gives no verdict.
+  const now = Date.now();
+  const progress = { distanceM: 10_000, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: now, rideStartMs: now };
+  await app.send("onGameProgress", { progress, fileMtimeMs: now, writeIntervalS: undefined });
+  await pedal(200);
+  return app;
+}
+type Race = Awaited<ReturnType<typeof inRace>>;
+
+async function ask(rider: Race["rider"], question: string) {
+  await rider.click(button("Other question"));
+  await rider.type(screen.getByRole("textbox", { name: "Your question" }), `${question}{Enter}`);
+}
+
+async function finish(rider: Race["rider"]) {
+  await rider.click(button("Finish"));
+  later(600);
+  await rider.click(button("Confirm"));
+  await screen.findByRole("heading", { level: 1, name: "Race review" });
+}
+
+describe("race window", () => {
+  it("shows the distance left, the reserve and the power", async () => {
+    await inRace();
+    await waitFor(() => expect(within(measures()).getByText("200 W now")).toBeVisible());
+    expect(within(measures()).getByText("100")).toBeVisible();
+    expect(screen.getByText("Remaining").parentElement).toHaveTextContent("10.0km");
+  });
+
+  it("answers the attack button with a verdict and the computed figures, without any model", async () => {
+    const { rider, coach } = await inRace();
+    await rider.click(button(/^Attack\?/));
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent(/^(Yes|Partly|No)$/));
+    expect(advice()).toHaveTextContent(/\d+ W/);
+    expect(coach.phrase).toHaveBeenCalledOnce();
+    expect(advice()).not.toHaveTextContent("Coach is answering…");
+  });
+
+  it("shows the computed answer at once, then the sentence of the model", async () => {
+    let reply: (message: PhraseMessage) => void = () => undefined;
+    const { rider } = await inRace({}, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
+    await rider.click(button(/^Status\?/));
+    expect(advice()).toHaveTextContent("Coach is answering…");
+    expect(advice()).toHaveTextContent(/reserve/i);
+    await act(async () => reply({ text: "You are doing well, keep it steady.", ms: 300 }));
+    expect(advice()).toHaveTextContent("You are doing well, keep it steady.");
+    expect(advice()).not.toHaveTextContent("Coach is answering…");
+  });
+
+  it("takes the keyboard when it opens", async () => {
+    const { rider } = await openApp({ recentKm: [20] });
+    await connectPower(rider);
+    await rider.click(button("Start the race"));
+    expect(await screen.findByRole("main", { name: "Race in progress" })).toHaveFocus();
+  });
+
+  it("tells a screen reader the headline, then the whole sentence once", async () => {
+    let reply: (message: PhraseMessage) => void = () => undefined;
+    const { rider } = await inRace({ voiceEnabled: false }, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
+    const announced = screen.getByTestId("advice-announcement");
+    expect(announced).toBeEmptyDOMElement();
+    await rider.click(button(/^Status\?/));
+    const headline = within(advice()).getByRole("heading").textContent;
+    expect(announced.textContent).toBe(headline);
+    await act(async () => reply({ text: "You are doing well, keep it steady.", ms: 300 }));
+    expect(announced.textContent).toBe(`${headline}. You are doing well, keep it steady.`);
+  });
+
+  it("says that data is missing rather than giving a verdict", async () => {
+    const app = await openApp({ recentKm: [20], alertsEnabled: false });
+    await connectPower(app.rider);
+    await app.rider.click(button("Start the race"));
+    await app.rider.click(await screen.findByRole("button", { name: /^Attack\?/ }));
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent("Not enough data"));
+    expect(app.coach.phrase).not.toHaveBeenCalled();
+  });
+
+  it("takes a typed question, and gives the keyboard back to the button on Escape", async () => {
+    const { rider } = await inRace();
+    await rider.click(button("Other question"));
+    const field = screen.getByRole("textbox", { name: "Your question" });
+    expect(field).toHaveFocus();
+    expect(button("Send")).toBeDisabled();
+    await rider.keyboard("{Escape}");
+    expect(button("Other question")).toHaveFocus();
+
+    await ask(rider, "can I do 1500 W?");
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent(/^No$/));
+  });
+
+  it("asks the questions of the global shortcuts", async () => {
+    const { send } = await inRace();
+    await send("onShortcutAsk", "can I attack?");
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent(/^(Yes|Partly|No)$/));
+  });
+
+  it("explains why the microphone does not open", async () => {
+    const { rider } = await inRace();
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), {
+      mediaDevices: { getUserMedia: () => Promise.reject(new DOMException("denied", "NotAllowedError")) },
+    }));
+    await rider.click(button(/^Ask by voice/));
+    expect(await screen.findByText("Borduro may not use the microphone: allow it in the system's privacy settings.")).toBeVisible();
+    expect(button(/^Ask by voice/)).toBeEnabled();
+  });
+
+  it("remembers that the coach was muted", async () => {
+    const { rider, coach } = await inRace({ voiceEnabled: true });
+    await rider.click(button("Mute the coach"));
+    expect(button("Unmute the coach")).toBeVisible();
+    expect(coach.setSettings).toHaveBeenLastCalledWith({ voiceEnabled: false });
+  });
+
+  it("lists the riders around, and keeps those ahead on request", async () => {
+    const { rider, send, coach } = await inRace();
+    const near = (id: string, name: string, gapS: number): NearbyRider => ({ id, name, gapS, powerW: 240 });
+    await send("onRivals", { updatedAtMs: Date.now(), source: "sauce", nearby: [near("1", "Ahead Rider", 8), near("2", "Same Group", 0.5), near("3", "Dropped Rider", -12)] });
+    await rider.click(button(/Show the Nearby riders/));
+    expect(coach.setRaceExpanded).toHaveBeenLastCalledWith(true);
+    const table = screen.getByRole("table", { name: "Nearby riders, live" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    await rider.click(screen.getByRole("radio", { name: "Ahead" }));
+    expect(within(table).getByText("Ahead Rider")).toBeVisible();
+    expect(within(table).queryByText("Same Group")).toBeNull();
+    expect(within(table).queryByText("Dropped Rider")).toBeNull();
+  });
+});
+
+describe("end of the race", () => {
+  it("never ends on a double click", async () => {
+    const { rider, coach } = await inRace();
+    await rider.dblClick(button("Finish"));
+    expect(advice()).toBeVisible();
+    expect(coach.saveRace).not.toHaveBeenCalled();
+  });
+
+  it("opens the review, and saves the race with the rating of each answer", async () => {
+    const { rider, coach, races } = await inRace();
+    await ask(rider, "can I do 1500 W?");
+    later(5000);
+    await pedal(200);
+    await rider.click(button(/^Status\?/));
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent("Analysis"));
+    await finish(rider);
+    expect(coach.setWindowMode).toHaveBeenLastCalledWith("normal");
+    await waitFor(() => expect(coach.clearRaceInProgress).toHaveBeenCalled());
+
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent("can I do 1500 W?");
+    expect(second).toHaveTextContent("how am I doing?");
+    await rider.click(within(first!).getByRole("button", { name: "Not useful" }));
+    await rider.click(within(second!).getByRole("button", { name: "Useful" }));
+    expect(screen.getByText("1 of 2 rated useful")).toBeVisible();
+    expect(races).toHaveLength(1);
+    expect(races[0]?.exchanges.map((e) => [e.question, e.useful])).toEqual([["can I do 1500 W?", false], ["how am I doing?", true]]);
+
+    // The same button again takes the rating back.
+    await rider.click(within(first!).getByRole("button", { name: "Not useful" }));
+    expect(races[0]?.exchanges[0]?.useful).toBeUndefined();
+
+    const blowUp = screen.getByRole("group", { name: "Did the coach make you blow up?" });
+    await rider.click(within(blowUp).getByRole("button", { name: "No" }));
+    expect(races[0]?.bonked).toBe(false);
+  });
+
+  it("keeps the race in progress until its report is on disk", async () => {
+    const { rider, coach } = await inRace();
+    vi.mocked(coach.saveRace).mockRejectedValueOnce(new Error("Disk full"));
+    await finish(rider);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save the race report to the local history.");
+    expect(coach.clearRaceInProgress).not.toHaveBeenCalled();
+
+    await rider.click(button("Try again"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(coach.clearRaceInProgress).toHaveBeenCalledOnce();
+  });
+});
+
+describe("history", () => {
+  it("opens a race, and deletes it only once confirmed", async () => {
+    const { rider, races, coach } = await openApp();
+    races.push(race({ exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Reserve at 60%.", useful: true }] }), race({ date: "2026-03-01T18:00:00.000Z" }));
+    await rider.click(button("History"));
+    const saved = await screen.findByRole("table", { name: "Saved races" });
+    await rider.click(within(saved).getAllByRole("button")[0]!);
+    expect(screen.getByText("Reserve at 60%.")).toBeVisible();
+
+    await rider.dblClick(button("Delete"));
+    expect(coach.deleteRace).not.toHaveBeenCalled();
+    later(600);
+    await rider.click(button("Confirm delete"));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Race history");
+    expect(within(screen.getByRole("table", { name: "Saved races" })).getAllByRole("button")).toHaveLength(1);
+  });
+});

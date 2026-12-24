@@ -34,6 +34,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 interface Words {
   about: string;
+  to: string;
   percent: string;
   plus: string;
   minus: string;
@@ -42,8 +43,8 @@ interface Words {
 }
 
 const WORDS: Record<Language, Words> = {
-  en: { about: "about", percent: "percent", plus: "plus", minus: "minus", category: "category", reserve: "reserve" },
-  fr: { about: "environ", percent: "pour cent", plus: "plus", minus: "moins", category: "catégorie", reserve: "réserve" },
+  en: { about: "about", to: "to", percent: "percent", plus: "plus", minus: "minus", category: "category", reserve: "reserve" },
+  fr: { about: "environ", to: "à", percent: "pour cent", plus: "plus", minus: "moins", category: "catégorie", reserve: "réserve" },
 };
 
 /** Units and percentages in full words ("230 W" becomes "230 watts"); everything else is left as it is. */
@@ -52,7 +53,7 @@ export function unitsInWords(text: string, language: Language = "en"): string {
   for (const unit of UNITS) {
     const [one, many] = unit[language];
     const pattern = new RegExp(String.raw`${NUMBER}\s?${escape(unit.pattern)}(?![\p{L}\d/])`, "gu");
-    out = out.replace(pattern, (_match, value: string) => `${value} ${Number(value.replace(",", ".")) === 1 ? one : many}`);
+    out = out.replace(pattern, (_match, value: string) => `${value} ${value === "1" ? one : many}`);
   }
   return out;
 }
@@ -68,6 +69,12 @@ export function toSpokenText(text: string, language: Language = "en"): string {
     .replace(/\bW[′'’]\s*(reserve|balance)\b/gi, words.reserve)
     .replace(/\b(réserve|reserve)\s*W[′'’]/gi, "$1")
     .replace(/\bW[′'’]/g, words.reserve)
+    // "1:30" is a duration, and the dash of "45–61 W" links two ends: read as a pause, it would give two figures.
+    .replace(/(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])/g, (_match, min: string, s: string) => {
+      const parts = [Number(min) && `${Number(min)} min`, Number(s) && `${Number(s)} s`].filter(Boolean);
+      return parts.join(" ") || "0 s";
+    })
+    .replace(/(?<=\d)(?:\s?–\s?|-)(?=\d)/g, ` ${words.to} `)
     // Approximations and signs.
     .replace(/[≈~]\s*(?=\d)/g, `${words.about} `)
     .replace(new RegExp(String.raw`(^|[\s(])\+\s?(?=\d)`, "g"), `$1${words.plus} `)
@@ -76,6 +83,8 @@ export function toSpokenText(text: string, language: Language = "en"): string {
     .replace(/\bmax\b\.?/gi, "maximum");
 
   return unitsInWords(out, language)
+    // A unit away from its number: "les 10 prochains km".
+    .replace(/(?<![\p{L}\d])km(?![\p{L}\d/])/gu, language === "fr" ? "kilomètres" : "kilometers")
     // Separators meant for the eye become short pauses.
     .replace(/\s*[·•|—–]\s*/g, ", ")
     .replace(/\s*\(\s*/g, ", ")

@@ -1,6 +1,7 @@
 import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import type { AiMode, Settings } from "../shared/settings";
+import { AnswerTooLong, limitBytes, limitedJson, MAX_ANSWER_CHARS } from "./answerLimits";
 import type { PhraseResult } from "./coachClient";
 
 /**
@@ -45,6 +46,11 @@ export function endpointFor(mode: DirectMode, s: Settings, anthropicUrl = ANTHRO
   return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
 }
 
+/** What a model may send in all: its thinking first, for some, and the envelope of each streamed piece. */
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+/** The answer and the thinking written with it, between <think> tags. */
+const MAX_WRITTEN_CHARS = 64_000;
+
 /** Error raised with a message that can be shown as is. */
 class AiError extends Error {}
 
@@ -69,11 +75,17 @@ function statusError(status: number): AiError {
  * everything up to a lone </think> is thinking too.
  */
 export function visibleAnswer(raw: string): string {
-  let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
-  const orphanClose = text.lastIndexOf("</think>");
-  if (orphanClose !== -1) text = text.slice(orphanClose + "</think>".length);
-  const open = text.indexOf("<think>");
-  return (open === -1 ? text : text.slice(0, open)).trimStart();
+  let answer = "";
+  let from = 0;
+  // One pass, tag after tag: this runs again on every streamed piece.
+  for (;;) {
+    const open = raw.indexOf("<think>", from);
+    const close = raw.indexOf("</think>", from);
+    if (close !== -1 && (open === -1 || close < open)) answer = "";
+    else answer += raw.slice(from, open === -1 ? undefined : open);
+    if (close === -1) return answer.trimStart();
+    from = close + "</think>".length;
+  }
 }
 
 /** The text of a streamed piece. Mistral's reasoning models send a list of parts: their thinking, then the answer. */
@@ -91,7 +103,7 @@ async function readSse(
 ): Promise<void> {
   const decoder = new TextDecoder();
   let buffer = "";
-  const reader = body.getReader();
+  const reader = limitBytes(body, MAX_RESPONSE_BYTES).getReader();
   const handle = (block: string) => {
     const lines = block.split("\n");
     const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
@@ -107,11 +119,13 @@ async function readSse(
         onDone();
         continue;
       }
+      let data: unknown;
       try {
-        onEvent(JSON.parse(raw), eventName);
+        data = JSON.parse(raw);
       } catch {
-        if (eventName === "error") onEvent({ type: "error" }, eventName);
+        // Not JSON: only the name of the event counts.
       }
+      if (data || eventName === "error") onEvent(data ?? { type: "error" }, eventName);
     }
   };
   try {
@@ -156,6 +170,8 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
       method: "POST",
       signal: controller.signal,
       headers: headersFor(e),
+      // Anthropic's key travels in a header of its own, which would follow a redirect to another host.
+      ...(anthropic && { redirect: "error" as const }),
       body: JSON.stringify(
         anthropic
           ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
@@ -206,7 +222,9 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
           : answerText(event.choices?.[0]?.delta?.content);
         if (!piece) return;
         raw += piece;
+        if (raw.length > MAX_WRITTEN_CHARS) throw new AnswerTooLong();
         const visible = visibleAnswer(raw);
+        if (visible.length > MAX_ANSWER_CHARS) throw new AnswerTooLong();
         if (visible !== shown) {
           shown = visible;
           if (visible.trim()) {
@@ -224,6 +242,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
     return visibleAnswer(raw).trim();
   } catch (error) {
     if (timedOut) throw new DOMException("The operation timed out.", "TimeoutError");
+    controller.abort(); // Nothing more is read: the model can stop writing.
     throw error;
   } finally {
     clearTimeout(firstTextTimer);
@@ -239,7 +258,7 @@ function missingSetting(mode: DirectMode, e: Endpoint): string | undefined {
 }
 
 function describeFailure(error: unknown, mode: DirectMode): string {
-  if (error instanceof AiError) return error.message;
+  if (error instanceof AiError || error instanceof AnswerTooLong) return error.message;
   if (error instanceof Error && error.name === "TimeoutError") return "Model too slow";
   return mode === "local" ? "Local model unreachable" : "Model unreachable";
 }
@@ -281,9 +300,10 @@ export async function listModels(
     const res = await fetch(`${endpoint.baseUrl}/models${endpoint.protocol === "anthropic" ? "?limit=100" : ""}`, {
       headers,
       signal: AbortSignal.timeout(5000),
+      ...(endpoint.protocol === "anthropic" && { redirect: "error" as const }),
     });
     if (!res.ok) throw statusError(res.status);
-    const body = (await res.json()) as { data?: { id?: unknown }[] };
+    const body = (await limitedJson(res, MAX_RESPONSE_BYTES)) as { data?: { id?: unknown }[] };
     const models = (body.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string" && id.length > 0);
     return { models: [...new Set(models)].slice(0, 200) };
   } catch (error) {
