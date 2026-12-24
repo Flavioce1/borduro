@@ -5,6 +5,7 @@
 ## How it was tested
 
 - [ ] `npm run typecheck`
+- [ ] `npm run lint`
 - [ ] `npm test`
 - [ ] Manual or field test (describe the hardware and what you checked):
 

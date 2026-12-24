@@ -121,7 +121,7 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
   radio, sentence by sentence as they arrive, by a natural neural voice that runs on your computer (Supertonic 3,
   a one-time ~221 MB download that starts only when you accept it, nothing sent anywhere). The system voices remain available in Settings and take over
-  silently if the natural voice is not downloaded or fails.
+  silently if the natural voice is not downloaded or fails. A second natural voice, Pocket TTS (~121 MB for one language), can be chosen instead.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
@@ -327,10 +327,11 @@ handlebar remote.
 | [`src/race`](src/race) | Race progress, live distance, course profile, time to the finish on the road |
 | [`src/game`](src/game) | Game adapters (Zwift, sensors only) and the power-to-speed model |
 | [`src/screen`](src/screen) | Reading Rouvy's and MyWhoosh's numbers on screen |
-| [`src/history`](src/history) | FIT file parsing |
+| [`src/history`](src/history), [`src/strava`](src/strava) | FIT file parsing, rides imported from Strava |
+| [`src/adapters`](src/adapters) | Replay of a recorded ride, second by second |
 | [`server/`](server) | Minimal API server: access tokens, fact validation, quotas, streaming (SSE) |
 | [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |
-| [`tests/`](tests) | Unit tests (Vitest) |
+| [`tests/`](tests) | Unit tests (Vitest) and a simulated Zwift race; `npm run test:coverage` for the coverage |
 | [`scripts/`](scripts) | End-to-end test, coach evaluation, benchmarks (live distance, virtual speed, course profile), README screenshots |
 
 ## Privacy
