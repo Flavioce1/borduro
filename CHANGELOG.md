@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows
 
 - When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
   offer now shows after a reload or a closed window, not only after a restart of the app.
+- The race window says when the race can no longer be saved (disk full), and a race report that could not be saved can
+  be tried again. Time the computer spends asleep in a race is a gap, not riding. After two slow failures in a row,
+  the model is left alone for a minute and the computed answers come at once.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
