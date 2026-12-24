@@ -4,6 +4,15 @@ import type { Llm, LlmInput } from "../src/coach/coach";
 const anySignal = (timeout: AbortSignal, gone?: AbortSignal) => (gone ? AbortSignal.any([timeout, gone]) : timeout);
 
 /**
+ * The prompt asks for 35 words. The rest is room for the thinking of newer models (Haiku 5.5 thinks by default, and
+ * its thinking counts here): at 120, it could use everything up before the first word.
+ */
+const MAX_TOKENS = 1024;
+
+/** An answer cut at the token limit, or declined by the model's safety checks, is not an answer. */
+const CUT_OFF: ReadonlySet<string> = new Set(["max_tokens", "refusal"]);
+
+/**
  * Calls Haiku (plain or SSE streaming). This file only lives on the server:
  * the API key is never in the app.
  */
@@ -27,13 +36,14 @@ export class AnthropicLlm implements Llm {
       },
       body: JSON.stringify({
         model: this.modelId,
-        max_tokens: 120,
+        max_tokens: MAX_TOKENS,
         system,
         messages: [{ role: "user", content: user }],
       }),
     });
     if (!res.ok) throw new Error(`Model error ${res.status}`);
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+    const data = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
+    if (data.stop_reason && CUT_OFF.has(data.stop_reason)) throw new Error(`Model stopped early: ${data.stop_reason}`);
     return data.content?.find((c) => c.type === "text")?.text ?? "";
   }
 
@@ -64,7 +74,7 @@ export class AnthropicLlm implements Llm {
         },
         body: JSON.stringify({
           model: this.modelId,
-          max_tokens: 120,
+          max_tokens: MAX_TOKENS,
           stream: true,
           system,
           messages: [{ role: "user", content: user }],
@@ -95,7 +105,7 @@ export class AnthropicLlm implements Llm {
             let event:
               | {
                   type?: string;
-                  delta?: { type?: string; text?: string };
+                  delta?: { type?: string; text?: string; stop_reason?: string | null };
                   error?: { message?: string } | string;
                 }
               | undefined;
@@ -115,6 +125,8 @@ export class AnthropicLlm implements Llm {
               full += event.delta.text;
               if (full.trim()) onFirstText();
               onDelta(event.delta.text);
+            } else if (event.type === "message_delta" && event.delta?.stop_reason && CUT_OFF.has(event.delta.stop_reason)) {
+              throw new Error(`Model stopped early: ${event.delta.stop_reason}`);
             } else if (event.type === "message_stop") {
               stopped = true;
             }

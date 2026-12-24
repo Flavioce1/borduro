@@ -166,12 +166,17 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
       (data, eventName) => {
         const event = data as {
           type?: string;
-          delta?: { type?: string; text?: string };
+          delta?: { type?: string; text?: string; stop_reason?: string | null };
           choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
           error?: { message?: string } | string;
         };
         if (event.error || eventName === "error" || (anthropic && event.type === "error")) {
           streamError = typeof event.error === "string" ? event.error : (event.error?.message ?? "Model error");
+          return;
+        }
+        // Cut at the token limit, or declined by the model's safety checks: the computed answer is used instead.
+        if (anthropic && event.type === "message_delta" && ["max_tokens", "refusal"].includes(event.delta?.stop_reason ?? "")) {
+          streamError = "Incomplete response from the model";
           return;
         }
         if (anthropic && event.type === "message_stop") {

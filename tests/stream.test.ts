@@ -255,6 +255,20 @@ describe("server stream errors and AnthropicLlm", () => {
     await expect(llm.completeStream({ system: "s", user: "u" }, () => undefined)).rejects.toThrow();
   });
 
+  it("rejects an Anthropic answer cut at the token limit or declined", async () => {
+    for (const reason of ["max_tokens", "refusal"]) {
+      vi.stubGlobal("fetch", async () =>
+        sseResponse([
+          `event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: "Hold " } })}\n\n`,
+          `event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: reason } })}\n\n`,
+          `event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`,
+        ]),
+      );
+      const llm = new AnthropicLlm("sk-test", "claude-haiku-4-5");
+      await expect(llm.completeStream({ system: "s", user: "u" }, () => undefined)).rejects.toThrow(reason);
+    }
+  });
+
   it("cancels the Anthropic request when the caller stops waiting", async () => {
     const signals: AbortSignal[] = [];
     vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
