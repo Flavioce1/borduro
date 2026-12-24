@@ -26,7 +26,12 @@ export interface Token extends Box {
   score: number;
   /** A digit stands before it on the line, too far to be sure they belong together and too close to be sure they do not. */
   cut?: boolean;
+  /** Set when the value was located on the pixels rather than among the words: which one it is, and its unit. */
+  field?: ValueField;
+  unit?: string;
 }
+
+export type ValueField = "hr" | "powerW" | "cadence" | "distanceKm" | "speedKmh";
 
 export interface Tensor {
   data: Float32Array;
@@ -278,4 +283,33 @@ export function toTokens(pieces: readonly TextPiece[], box: Box, image: { width:
     w: ((p.to - p.from) * box.w) / image.width,
     h: box.h / image.height,
   }));
+}
+
+/** Letters a lone zero is taken for: with no other digit beside it, nothing tells them apart but the context. */
+const ZERO_LIKE = ["0", "O", "o", "D", "Q"];
+
+/** Same as `decodeText` for a box known to hold one number, with or without its unit: a round letter is a zero, nothing is cut, and the score is the number's. */
+export function decodeNumber(output: Float32Array, steps: number, classes: number, characters: readonly string[]): { text: string; score: number } {
+  const zero = characters.indexOf("0") + 1;
+  const zeroLike = ZERO_LIKE.map((c) => characters.indexOf(c) + 1).filter((c) => c > 0);
+  let text = "";
+  let score = 1;
+  let previous = 0;
+  for (let step = 0; step < steps; step++) {
+    const at = (c: number) => output[step * classes + c]!;
+    let best = 0;
+    for (let c = 1; c < classes; c++) if (at(c) > at(best)) best = c;
+    let value = at(best);
+    const round = zeroLike.reduce((sum, c) => sum + at(c), 0);
+    if (zeroLike.includes(best) || round > value) {
+      best = zero;
+      value = round;
+    }
+    if (best !== 0 && best !== previous) {
+      text += characters[best - 1] ?? " ";
+      if (/[\d.,]/.test(characters[best - 1] ?? "")) score = Math.min(score, value);
+    }
+    previous = best;
+  }
+  return { text: text.trim(), score: text ? score : 0 };
 }

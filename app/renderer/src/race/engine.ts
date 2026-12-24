@@ -339,7 +339,8 @@ export class RaceEngine {
       this.session.addPower(r.powerW, t);
       if (r.cadence !== undefined) this.readings.set("cadence", r.cadence, r.atMs);
     }
-    if (r.hr !== undefined && r.atMs - this.lastBleHrMs > 5000) {
+    // 0: the game has no heart rate sensor.
+    if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
       this.readings.set("hr", r.hr, r.atMs);
       this.session.addHr(r.hr, t);
     }

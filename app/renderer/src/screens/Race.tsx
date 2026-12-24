@@ -13,7 +13,8 @@ import type { Verdict } from "../../../../src/coach/decide";
 import type { NearbyRider } from "../../../../src/rivals/types";
 import type { Reading } from "../../../../src/sensors/liveReadings";
 import { AnimatedNumber } from "../components/AnimatedNumber";
-import { Metric, ZwiftMark } from "../components/Shell";
+import { GameIcon } from "../components/GameIcon";
+import { Metric } from "../components/Shell";
 import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../format";
@@ -323,7 +324,7 @@ export function Race({
         <header className="race-header">
           <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
             <p className="race-source">
-              {!demo && !otherGame && <ZwiftMark size={13} />}
+              {!demo && <GameIcon game={engine.game ?? "zwift"} size={13} />}
               <span className="truncate">{source}</span>
             </p>
             <div className="flex shrink-0 items-center gap-0.5">

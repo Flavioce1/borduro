@@ -218,10 +218,14 @@ replace the ride below.
 | Manual correction kept across the restart | Not yet run |
 | Stale race saved as interrupted and rated in the review | Not yet run |
 
-## Rouvy and MyWhoosh on screen (not yet run)
+## Rouvy and MyWhoosh on screen
 
-**Status: not yet run.** The reading was tried on public screenshots and on a simulated game window
-(`tests/screenReader.test.ts`, `tests/screenGames.test.ts`), never on a real ride.
+**Status: no ride yet.** On December 24, 2026, on a Mac with MyWhoosh in a window, standing still and without sensors,
+the game was detected and its window captured, but only the power (0 W) was read: the icon that touches each value was
+mistaken for a digit. The values are now located on the pixels, icon left out. On the picture of that window, all five
+zeros are read at eight sizes; on 160 variants of it with other values and backgrounds, no number was wrong, and 88%
+of the distances, 92% of the speeds and nearly all the others were read. This fix has not been tried in the game yet.
+Rouvy was only tried on public screenshots and on a simulated window.
 
 1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
 2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
@@ -237,7 +241,8 @@ replace the ride below.
 
 | Check | MyWhoosh | Rouvy |
 | --- | --- | --- |
-| Game detected | Not yet run | Not yet run |
+| Game detected | Yes (macOS) | Not yet run |
+| Window captured | Yes (macOS, in a window) | Not yet run |
 | Window captured in full screen | Not yet run | Not yet run |
 | Distance, speed, power, heart rate and cadence equal to the game's | Not yet run | Not yet run |
 | Delay | Not yet run | Not yet run |

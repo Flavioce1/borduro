@@ -3,7 +3,7 @@
  * The UI has no direct access to Node: it is safer that way.
  */
 import type { GameApp } from "../../src/game/running";
-import type { ScreenCaptureRequest, ScreenFrame, ScreenReading, ScreenStatus } from "./screen";
+import type { GameIconUrls, ScreenCaptureRequest, ScreenFrame, ScreenReading, ScreenStatus } from "./screen";
 import type { AlertMonitorSnapshot } from "../../src/coach/alerts";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
@@ -332,6 +332,9 @@ export interface CoachApi {
   /** Updates from the inProgressActivity.fit file written by Zwift. */
   onGameProgress(callback: (message: GameProgressMessage) => void): () => void;
   /** The running game and what is happening with the reading of its screen (see app/shared/screen.ts). */
+  /** Icons of the games installed on this computer, as image addresses. */
+  gameIcons(): Promise<GameIconUrls>;
+  onGameIcons(cb: (icons: GameIconUrls) => void): () => void;
   screenStatus(): Promise<ScreenStatus & { capture?: ScreenCaptureRequest; reading?: ScreenReading }>;
   onScreenStatus(callback: (status: ScreenStatus) => void): () => void;
   /** Downloads the reader; resolves with the status once it ends. */

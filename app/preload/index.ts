@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage, WhisperStatusMessage } from "../shared/api";
 import type { VoiceStatus } from "../shared/neuralVoice";
-import type { ScreenCaptureRequest, ScreenReading, ScreenStatus } from "../shared/screen";
+import type { GameIconUrls, ScreenCaptureRequest, ScreenReading, ScreenStatus } from "../shared/screen";
 import type { ShortcutFailure } from "../shared/shortcuts";
 
 /** Subscribes a callback to a channel and returns an unsubscribe function. */
@@ -36,6 +36,8 @@ const api: CoachApi = {
   endPendingRace: (action) => ipcRenderer.invoke("race:end-pending", action),
   exportJournal: (markdown) => ipcRenderer.invoke("journal:export", markdown),
   onGameProgress: (cb) => listen<GameProgressMessage>("game:progress", cb),
+  gameIcons: () => ipcRenderer.invoke("game:icons"),
+  onGameIcons: (cb) => listen<GameIconUrls>("game:icons-changed", cb),
   screenStatus: () => ipcRenderer.invoke("screen:status"),
   onScreenStatus: (cb) => listen<ScreenStatus>("screen:status-changed", cb),
   downloadScreenReader: () => ipcRenderer.invoke("screen:download"),

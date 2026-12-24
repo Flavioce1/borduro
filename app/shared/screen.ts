@@ -72,4 +72,7 @@ export interface ScreenFrame {
   jpeg?: Uint8Array;
 }
 
+/** Address of the icon of each game found on this computer. */
+export type GameIconUrls = Partial<Record<GameApp, string>>;
+
 export type { ScreenReading };

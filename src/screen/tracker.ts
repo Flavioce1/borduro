@@ -26,7 +26,8 @@ export interface ScreenReading {
 
 type Metric = "speedKmh" | "powerW" | "hr" | "cadence";
 
-const RANGE: Record<Metric, [number, number]> = { speedKmh: [0, 130], powerW: [0, 2500], hr: [30, 230], cadence: [0, 220] };
+/** A heart rate of 0 is the game saying that it has no sensor. */
+const RANGE: Record<Metric, [number, number]> = { speedKmh: [0, 130], powerW: [0, 2500], hr: [0, 230], cadence: [0, 220] };
 /** Change from one reading to the next (about a second) beyond which the value waits to be confirmed. */
 const JUMP: Record<Metric, number> = { speedKmh: 8, powerW: 200, hr: 10, cadence: 25 };
 /** Readings that must agree on a value after a jump. Power really does jump, in a sprint. */
@@ -98,6 +99,7 @@ export class ScreenTracker {
   private addValue(metric: Metric, read: Value | undefined, atMs: number): void {
     const [min, max] = RANGE[metric];
     if (!read || read.value < min || read.value > max) return;
+    if (metric === "hr" && read.value > 0 && read.value < 30) return;
     const seen: Seen = { ...read, atMs };
     const close = (other: Seen | undefined) => other !== undefined && atMs - other.atMs <= FORGET_MS && Math.abs(other.value - seen.value) <= JUMP[metric];
     const known = this.values.get(metric);
