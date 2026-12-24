@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { RaceRecord } from "../../src/coach/rider";
+import { isRaceTrace } from "../../src/live/trace";
 import { isReplaySource, type RaceJournal } from "../shared/api";
 
 const pendingWrites = new Map<string, Promise<string | undefined>>();
@@ -111,7 +112,7 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
     files.filter((file) => file.isFile() && file.name.endsWith(".json")).map(async ({ name }) => {
       try {
         const value: unknown = JSON.parse(await fs.readFile(path.join(dir, name), "utf8"));
-        return isJournal(value) && !isReplaySource(value.source) ? value : undefined;
+        return isJournal(value) && !isReplaySource(value.source) ? withReadableTrace(value) : undefined;
       } catch {
         return undefined;
       }
@@ -156,6 +157,13 @@ export async function deleteRace(dir: string, date: string): Promise<boolean> {
     }
   }
   return removed;
+}
+
+/** Damaged curves are left out; the rest of the race stays readable. */
+function withReadableTrace(journal: RaceJournal): RaceJournal {
+  if (journal.trace === undefined || isRaceTrace(journal.trace)) return journal;
+  const { trace: _damaged, ...rest } = journal;
+  return rest;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
