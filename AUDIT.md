@@ -184,6 +184,7 @@ pie showData
 | B16 | Pauses exclues de la charge d'entraînement | `ffe005e` |
 | Q1 | Code mort et dépendance inutile supprimés | `df2de7a` |
 | B10 | Avertissement quand il manque un vrai effort de 5 ou 20 minutes | `37a66c8`, `2a9c17b` |
+| C2 | Taille des téléchargements affichée, rien ne part sans un clic | `8d6f297` |
 
 ### Ce qui reste
 
@@ -194,7 +195,6 @@ pie showData
 | B17 | Non traité | Un test existant ignore volontairement les puissances négatives ; il faut un essai avec un vrai capteur |
 | R4 | Non traité | Effacement global et sauvegarde : une nouvelle fonction à concevoir |
 | S6 | Non traité | Sans effet avec un jeton long |
-| C2 | Non traité | Annoncer les 280 Mo avant le téléchargement |
 | Q3 | Non traité | Choix d'un linter et d'un seuil de couverture |
 | S7 | En partie | Droits en lecture seule et utilisateur simple ajoutés ; les actions restent fixées par étiquette |
 | Q2 | En partie | La formule est partagée ; les fonctions longues ne sont pas découpées |
