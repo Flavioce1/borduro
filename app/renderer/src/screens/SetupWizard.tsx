@@ -383,7 +383,7 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
     }
   };
 
-  return <CoachAiPanel idPrefix="setup-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
+  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
 }
 
 function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
@@ -471,7 +471,7 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-alerts">{t("The coach speaks first")}</FieldLabel>
-          <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
+          <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, a climb ahead, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-alerts" checked={settings.alertsEnabled} onCheckedChange={(on) => void save({ alertsEnabled: on })} />
       </Field>

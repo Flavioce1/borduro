@@ -367,7 +367,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="alerts-enabled">{t("The coach speaks first")}</FieldLabel>
-                  <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
+                  <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, a climb ahead, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
                 </FieldContent>
                 <Switch id="alerts-enabled" checked={alertsEnabled} onCheckedChange={toggleAlerts} />
               </Field>
@@ -493,7 +493,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           </section>
           <section className="panel panel-pad" aria-labelledby="server-settings">
             <h2 className="section-title mb-4" id="server-settings">{t("Coach AI")}</h2>
-            <CoachAiPanel idPrefix="settings-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={testCoach} />
+            <CoachAiPanel idPrefix="settings-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={testCoach} />
             <p className="mt-4 border-t pt-3 text-[13px] text-muted-foreground">{t("Your FIT rides, raw power data and voice recordings stay on this computer.")}</p>
           </section>
         </div>
