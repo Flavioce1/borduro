@@ -4,6 +4,7 @@ import { bestAverage, toPerSecondPower } from "../src/engine/powerCurve";
 import { believableSeconds, effortCap, maxPowerFor } from "../src/engine/shortEfforts";
 import { RaceSession, type SessionSnapshot } from "../src/live/session";
 import { followUp, isRaceTrace, TRACE_MAX_STEPS, traceRows, type RaceTrace } from "../src/live/trace";
+import { RideClock } from "../src/race/rideClock";
 import { forSeeds, type Random } from "./fixtures/random";
 
 interface Reading {
@@ -203,6 +204,38 @@ describe("the best efforts of a ride", () => {
       }
       if (best === undefined) expect(bestAverage(perSecond, windowS)).toBeUndefined();
       else expect(bestAverage(perSecond, windowS)).toBeCloseTo(best, 6);
+    });
+  });
+});
+
+describe("the clock of the race", () => {
+  it("never goes back, and counts the time awake and asleep once, whatever is done to the computer's clock", async () => {
+    await forSeeds(200, (random) => {
+      let awakeS = random.next() * 1000;
+      let wallS = 1_790_000_000;
+      const clock = new RideClock(() => awakeS, () => wallS * 1000);
+      const start = clock.now();
+      let expected = 0;
+      let last = start;
+      for (let i = 0; i < 100; i++) {
+        const passed = random.next() * 2;
+        awakeS += passed;
+        wallS += passed;
+        expected += passed;
+        if (random.chance(0.05)) {
+          // performance.now() stands still in sleep on macOS and Linux, the wall clock does not.
+          const asleep = random.int(6, 5000);
+          wallS += asleep;
+          expected += asleep;
+        } else if (random.chance(0.2)) {
+          // Set back by hand or by the network, or put right by a second or two: no time has passed.
+          wallS += random.pick([-3600, -30, -1.5, 1.5, 4]);
+        }
+        const now = clock.now();
+        expect(now).toBeGreaterThanOrEqual(last);
+        expect(now - start).toBeCloseTo(expected, 3);
+        last = now;
+      }
     });
   });
 });
