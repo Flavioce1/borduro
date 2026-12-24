@@ -151,6 +151,7 @@ function routeLog(at, endMs) {
     `[${clock(set)}] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=${ROUTE.worldId} route=  ${ROUTE.name}`,
     `[${clock(set)}] INFO LEVEL: [Route] Route stats: ${ROUTE.routeM * 100}cm long with ${ROUTE.leadinM * 100}cm leadin and ${ROUTE.ascentM * 100}cm ascent`,
     `[${clock(new Date(endMs))}] INFO LEVEL: done`,
+    "", // The app leaves out a last line with no line break: the game may still be writing it.
   ].join("\n");
 }
 
