@@ -442,6 +442,7 @@ urgent candidate and applies the limits:
 | Signal lost (90) | Power or heart rate lost: the numbers are paused | Lost for 5 s | Needs the signal back for 5 s to re-arm; 2 min cooldown |
 | Reserve 10 % (80), 50 % and 25 % (70) | "Reserve under 25%. Stay under 260 W to the finish." In a ride: the most for the next 20 minutes. "Reserve empty." at 0 | Reserve falls under the level | One alert when falling through several levels; a level re-arms 10 points above it; 3 min cooldown |
 | Milestone (60) | "5 km to go: you can hold 282 W to the line." (power left out without fresh power or speed, or with a warning sign) | 5, 2 and 1 km to go, race only | Once each; skipped when passed at the start, more than 25 % late, or on an estimated distance |
+| Climb ahead (55) | "Climb in 800 m: 1.5 km at 5%. You can hold 318 W to the top." (power left out without fresh power or a calibrated road model, or with a warning sign) | Between 800 m and 150 m from the foot of a climb, on a known, trusted course profile | Once per climb and lap; not said later than 150 m from the foot, on an estimated position, or when the top lies beyond the known road |
 | Signal back (50) | Power or heart rate back | Within 30 s of a return, only after a "lost" that was said | May follow its "lost" inside the global cap |
 | Reserve back (40) | "Reserve back to 60%: you can go again." | Back to 60 % after dipping under 35 % | Never while a warning sign is on; 3 min cooldown |
 | Over CP (30) | "Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more." | Ride only: 30 s power above CP for 5 min | Re-arms after 60 s under CP; 10 min cooldown |
@@ -456,16 +457,25 @@ question: on a known, trusted course profile it is the highest power the rider c
 road ahead (`maxPowerOnCourse`, see [Time to the finish](#time-to-the-finish-srcracetimetofinishts)); otherwise it comes from distance ÷ recent
 speed. A climbing finish therefore lowers the figure an alert gives, as it lowers the one an answer gives.
 
+The climbs announced are those of `featuresAhead`, the same as in "what's ahead?". The power is the highest that
+leaves 25 % of W′ at the top, starting from the reserve the rider has now and timed on the climb's own grades with the
+calibrated road model. The recovery on the way to the foot is not counted, so the figure is on the careful side. On a
+climb that ends at the finish nothing needs saving: the alert gives the power to the line, as the milestones do.
+Without the road model the power is left out, because the speed on the flat says nothing of the time on a climb.
+
 Alerts are saved in the race journal (time, rule, text) and rated like answers in the race review, so the
-thresholds can be tuned from real rides. Adding a rule (for example a climb ahead, once a course profile is known)
+thresholds can be tuned from real rides. Adding a rule
 means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a unit test shows how.
 
 ## Limitations
 
 - **The output check has blind spots.** Each sentence is checked before it is shown or spoken
   ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
-  and the text computed by the code is used instead. A figure written in words, a right figure used for the wrong
-  thing or a decision misread in the middle of a sentence still get through.
+  and the text computed by the code is used instead, at once. Figures are read in digits and in words, in English and
+  French, and one with a unit must come from a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
+  ([`src/coach/figures.ts`](../src/coach/figures.ts)). What still gets through: a right figure given to the wrong thing
+  in the same unit (the best 5 minutes for the power to hold), a small number in words without a unit ("five riders"),
+  a share ("half your reserve"), and a decision misread in the middle of a sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
@@ -515,7 +525,7 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    | --- | --- |
    | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
    | ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
-   | No invented number | A number found nowhere in the facts (2 % rounding allowed, whole minutes for durations) |
+   | No invented number | A figure, in digits or in words, found nowhere in the facts in the same unit (2 % and spoken rounding allowed) |
    | No false alarm | A warning, such as a heart rate called too high, that the facts do not hold |
    | Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
    | Expected content | The point a good answer makes in that situation, for ten of the scenarios |

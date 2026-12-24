@@ -1,3 +1,4 @@
+import { figuresIn, type Figure } from "./figures";
 import type { Language } from "./language";
 import { buildMessage } from "./prompt";
 import type { CoachRequest } from "./request";
@@ -7,31 +8,65 @@ import { splitSentences } from "./speechChunks";
  * Checks what the model wrote before the rider sees or hears it. The code computes and the model phrases: a sentence
  * with a figure the facts do not contain, or that says the opposite of the computed decision, is not the coach's
  * answer, and the text computed by the code is used instead.
- * Figures written in words and a figure used for the wrong thing cannot be caught this way.
+ * Figures are read in digits and in words, with their unit (see figures.ts). A right figure given to the wrong thing in
+ * the same unit (the best 5 minutes for the power to hold) cannot be caught this way.
  */
 
-/** Numbers the answer may use: every number in the message, and durations as whole minutes. */
-export function allowedNumbers(request: CoachRequest): number[] {
-  const message = buildMessage(request);
-  const out = [...message.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
-  for (const m of message.matchAll(/(\d+) min (\d+) s/g)) {
-    const total = Number(m[1]) * 60 + Number(m[2]);
-    out.push(Math.round(total / 60), Math.floor(total / 60), Math.ceil(total / 60), Math.round((total / 3600) * 10) / 10);
+/**
+ * Explanations of the facts for the model, whose figures are nobody's: "(go = 20 minutes or more…)" must not let an
+ * answer promise 20 minutes.
+ */
+const EXPLANATIONS = /\((?:go|bridge|stronger) = [^)]*\)|\(heart rate > [^)]*\)|since minutes 5 to 10/g;
+
+/** Figures of the facts, kept while the answer to this request streams in. */
+const factsOf = new WeakMap<CoachRequest, Figure[]>();
+
+function factFigures(request: CoachRequest): Figure[] {
+  let facts = factsOf.get(request);
+  if (!facts) {
+    facts = figuresIn(buildMessage(request).replace(EXPLANATIONS, ""));
+    factsOf.set(request, facts);
   }
-  return out;
+  return facts;
 }
 
-/** Figures of a sentence; "1,200" (English) and "1 200" (French) are one number, "4,2" is a decimal. */
-function numbersIn(text: string): number[] {
-  return [...text.matchAll(/\d{1,3}(?:[,\u00a0\u202f ]\d{3})+(?!\d)|\d+(?:[.,]\d+)?/g)].map(([n]) =>
-    /[,\u00a0\u202f ]\d{3}$/.test(n) ? Number(n.replace(/\D/g, "")) : Number(n.replace(",", ".")),
-  );
+/** The most a rounded figure may be off, whatever the rounding: "2 minutes" is not a way to say 1 min 5 s. */
+const MAX_ROUNDING = 0.25;
+
+/** Rounding people do when they speak: a duration to the minute, long ones to 5 minutes, seconds to 5 s. */
+function durationStep(f: Figure): number {
+  if (f.value >= 1200 && f.value % 300 === 0) return Math.max(300, f.step);
+  if (f.step === 1 && f.value >= 10 && f.value % 5 === 0) return 5;
+  return f.step;
 }
 
-/** Figures of the answer that the facts do not contain (2 % rounding allowed). */
+function sameQuantity(said: Figure, fact: Figure): boolean {
+  const off = Math.abs(said.value - fact.value);
+  if (off <= 0.02 * fact.value + 1e-9) return true;
+  if (said.unit === "zone" || off > MAX_ROUNDING * fact.value) return false;
+  // Durations round up or down ("7 minutes" for 7 min 40 s), the rest to the nearest digit said.
+  return said.unit === "s" ? off < durationStep(said) : off <= said.step / 2 + 1e-9;
+}
+
+/** A figure said without a unit ("hold 320", "about 7"): any fact may give it, durations as whole minutes. */
+function sameNumber(said: Figure, fact: Figure): boolean {
+  const near = (value: number) => Math.abs(said.said - value) <= Math.max(0.5, 0.02 * value);
+  if (fact.unit !== "s") return near(fact.said);
+  return near(fact.said) || Math.abs(said.said * 60 - fact.value) < 60;
+}
+
+/** A small number in words without a unit is rarely a measure: "one more push", "the two of you". */
+const isWording = (f: Figure) => f.words && f.unit === undefined && f.value < 20;
+
+/**
+ * Figures of the answer that the facts do not contain, as said. A figure with a unit must come from a fact in the
+ * same unit: a reserve at 45 % does not allow "hold 45 watts".
+ */
 export function inventedNumbers(text: string, request: CoachRequest): number[] {
-  const allowed = allowedNumbers(request);
-  return numbersIn(text).filter((n) => !allowed.some((a) => Math.abs(n - a) <= Math.max(0.5, 0.02 * a)));
+  const facts = factFigures(request);
+  return figuresIn(text)
+    .filter((f) => !isWording(f) && !facts.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
+    .map((f) => f.said);
 }
 
 const YES: Record<Language, RegExp> = {

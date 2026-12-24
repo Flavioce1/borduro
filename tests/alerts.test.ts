@@ -428,21 +428,21 @@ describe("the monitor's limits", () => {
 
 describe("adding a rule", () => {
   it("takes one more rule in the list, under the same limits", () => {
-    // What a "climb ahead" rule fed by a course profile would look like: a check, a candidate, a handled flag.
+    // What a new rule looks like: a check, a candidate, a handled flag.
     let said = false;
-    const climbAhead: AlertRule = {
-      check: (f) => (said || f.nowS < 10 ? undefined : { id: "climb-ahead", priority: 65, cooldownS: 300, text: "Climb in 500 m." }),
+    const drink: AlertRule = {
+      check: (f) => (said || f.nowS < 10 ? undefined : { id: "drink", priority: 65, cooldownS: 300, text: "Time to drink." }),
       handled: () => {
         said = true;
       },
     };
-    const monitor = new AlertMonitor([...defaultAlertRules(), climbAhead]);
+    const monitor = new AlertMonitor([...defaultAlertRules(), drink]);
     const input = (nowS: number): AlertInput => ({
       nowS, mode: "race", language: "en", model, balanceJ: model.wPrime, live: { balancePercent: 100, ...freshPower }, rider, progress: tenKm,
     });
     expect(monitor.tick(input(5), { busy: false })).toBeUndefined();
     expect(monitor.tick(input(10), { busy: true })).toBeUndefined();
-    expect(monitor.tick(input(11), { busy: false })?.text).toBe("Climb in 500 m.");
+    expect(monitor.tick(input(11), { busy: false })?.text).toBe("Time to drink.");
     expect(monitor.tick(input(12), { busy: false })).toBeUndefined();
   });
 });

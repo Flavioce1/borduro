@@ -7,9 +7,11 @@ import type { GameIconUrls, ScreenCaptureRequest, ScreenFrame, ScreenReading, Sc
 import type { AlertMonitorSnapshot } from "../../src/coach/alerts";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
+import type { RiderProgress } from "../../src/history/progress";
 import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { SessionSnapshot } from "../../src/live/session";
+import type { RaceTrace } from "../../src/live/trace";
 import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
 import type { TimedPower } from "../../src/race/resume";
@@ -52,6 +54,8 @@ export type ProfileMessage =
       usedAllHistory: boolean;
       /** What the coach knows about the rider, computed from the whole history (weight is added at question time). */
       rider: RiderFacts;
+      /** The last weeks of training, for the profile screen only: never sent to the coach. */
+      progress: RiderProgress;
     }
   | { ok: false; error: string };
 
@@ -80,7 +84,7 @@ export interface DemoRide {
 /** A race has a finish line; a ride (training, group ride) has none. */
 export type RideMode = "race" | "ride";
 
-/** Race journal: summary and questions, never a series of readings. */
+/** Race journal: summary, questions, and the curves of the race in coarse steps. Kept on this computer, never sent. */
 export interface RaceJournal {
   date: string;
   /** "sensors" for a live race; "replay <file>" in journals saved by the former replay mode. */
@@ -114,6 +118,8 @@ export interface RaceJournal {
   }[];
   /** What the coach said without being asked (absent from journals saved before alerts, and when none was said). */
   alerts?: JournalAlert[];
+  /** Power, heart rate and reserve over the race (absent from journals saved before the review drew them). */
+  trace?: RaceTrace;
 }
 
 /** How a race in progress was started, as saved: the demo also keeps the recorded ride it plays back. */

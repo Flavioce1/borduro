@@ -7,13 +7,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- On a route ridden before, the race window shows the course from start to finish, the rider's position on it and the
+  next climb with its distance, length and grade. The window is 80 px taller to keep the coach's answer readable.
+- Race review: the whole race as curves (power, heart rate, W′ reserve), with the coach's answers and alerts at the
+  moment they were given, and what the rider did in the two minutes after each one. The curves are recorded in steps
+  of 5 s or more, saved with the race on the computer and never sent. Races saved before this have no curves and
+  read as before.
+- Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
+  records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
+  little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
 - When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
   offer now shows after a reload or a closed window, not only after a restart of the app.
+- The race window says when the race can no longer be saved (disk full), and a race report that could not be saved can
+  be tried again. Time the computer spends asleep in a race is a gap, not riding. After two slow failures in a row,
+  the model is left alone for a minute and the computed answers come at once.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
   Mac with MyWhoosh standing still, not yet on a real ride. The icon of the game shown is the one of the app installed
   on the computer.
+- Safer following of the games. With two games open, Borduro follows the one the rider moves in, then the one just
+  opened. A window that is no longer drawn (minimized, hidden, crashed) no longer passes for the present, and the game
+  is found again when it changes windows. A misread digit that lasts, a lost digit, a number split in two or a zero in
+  passing are no longer believed; Rouvy is also read with the units of other languages and on very wide windows. A
+  Zwift ride left without being saved stops the distance, and a race goes on from its distance to go when the rider
+  changes games. Tested on simulated games only.
 - A ride open in Zwift can be started before the first pedal stroke, and the start screen names its route. Its length
   is rounded to the kilometre until an earlier ride gave the exact finish: the figure Zwift shows is not in its files.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
@@ -31,6 +49,8 @@ All notable changes to this project are documented here. The format follows
   in the review; older journals stay readable.
 - In a race on a known route, the reserve and milestone alerts give the power to hold to the finish ridden on the
   course profile, like the answers, instead of distance ÷ speed.
+- On a route ridden before, the coach announces a climb about 800 m before its foot: its length, its grade and the
+  power to hold to the top with a quarter of the reserve left, or to the line when the climb is the finish.
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
@@ -177,7 +197,9 @@ All notable changes to this project are documented here. The format follows
   the question says so.
 - What the model writes is checked before it is shown or read aloud, sentence by sentence while it streams in: a
   figure the facts do not contain, or a decision opposite to the computed one, and the text computed by the code is
-  given instead.
+  given instead. Figures written in words count too ("three hundred and ninety watts"), a figure must be in the unit of
+  its fact (a reserve at 45 % does not allow "hold 45 watts"), and the computed answer comes as soon as a sentence is
+  wrong, without waiting for the model to finish.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
@@ -206,6 +228,10 @@ All notable changes to this project are documented here. The format follows
 - The server's Docker image installs exactly the files of the lockfile, checked against their hashes. CI no longer runs
   the install scripts of the packages, nor keeps its GitHub token on disk. No known vulnerability in the packages used
   to build the app (`semver` under electron-builder).
+- The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
+  Node.js or with a debugger.
+- On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
+  longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
 - A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
   access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
