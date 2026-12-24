@@ -60,7 +60,7 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
   `userData/voices/` on first use. Without the runtime, the app falls back to the system voices.
 
 All three first build `whisper-cli` (section 3); packaging stops if the binary for an architecture is missing
-(`scripts/whisper/check-bundled.cjs`). CI builds unsigned installers for every pull request and push to `main` (`package` job in
+(`scripts/whisper/check-bundled.cjs`). CI builds installers without a certificate for every pull request and push to `main` (`package` job in
 `.github/workflows/ci.yml`, with `CSC_IDENTITY_AUTO_DISCOVERY=false`) and keeps them as artifacts for 7 days.
 
 ## 3. Local speech recognition (`whisper.cpp`)
@@ -96,11 +96,21 @@ downloads when the rider accepts it.
 
 ### macOS signing and the hardened runtime
 
-Builds are currently unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`, or `-c.mac.identity=null` for `npm run pack`).
+There is no Apple Developer certificate yet, so the macOS app is signed ad hoc (`identity: "-"` in
+`electron-builder.yml`); `npm run pack` skips signing (`-c.mac.identity=null`).
+
+- An ad hoc signature names no developer: macOS still stops a copy downloaded with a browser the first time. The rider
+  opens it from System Settings → Privacy & Security → **Open Anyway**. Without a signature on the whole app, macOS
+  says instead that the app is "damaged" and offers no way to open it.
+- `scripts/check-mac-app.sh` runs in CI: it checks the signature of the app inside each `.dmg`, then starts it. It does
+  not replace a try with a browser download on a second Mac.
+- The hardened runtime is off: with an ad hoc signature it refuses to load the app's own frameworks.
+- **With a certificate:** remove `identity`, set `hardenedRuntime: true`, and set the notarization variables of
+  section 2.
 
 - Apple Silicon refuses to run code without a signature. The arm64 linker signs `whisper-cli` ad hoc, and the
-  build script signs both macOS binaries ad hoc again (`codesign --sign -`) after copying them. That is enough for
-  an unsigned build: the binary is not signed as part of the app, so it keeps that ad hoc signature.
+  build script signs both macOS binaries ad hoc again (`codesign --sign -`) after copying them. Packaging signs them
+  once more with the rest of the app.
 - With a Developer ID, electron-builder (`@electron/osx-sign`) signs every Mach-O file in the bundle, including
   `Contents/Resources/whisper/whisper-cli`, with the hardened runtime and `entitlementsInherit`. Notarization
   requires exactly that (Developer ID, hardened runtime, secure timestamp on every executable). Check it with
@@ -110,8 +120,8 @@ Builds are currently unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`, or `-c.mac.i
   not generate code (Metal compiles its shaders in a system service), and links no third-party library, so library
   validation passes. The inherited entitlements (JIT, microphone, Bluetooth) are harmless to it.
 - Gatekeeper: the binary is started by the app, never opened by the rider, so it is covered by the check of the
-  app itself. A downloaded, quarantined, unsigned build is not tested yet: check that a voice question works after
-  installing from the `.dmg` on a second Mac (right-click → Open for the app the first time).
+  app itself. A copy downloaded with a browser is not tested yet: check that a voice question works after
+  installing from the `.dmg` on a second Mac (**Open Anyway** the first time).
 
 ### The speech model
 
