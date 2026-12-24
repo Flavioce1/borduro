@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeProfile, importFitFiles } from "../app/main/history";
 import { checkFitWeight, parseFitDetailed } from "../src/history/fit";
-import { fitFile } from "./fixtures/fitFile";
+import { fitFile, tooHeavy } from "./fixtures/fitFile";
 
 const START_S = Date.UTC(2026, 10, 20, 18) / 1000;
 const ride = (seconds: number) =>
@@ -12,15 +12,6 @@ const ride = (seconds: number) =>
     Array.from({ length: seconds }, (_, i) => ({ atS: START_S + i, distanceM: i * 10, power: i < 300 ? 300 : 240 })),
     false,
   );
-
-/** A ride followed by more messages than any device writes: the declared layout makes the file heavy, not its size. */
-function heavyFile(): Buffer {
-  const start = ride(1500);
-  const layout = Buffer.from([0x41, 0, 0, 20, 0, 255, ...Array.from({ length: 255 }, () => [4, 0, 2]).flat()]);
-  const file = Buffer.concat([start.subarray(0, -2), layout, Buffer.alloc(40_000, 0x01), Buffer.alloc(2)]);
-  file.writeUInt32LE(file.length - 16, 4);
-  return file;
-}
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -42,7 +33,7 @@ describe("weight of a ride file", () => {
   });
 
   it("refuses a file that asks for far more work than a ride, before parsing it", async () => {
-    const file = heavyFile();
+    const file = tooHeavy(ride(1500));
     expect(file.length).toBeLessThan(100_000);
     await expect(parseFitDetailed(file)).rejects.toThrow("too heavy");
   });
@@ -55,7 +46,7 @@ describe("weight of a ride file", () => {
     const { downloads, importDir } = await folders();
     const [good, heavy] = [path.join(downloads, "good.fit"), path.join(downloads, "heavy.fit")];
     await fs.writeFile(good, ride(1500));
-    await fs.writeFile(heavy, heavyFile());
+    await fs.writeFile(heavy, tooHeavy(ride(1500)));
     expect(await importFitFiles([heavy, good], importDir)).toBe(1);
     expect(await fs.readdir(importDir)).toEqual(["good.fit"]);
   });
@@ -63,7 +54,7 @@ describe("weight of a ride file", () => {
   it("skips one already in the rides folder, and still computes the profile", async () => {
     const { zwiftDir } = await folders();
     await fs.writeFile(path.join(zwiftDir, "2026-11-20-18-00-00.fit"), ride(1500));
-    await fs.writeFile(path.join(zwiftDir, "2026-11-21-18-00-00.fit"), heavyFile());
+    await fs.writeFile(path.join(zwiftDir, "2026-11-21-18-00-00.fit"), tooHeavy(ride(1500)));
     const profile = await computeProfile(zwiftDir, { windowDays: 0 });
     expect(profile).toMatchObject({ rides: 1, skipped: 1 });
   });

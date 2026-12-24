@@ -38,7 +38,9 @@ function readableFit(buffer: Buffer | ArrayBuffer): Buffer | ArrayBuffer {
   const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : buffer;
   if (!isRecordingFit(bytes)) return buffer;
   const headerSize = bytes[0] ?? 0;
-  const copy = Buffer.concat([Buffer.from(bytes), Buffer.alloc(2)]); // + room for the missing CRC
+  // No room is added for the missing CRC: the file can stop in the middle of a record, whose power or distance would
+  // then be read from those zeros.
+  const copy = Buffer.from(bytes);
   copy.writeUInt32LE(bytes.length - headerSize, 4);
   return copy;
 }
@@ -110,6 +112,12 @@ export function withoutStrayTimes<T extends { timestamp?: Date | string }>(recor
   return records.filter((_, i) => !(Math.abs((times[i] as number) - middle) > MAX_FROM_MIDDLE_MS));
 }
 
+/** The earliest record. A device that corrects its clock during the ride can date the first ones after the next. */
+const startOf = (records: readonly RawRecord[]): number | undefined => {
+  const times = records.map((r) => (r.timestamp === undefined ? NaN : new Date(r.timestamp).getTime())).filter(Number.isFinite);
+  return times.length > 0 ? times.reduce((a, b) => Math.min(a, b)) : undefined;
+};
+
 /** Like parseFit, but also returns the absolute time of the first record (Unix epoch ms). */
 export function parseFitDetailed(
   buffer: Buffer | ArrayBuffer,
@@ -124,11 +132,7 @@ export function parseFitDetailed(
         return;
       }
       const records = withoutStrayTimes((data as { records?: RawRecord[] } | undefined)?.records ?? []);
-      const first = records.find((r) => r.timestamp !== undefined)?.timestamp;
-      resolve({
-        startMs: first === undefined ? undefined : new Date(first).getTime(),
-        samples: recordsToSamples(records),
-      });
+      resolve({ startMs: startOf(records), samples: recordsToSamples(records) });
     });
   });
 }
@@ -138,15 +142,16 @@ export function recordsToSamples(records: readonly RawRecord[]): Sample[] {
   const withTime = records.filter(
     (r): r is RawRecord & { timestamp: Date | string } => r.timestamp !== undefined,
   );
-  if (withTime.length === 0) return [];
+  const start = startOf(withTime);
+  if (start === undefined) return [];
   const toMs = (r: { timestamp: Date | string }) => new Date(r.timestamp).getTime();
-  const start = toMs(withTime[0] as { timestamp: Date | string });
 
   const samples: Sample[] = [];
   for (const r of withTime) {
     if (typeof r.power !== "number" || !Number.isFinite(r.power) || r.power < 0 || r.power >= MAX_POWER_W) continue;
     const sample: Sample = { t: (toMs(r) - start) / 1000, power: r.power };
-    if (typeof r.heart_rate === "number") sample.hr = r.heart_rate;
+    // 0 is a file written without a heart-rate sensor: nothing was measured, and nothing is lost.
+    if (typeof r.heart_rate === "number" && r.heart_rate > 0) sample.hr = r.heart_rate;
     if (typeof r.cadence === "number") sample.cadence = r.cadence;
     if (typeof r.speed === "number") sample.speedKmh = r.speed * 3.6;
     if (typeof r.distance === "number") sample.distanceM = r.distance;
