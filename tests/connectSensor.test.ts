@@ -76,10 +76,12 @@ describe("connecting a power sensor", () => {
     bike.send(...bikeData(88, 999));
     expect(values).toEqual([["power", 250], ["cadence", 88]]);
 
+    // Once its cranks give a cadence, the other profile is no longer needed.
+    measurement.send(...crankData(255, 10, 0));
+    measurement.send(...crankData(255, 13, 2048));
     values.length = 0;
-    measurement.send(...crankData(255, 1, 0));
     bike.send(...bikeData(20, 999));
-    expect(values).toEqual([["power", 255]]);
+    expect(values).toEqual([]);
   });
 
   it("reads a trainer that only has the Fitness Machine profile, and the grade it shares", async () => {
