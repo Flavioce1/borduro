@@ -165,6 +165,18 @@ async function run() {
     const offer = await evaluate('document.querySelector("[data-testid=race-in-progress]").innerText');
     assert.match(offer, /Resume the race in progress, [\d.]+ km to go/);
     assert.match(offer, /1 question/);
+    // Trying the demo in between touches neither the race left nor its offer.
+    const before = await fs.readFile(progressFile, "utf8");
+    assert.ok(await button("Try a demo"));
+    await waitText("Demo · made-up race");
+    await pause(2500);
+    assert.ok(await button("Finish"));
+    await waitText("Confirm");
+    await pause(600);
+    assert.ok(await button("Confirm"));
+    await waitText("Demo review");
+    assert.equal(await fs.readFile(progressFile, "utf8"), before, "the race left is untouched by the demo");
+    assert.ok(await button("Leave the demo"));
     await until(() => button("Resume"), "resume enabled");
     await waitText("Demo ×60");
     await waitText("Race resumed.");

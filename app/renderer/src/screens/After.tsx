@@ -13,9 +13,11 @@ import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
 import { alertTitle, verdictWord } from "./Race";
 
-export function After({ engine, onNew, onJournal, save }: {
+export function After({ engine, onNew, onDemo, onJournal, save }: {
   engine: RaceEngine;
   onNew: () => void;
+  /** Plays the demo again. */
+  onDemo: () => void;
   onJournal: () => void;
   save: () => void;
 }) {
@@ -44,6 +46,21 @@ export function After({ engine, onNew, onJournal, save }: {
   };
 
   const race = engine.journal();
+  if (engine.isTour) {
+    return (
+      <>
+        <PageHeading title={t("Demo review")} actions={
+          <>
+            <Button type="button" variant="outline" data-sfx="none" onClick={onDemo}>{t("Play the demo again")}</Button>
+            <Button type="button" onClick={onNew}>{t("Leave the demo")}</Button>
+          </>
+        }>
+          <p>{t("A made-up rider in a made-up race. Nothing of it is saved: neither in the history, nor in your profile. After a real race, you rate each piece of advice here.")}</p>
+        </PageHeading>
+        <RaceReport race={race} />
+      </>
+    );
+  }
   return (
     <>
       <PageHeading title={race.mode === "ride" ? t("Ride review") : t("Race review")} actions={

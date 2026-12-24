@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
+  the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
+  race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
