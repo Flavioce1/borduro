@@ -596,6 +596,14 @@
   .race-curves .reader { position: absolute; cursor: crosshair; border-radius: 6px; }
   .race-curves .line-key { width: 12px; height: 2px; border-radius: 1px; background: var(--tone); }
 
+  /* The image to share: its preview beside what it shows, above it in a narrow window. */
+  .share-maker { display: grid; gap: 24px; }
+  .share-preview { width: 100%; max-width: 380px; overflow: hidden; border-radius: var(--radius-panel); box-shadow: var(--shadow-1); }
+  .share-preview > canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; }
+  @media (min-width: 760px) {
+    .share-maker { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; }
+  }
+
   .advice-mark {
     position: absolute;
     display: grid;

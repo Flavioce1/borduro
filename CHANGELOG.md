@@ -7,14 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
-  speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
-  that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
-- Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
-  when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
-  chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
-  setting and Windows contrast themes. Checked with an automatic audit and emulated settings, not yet with a real
-  screen reader or on Windows.
+- An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
+  curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
+  until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
+  distance, the route's name and the relief ridden; races saved before show the distance aimed for, without relief.
 - **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
   back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
   is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
@@ -54,6 +50,19 @@ All notable changes to this project are documented here. The format follows
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
 - Borduro interface: profile and race journal screens, floating race window, light and dark themes.
+- Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
+  when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
+  chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
+  setting and Windows contrast themes. Checked with an automatic audit and emulated settings, not yet with a real
+  screen reader or on Windows.
+- The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
+  speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
+  that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
+- Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
+  when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
+  chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
+  setting and Windows contrast themes. Checked with an automatic audit and emulated settings, not yet with a real
+  screen reader or on Windows.
 - Peloton mode: group clustering, bridge-or-stay and rival assessment.
 - Voice questions transcribed on device with whisper.cpp; spoken answers.
 - Server: access tokens, hourly quotas, streamed answers (SSE), Dockerfile.
@@ -294,9 +303,14 @@ All notable changes to this project are documented here. The format follows
   the game stayed open overnight.
 - Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
   hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
+- Close to the line on a known route, the power to the finish was too high: the rider's best short efforts were read for
+  the time of a faster ride than the one they allow. In the last 300 m at 8 %, one profile was told 617 W, a power the
+  coach answers "no" to when asked; it is now 472 W.
 
 ### Security
 
+- Impossible times or values in the curves of a saved race can no longer freeze its review: the curves are left out and
+  the rest of the race stays readable.
 - Server: a refused request is cut when it goes on sending, a request has 10 seconds to arrive, and `docker stop` lets
   the answers under way finish instead of killing them after 10 seconds. An empty answer of the model is an error in
   JSON too, as it was in streaming.
