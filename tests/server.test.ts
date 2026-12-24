@@ -73,7 +73,7 @@ describe("coach server", () => {
       expect((await send(request)).status).toBe(200);
       expect(received).toContain('Question (the rider\'s own words): "je mange maintenant ?"');
       expect(received).toContain("Session: a ride, no finish line.");
-      expect(received).toContain("Heart rate: 140 pulsations, normal for this effort; 85 pour cent of the 165 pulsations usual at critical power.");
+      expect(received).toContain("Heart rate: 140 pulsations; 85 pour cent of the 165 pulsations usual at threshold power.");
       expect((await send({ ...request, live: { ...request.live, hr: 999 } })).status).toBe(400);
       expect((await send({ ...request, facts: { ...request.facts, question: "<b>hi</b>" } })).status).toBe(400);
     } finally {
