@@ -12,7 +12,12 @@ beforePack: scripts/whisper/check-bundled.cjs
 mac:
   category: public.app-category.sports
   icon: build/icon.png
-  hardenedRuntime: true
+  # No Apple Developer certificate yet: "-" signs the whole app ad hoc. Without it only Electron's own binary keeps a
+  # signature, which no longer matches the app, and macOS calls a downloaded copy "damaged" with no way to open it.
+  # The hardened runtime would refuse to load the frameworks of an ad hoc app. With a certificate: remove `identity`
+  # and set hardenedRuntime back to true (docs/DEPLOYMENT.md).
+  identity: "-"
+  hardenedRuntime: false
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
