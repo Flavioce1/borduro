@@ -11,7 +11,8 @@ function cached<T>(build: (locale: string) => T): () => T {
   };
 }
 const km1 = cached((l) => new Intl.NumberFormat(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-const int = cached((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0 }));
+// "negative": a reserve just under zero reads 0, not -0.
+const int = cached((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0, signDisplay: "negative" }));
 
 /** 12400 m -> "12.4" (English) or "12,4" (French) */
 export const fmtKm = (m: number) => km1().format(m / 1000);

@@ -19,7 +19,7 @@ export interface LiveFacts {
   balancePercent: number;
   balanceTrend?: number;
   hr?: number;
-  /** Heart rate per watt now vs minutes 5–10 of the ride, in percent (see RaceSession.hrDriftPercent). */
+  /** Heart rate now vs minutes 5–10 of the ride at the same power, in percent (see RaceSession.hrDriftPercent). */
   hrDriftPct?: number;
   cadenceRpm?: number;
   speedKmh?: number;
@@ -110,7 +110,10 @@ const NEAR_MAX_SHARE = 0.97;
 /** Riding easy (5 min and 30 s under 80 % and 85 % of CP) with the heart rate of a threshold effort. */
 const EASY_5MIN_OF_CP = 0.8;
 const EASY_30S_OF_CP = 0.85;
-/** Heart rate per watt up 10 % on the start of the ride: well past the 5 % usually read as decoupling. */
+/**
+ * Heart rate up 10 % on the start of the ride for the same power. No study sets the limit: in 82,303 marathon runners
+ * 10 % is where the drift stops being called low (Smyth et al. 2022). See docs/PHYSIOLOGY.md.
+ */
 const DRIFT_ALERT_PCT = 10;
 
 /**

@@ -99,6 +99,8 @@ export class BackgroundWriter {
     private readonly file: string,
     /** Builds the text to write, from the state at the time of writing. */
     private readonly render: () => Promise<string>,
+    /** The file holds something the app could not read: it is renamed, never written over. */
+    private setAside = false,
   ) {}
 
   schedule(): void {
@@ -107,6 +109,12 @@ export class BackgroundWriter {
       .then(async () => {
         if (this.pending > 1) return; // a newer write follows and will carry the latest state
         const text = await this.render();
+        if (this.setAside) {
+          await fs.promises.rename(this.file, `${this.file}.damaged`).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== "ENOENT") throw error; // the rider may have removed it since
+          });
+          this.setAside = false;
+        }
         await writeFileAtomic(this.file, text, { mode: 0o600 });
       })
       .catch((error: unknown) => console.error(`Could not save ${path.basename(this.file)}:`, error))
@@ -139,22 +147,29 @@ export class SettingsStore {
     private readonly systemLanguage: Language | undefined,
     /** Sealed values that could not be opened on load; written back until the user replaces them. */
     private readonly sealed: Record<string, string>,
+    unreadable: boolean,
   ) {
-    this.writer = new BackgroundWriter(file, async () =>
-      JSON.stringify(await sealSecrets(this.current, SECRET_SETTINGS, this.secret, this.sealed), null, 2),
+    this.writer = new BackgroundWriter(
+      file,
+      async () => JSON.stringify(await sealSecrets(this.current, SECRET_SETTINGS, this.secret, this.sealed), null, 2),
+      unreadable,
     );
   }
 
   /** Reads the file once; the keychain is only reachable asynchronously. */
   static async load(file: string, secret?: SecretCodec, systemLanguage?: Language): Promise<SettingsStore> {
     let raw: unknown;
+    let unreadable = false;
     try {
-      raw = JSON.parse(await fs.promises.readFile(file, "utf8"));
-    } catch {
-      raw = undefined; // first launch or corrupted file: default settings
+      // Some settings are only set by editing the file, and Windows editors may start it with a byte order mark.
+      raw = JSON.parse((await fs.promises.readFile(file, "utf8")).replace(/^\uFEFF/, ""));
+    } catch (error) {
+      // First launch, a typo or a file held by another program: default settings.
+      unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
+      if (unreadable) console.error("Could not read the settings:", error);
     }
     const opened = await openSecrets(raw, SECRET_SETTINGS, secret);
-    const store = new SettingsStore(file, normalizeSettings(opened.value, systemLanguage), secret, systemLanguage, opened.sealed);
+    const store = new SettingsStore(file, normalizeSettings(opened.value, systemLanguage), secret, systemLanguage, opened.sealed, unreadable);
     if (opened.reseal) store.writer.schedule();
     return store;
   }
