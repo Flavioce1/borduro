@@ -46,6 +46,14 @@ function arcScale(a: Direction, b: Direction): number {
   return half > 0 ? Math.min(1.3, half / Math.sin(half)) : 1;
 }
 
+/**
+ * Path ridden over `seconds` without a position. Short lag: keep the current speed. Long gap: the steadier trend speed
+ * is a safer bet, but only from there on, or the distance would jump when the lag gets long.
+ */
+function crossing(speed: number, trendSpeed: number, seconds: number): number {
+  return speed * Math.min(seconds, MAX_REGULAR_GAP_S) + trendSpeed * Math.max(0, seconds - MAX_REGULAR_GAP_S);
+}
+
 interface OdoPoint {
   atMs: number;
   /** Cumulative path since the first position, in meters, before scaling. */
@@ -145,9 +153,7 @@ export class LiveDistance {
     const lagS = Math.max(0, (nowMs - sinceMs) / 1000);
     if (lagS > (this.legacy ? LEGACY_MAX_LAG_S : MAX_DEAD_RECKONING_S)) return undefined;
     const estimated = lagS > MAX_REGULAR_GAP_S;
-    // Short lag: keep the current speed. Long gap: the steadier trend speed is a safer bet.
-    const crossingKmh = estimated && !this.legacy ? trendSpeedKmh : speedKmh;
-    distanceM += (crossingKmh / 3.6) * lagS;
+    distanceM += crossing(speedKmh / 3.6, this.legacy ? speedKmh / 3.6 : trendSpeedKmh / 3.6, lagS);
     return {
       distanceM,
       speedKmh: estimated && !this.legacy ? trendSpeedKmh : speedKmh,
