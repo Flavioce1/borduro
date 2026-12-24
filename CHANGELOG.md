@@ -118,6 +118,10 @@ All notable changes to this project are documented here. The format follows
   long numbers and nearby riders' names, instead of being refused.
 - Heart-rate cautions: a heart rate as high as at CP while riding easy (or at the highest seen, in a ride) turns
   a "yes" into "ease off"; a large drift is noted.
+- Coach evaluation, wider: forty-nine situations instead of seventeen, half in French, with four riders, bridges,
+  rivals, zones, the road ahead and questions that are not about the ride. Each answer gets one grade (good, clumsy,
+  beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
+  charts.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 
@@ -150,10 +154,6 @@ All notable changes to this project are documented here. The format follows
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 - Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
   saved to a file, three more situations, and checks for false alarms, jargon and symbols.
-- Coach evaluation, wider: forty-nine situations instead of seventeen, half in French, with four riders, bridges,
-  rivals, zones, the road ahead and questions that are not about the ride. Each answer gets one grade (good, clumsy,
-  beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
-  charts.
 - [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
   was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
   or that the training load reads a little low, are corrected.
@@ -214,9 +214,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
-  when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
-  answer is fixed: no figure and no language model has a part in it.
 - Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
   llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
   20 s. Borduro now asks it to answer at once.
@@ -273,6 +270,9 @@ All notable changes to this project are documented here. The format follows
   change ignored the power until the clock caught up.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
+- A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
+  when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
+  answer is fixed: no figure and no language model has a part in it.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
