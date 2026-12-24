@@ -9,7 +9,7 @@ import { checkFitWeight } from "../../src/history/fit";
 import type { RaceJournal } from "../shared/api";
 import { backupSettings, type Settings } from "../shared/settings";
 import { importDestination } from "./history";
-import { isJournal, listRaces, renameWithRetry, saveRace, withReadableTrace, writeFileAtomic } from "./raceJournal";
+import { isJournal, listRaces, renameWithRetry, saveRace, withReadableDrawings, writeFileAtomic } from "./raceJournal";
 
 /**
  * A backup of the rider's data: one gzip file of JSON lines, a header, the settings, one line per race and per imported
@@ -198,7 +198,7 @@ function readRecord(value: Record<string, unknown>): BackupRecord {
     return { type: "settings", settings: backupSettings(value.settings) };
   }
   if (value.type === "race" && isJournal(value.race) && isIsoDate(value.race.date)) {
-    const { game, ...race } = withReadableTrace(value.race);
+    const { game, ...race } = withReadableDrawings(value.race);
     // The review looks the game up by name: one it does not know is left out.
     return { type: "race", race: { ...race, ...(typeof game === "string" && Object.hasOwn(GAME_NAMES, game) && { game }) } };
   }
