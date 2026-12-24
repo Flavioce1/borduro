@@ -30,8 +30,13 @@ describe("the road kept with a race", () => {
     expect(riddenRoad({ distanceM: 0, profile: profile(10_000), fromM: 0, toM: 0 })).toEqual({ distanceM: 0 });
   });
 
+  it("keeps a name it can read back", () => {
+    expect(isRiddenRoad(riddenRoad({ distanceM: 10, route: "x".repeat(500) }))).toBe(true);
+  });
+
   it("refuses a damaged one", () => {
-    for (const bad of [null, "road", {}, { distanceM: -1 }, { distanceM: 5, route: 3 }, { distanceM: 5, altM: [1] }, { distanceM: 5, altM: [1, "2"] }]) {
+    for (const bad of [null, "road", {}, { distanceM: -1 }, { distanceM: 5, route: 3 }, { distanceM: 5, altM: [1] }, { distanceM: 5, altM: [1, "2"] },
+      { distanceM: 1e9 }, { distanceM: Number.NaN }, { distanceM: 5, altM: [1, 1e300] }, { distanceM: 5, route: "x".repeat(201) }]) {
       expect(isRiddenRoad(bad)).toBe(false);
     }
   });

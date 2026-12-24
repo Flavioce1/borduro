@@ -202,7 +202,7 @@ function drawRelief(ctx: Ctx, relief: NonNullable<RaceImage["relief"]>, top: num
 
 /** Round watts from zero up to the highest point of the curve, four lines at most. */
 function powerTicks(peak: number): number[] {
-  const step = [50, 100, 200, 250, 500, 1000].find((s) => peak / s < 4) ?? 1000;
+  const step = [50, 100, 200, 250, 500, 1000].find((s) => peak / s < 4) ?? Math.ceil(peak / 4000) * 1000;
   return Array.from({ length: Math.floor(peak / step) + 1 }, (_, i) => i * step);
 }
 

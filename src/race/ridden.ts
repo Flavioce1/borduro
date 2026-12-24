@@ -24,9 +24,12 @@ export interface RiddenStretch {
 export const RELIEF_POINTS = 161;
 /** A relief with more unknown road than this is left out. */
 const MIN_KNOWN_SHARE = 0.6;
+/** A race can come back from a backup file written by anyone: longer names and larger numbers are damage. */
+const MAX_NAME_LENGTH = 200;
+const MAX_M = 1e7;
 
 export function riddenRoad({ distanceM, route, profile, fromM, toM }: RiddenStretch): RiddenRoad {
-  const road: RiddenRoad = { distanceM: Math.round(distanceM), ...(route && { route }) };
+  const road: RiddenRoad = { distanceM: Math.round(distanceM), ...(route && { route: route.slice(0, MAX_NAME_LENGTH) }) };
   // A profile whose passes disagree is not drawn.
   if (!profile || profile.confidence === "low" || fromM === undefined || toM === undefined || !(toM > fromM)) return road;
   const altM = Array.from({ length: RELIEF_POINTS }, (_, i) => {
@@ -37,13 +40,13 @@ export function riddenRoad({ distanceM, route, profile, fromM, toM }: RiddenStre
   return known >= MIN_KNOWN_SHARE * RELIEF_POINTS ? { ...road, altM } : road;
 }
 
-const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isMetres = (value: unknown): value is number => typeof value === "number" && Math.abs(value) <= MAX_M;
 
 /** Checks a road read from disk: a damaged one is left out and the rest of the race stays readable. */
 export function isRiddenRoad(value: unknown): value is RiddenRoad {
   if (typeof value !== "object" || value === null) return false;
   const { distanceM, route, altM } = value as Record<string, unknown>;
-  return isNumber(distanceM) && distanceM >= 0 &&
-    (route === undefined || typeof route === "string") &&
-    (altM === undefined || (Array.isArray(altM) && altM.length > 1 && altM.length <= 1000 && altM.every((v) => v === null || isNumber(v))));
+  return isMetres(distanceM) && distanceM >= 0 &&
+    (route === undefined || (typeof route === "string" && route.length <= MAX_NAME_LENGTH)) &&
+    (altM === undefined || (Array.isArray(altM) && altM.length > 1 && altM.length <= 1000 && altM.every((v) => v === null || isMetres(v))));
 }
