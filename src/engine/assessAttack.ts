@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "./criticalPower";
+import { LONG_EFFORT_S, longEffortSeconds } from "./longEfforts";
 import { believableSeconds, maxPowerFor, type ShortBests } from "./shortEfforts";
 
 export interface AttackAssessment {
@@ -29,7 +30,9 @@ export function assessAttack(input: {
 
   const usable = Math.max(balanceJ, 0);
   const over = targetPower - model.cp;
-  const maxSeconds = over <= 0 ? Number.POSITIVE_INFINITY : Math.min(usable / over, believableSeconds(targetPower, bests));
+  const fromReserve = over <= 0 ? Number.POSITIVE_INFINITY : Math.min(usable / over, believableSeconds(targetPower, bests));
+  // Only a finish more than an hour away brings in the limit of long efforts: under critical power, nearer, there is none.
+  const maxSeconds = remainingS > LONG_EFFORT_S ? Math.min(fromReserve, longEffortSeconds(model, targetPower)) : fromReserve;
   const maxPowerToFinish = maxPowerFor(model, balanceJ, remainingS, bests);
 
   return {

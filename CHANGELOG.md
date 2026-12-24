@@ -143,6 +143,9 @@ All notable changes to this project are documented here. The format follows
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 - Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
   saved to a file, three more situations, and checks for false alarms, jargon and symbols.
+- [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
+  was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
+  or that the training load reads a little low, are corrected.
 
 ### Changed
 
@@ -187,6 +190,11 @@ All notable changes to this project are documented here. The format follows
   units in full, at most two numbers); every answer is rewritten for the ear before speech ("230 watts", not
   "230 W"); the most natural system voice is picked automatically, never a novelty one, and can be changed and
   tested in Settings and in the first-launch setup.
+- The W′ reserve recovers with the time constant of Skiba's differential model. The former one mixed two forms of the
+  model: the reserve fell far under zero in repeated efforts, and came back while riding at critical power. Checked
+  against published intervals to exhaustion, not on a real race yet.
+- More than an hour from the finish, the coach no longer promises critical power to the line: its answers follow the
+  same limit as the pace plan, about 7 % lower for two hours and 14 % for four on a typical profile.
 
 ### Fixed
 
@@ -248,12 +256,24 @@ All notable changes to this project are documented here. The format follows
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
 - Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
 - The server's Docker image builds again, and no longer runs as root.
+- Settings: a file that cannot be read (a typo in a setting edited by hand, a file held by another program) is kept as
+  `settings.json.damaged` instead of being written over with the defaults, keys and sensors included; and a file saved
+  by a Windows editor with a byte order mark is read. A server address copied with a query (`?...`) or a fragment
+  (`#...`) is refused at once, instead of making every question fail.
+- The rider's own model: the answers of Mistral's reasoning models are read ("[object Object]" was shown and spoken),
+  an answer cut at the token limit or by the provider's filter gives way to the computed one, and no word is lost when
+  the network cuts a line end in two (coach server included).
+- Strava: the latest rides are no longer missed when Strava sends a short page of the list, and the reason is given when
+  Strava cannot be reached. The Strava and imported rides stay in the profile when the system refuses the game's folder.
+- Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
 - Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
   chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
   the game stayed open overnight.
+- Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
+  hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
 
 ### Security
 
