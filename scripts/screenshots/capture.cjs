@@ -6,13 +6,14 @@
 //   SHOT_SET=dark    docs/images/profile-dark.jpg  power profile, dark theme
 //                    docs/images/review-dark.jpg   a race review with answers and alerts, dark theme
 //   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
+//   SHOT_SET=relief  docs/images/race-relief.jpg   the race window on a route ridden before: the relief strip
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { app, BrowserWindow } = require("electron");
-const { writeDemoData } = require("./demo-data.cjs");
+const { writeDemoData, writeLiveRide } = require("./demo-data.cjs");
 
 const SET = process.env.SHOT_SET;
 const OUT = path.resolve(process.env.SHOTS_DIR || path.join("docs", "images"));
@@ -90,15 +91,20 @@ async function until(test, what) {
 }
 
 async function run() {
-  if (!["start", "setup", "dark", "race"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark or race");
+  if (!["start", "setup", "dark", "race", "relief"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, race or relief");
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
   const { activitiesDir, newestRide } = writeDemoData(path.join(work, "Zwift"));
   process.env.COACH_USER_DATA = userData;
-  // The demo replays the newest ride: it enables the start button, and drives the race window.
-  process.env.COACH_DEMO_RIDE = "latest";
-  process.env.COACH_DEMO_SPEED = "5";
+  let writeRide = () => {};
+  if (SET === "relief") {
+    writeRide = writeLiveRide(path.join(work, "Zwift"), Number(process.env.SHOT_RIDE_M || 6200));
+  } else {
+    // The demo replays the newest ride: it enables the start button, and drives the race window.
+    process.env.COACH_DEMO_RIDE = "latest";
+    process.env.COACH_DEMO_SPEED = "5";
+  }
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
     setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : "light", language: "en",
@@ -155,6 +161,20 @@ async function run() {
     // The list of advice, with its heading just under the app bar: answers and alerts in time order.
     await ev('(() => { const h = [...document.querySelectorAll("main h2, main h3")].find((e) => /Coach advice/.test(e.textContent)); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 84); })()');
     await shot("review-dark", 1200);
+    return;
+  }
+
+  if (SET === "relief") {
+    await until(() => click("Join"), "ride under way");
+    await until(() => ev('!!document.querySelector(".relief")'), "relief strip");
+    // The game writes its file every 40 s; written every second here, it stands in for a power meter.
+    const writing = setInterval(writeRide, 1000);
+    await pause(35_000);
+    screenKm = await ev('Number(document.querySelector(".race-shell").innerText.match(/Remaining\\s*([\\d.]+)\\s*km/)[1])');
+    await click("Attack?");
+    await until(() => lastReply !== "", "reply");
+    await shot("race-relief", 2500);
+    clearInterval(writing);
     return;
   }
 

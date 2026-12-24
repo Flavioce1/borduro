@@ -187,8 +187,8 @@ const shortcutHost: ShortcutHost = {
 };
 
 const NORMAL_SIZE = { width: 1060, height: 790 };
-const RACE_SIZE = { width: 352, height: 560 };
-const RACE_EXPANDED_SIZE = { width: 840, height: 610 };
+const RACE_SIZE = { width: 352, height: 640 };
+const RACE_EXPANDED_SIZE = { width: 840, height: 640 };
 const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
 const racePowerBlocker = createRacePowerBlocker(powerSaveBlocker);
 /** The canvas color of each theme (--canvas in tokens.css), shown while the page loads or the window resizes. */

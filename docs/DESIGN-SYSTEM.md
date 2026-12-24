@@ -78,6 +78,9 @@ words, and sensor states are written, so nothing depends on color alone. Text an
 - The power curve is an inline SVG: one series, a wash under it, the critical power as a labeled reference line,
   a crosshair with a tooltip under the pointer, and the same numbers in a table underneath.
 - The reserve gauge is a bar cut in leaning segments; its value is always written next to it.
+- The relief strip of the race window draws the course from start to finish: one line with a wash under it, the next
+  climb filled, the road already ridden faded, a dot for the rider. Distance, length and grade of the climb are written
+  above it. It takes the place of the progress bar, only when the road ahead is known; road nobody rode is left blank.
 - Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
 
 ## Motion
@@ -145,7 +148,7 @@ configuration is in `components.json`.
 | First-time setup | The stage with the nine steps on the left, one step at a time on the right, a summary at the end. |
 | Start | The stage with the power profile, then sensors, target distance and the start button. |
 | Profile | Critical power and W′ reserve, the power curve and best efforts, key terms. |
-| In race | A floating window: the verdict up front, reserve and power below, shortcuts at the bottom. |
+| In race | A floating window: the relief strip when the course is known, the verdict up front, reserve and power below, shortcuts at the bottom. |
 | Review and journal | Advice with its verdict, usefulness ratings, measurements, Markdown export. |
 | Settings | Profile, sensors, coach AI, voice and sounds, with access to diagnostics. |
 
