@@ -137,6 +137,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
+  so macOS would likely call a copy downloaded with a browser "damaged".
 - A race started before the ride, or before Zwift first writes its file (about 40 s in), counts from the start of the
   ride: the distance to go was several hundred metres too long all race, and the finish was not detected.
 - The finish learned from the game's log is kept across a restart of Borduro and once Zwift saves the ride: the
