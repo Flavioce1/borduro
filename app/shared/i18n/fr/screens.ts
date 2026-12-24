@@ -367,4 +367,41 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Open the tests": "Ouvrir les essais",
   "Compare each picture with the numbers next to it.": "Compare chaque image avec les chiffres à côté.",
   "On the game's screen": "À l’écran du jeu",
+
+  // Pace plan on the start screen
+  "Pace plan": "Plan d’allure",
+  "Estimate": "Estimation",
+  "Estimated time": "Temps estimé",
+  "Reserve at the finish": "Réserve à l’arrivée",
+  "Computed from your earlier rides on this route, your power profile and your weight, for a rider alone. In a group, the same power goes faster. Race moves are not in it: follow the coach once you have started.":
+    "Calculé d’après tes sorties sur ce parcours, ton profil de puissance et ton poids, pour un cycliste seul. En groupe, la même puissance va plus vite. Les attaques n’y sont pas : une fois parti, suis le coach.",
+  "Power, relief and reserve along the course": "Puissance, relief et réserve le long du parcours",
+  "Power to aim for, watts": "Puissance à viser, en watts",
+  "Course relief": "Relief du parcours",
+  "Reserve left, 0 to 100%": "Réserve restante, de 0 à 100 %",
+  "km {from} to {to}": "km {from} à {to}",
+  "{pct}%": "{pct} %",
+  "reserve {pct}%": "réserve {pct} %",
+  "Stretch": "Portion",
+  "From km": "Du km",
+  "Length": "Longueur",
+  "Reserve at its end": "Réserve à la fin",
+  "Climb": "Montée",
+  "Descent": "Descente",
+  "Flat": "Plat",
+  "Final climb": "Montée finale",
+  "Finale": "Final",
+  "No plan yet: choose a route in Zwift, so that Borduro knows the course.": "Pas encore de plan : choisis un parcours dans Zwift, pour que Borduro le connaisse.",
+  "No plan in this game: Borduro only knows the course of Zwift routes.": "Pas de plan dans ce jeu : Borduro ne connaît que les parcours de Zwift.",
+  "No plan: your power profile is missing. It needs a hard effort of 5 minutes and one of 20 minutes.":
+    "Pas de plan : ton profil de puissance manque. Il lui faut un effort soutenu de 5 minutes et un de 20 minutes.",
+  "No plan: your power profile is incomplete. Ride 5 minutes and 20 minutes flat out, then come back.":
+    "Pas de plan : ton profil de puissance est incomplet. Roule 5 minutes et 20 minutes à fond, puis reviens.",
+  "No plan: enter your weight in Settings. The time on a climb depends on it.": "Pas de plan : indique ton poids dans les réglages. Le temps en montée en dépend.",
+  "No plan: you have not ridden this route yet, so its course is unknown. Your first ride on it will give it.":
+    "Pas de plan : tu n’as pas encore roulé sur ce parcours, son relief est donc inconnu. Ta première sortie dessus le donnera.",
+  "No plan: your earlier rides on this route do not agree on its course.": "Pas de plan : tes sorties sur ce parcours ne donnent pas le même relief.",
+  "No plan: the start of this course is unknown, your earlier rides began elsewhere.": "Pas de plan : le début de ce parcours est inconnu, tes sorties précédentes partaient d’ailleurs.",
+  "No plan: only the first {km} km of this course are known.": "Pas de plan : seuls les {km} premiers km de ce parcours sont connus.",
+  "No plan under 1 km: go flat out.": "Pas de plan sous 1 km : pars à fond.",
 };

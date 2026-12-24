@@ -108,6 +108,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - A coach that knows the road: on a route ridden before, the course profile comes from your own earlier rides on
   it (matched through the game's log), the time to the finish is ridden on that profile instead of distance ÷ speed,
   *"what's ahead?"* lists the next climbs and descents, and the start screen sums the course up in one line.
+- A pace plan before the race, on a route ridden before: watts for each climb, descent and flat stretch, an estimated
+  time and the reserve expected along the way, for a rider alone (**untested** in a live race).
 - The coach speaks first (on by default): short spoken alerts without a question, decided by fixed rules with no AI
   model (reserve under 50, 25 and 10 % with the power to hold, reserve back, heart-rate warning, power or heart rate
   lost and back, a climb ahead, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s.

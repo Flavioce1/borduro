@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { courseBrief, rideBriefEndM } from "../../../../src/race/brief";
+import { pacePlan } from "../../../../src/race/pacePlan";
 import { GAME_NAMES } from "../../../../src/game/running";
 import { ZWIFT_LOG_FRESH_MS } from "../../../../src/game/zwift";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
@@ -11,6 +12,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { GameIcon } from "../components/GameIcon";
+import { PacePlanPanel, type PlanStatus } from "../components/PacePlan";
 import { PageHeading, ZwiftMark } from "../components/Shell";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { TrainerHero } from "../components/TrainerHero";
@@ -198,6 +200,19 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
     brief.knownKm < brief.km && t("profile known for the first {km} km", { km: fmtKm(brief.knownKm * 1000) }),
   ].filter(Boolean).join(" · ");
 
+  // Before the start of a race only: once the ride is under way, the coach takes over from the plan.
+  const showPlan = !ride && meters > 0 && profile !== undefined && !riding;
+  const loaded = profile?.ok ? profile : undefined;
+  const routeKnown = course !== undefined;
+  const courseProfile = course?.profile;
+  const plan = useMemo<PlanStatus | undefined>(() => {
+    if (!showPlan) return undefined;
+    if (otherGame) return { ok: false, reason: "other-game" };
+    if (!loaded) return { ok: false, reason: "no-profile" };
+    if (!routeKnown) return { ok: false, reason: "no-route" };
+    return pacePlan({ course: courseProfile, toM: meters, model: loaded.model, weightKg, bests: loaded.rider });
+  }, [showPlan, otherGame, loaded, routeKnown, courseProfile, meters, weightKg]);
+
   return (
     <>
       <PageHeading title={ride ? t("Prepare a ride") : t("Prepare a race")} />
@@ -289,6 +304,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
           </div>
         </form>
       </div>
+      {plan && <PacePlanPanel status={plan} />}
     </>
   );
 }

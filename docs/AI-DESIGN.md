@@ -236,6 +236,21 @@ is off by a median of 22.9 % (31.2 % before a rising finish, always too short); 
 Real rides add draft, changes of pace and rider weight; the script runs on a Zwift folder and prints aggregate
 figures only.
 
+### Pace plan before a race ([`src/race/pacePlan.ts`](../src/race/pacePlan.ts))
+
+On a route whose course is known from start to finish, the start screen shows the power to aim for on each stretch.
+The course is cut into climbs, descents and the road between them. One base power is chosen for the race, raised by
+2.5 % per percent of grade uphill (10 % at most) and lowered the same way downhill (25 % at most), because a watt
+gains more time where the bike is slow. The base is the highest one that keeps 25 % of W′ until the finale and 10 %
+on the line, with W′ tracked by the same model as in the race; what is left then goes into the finale (the last
+climb, or the last kilometre), up to 20 % over the base. Past an hour, critical power is no longer held: the average
+falls along the power law through the rider's own 5 and 20-minute efforts.
+
+The 25 %, 10 %, 2.5 % and 20 % are choices, not measurements. The time is that of the road-cycling model for a rider
+alone, without the calibration a ride under way gives: in a group, the game is faster. There is no plan, and the
+screen says why, when the course is unknown, in part or in full, when its passes disagree, when the power profile is
+missing or implausible, or when the rider's weight is not set. The plan is not sent to the coach.
+
 ### What's ahead ([`src/race/ahead.ts`](../src/race/ahead.ts), [`src/coach/ahead.ts`](../src/coach/ahead.ts))
 
 `featuresAhead(course, fromM, withinM, { untilM, powerW, road })` is a pure function that lists the climbs and
