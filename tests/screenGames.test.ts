@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parsePrograms } from "../app/main/gameProcess";
+import { parsePrograms, windowsProgram } from "../app/main/gameProcess";
 import { ScreenReader, type ScreenReaderDeps, type ScreenWorkerReply } from "../app/main/screenReader";
 import { ScreenTrial } from "../app/main/screenTrial";
 import { RaceEngine } from "../app/renderer/src/race/engine";
@@ -65,6 +65,14 @@ describe("which game is running", () => {
   it("reads the system's list of programs", () => {
     expect(parsePrograms('"ZwiftApp.exe","1234","Console","1","900 K"\r\n"x.exe","2","Console","1","9 K"\r\n', "win32")).toEqual(["ZwiftApp.exe", "x.exe"]);
     expect(parsePrograms("/sbin/launchd\n  MyWhoosh\n\n", "darwin")).toEqual(["/sbin/launchd", "MyWhoosh"]);
+  });
+
+  it("starts the programs of Windows by their full path", () => {
+    vi.stubEnv("SystemRoot", "D:\\Win");
+    expect(windowsProgram("tasklist.exe")).toBe("D:\\Win\\System32\\tasklist.exe");
+    vi.stubEnv("SystemRoot", "");
+    expect(windowsProgram("tasklist.exe")).toBe("C:\\Windows\\System32\\tasklist.exe");
+    vi.unstubAllEnvs();
   });
 
   it("picks the game's window, not a web page about it", () => {

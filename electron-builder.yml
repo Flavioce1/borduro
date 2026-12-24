@@ -7,6 +7,13 @@ directories:
 files:
   - out/**/*
   - package.json
+# The installed app only runs its own code: not as a plain Node.js, without Node's own options or debugger, and only from
+# its archive. Otherwise any program could run code under Borduro's name and with its permissions.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
 # Refuses to package an architecture whose whisper-cli was not built (npm run whisper:build).
 beforePack: scripts/whisper/check-bundled.cjs
 mac:

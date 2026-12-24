@@ -140,6 +140,13 @@ async function run() {
       await until(() => button("Resume"), "resume enabled");
       await waitText("Race resumed.");
       await waitText("Simulated reply before the crash.");
+      // The race can no longer be written (a folder stands in its place): the race window says so, then takes it back.
+      await fs.rm(progressFile);
+      await fs.mkdir(progressFile);
+      assert.ok(await button("Attack?"));
+      await waitText("This race is not being saved");
+      await fs.rmdir(progressFile);
+      await until(async () => !(await text()).includes("This race is not being saved"), "saving again", 400);
       await finishRace();
       await until(async () => (await readProgress()) === undefined, "race in progress removed at the finish");
       console.log("Electron E2E (window crash) passed: the window came back, the race was offered, resumed and finished.");

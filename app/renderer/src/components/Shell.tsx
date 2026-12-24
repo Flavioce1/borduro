@@ -185,7 +185,7 @@ export function PageHeading({ title, children, actions }: {
 
 /** A labelled figure: the value in the narrow figure face, its unit beside it. */
 export function Metric({ label, value, unit, children, className }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   unit?: string;
   children?: ReactNode;
