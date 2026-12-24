@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
+  game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
+  rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Not yet
+  tried on a real ride.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).

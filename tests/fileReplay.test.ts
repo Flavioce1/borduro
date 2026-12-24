@@ -26,6 +26,9 @@ beforeEach(() => {
   vi.stubGlobal("window", { coach: {
     onCoachDelta: subscribe, onCourse: subscribe, onRivals: subscribe,
     onGameProgress: (cb: typeof send) => { send = cb; return () => {}; },
+    onScreenReading: () => () => undefined,
+    onScreenStatus: () => () => undefined,
+    screenStatus: async () => ({ state: "idle" }),
     getLiveGame: async () => ({}), autosaveRace: async () => {}, phrase: (request: CoachRequest) => phrase(request),
   } });
   vi.spyOn(sensors, "onValue").mockImplementation(cb => {
