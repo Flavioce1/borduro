@@ -283,9 +283,12 @@ still gets an answer from the facts. A question taken for another gets a sure an
 The rules therefore leave a doubtful phrase out, and questions about another day, the bike or the meaning of a word are
 sent to the model on purpose.
 
-A small classifier was tried on the same questions (logistic regression on words and groups of letters). Trained on the
-first 300, it read 45 % of 240 trickier ones, no better than the rules at that point, and even when it was more than
-50 % sure it was wrong four times in ten. A wrong rule can also be corrected one phrase at a time.
+When no rule matches, [`nearest.ts`](../src/coach/nearest.ts) compares the question with
+[labelled examples](../src/coach/questionExamples.json): the three closest ones (words, and groups of letters, which
+survive a misspelt word) give the intent if they are close enough and agree. Nothing is trained: a question the coach
+did not understand is taught by adding it to the examples. On 200 questions seen by neither, the rules read 73 %, and
+the examples settled 16 of those left over, 15 of them rightly. A trained classifier (logistic regression on the same
+words and letters) did about as well, 18 out of 19, but needs weights that nobody can read or correct.
 
 ### Free questions
 
@@ -530,19 +533,25 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    for each, what the code decides, the context lines the model receives, that the request survives the server's
    validation unchanged, and that the instant answer says no number the facts lack
    ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
-3. **Understanding the question.** @@N@@ made-up questions of a rider out of breath, half in French and half in English
+3. **Understanding the question.** 1,240 made-up questions of a rider out of breath, half in French and half in English
    ([`scripts/question-eval`](../scripts/question-eval)): short, casual, cut or repeated words, numbers in words,
    likely mistakes of the speech recognizer, and questions that are not for the coach. Each has its expected intent
    and numbers. `npx tsx scripts/question-eval/run.ts` gives the score, and `--errors` lists what went wrong.
 
    The rules were written in rounds: each new batch of questions was scored before it was read, then used to improve
-   the rules. The last set was written at the start and only scored, never read.
+   the rules and added to the examples. The last set was written at the start and only scored, never read.
 
-@@TABLE@@
+   | Questions, scored before they were read | Before: right / free / wrong | After: right / free / wrong |
+   | --- | --- | --- |
+   | 240 written to be tricky | 27 / 51 / 23 % | 46 / 28 / 25 % |
+   | 200 in everyday words | 39 / 51 / 11 % | 75 / 20 / 6 % |
+   | 200 more in everyday words | 34 / 57 / 10 % | 80 / 16 / 5 % |
+   | **300 never read, with the final version** | **34 / 54 / 12 %** | **75 / 13 / 11 %** |
 
    *Free* is a coaching question sent to the model for want of a rule, *wrong* another intent or a wrong number. The
    questions are made up by a language model, not recorded: they say how the rules do on wordings they have not seen,
-   not how often a real rider is understood.
+   not how often a real rider is understood. Twice as many questions get a computed answer, and the share taken for
+   another question has not moved: it is the next thing to improve.
 4. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
 
    ```sh

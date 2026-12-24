@@ -131,6 +131,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
+  vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
+  made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
+  moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - Only one Borduro runs at a time: opening it again brings its window forward.
 - CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
   question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
@@ -166,6 +170,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
+  "one minute" or "500 m to go" were ignored.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.

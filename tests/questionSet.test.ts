@@ -17,8 +17,8 @@ describe("questions of a rider out of breath", () => {
 
   it("reads questions it was not written with", () => {
     const { right, wrong } = shares(load("../scripts/question-eval/heldout.json"));
-    expect(right).toBeGreaterThan(@@R@@);
-    expect(wrong).toBeLessThan(@@W@@);
+    expect(right).toBeGreaterThan(0.72);
+    expect(wrong).toBeLessThan(0.13);
   });
 
   it("does not hang on a very long text", () => {
