@@ -333,7 +333,8 @@ describe("CourseService", () => {
 
     fs.rmSync(path.join(activities, fileName(firstRide)));
     service.onNewRide();
-    await new Promise((r) => setTimeout(r, 30));
+    // The scan just started: a fixed delay is too short on a slow machine.
+    await service.scan();
 
     const index = JSON.parse(fs.readFileSync(indexFile, "utf8")) as { rides: Record<string, { route?: { name: string } }> };
     expect(index.rides[fileName(firstRide)]).toBeUndefined();
