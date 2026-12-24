@@ -5,7 +5,8 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { t } from "../../../shared/i18n";
-import { AI_MODES, SAVED_KEY_MASK, type AiMode, type Settings } from "../../../shared/settings";
+import { sameOrigin } from "../../../shared/address";
+import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, type AiMode, type Settings } from "../../../shared/settings";
 import { playSfx } from "../sfx/sfx";
 import { AddressField, validAddress } from "./AddressField";
 
@@ -56,9 +57,11 @@ const modeHint = (mode: AiMode): string =>
  * rider's own key, or a model running on this computer. Controlled by the parent, which saves the fields;
  * `onTest` saves them and asks the chosen AI a sample question.
  */
-export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
+export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
   idPrefix: string;
   value: AiFields;
+  /** The settings as last saved: a saved key only goes to the address it was saved with. */
+  saved: AiFields;
   onChange: (patch: Partial<AiFields>) => void;
   onTest: () => Promise<CoachCheck>;
 }) {
@@ -84,6 +87,18 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
     }
   };
 
+  /** What happens to the saved key or token shown as a mask. */
+  const secretNote = (field: "token" | "anthropicKey" | "openaiKey") => {
+    if (value[field] !== SAVED_KEY_MASK) return null;
+    const address = field === "anthropicKey" ? undefined : SECRET_ADDRESS[field];
+    const kept = !address || value[address] === saved[address] || sameOrigin(saved[address], value[address]);
+    return (
+      <FieldDescription>
+        {kept ? t("Key saved. Paste a new one to replace it.") : t("The saved key was for the previous address and will not be sent to this one: paste the key to use here.")}
+      </FieldDescription>
+    );
+  };
+
   const keyField = (field: "anthropicKey" | "openaiKey") => (
     <Field className="gap-2">
       <FieldLabel htmlFor={id("key")}>{t("API key")}</FieldLabel>
@@ -96,7 +111,7 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
         onFocus={(event) => event.target.select()}
         onChange={(event) => onChange({ [field]: event.target.value })}
       />
-      {value[field] === SAVED_KEY_MASK && <FieldDescription>{t("Key saved. Paste a new one to replace it.")}</FieldDescription>}
+      {secretNote(field)}
     </Field>
   );
 
@@ -154,7 +169,8 @@ export function CoachAiPanel({ idPrefix, value, onChange, onTest }: {
           {urlField("serverUrl", t("Server URL"))}
           <Field className="gap-2">
             <FieldLabel htmlFor={id("token")}>{t("Access token")}</FieldLabel>
-            <Input id={id("token")} type="password" autoComplete="off" value={value.token} onChange={(event) => onChange({ token: event.target.value })} />
+            <Input id={id("token")} type="password" autoComplete="off" value={value.token} onFocus={(event) => event.target.select()} onChange={(event) => onChange({ token: event.target.value })} />
+            {secretNote("token")}
           </Field>
         </>
       )}

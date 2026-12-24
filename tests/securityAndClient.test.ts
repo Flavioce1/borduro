@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { phrase } from "../app/main/coachClient";
 import { SettingsStore, type SecretCodec } from "../app/main/settingsStore";
+import { withMaskedKeys, withoutKeyMasks } from "../app/shared/settings";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -91,6 +92,41 @@ describe("SettingsStore (token encryption)", () => {
     expect(store.saving).toBe(false);
     const reloaded = await SettingsStore.load(file, slow);
     expect(reloaded.get()).toMatchObject({ token: "token-19", weightKg: 79 });
+  });
+
+  it("forgets a key when its address leads to another host, so it is never sent there", async () => {
+    const file = await tempFile();
+    const store = await SettingsStore.load(file, codec);
+    store.update({ openaiBaseUrl: "https://api.openai.com/v1", openaiKey: "sk-one", serverUrl: "https://coach.example.com", token: "tok-one", anthropicKey: "sk-ant" });
+
+    // Another path on the same host keeps both.
+    expect(store.update({ openaiBaseUrl: "https://api.openai.com/v2", serverUrl: "https://coach.example.com/api" })).toMatchObject({ openaiKey: "sk-one", token: "tok-one" });
+    expect(store.update({ openaiBaseUrl: "https://api.mistral.ai/v1" })).toMatchObject({ openaiKey: "", token: "tok-one", anthropicKey: "sk-ant" });
+    expect(store.update({ serverUrl: "https://other.example.com" }).token).toBe("");
+    // A key given with the new address is the new address's.
+    expect(store.update({ openaiBaseUrl: "https://api.groq.com/v1", openaiKey: "sk-two" }).openaiKey).toBe("sk-two");
+  });
+
+  it("does not bring back an unreadable key saved for another address", async () => {
+    const file = await tempFile();
+    const first = await SettingsStore.load(file, codec);
+    first.update({ openaiBaseUrl: "https://api.openai.com/v1", openaiKey: "sk-one" });
+    await first.flush();
+    const locked = await SettingsStore.load(file, { ...codec, decrypt: async () => { throw new Error("denied"); } });
+    locked.update({ openaiBaseUrl: "https://api.mistral.ai/v1" });
+    await locked.flush();
+    expect((await SettingsStore.load(file, codec)).get().openaiKey).toBe("");
+  });
+
+  it("shows the interface a mask instead of the token, and keeps the token when the mask comes back", async () => {
+    const store = await SettingsStore.load(await tempFile(), codec);
+    // The simulated server's token is public.
+    expect(withMaskedKeys(store.get()).token).toBe("dev-token");
+    expect(store.update({ serverUrl: "http://192.168.1.20:8787" }).token).toBe("dev-token");
+    store.update({ token: "tok-secret" });
+    const shown = withMaskedKeys(store.get());
+    expect(JSON.stringify(shown)).not.toContain("tok-secret");
+    expect(store.update(withoutKeyMasks({ ...shown, safety: 0.9 }))).toMatchObject({ token: "tok-secret", safety: 0.9 });
   });
 
   it("keeps a secret in plain text when no keychain is available, and drops an unreadable one", async () => {

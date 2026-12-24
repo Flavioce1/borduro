@@ -27,6 +27,12 @@ export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number 
   cadence: { min: 0, max: 200, staleMs: 4000 },
 };
 
+/** Whether a value is physically plausible for this metric. */
+export function inRange(metric: Metric, value: number): boolean {
+  const { min, max } = LIMITS[metric];
+  return Number.isFinite(value) && value >= min && value <= max;
+}
+
 export class LiveReadings {
   private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number }>();
 
@@ -43,8 +49,8 @@ export class LiveReadings {
     const entry = this.last.get(metric);
     if (!entry) return { status: "missing" };
     const ageMs = nowMs - entry.atMs;
-    const { min, max, staleMs } = LIMITS[metric];
-    if (!Number.isFinite(entry.value) || entry.value < min || entry.value > max) {
+    const { staleMs } = LIMITS[metric];
+    if (!inRange(metric, entry.value)) {
       return { status: "aberrant", lastRaw: entry.value, ageMs };
     }
     const file = entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs ? { fileActive: true } : {};
