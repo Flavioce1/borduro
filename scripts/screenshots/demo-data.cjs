@@ -5,6 +5,7 @@
  * The ride dates are relative to today, so the profile (rides of the last 90 days) never ages out.
  *
  *   writeDemoData(dir) → { activitiesDir, newestRide }   (writes dir/Activities/*.fit and dir/Logs/*.txt)
+ *   writeLiveRide(dir, rideM) → write()                   (then, a ride under way on the made-up route, rideM in)
  *   writeDemoData(dir, { training: true }) adds easy rides between the efforts, with the same power profile.
  */
 const fs = require("node:fs");
@@ -21,7 +22,7 @@ const rnd = () => {
 };
 
 /** points: { atS, power, hr, cadence, speed (m/s), distanceM } */
-function fitFile(points) {
+function fitFile(points, recording = false) {
   const definition = Buffer.from([
     0x40, 0, 0, 20, 0, 7,
     253, 4, 0x86, // timestamp
@@ -36,7 +37,7 @@ function fitFile(points) {
     const b = Buffer.alloc(17);
     b.writeUInt8(0x00, 0);
     b.writeUInt32LE(p.atS - FIT_EPOCH_S, 1);
-    b.writeUInt16LE(Math.round((p.altitudeM + 500) * 5), 5);
+    b.writeUInt16LE(p.altitudeM === undefined ? 0xffff : Math.round((p.altitudeM + 500) * 5), 5);
     b.writeUInt8(Math.round(p.hr), 7);
     b.writeUInt8(Math.round(p.cadence), 8);
     b.writeUInt32LE(Math.round(p.distanceM * 100), 9);
@@ -49,10 +50,13 @@ function fitFile(points) {
   header.writeUInt8(14, 0);
   header.writeUInt8(0x20, 1);
   header.writeUInt16LE(2132, 2);
-  header.writeUInt32LE(data.length, 4);
+  // The game declares no data until the ride is saved.
+  header.writeUInt32LE(recording ? 0 : data.length, 4);
   header.write(".FIT", 8, "ascii");
-  return Buffer.concat([header, data, Buffer.alloc(2)]);
+  return Buffer.concat([header, data, Buffer.alloc(recording ? 0 : 2)]);
 }
+
+const roundAltitude = (m) => (m === undefined ? undefined : Math.round(m * 5) / 5);
 
 /** A ride from a list of blocks [seconds, watts]; noise and a slow drift make it look ridden. */
 function ride(startDate, blocks, altitude = () => 12) {
@@ -73,7 +77,7 @@ function ride(startDate, blocks, altitude = () => 12) {
       const targetSpeed = 2.05 * Math.cbrt(Math.max(30, power)) - 1.6;
       speed += (targetSpeed - speed) * 0.08;
       distance += speed;
-      points.push({ atS: startS + t, altitudeM: Math.round(altitude(distance) * 5) / 5, power, hr, cadence: power > 0 ? 84 + Math.min(18, power / 40) + (rnd() - 0.5) * 3 : 0, speed, distanceM: distance });
+      points.push({ atS: startS + t, altitudeM: roundAltitude(altitude(distance)), power, hr, cadence: power > 0 ? 84 + Math.min(18, power / 40) + (rnd() - 0.5) * 3 : 0, speed, distanceM: distance });
       t++;
     }
   }
@@ -92,8 +96,9 @@ const name = (d) => {
 const ROUTE = { name: "Demo Hills", worldId: 1, routeM: 31_000, leadinM: 600, ascentM: 214 };
 const ramp = (d, from, to, pct) => (pct / 100) * Math.min(Math.max(d - from, 0), to - from);
 function routeAltitude(rideM) {
-  // Past the finish, the route starts again, as Zwift loops it.
-  const d = rideM < ROUTE.leadinM ? rideM : ROUTE.leadinM + ((rideM - ROUTE.leadinM) % ROUTE.routeM);
+  // Past the finish, no altitude: the made-up route ends at the top of its last climb.
+  if (rideM > ROUTE.leadinM + ROUTE.routeM) return undefined;
+  const d = rideM;
   return 20
     + ramp(d, 7600, 9800, 5) - ramp(d, 11000, 13200, 5) // a 2.2 km climb at 5 %, then down
     + ramp(d, 18600, 21100, 4) - ramp(d, 22500, 25000, 4) // 2.5 km at 4 %, then down
@@ -182,6 +187,26 @@ function writeDemoData(dir, { training = false } = {}, now = new Date()) {
   return { activitiesDir: ACTIVITIES, newestRide: rideDate(now, daysAgo, time) };
 }
 
+/**
+ * A ride being recorded by the game on the made-up route, `rideM` metres in now. Call it after writeDemoData.
+ * Returns what the game does every 40 s: write the file again, up to the present second.
+ */
+function writeLiveRide(dir, rideM, now = new Date()) {
+  const blocks = [[7200, 236]];
+  const points = (start) => {
+    seed = SEED;
+    return ride(start, blocks, routeAltitude);
+  };
+  const start = new Date(now.getTime() - points(now).findIndex((p) => p.distanceM >= rideM) * 1000);
+  const write = () => {
+    const nowS = Date.now() / 1000;
+    fs.writeFileSync(path.join(dir, "Activities", name(start)), fitFile(points(start).filter((p) => p.atS <= nowS), true));
+  };
+  fs.writeFileSync(path.join(dir, "Logs", "Log.txt"), routeLog(start, now.getTime()));
+  write();
+  return write;
+}
+
 /** The newest race as [seconds, watts], shaped so that its reserve fits what the coach says in the review shot. */
 const REVIEW_BLOCKS = [
   [40, 271], [260, 205], [20, 303], [220, 205], [60, 257], [40, 205], [120, 300], [145, 215], [120, 222], [25, 315], [125, 222],
@@ -230,4 +255,4 @@ function reviewCurves() {
   };
 }
 
-module.exports = { reviewCurves, writeDemoData };
+module.exports = { reviewCurves, writeDemoData, writeLiveRide };
