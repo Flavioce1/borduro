@@ -376,6 +376,24 @@ describe("voice input in the main process", () => {
     }
   });
 
+  it.skipIf(process.platform === "win32")("puts a question ahead of a busy game on Windows only", async () => {
+    const binaryPath = await touch(path.join(dir, "whisper-cli"), "#!/bin/sh\necho 'how many watts'\n");
+    const modelPath = await touch(path.join(dir, "model.bin"));
+    const setPriority = vi.spyOn(os, "setPriority").mockReturnValue(undefined);
+    const system = vi.spyOn(process, "platform", "get");
+    try {
+      for (const [platform, times] of [["darwin", 0], ["win32", 1]] as const) {
+        system.mockReturnValue(platform);
+        expect((await transcribeWav(silentWav16k(100), { userDataDir: dir, binaryPath, modelPath })).text).toBe("how many watts");
+        expect(setPriority).toHaveBeenCalledTimes(times);
+      }
+      expect(setPriority).toHaveBeenCalledWith(expect.any(Number), os.constants.priority.PRIORITY_ABOVE_NORMAL);
+    } finally {
+      setPriority.mockRestore();
+      system.mockRestore();
+    }
+  });
+
   it.skipIf(process.platform === "win32")("returns a short translated error and logs whisper details", async () => {
     const binaryPath = await touch(
       path.join(dir, "whisper-cli"),
