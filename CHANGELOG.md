@@ -193,6 +193,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
+  llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
+  20 s. Borduro now asks it to answer at once.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
