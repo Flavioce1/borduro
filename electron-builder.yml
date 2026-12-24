@@ -7,6 +7,14 @@ directories:
 files:
   - out/**/*
   - package.json
+  - THIRD_PARTY_NOTICES.md
+  # Every package is already built into out/: a second copy would add 50 MB nothing reads. Only the license texts stay.
+  - "!node_modules/**/*"
+  - "node_modules/**/{LICENSE,LICENCE,NOTICE,license}*"
+# The languages of the interface. Chromium's own texts in the others would add 48 MB.
+electronLanguages:
+  - en
+  - fr
 # The installed app only runs its own code: not as a plain Node.js, without Node's own options or debugger, and only from
 # its archive. Otherwise any program could run code under Borduro's name and with its permissions.
 electronFuses:

@@ -53,6 +53,9 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
 - **macOS installer (`.dmg` + `.zip`):** `npm run dist:mac`
   - For Apple notarization: set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and the `Developer ID Application` certificate.
 - **One-click Windows installer (NSIS `.exe` + portable):** `npm run dist:win` (run on Windows or through GitHub Actions `windows-latest`).
+- **What goes into the app:** the built files in `out/`, the notices and the packages' license texts. `node_modules`
+  stays out, so a package the main process imports must be built into `out/` (`externalizeDeps` in
+  `electron.vite.config.ts`); CI starts each packaged app and would catch one left out.
 - **Natural voice runtime:** `pack` and `dist:*` first run `scripts/fetch-tts-runtime.mjs`, which puts the sherpa-onnx
   addon and its ONNX Runtime library for each target architecture in `build/tts-runtime/<platform>-<arch>/` (ignored by
   git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
