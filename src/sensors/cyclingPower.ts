@@ -56,6 +56,8 @@ export class CadenceFromCrank {
   private previous: CrankData | undefined;
   private lastChangeMs: number | undefined;
   private cadence: number | undefined;
+  /** The counters were seen standing still: nothing says when their last revolution was, on a 16-bit clock. */
+  private atRest = false;
 
   /** With no new crank revolution for longer than this, you are considered to have stopped pedaling. */
   constructor(private readonly stopAfterMs = 3000) {}
@@ -79,9 +81,11 @@ export class CadenceFromCrank {
       this.lastChangeMs = nowMs;
       if (sinceMs > CLOCK_WRAP_MS || rpm > MAX_PLAUSIBLE_RPM) this.cadence = undefined;
       // The first revolution after a stop is spread over the whole stop: not a cadence yet.
-      else this.cadence = rpm < 60_000 / this.stopAfterMs ? 0 : rpm;
+      else this.cadence = this.atRest || rpm < 60_000 / this.stopAfterMs ? 0 : rpm;
+      this.atRest = false;
     } else if (this.lastChangeMs !== undefined && nowMs - this.lastChangeMs > this.stopAfterMs) {
       this.cadence = 0;
+      this.atRest = true;
     }
     return this.cadence;
   }

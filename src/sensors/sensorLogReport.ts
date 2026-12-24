@@ -341,10 +341,12 @@ const clock = (ms: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 export const duration = (ms: number): string => {
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)} s`;
+  // Rounded before it is cut in minutes: 119.6 s is 2 min 00 s, not 1 min 60 s.
+  const tenths = Math.round(ms / 100);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`;
+  const s = Math.round(ms / 1000);
   const m = Math.floor(s / 60);
-  return m < 60 ? `${m} min ${pad(Math.round(s - m * 60))} s` : `${Math.floor(m / 60)} h ${pad(m % 60)} min`;
+  return m < 60 ? `${m} min ${pad(s % 60)} s` : `${Math.floor(m / 60)} h ${pad(m % 60)} min`;
 };
 
 const SENSOR_LABEL: Record<SensorKind, string> = { power: "Power meter / trainer", hr: "Heart rate monitor" };

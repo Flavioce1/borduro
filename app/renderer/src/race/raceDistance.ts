@@ -1,6 +1,7 @@
 import type { CourseContext } from "../../../../src/coach/ahead";
 import { estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { FinishLine, type FinishLineSnapshot, type FinishLineState } from "../../../../src/race/routeFinish";
+import type { RiddenStretch } from "../../../../src/race/ridden";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import type { CourseMessage, RaceResumeState, RideMode } from "../../../shared/api";
 
@@ -51,6 +52,8 @@ export interface RaceDistanceOptions {
  */
 export class RaceDistance {
   course: CourseMessage | undefined;
+  /** The last course known for a game ride, for the road kept in the journal. */
+  private riddenCourse: CourseMessage | undefined;
   private game: GameProgress | undefined;
   private startDistanceM: number | undefined;
   /** The distance to go the rider typed, brought up to `atMs`, until the game's odometer takes over. */
@@ -115,7 +118,9 @@ export class RaceDistance {
     const fileLagS = this.game ? Math.max(0, (now - this.game.lastSampleMs) / 1000) : Infinity;
     // Zwift file too old: anchoring to it would leave the distance unknown. The typed value moves on by itself.
     if (this.o.live && this.game && fileLagS <= MAX_FILE_LAG_S) {
-      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * fileLagS;
+      // Placed like progress() places it, or the figure shown would not be the one typed.
+      const lagS = Math.max(0, (this.sampleNow(now) - this.game.lastSampleMs) / 1000);
+      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
       this.startDistanceM = currentM - (this.o.raceDistanceM + correctionM - remainingM);
       this.manual = undefined;
     } else {
@@ -137,13 +142,17 @@ export class RaceDistance {
       // Anchored so far on the file of another game, whose distance has nothing to do with this one.
       this.startDistanceM = this.o.fromRideStart ? 0 : undefined;
       this.anchorRideStartMs = undefined;
+      // Nor has the finish of the route ridden there.
+      this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
     }
     // The rider went on in Zwift: its odometer has nothing to do with the distance that was on screen.
     if (fromScreen && this.startDistanceM !== undefined) {
       this.anchorRideStartMs = undefined;
       this.anchorAgain(now, Math.max(0, this.o.raceDistanceM - (fromScreen.distanceM - this.startDistanceM)));
     }
-    if (p.screen && this.game?.screen && p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs) {
+    // A game closed and opened again is read afresh: nothing says its ride is a new one, except its distance.
+    const reopened = p.distanceM <= RIDE_JUST_STARTED_M && p.distanceM < (this.game?.distanceM ?? 0);
+    if (p.screen && this.game?.screen && (reopened || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
       // The distance on screen started again from zero: the warm-up is over, the race counts from there.
       this.startDistanceM = 0;
       this.anchorRideStartMs = p.rideStartMs;
@@ -275,6 +284,22 @@ export class RaceDistance {
     const lagS = Math.max(0, (Date.now() - g.lastSampleMs) / 1000);
     if (lagS > MAX_FILE_LAG_S) return undefined;
     return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS, ...(g.estimated && { estimated: true }) };
+  }
+
+  /**
+   * The road ridden since the start of the race, undefined while the distance is unknown. The game's log can stop
+   * naming the route once the ride is saved: what was known of the same game ride is kept.
+   */
+  ridden(): RiddenStretch | undefined {
+    const distanceM = this.doneM();
+    const g = this.game;
+    if (distanceM === undefined || !g) return undefined;
+    const c = this.course;
+    if (c && c.rideStartMs !== undefined && c.rideStartMs === g.rideStartMs) this.riddenCourse = c;
+    const known = this.riddenCourse;
+    if (g.screen || !known || known.rideStartMs !== g.rideStartMs || this.startDistanceM === undefined) return { distanceM };
+    const fromM = Math.max(0, this.startDistanceM);
+    return { distanceM, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: this.startDistanceM + distanceM }) };
   }
 
   /**

@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
+  curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
+  until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
+  distance, the route's name and the relief ridden; races saved before show the distance aimed for, without relief.
 - **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
   back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
   is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
@@ -244,6 +248,14 @@ All notable changes to this project are documented here. The format follows
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
   Borduro.
+- Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
+  Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
+  A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
+  the rider goes on in another game.
+- The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
+  change ignored the power until the clock caught up.
+- Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
+  clock counts, 64 s.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
@@ -289,6 +301,9 @@ All notable changes to this project are documented here. The format follows
   the game stayed open overnight.
 - Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
   hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
+- Close to the line on a known route, the power to the finish was too high: the rider's best short efforts were read for
+  the time of a faster ride than the one they allow. In the last 300 m at 8 %, one profile was told 617 W, a power the
+  coach answers "no" to when asked; it is now 472 W.
 
 ### Security
 
