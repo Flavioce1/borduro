@@ -63,12 +63,34 @@ it took to come back, and a one-line verdict. The causes point to different fixe
 | Cause | What the log shows | Usual fix |
 | --- | --- | --- |
 | link lost | `disconnected` during the drop-out, then reconnection attempts | Range or interference: computer or USB Bluetooth adapter closer to the bike, away from Wi-Fi and USB 3 |
-| stale, link up | Readings stop, no `disconnected` | Weak battery or a sensor falling asleep; a notification rate that falls during the ride points to the battery |
+| stale, link up | Readings stop, no `disconnected` (`silent` after 30 s: Borduro connects again once) | Weak battery or a sensor falling asleep; a notification rate that falls during the ride points to the battery |
 | poor skin contact | The strap's contact flag turns `false` | Moisten the electrodes, tighten or wash the strap |
 | aberrant values | Values outside the plausible range (e.g. 0 bpm) with the link up | Heart rate: contact or interference; power: calibration |
 
 Cadence also stops when coasting: its gaps are listed but not counted in the verdict. Times in the file are UTC
 (`t`) plus milliseconds since the app started (`ms`); the report prints local times.
+
+## Sensor drop-outs on purpose (not yet run)
+
+**Status: not yet run.** Covered by unit tests with simulated sensors only. Zwift open and paired to the same sensors.
+
+1. Connect the trainer and the strap in Borduro, and ride two minutes. Compare power and cadence with Zwift's.
+2. Unplug the trainer for 20 s, then plug it back in: the row should say "reconnecting…", then "connected", and the
+   watts should come back without touching anything. Note the delay.
+3. Take the strap off for a minute, then put it back on. Note what the row says and how long the last heart rate stays
+   on screen (at most about 15 s once contact is lost).
+4. Stop pedaling for 90 s, then start again: cadence should go to 0, then come back without a wrong value. Note
+   whether the trainer keeps sending 0 W, or whether the row says "connected, no data".
+5. Put the computer to sleep for a minute, wake it up, and note whether both sensors come back by themselves.
+6. Check that Zwift kept its sensors through all of this. Then run the report above on the day's log.
+
+| Check | Result |
+| --- | --- |
+| Trainer unplugged and plugged back in | Not yet run |
+| Strap taken off and put back on | Not yet run |
+| Cadence after a 90 s stop | Not yet run |
+| Computer asleep, then awake | Not yet run |
+| Zwift keeps its sensors when Borduro connects again | Not yet run |
 
 ## Trainer grade alongside the game (not yet run)
 
