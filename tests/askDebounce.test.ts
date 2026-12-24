@@ -96,6 +96,16 @@ describe("RaceEngine.ask repeat guard", () => {
     expect(ex1.text).toBe("Hold for now.");
   });
 
+  it("shows the name of a rider around during the race, and never saves it", async () => {
+    phrase.mockResolvedValue({ text: "Stay with them.", ms: 100 });
+    const { engine } = makeEngine(true);
+    await engine.ask("how strong is Alex?");
+    await engine.ask("how long can I hold this?");
+    expect(engine.exchanges.map((e) => e.question)).toEqual(["how long can I hold this?", "how strong is Alex?"]);
+    expect(engine.journal().exchanges.map((e) => e.question)).toEqual(["how strong is the rider?", "how long can I hold this?"]);
+    engine.stop();
+  });
+
   it("sends a different question while the first answer is still pending", async () => {
     const first = deferred<PhraseMessage>();
     const second = deferred<PhraseMessage>();

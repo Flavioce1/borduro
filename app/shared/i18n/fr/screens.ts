@@ -134,7 +134,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Check again": "Vérifier à nouveau",
   "Live rivals (Sauce for Zwift)": "Rivaux en direct (Sauce for Zwift)",
   "Read nearby riders": "Lire les coureurs autour",
-  "Gets name, flag, watts and heart rate from Sauce for Zwift (kept in memory only).": "Récupère nom, drapeau, watts et cardio via Sauce for Zwift (en mémoire uniquement).",
+  "Gets name, flag, watts and heart rate from Sauce for Zwift (names are not saved).": "Récupère nom, drapeau, watts et cardio via Sauce for Zwift (les noms ne sont pas enregistrés).",
   "Sauce for Zwift URL": "Adresse Sauce for Zwift",
   "Test": "Tester",
   "How to set it up in 3 steps": "Comment configurer en 3 étapes",

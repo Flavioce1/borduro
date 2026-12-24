@@ -257,6 +257,10 @@ All notable changes to this project are documented here. The format follows
   again with `https://`.**
 - The check of the coach's answers reads figures in any characters and in kilowatts, no longer takes the figures of a
   free question for facts, and recognizes a yes in either language or without the word.
+- The name of a rider nearby is also removed from a free question when it is said in part, without its team tag or with
+  other separators, and it is no longer saved in the race journal. Web addresses without `http` and phone numbers in
+  more layouts are removed too. [docs/LEGAL.md](docs/LEGAL.md) says what the journal keeps about the riders around,
+  that a full copy of each imported ride is kept, and what stays after disconnecting Strava.
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
 - The server also refuses to start with an access token under 16 characters when it is open to the network, which
