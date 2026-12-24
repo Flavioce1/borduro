@@ -246,13 +246,13 @@ describe("prepareAnswer with the rider and the ride", () => {
 
   it("keeps rider names out of a free question", () => {
     const now = Date.now();
-    const r = prepareAnswer("should I follow Zed Rider?", {
+    const r = prepareAnswer("where is Zed Rider from?", {
       ...base,
       nowMs: now,
       rivals: { updatedAtMs: now, source: "sauce", nearby: [{ id: "1", name: "Zed Rider", firstName: "Zed", lastName: "Rider", gapS: 2 } as never] },
     });
     if (r.kind !== "ready" || r.request.kind !== "free") throw new Error();
-    expect(r.request.facts.question).toBe("should I follow the rider?");
+    expect(r.request.facts.question).toBe("where is the rider from?");
   });
 
   it("turns a yes into an ease-off when the heart rate is too high for the power", () => {

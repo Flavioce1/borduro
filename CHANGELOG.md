@@ -7,9 +7,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
-  was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
-  or that the training load reads a little low, are corrected.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
@@ -137,14 +134,16 @@ All notable changes to this project are documented here. The format follows
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 - Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
   saved to a file, three more situations, and checks for false alarms, jargon and symbols.
+- [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
+  was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
+  or that the training load reads a little low, are corrected.
 
 ### Changed
 
-- The W′ reserve recovers with the time constant of Skiba's differential model. The former one mixed two forms of the
-  model: the reserve fell far under zero in repeated efforts, and came back while riding at critical power. Checked
-  against published intervals to exhaustion, not on a real race yet.
-- More than an hour from the finish, the coach no longer promises critical power to the line: its answers follow the
-  same limit as the pace plan, about 7 % lower for two hours and 14 % for four on a typical profile.
+- Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
+  vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
+  made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
+  moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
@@ -182,11 +181,16 @@ All notable changes to this project are documented here. The format follows
   units in full, at most two numbers); every answer is rewritten for the ear before speech ("230 watts", not
   "230 W"); the most natural system voice is picked automatically, never a novelty one, and can be changed and
   tested in Settings and in the first-launch setup.
+- The W′ reserve recovers with the time constant of Skiba's differential model. The former one mixed two forms of the
+  model: the reserve fell far under zero in repeated efforts, and came back while riding at critical power. Checked
+  against published intervals to exhaustion, not on a real race yet.
+- More than an hour from the finish, the coach no longer promises critical power to the line: its answers follow the
+  same limit as the pace plan, about 7 % lower for two hours and 14 % for four on a typical profile.
 
 ### Fixed
 
-- Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
-  hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
+- Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
+  "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
@@ -243,6 +247,14 @@ All notable changes to this project are documented here. The format follows
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
 - Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
 - The server's Docker image builds again, and no longer runs as root.
+- Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
+  empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
+  there is no strap, is no longer announced as a lost sensor.
+- Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
+  chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
+  the game stayed open overnight.
+- Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
+  hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
 
 ### Security
 
