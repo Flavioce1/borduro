@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
+  back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
+  is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
+  a confirmation; the games' own files are never touched.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
@@ -134,6 +138,9 @@ All notable changes to this project are documented here. The format follows
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 - Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
   saved to a file, three more situations, and checks for false alarms, jargon and symbols.
+- [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
+  was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
+  or that the training load reads a little low, are corrected.
 
 ### Changed
 
@@ -178,6 +185,11 @@ All notable changes to this project are documented here. The format follows
   units in full, at most two numbers); every answer is rewritten for the ear before speech ("230 watts", not
   "230 W"); the most natural system voice is picked automatically, never a novelty one, and can be changed and
   tested in Settings and in the first-launch setup.
+- The W′ reserve recovers with the time constant of Skiba's differential model. The former one mixed two forms of the
+  model: the reserve fell far under zero in repeated efforts, and came back while riding at critical power. Checked
+  against published intervals to exhaustion, not on a real race yet.
+- More than an hour from the finish, the coach no longer promises critical power to the line: its answers follow the
+  same limit as the pace plan, about 7 % lower for two hours and 14 % for four on a typical profile.
 
 ### Fixed
 
@@ -245,6 +257,8 @@ All notable changes to this project are documented here. The format follows
 - Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
   chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
   the game stayed open overnight.
+- Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
+  hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
 
 ### Security
 
@@ -267,6 +281,12 @@ All notable changes to this project are documented here. The format follows
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
   again with `https://`.**
+- The check of the coach's answers reads figures in any characters and in kilowatts, no longer takes the figures of a
+  free question for facts, and recognizes a yes in either language or without the word.
+- The name of a rider nearby is also removed from a free question when it is said in part, without its team tag or with
+  other separators, and it is no longer saved in the race journal. Web addresses without `http` and phone numbers in
+  more layouts are removed too. [docs/LEGAL.md](docs/LEGAL.md) says what the journal keeps about the riders around,
+  that a full copy of each imported ride is kept, and what stays after disconnecting Strava.
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
 - The server also refuses to start with an access token under 16 characters when it is open to the network, which

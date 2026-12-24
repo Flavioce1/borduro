@@ -48,6 +48,13 @@ export interface SessionSnapshot {
 /** Heart-rate drift compares the last 5 minutes with minutes 5 to 10 of the ride (after the warm-up). */
 const DRIFT_WINDOW_S = 300;
 const DRIFT_BASELINE_FROM_S = 300;
+/**
+ * How heart rate follows power without any drift. It is a line that does not start at zero (0.37 bpm per watt from
+ * 80 bpm in Dunst et al. 2024): 20 % less power lowers it by about 10 %, not 20 %. Dividing heart rate by power would
+ * read that as a 10 % drift. Around a race effort the line is close to the square root of the power, within 2 points
+ * for power within 20 %. See docs/PHYSIOLOGY.md.
+ */
+const HR_POWER_EXPONENT = 0.5;
 /** Longest gap between two heart-rate readings inside an averaging window. */
 const MAX_HR_GAP_S = 10;
 
@@ -213,9 +220,9 @@ export class RaceSession {
   }
 
   /**
-   * Heart-rate drift in percent: heart rate per watt over the last 5 minutes compared with minutes 5–10 of the ride
-   * (Friel's aerobic decoupling, on two windows). Only when both efforts are comparable (within 20 % in power, and at
-   * least half of CP): at a very different effort, heart rate differs for reasons that are not drift.
+   * Heart-rate drift in percent: heart rate over the last 5 minutes compared with minutes 5–10 of the ride, at the
+   * same power (see HR_POWER_EXPONENT). Only when both efforts are comparable (within 20 % in power, and at least half
+   * of CP): at a very different effort, heart rate differs for reasons that are not drift.
    */
   hrDriftPercent(): number | undefined {
     if (!this.baseline || this.lastT === undefined) return undefined;
@@ -225,7 +232,8 @@ export class RaceSession {
     const base = this.baseline;
     if (power < 0.5 * this.model.cp || base.power < 0.5 * this.model.cp) return undefined;
     if (power > 1.2 * base.power || power < base.power / 1.2) return undefined;
-    return ((hr / power) / (base.hr / base.power) - 1) * 100;
+    const expectedHr = base.hr * (power / base.power) ** HR_POWER_EXPONENT;
+    return (hr / expectedHr - 1) * 100;
   }
 
   /**

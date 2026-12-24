@@ -37,13 +37,14 @@ raw data. So the system is hybrid.
 ### Physiology model
 
 The two-parameter critical power model links power and time to exhaustion: `P = CP + W′ / t`.
-CP (critical power) is the power that can be held for a long time; W′ is a finite energy reserve above CP.
+CP (critical power) is the border between a steady effort and one that drains W′, a finite energy reserve. How each
+formula compares with published studies, and its limits, are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
 Both are fitted from the best 5-minute and 20-minute efforts found in the rider's FIT files over a recent window
 ([`criticalPower.ts`](../src/engine/criticalPower.ts)). A configurable safety margin lowers the profile.
 
 During the race, W′ balance is updated at every power sample with Skiba's differential model
 ([`wBalance.ts`](../src/engine/wBalance.ts)): the reserve drains above CP and recovers below it. A negative
-balance is allowed and reported, because it means the profile underestimates the rider.
+balance is allowed and reported: the profile underestimates the rider, or the recovery does.
 
 When the app restarts during a race, the balance saved with the race in progress (at most 12 s old) is restored
 and the power the game recorded meanwhile, read from its ride file, is replayed through the same model
@@ -61,14 +62,15 @@ time is estimated), and returns:
 - `partial`: it can be held for a limited time, at least 30 seconds;
 - `no`: not worth it.
 
-It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative.
+It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative. More than an
+hour from the finish, both follow the limit of long efforts ([`longEfforts.ts`](../src/engine/longEfforts.ts)), under CP.
 
 The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)):
 
 - *How long can I hold this?* Time until W′ is empty at the current 30-second power (or a power named in the
   question): `go` from 20 minutes, `partial` from 30 seconds, `no` below. At or under CP the reserve sets no limit,
   and the facts say so rather than giving a time.
-- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t`: the time to the finish in a race,
+- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t` (lower past an hour): the time to the finish in a race,
   the duration asked for, or 20 minutes in a ride (marked as chosen by the coach). `go` when the current effort is
   at or under it, `partial` within 10 % over it.
 - *Am I in the right zone?* The 3-minute power placed in Coggan's power zones, applied to CP instead of FTP
@@ -110,12 +112,13 @@ the race journal.
 | `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
 
 **Training load** ([`src/engine/load.ts`](../src/engine/load.ts)). The load of a ride is hours × (NP / CP)² × 100,
-the TSS formula with critical power standing in for FTP (so it reads a little low). NP is the 30-second rolling
+the TSS formula with critical power standing in for FTP (with the default safety margin it reads about 12 % above a
+TSS built on 95 % of the 20-minute power). NP is the 30-second rolling
 normalized power; older Strava summaries only have the average power, which under-counts variable rides. A ride
 without measured power has no load. Fitness and fatigue are exponentially weighted daily averages over 42 and 7
 days, both started from the average daily load of the first 42 days of history (starting from zero would read a
 steady rider as tired for months). Freshness is fitness minus fatigue at the end of yesterday, read in bands:
-+10 or more fresh, −10 to +10 normal, −25 to −10 tired, below very tired. It is only sent when the history covers
++10 or more fresh, −10 to +10 normal, −25 to −10 tired, below very tired (a convention, not a measurement). It is only sent when the history covers
 42 days, at least 80 % of the riding time of the last 42 days has a power-based load, and there was riding in at
 least 4 of the last 6 weeks; otherwise the coach is told nothing about freshness. Heart rate plays no part in the
 load.
@@ -131,7 +134,7 @@ they add up to 10 minutes. Without enough steady riding near CP there is no valu
 | `powerW`, `avg30sW`, `avg3minW`, `avg5minW` | Power now and averaged | 0–3000 W |
 | `powerAgeS` | Without a sensor: age of the power figures and of the reserve, read from the game's activity file | 0–600 s |
 | `balancePercent`, `balanceTrend` | W′ balance, and its change over the last minute in points | −1000 to 100 %, −1000 to 200 |
-| `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate per watt over the last 5 minutes against minutes 5–10, only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
+| `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate over the last 5 minutes against minutes 5–10 at the same power (heart rate is taken as following the square root of the power), only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
 | `cadenceRpm`, `speedKmh` | | 0–250 rpm, 0–150 km/h |
 | `elapsedS`, `doneKm` | Time and distance since the start | up to a day, 0–2000 km |
 | `remainingKm`, `remainingS` | Race only: to the finish | 0–2000 km, up to a day |
@@ -525,9 +528,11 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
   and the text computed by the code is used instead, at once. Figures are read in digits and in words, in English and
   French, and one with a unit must come from a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
-  ([`src/coach/figures.ts`](../src/coach/figures.ts)). What still gets through: a right figure given to the wrong thing
-  in the same unit (the best 5 minutes for the power to hold), a small number in words without a unit ("five riders"),
-  a share ("half your reserve"), and a decision misread in the middle of a sentence.
+  ([`src/coach/figures.ts`](../src/coach/figures.ts)). The figures of a free question are not facts: the coach may only
+  repeat them to say no. What still gets through: a right figure given to the wrong thing in the same unit (the best
+  5 minutes for the power to hold), a small number in words without a unit ("five riders"), a share or a multiple
+  ("half your reserve", "twice your threshold"), a number in words of a third language, a wrong statement without a
+  figure ("your reserve is full"), and a decision misread in the middle of a sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
@@ -551,7 +556,7 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   model ends about 7 % off the game's distance, 0.2 % once fitted to the game's speed, about 24 % without grade on
   a hilly course.
 - **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
-  of fitness since the profiled rides.
+  of fitness since the profiled rides. [PHYSIOLOGY.md](PHYSIOLOGY.md) gives the limits of each model.
 
 ## Evaluation
 

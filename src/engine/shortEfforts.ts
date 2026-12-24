@@ -1,5 +1,6 @@
 import { MAX_POWER_W } from "./powerCurve";
 import type { CriticalPowerModel } from "./criticalPower";
+import { longEffortCap } from "./longEfforts";
 
 /**
  * CP + W′/t is a model of efforts of a few minutes. Under about two minutes it promises powers nobody has: with 50 m
@@ -34,8 +35,12 @@ export function believableSeconds(power: number, bests: ShortBests | undefined):
   return SPRINT_S * (MINUTE_S / SPRINT_S) ** ((sprint - power) / (sprint - minute));
 }
 
-/** The highest power that can be held for `seconds` from the current reserve. The one place this is worked out. */
+/**
+ * The highest power that can be held for `seconds` from the current reserve. The one place this is worked out.
+ * Never under critical power up to an hour; past it, the limit of long efforts (src/engine/longEfforts.ts).
+ */
 export function maxPowerFor(model: CriticalPowerModel, balanceJ: number, seconds: number, bests?: ShortBests): number {
   if (!(seconds > 0)) throw new Error("Duration must be positive.");
-  return Math.max(model.cp, Math.min(model.cp + Math.max(balanceJ, 0) / seconds, effortCap(seconds, bests)));
+  const fromReserve = Math.max(model.cp, Math.min(model.cp + Math.max(balanceJ, 0) / seconds, effortCap(seconds, bests)));
+  return Math.min(fromReserve, longEffortCap(model, seconds));
 }
