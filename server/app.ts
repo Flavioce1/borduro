@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { Llm } from "../src/coach/coach";
-import { buildMessage, systemPrompt } from "../src/coach/prompt";
+import { buildPrompt } from "../src/coach/prompt";
 import { validateCoachRequest } from "../src/coach/request";
 
 /**
@@ -110,7 +110,7 @@ export function createCoachServer({
       res.once("close", () => {
         if (!res.writableFinished) gone.abort();
       });
-      const input = { system: systemPrompt(request.language), user: buildMessage(request), signal: gone.signal };
+      const input = { ...buildPrompt(request), signal: gone.signal };
 
       if (wantsStream && llm.completeStream) {
         res.writeHead(200, {

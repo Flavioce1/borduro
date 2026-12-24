@@ -99,6 +99,8 @@ All notable changes to this project are documented here. The format follows
   as finished" or "Discard" when the save is under 10 minutes old or the game is still recording the ride; resuming
   replays the power the game recorded meanwhile into the reserve, and says so when it cannot. An older race is saved
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
+- Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
+  saved to a file, three more situations, and checks for false alarms, jargon and symbols.
 
 ### Changed
 
@@ -139,6 +141,8 @@ All notable changes to this project are documented here. The format follows
 
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
+- Small local models warn far less often about a heart rate that is fine: the rule about warnings is
+  sent only when the facts hold one.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
