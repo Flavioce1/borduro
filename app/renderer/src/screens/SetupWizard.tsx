@@ -56,11 +56,14 @@ export function SetupWizard({
   settings,
   onSettings,
   onDone,
+  onDemo,
 }: {
   settings: Settings;
   /** Called after each save, so a new language applies at once. */
   onSettings: (settings: Settings) => void;
   onDone: (settings: Settings) => void;
+  /** Tries the coach on a made-up race, without a home trainer. */
+  onDemo: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
@@ -142,7 +145,11 @@ export function SetupWizard({
   const props: StepProps = { settings, save, onSaver: (fn) => (saver.current = fn) };
   return (
     <div className="page-enter">
-      <PageHeading title={t("First-time setup")}>
+      <PageHeading
+        title={t("First-time setup")}
+        // On the first step only: coming back from the demo starts the setup again.
+        actions={index === 0 && <Button type="button" variant="outline" data-sfx="none" onClick={onDemo}>{t("Try a demo")}</Button>}
+      >
         <p>{t("A few steps to set up Borduro. Everything can be changed later in Settings.")}</p>
       </PageHeading>
       <div className="setup-grid">

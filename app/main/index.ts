@@ -356,7 +356,8 @@ ipcMain.handle("profile:get", () => {
   return profileCache;
 });
 // Dev tool: COACH_DEMO_RIDE=latest plays back the newest Zwift ride so the automated UI test and the
-// README screenshots can drive a race without sensors. Normal use never sets it: the app offers no playback.
+// README screenshots can drive a race without sensors. Normal use never sets it: the only demo
+// the app offers is a made-up race (src/demo/demoRace.ts), never a recorded ride.
 ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
   if (process.env.COACH_DEMO_RIDE !== "latest") return null;
   const newest = listRides(ridesDir())[0];
