@@ -177,6 +177,8 @@ All notable changes to this project are documented here. The format follows
   again with `https://`.**
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
+- The server also refuses to start with an access token under 16 characters when it is open to the network, which
+  includes the Docker image. **A shorter token must be replaced, on the server and in Settings.**
 - The app's window cannot be sent to another page, only its own page gets the microphone and the sensors, and the
   paths of the programs it runs can no longer be set from the page.
 - Disconnecting Strava renews an expired access first, so that Strava really revokes it, and says when it could not.
