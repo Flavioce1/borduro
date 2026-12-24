@@ -109,12 +109,15 @@ describe("positions in Zwift's log", () => {
   it("come back as written, over midnight and whatever is between them", async () => {
     await forSeeds(600, (random) => {
       const nowMs = new Date(2026, random.int(0, 11), random.int(1, 28), random.int(0, 23), random.int(0, 59), random.int(0, 59)).getTime();
+      // From the last line to the first, a game left open for days, with lines a few seconds out of order.
+      let atMs = nowMs;
       const written = Array.from({ length: random.int(0, 30) }, () => ({
-        atMs: nowMs - random.int(0, 20 * 3600) * 1000,
+        atMs: (atMs -= random.pick([8, 8, random.int(-30, 600), random.int(0, 20 * 3600)]) * 1000),
         x: random.int(-2_000_000, 2_000_000),
         y: random.int(-50_000, 200_000),
         z: random.int(-2_000_000, 2_000_000),
       }))
+        .reverse()
         // The hour that comes twice when the clocks go back: the log does not say which one it is.
         .filter(({ atMs }) => new Date(atMs).setMinutes(new Date(atMs).getMinutes()) === atMs);
       const log = written.map(({ atMs, x, y, z }) => {
