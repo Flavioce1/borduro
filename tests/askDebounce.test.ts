@@ -106,6 +106,15 @@ describe("RaceEngine.ask repeat guard", () => {
     engine.stop();
   });
 
+  it("gives a rider who feels unwell the answer of the code, without asking the model", async () => {
+    const { engine } = makeEngine();
+    const answer = await engine.ask("I feel dizzy, can I attack?");
+    expect(phrase).not.toHaveBeenCalled();
+    expect(answer).toMatchObject({ quickText: expect.stringMatching(/^Stop riding now/) });
+    expect(answer.refused).toBeUndefined();
+    expect(answer.ms).toBeDefined();
+  });
+
   it("sends a different question while the first answer is still pending", async () => {
     const first = deferred<PhraseMessage>();
     const second = deferred<PhraseMessage>();
