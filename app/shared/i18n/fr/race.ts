@@ -262,6 +262,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
 
   // Microphone and sensors
   "No microphone found. Plug one in, then try again.": "Aucun micro trouvé. Branche-en un, puis réessaie.",
+  "Borduro may not use the microphone: allow it for desktop apps in Windows Settings → Privacy & security → Microphone.":
+    "Borduro n’a pas le droit d’utiliser le micro : autorise-le pour les applications de bureau dans Paramètres Windows → Confidentialité et sécurité → Microphone.",
   "Borduro may not use the microphone: allow it in the system's privacy settings.":
     "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
   "Other question": "Autre question",

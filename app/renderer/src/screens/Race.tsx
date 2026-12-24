@@ -72,7 +72,11 @@ export function alertTitle(rule: string): string {
 function microphoneProblem(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === "NotFoundError") return t("No microphone found. Plug one in, then try again.");
-    if (error.name === "NotAllowedError") return t("Borduro may not use the microphone: allow it in the system's privacy settings.");
+    if (error.name === "NotAllowedError") {
+      return window.coach.platform === "win32"
+        ? t("Borduro may not use the microphone: allow it for desktop apps in Windows Settings → Privacy & security → Microphone.")
+        : t("Borduro may not use the microphone: allow it in the system's privacy settings.");
+    }
     return t("Microphone unavailable.");
   }
   return error instanceof Error ? error.message : t("Microphone unavailable.");

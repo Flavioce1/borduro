@@ -223,7 +223,7 @@ function createWindow(): BrowserWindow {
   // Windows and Linux would give the menu a bar of its own, even in the small race window.
   if (!devEnv.ELECTRON_RENDERER_URL) win.setMenuBarVisibility(false);
   const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
-  guardWindow(win.webContents, win.webContents.session, appUrl);
+  guardWindow(win.webContents, win.webContents.session, appUrl, () => process.platform === "win32" && systemPreferences.getMediaAccessStatus("microphone") === "denied");
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
