@@ -63,8 +63,8 @@ All three first build `whisper-cli` (section 3); packaging stops if the binary f
 
 ## 3. Local speech recognition (`whisper.cpp`)
 
-Voice questions need nothing installed by the rider: the engine ships inside the app and the speech model downloads
-by itself during the first-time setup.
+Voice questions need nothing installed by the rider: the engine ships inside the app and the speech model
+downloads when the rider accepts it.
 
 ### The engine: `whisper-cli`, built from a pinned release
 
@@ -117,9 +117,8 @@ Builds are currently unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`, or `-c.mac.i
   [ggerganov/whisper.cpp on Hugging Face](https://huggingface.co/ggerganov/whisper.cpp), then checked against its
   size and SHA-256 (`WHISPER_MODELS` in `app/main/whisper.ts`) before it is moved into place. Three attempts, with
   a pause between them; a stalled transfer is cut after 30 s.
-- Started by itself when the first-time setup opens (so it is ready by the last step), from **Settings → Voice
-  input** with one button, and by a voice question when the model is missing. Automated runs (`COACH_USER_DATA`)
-  never download by themselves.
+- Never started by itself: only by a button that gives its size, in the **Voice** step of the first-time setup or in
+  **Settings → Voice input**. A voice question asked without the model says what is missing and where to get it.
 - Default: `ggml-base-q5_1.bin` (60 MB). An existing `ggml-tiny.bin` keeps working; Settings then offers the more
   accurate model.
 - When the model is ready, and again 5 s after launch, the app runs whisper once on a second of silence. On a Mac
