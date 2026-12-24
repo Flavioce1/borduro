@@ -265,6 +265,8 @@ All notable changes to this project are documented here. The format follows
 - Names typed without their accents are removed from free questions too.
 - A damaged ride file can no longer freeze the app at every launch: one far too heavy to be a ride is refused when it is
   imported, and skipped when it is already among the rides.
+- An answer from a model or a coach server is limited in size: past it, the computed answer is given. The Anthropic key
+  no longer follows a redirect to another host.
 
 ### Removed
 

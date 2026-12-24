@@ -14,7 +14,7 @@ const CUT_OFF: ReadonlySet<string> = new Set(["max_tokens", "refusal"]);
 
 /**
  * Calls Haiku (plain or SSE streaming). This file only lives on the server:
- * the API key is never in the app.
+ * the API key is never in the app. Its header would follow a redirect to another host, so none is followed.
  */
 export class AnthropicLlm implements Llm {
   constructor(
@@ -29,6 +29,7 @@ export class AnthropicLlm implements Llm {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       signal: anySignal(AbortSignal.timeout(this.timeoutMs), signal),
+      redirect: "error",
       headers: {
         "content-type": "application/json",
         "x-api-key": this.apiKey,
@@ -67,6 +68,7 @@ export class AnthropicLlm implements Llm {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         signal: anySignal(controller.signal, signal),
+        redirect: "error",
         headers: {
           "content-type": "application/json",
           "x-api-key": this.apiKey,
