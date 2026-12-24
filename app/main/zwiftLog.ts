@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gameLine, parseLogPositions, type PositionPoint } from "../../src/race/zwiftOdometer";
+import { GAME_FILE_WAITS_MS, retryWhileHeld } from "./heldFile";
 
 export interface ZwiftLogRoute {
   /** Total route distance (route + lead-in), in meters. */
@@ -96,13 +97,13 @@ export function watchZwiftLog(
     if (stopped || mtimeMs === lastMtimeMs) return;
     lastMtimeMs = mtimeMs;
     try {
-      const content = await fs.promises.readFile(file, "utf8");
+      const content = await retryWhileHeld(() => fs.promises.readFile(file, "utf8"), GAME_FILE_WAITS_MS);
       if (stopped) return;
       onRoute(parseZwiftLogRoute(content, mtimeMs));
       onPositions?.(parseLogPositions(content, Date.now()));
       onContent?.(content, mtimeMs);
     } catch (error) {
-      // Windows may refuse a read while the game writes: what was known holds until the next one.
+      // Windows may refuse a read as long as the game writes: what was known holds until the next one.
       if (!stopped && (error as NodeJS.ErrnoException).code === "ENOENT") onRoute(undefined);
     }
   };

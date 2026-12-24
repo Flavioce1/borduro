@@ -23,7 +23,8 @@ export function windowsProgramPath(name: string): Promise<string | undefined> {
   const process = name.replace(/\.exe$/i, "");
   // The name goes into a command: anything but a plain name is refused.
   if (!/^[\w .-]+$/.test(process)) return Promise.resolve(undefined);
-  const command = `(Get-Process -Name '${process}' -ErrorAction SilentlyContinue | Select-Object -First 1).Path`;
+  // PowerShell would otherwise answer in the console's old character set, and lose the accents of a path (C:\Users\Éloïse).
+  const command = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-Process -Name '${process}' -ErrorAction SilentlyContinue | Select-Object -First 1).Path`;
   return new Promise((resolve) => {
     execFile(windowsProgram("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", command], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? undefined : stdout.trim() || undefined));
   });
