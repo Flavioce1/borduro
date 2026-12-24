@@ -2,8 +2,8 @@
 
 Borduro is licensed under the [MIT License](LICENSE). It uses the third-party components below, under their own
 licenses, all permissive and compatible with MIT, with one exception noted below: the Supertonic 3 weights,
-which are downloaded at runtime and never stored in this repository. The full license texts ship with each package
-in `node_modules`, or at the linked repositories.
+which are downloaded at runtime and never stored in this repository. The full license texts are in each package
+in `node_modules`, which the installed app also carries, or at the linked repositories.
 
 ## Code included in this repository
 

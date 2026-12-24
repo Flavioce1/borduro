@@ -152,8 +152,8 @@ The API key lives on the server only and never ships with the desktop app.
 No server? In **Settings → Coach AI**, pick **Claude, with your API key**, **OpenAI-compatible API** (OpenAI,
 Mistral, Groq, OpenRouter…) or **Local AI**. For a local model, install [Ollama](https://ollama.com), run
 `ollama pull llama3.2`, then choose that model in Settings: **Save and ask a test question** checks it and lists
-the installed models. A small model without a thinking mode answers in about a second; a reasoning model
-(DeepSeek R1, Qwen 3) works too, but is slower, and only its answer is read aloud, never its thinking.
+the installed models. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway
+(DeepSeek R1) is slower, and only its answer is read aloud, never its thinking.
 
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
 details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
