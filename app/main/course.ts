@@ -51,6 +51,8 @@ const compact = (t: AltitudeTrack): AltitudeTrack => ({ ...t, altM: t.altM.map((
 
 export interface CourseServiceOptions {
   activitiesDir: string;
+  /** Folders the game used before that one, with rides and logs it left there. */
+  earlierDirs?: readonly string[];
   /** JSON file of the index, in the app's data folder. */
   indexFile: string;
   /** The rider's weight (settings), for times on the road; without it the profile is sent without a road model. */
@@ -77,8 +79,8 @@ export class CourseService {
     return this.options.nowMs?.() ?? Date.now();
   }
 
-  private get logsDir(): string {
-    return path.join(path.dirname(this.options.activitiesDir), "Logs");
+  private get activitiesDirs(): readonly string[] {
+    return [this.options.activitiesDir, ...(this.options.earlierDirs ?? [])];
   }
 
   /** Log.txt was read (its lines that matter, from the start: see logDigest.ts). */
@@ -140,13 +142,17 @@ export class CourseService {
         // No index yet, or unreadable: start again.
       }
     }
-    const names = await fs.promises.readdir(this.options.activitiesDir).catch(() => undefined);
-    // Keep the index intact when the folder is missing or cannot be read.
-    if (!names) return;
+    const files = new Map<string, string>();
+    let allRead = true;
+    for (const dir of this.activitiesDirs) {
+      const names = await fs.promises.readdir(dir).catch(() => undefined);
+      if (!names) allRead = false;
+      for (const name of names ?? []) if (!files.has(name)) files.set(name, path.join(dir, name));
+    }
     const logs = await this.readLogs();
     let changed = false;
-    for (const name of names.filter(isDatedRide)) {
-      const file = path.join(this.options.activitiesDir, name);
+    for (const [name, file] of files) {
+      if (!isDatedRide(name)) continue;
       const stat = await fs.promises.stat(file).catch(() => undefined);
       if (!stat?.isFile() || stat.size < 10_240) continue;
       if (name === this.ride?.file) continue; // Being recorded: the live samples cover it.
@@ -162,8 +168,9 @@ export class CourseService {
       this.index.rides[name] = entry;
       changed = true;
     }
-    for (const name of Object.keys(this.index.rides)) {
-      if (!names.includes(name)) {
+    // Nothing leaves the index when a folder is missing or cannot be read: its rides may still exist.
+    for (const name of allRead ? Object.keys(this.index.rides) : []) {
+      if (!files.has(name)) {
         delete this.index.rides[name];
         changed = true;
       }
@@ -199,14 +206,16 @@ export class CourseService {
   }
 
   private async readLogs(): Promise<RouteLog[]> {
-    const names = await fs.promises.readdir(this.logsDir).catch(() => [] as string[]);
     const logs: RouteLog[] = [];
-    for (const name of names.filter(isLog)) {
-      try {
-        const log = parseRouteLog(await fs.promises.readFile(path.join(this.logsDir, name), "utf8"));
-        if (log) logs.push(log);
-      } catch {
-        // A log being rotated by the game: skipped this time.
+    for (const dir of this.activitiesDirs.map((activities) => path.join(path.dirname(activities), "Logs"))) {
+      const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+      for (const name of names.filter(isLog)) {
+        try {
+          const log = parseRouteLog(await fs.promises.readFile(path.join(dir, name), "utf8"));
+          if (log) logs.push(log);
+        } catch {
+          // A log being rotated by the game: skipped this time.
+        }
       }
     }
     return logs;
