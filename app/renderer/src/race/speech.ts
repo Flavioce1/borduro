@@ -30,7 +30,8 @@ let preferredVoice = "";
 
 const activityListeners = new Set<(speaking: boolean) => void>();
 const available = () => typeof window !== "undefined" && "speechSynthesis" in window;
-const systemVoices = (): SpeechSynthesisVoice[] => (available() ? window.speechSynthesis.getVoices() : []);
+/** Every voice of the computer, whatever its language. */
+export const systemVoices = (): SpeechSynthesisVoice[] => (available() ? window.speechSynthesis.getVoices() : []);
 
 /** A system voice reads one piece; `done` also settles if the system loses the end event (it happens when interrupted). */
 function speakWithSystem(text: string, language: Language, voiceName: string | undefined): PlayHandle {
