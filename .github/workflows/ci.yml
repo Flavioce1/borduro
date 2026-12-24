@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Only the last push counts: checks of an older one are stopped on a pull request, and no longer start on main.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # npm ci --ignore-scripts: the packages' own install scripts do not run here. The app needs only Electron's, started by
 # name (it checks what it downloads against the hashes in the electron package).
 
@@ -174,6 +179,15 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           node scripts/run-e2e.mjs
+      - name: Cache the speech model (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/speech-model
+          key: speech-model-${{ hashFiles('app/main/whisper.ts') }}
+      - name: Check the voice question and the local voices from a folder with accents (Windows)
+        if: runner.os == 'Windows'
+        run: npx tsx scripts/check-windows-voice.ts dist/win-unpacked/resources node_modules/.cache/speech-model
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: borduro-${{ runner.os }}

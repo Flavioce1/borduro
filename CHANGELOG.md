@@ -159,6 +159,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The coach's natural voice starts sooner and no longer falls silent between two sentences. The silence the model puts
+  around each piece of speech is cut, and the pause follows the punctuation. On a cloud machine, in French, the first
+  word comes after 0.5 s instead of 0.9, and the silence between two pieces is 0.3 s instead of 1.2.
 - The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
   nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
@@ -223,6 +226,9 @@ All notable changes to this project are documented here. The format follows
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
+  is listed at once. The summary of the first-time setup shows it too.
+- First-time setup: going back keeps the values typed in the step.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
@@ -235,6 +241,25 @@ All notable changes to this project are documented here. The format follows
   its voices and its speech engine. Its window shows in half the time.
 - A saved API key or Strava connection that can no longer be read (settings copied from another computer, for example)
   is said in Settings, instead of looking as if none had been saved.
+- Windows: voice questions failed for every rider whose user folder has an accent or letters of another alphabet
+  (`C:\Users\Éloïse`). They now work there; an emoji in the folder name still stops them.
+- Windows: the Pocket voices and the screen reader did not start on a PC without Microsoft's C++ runtime, as a new one.
+  The app now brings it.
+- Windows: a voice model held by the antivirus just after its download no longer fails ("EBUSY") or downloads twice.
+- Windows: a voice question no longer waits behind a game that keeps the processor busy (up to 38 s, now 2 to 3 s on the
+  same 4 cores).
+- Windows: with the microphone turned off in the privacy settings, Borduro says where to allow it instead of recording
+  silence, and no longer needs a restart afterwards.
+- Windows: when no system voice speaks the rider's language, the settings say so and what to do. They no longer promise
+  a more natural voice in the Windows settings, which have none for apps.
+- A processor without AVX2 (before 2013, mostly) is named as the reason why voice questions cannot work, instead of
+  "Speech recognition failed" at each question.
+- Windows: rides left in Documents or OneDrive when Zwift moved its folder to `%LOCALAPPDATA%` count again in the power
+  profile and in the profile of a route. The folder followed is the one the game wrote in last, even if that changes
+  while Borduro is open.
+- Windows: Borduro starts when the Documents folder is on a missing drive or was deleted, reads the game's files again
+  at once when Windows refuses them for a moment, and finds the icon of a game whose path has accents. Listing the
+  rides no longer opens the old ones, which OneDrive may keep online only.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
