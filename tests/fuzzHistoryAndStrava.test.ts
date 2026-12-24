@@ -6,6 +6,8 @@ import { computeProfile } from "../app/main/history";
 import { refreshIfNeeded, type StravaAccount } from "../app/main/stravaAuth";
 import { StravaStore } from "../app/main/stravaStore";
 import { syncStrava, type StravaSyncResult } from "../app/main/stravaSync";
+import { buildProgress, PROGRESS_WEEKS } from "../src/history/progress";
+import type { RideStats } from "../src/history/rideStats";
 import { summaryFromStreams, type StravaRide } from "../src/strava/activities";
 import { fitFile } from "./fixtures/fitFile";
 import { forSeeds, type Random } from "./fixtures/random";
@@ -59,6 +61,34 @@ describe("the profile read from the rides folder", () => {
     };
     expect(await computeProfile(dir, { ...options, stravaRides: [ride] })).toMatchObject({ rides: 1, stravaRides: 1 });
     await expect(computeProfile(dir, options)).rejects.toThrow(`Borduro is not allowed to read ${dir}.`);
+  });
+});
+
+describe("the weeks of the profile screen", () => {
+  it("count every ride of the last twelve weeks once, whatever the dates and the gaps", async () => {
+    await forSeeds(500, (random) => {
+      const nowMs = NOW - random.int(0, 400 * DAY_S) * 1000;
+      const span = random.pick([3, 60, 400, 3000]) * DAY_S;
+      const rides = random.list(random.pick([3, 40]), (): RideStats => ({
+        // A computer whose clock was ahead dates a ride in the future.
+        startMs: nowMs - random.int(-2 * DAY_S, span) * 1000,
+        durationS: random.int(60, 20_000),
+        ...(random.chance(0.8) && { avgPowerW: random.int(80, 350) }),
+        curve: [5, 60, 300, 1200].slice(0, random.int(0, 4)).map((windowS) => ({ windowS, watts: random.int(100, 900) })),
+      }));
+      const { weeks, days, records } = buildProgress(rides, 250, nowMs);
+      const known = rides.filter((ride) => ride.startMs <= nowMs);
+      const shown = known.filter((ride) => weeks[0] && ride.startMs >= weeks[0].startMs);
+      expect(weeks.reduce((sum, week) => sum + week.rides, 0)).toBe(shown.length);
+      expect(weeks.length).toBeLessThanOrEqual(PROGRESS_WEEKS);
+      if (weeks.length < PROGRESS_WEEKS) expect(shown).toHaveLength(known.length);
+      for (const week of weeks) expect(new Date(week.startMs).getDay()).toBe(1);
+      expect(days.every((day, i) => day.endMs <= nowMs && (i === 0 || day.endMs - days[i - 1]!.endMs === DAY_S * 1000))).toBe(true);
+      for (const { windowS, watts, gainW } of records ?? []) {
+        expect(gainW).toBeGreaterThan(0);
+        expect(watts).toBe(Math.max(...known.flatMap((ride) => ride.curve.filter((p) => p.windowS === windowS).map((p) => p.watts))));
+      }
+    });
   });
 });
 
