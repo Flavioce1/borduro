@@ -530,10 +530,23 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    On the fourteen scenarios, qwen2.5-coder:3b: 11/14 within 35 words, 9/14 within two numbers, no invented number;
    it mentioned the climb in "what's ahead?" but not before the climbing finish.
 
-   With all the checks, qwen2.5:3b (Q4_K_M, llama.cpp on 4 CPU cores, 3 runs of the seventeen scenarios) gave 51
-   answers that the app would all accept, none with an invented number. Yet 23 of them warned the rider for nothing,
-   often "caution, ease off, heart rate is too high" to a rider whose heart rate was fine, 18 broke a wording rule, and
-   6 of 30 held the expected point. The app's own check does not catch a false warning yet.
+   With all the checks, qwen2.5:3b (Q4_K_M, llama.cpp on 4 CPU cores, 3 runs of the seventeen scenarios) showed a
+   fault that the first ones missed: it often told a rider whose heart rate was fine "caution, ease off, heart rate is
+   too high". It took the rule about CAUTION lines for a warning to give. That rule is now sent only when the facts
+   hold a warning:
+
+   | qwen2.5:3b, 3 runs | Rule always sent | Rule sent when needed |
+   | --- | --- | --- |
+   | No false alarm | 28/51 | 48/51 |
+   | Expected content | 6/30 | 9/30 |
+   | No invented number | 51/51 | 51/51 |
+   | ≤ 35 words | 50/51 | 50/51 |
+   | ≤ 2 numbers | 46/51 | 36/51 |
+   | Wording rules | 33/51 | 24/51 |
+
+   The last two went down: the false alarms were short and held no number, and the real answers that replace them hold
+   more figures and symbols. The app accepted all 51 answers in both cases: its own check does not catch a false
+   warning. No cloud model has been measured yet.
 
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.
