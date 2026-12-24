@@ -3,10 +3,11 @@
  * it reads right, sends to the language model, or takes for something else.
  *
  *   npx tsx scripts/question-eval/run.ts                      # both sets
- *   npx tsx scripts/question-eval/run.ts dev --errors         # and list what went wrong
+ *   npx tsx scripts/question-eval/run.ts examples --errors    # and list what went wrong
  *
- * `dev` is the set the rules were written with; `heldout` was written apart and never read while writing the rules,
- * so it tells how the parser does on questions it was not made for. Do not list its errors to write new rules.
+ * `examples` (src/coach/questionExamples.json) is the set the rules were written with and that the app compares new
+ * questions with, each one scored without its own label. `heldout` was written apart and never read while writing the
+ * rules, so it tells how the parser does on questions it was not made for: do not list its errors to write new rules.
  * The questions are made up: no recording of a real rider.
  */
 import { readFileSync } from "node:fs";
@@ -21,8 +22,13 @@ function line(label: string, outcomes: readonly Outcome[]): void {
   console.log(`${label.padEnd(18)}${String(t.n).padStart(5)}${percent(t.right, t.n)}${percent(t.free, t.n)}${percent(t.wrong, t.n)}`);
 }
 
-for (const set of sets.length > 0 ? sets : ["dev", "heldout"]) {
-  const file = set.endsWith(".json") ? set : new URL(`./${set}.json`, import.meta.url);
+const FILES: Record<string, URL> = {
+  examples: new URL("../../src/coach/questionExamples.json", import.meta.url),
+  heldout: new URL("./heldout.json", import.meta.url),
+};
+
+for (const set of sets.length > 0 ? sets : Object.keys(FILES)) {
+  const file = FILES[set] ?? set;
   const results = scoreText(JSON.parse(readFileSync(file, "utf8")) as LabelledQuestion[]);
   const group = (keep: (q: LabelledQuestion) => boolean) => results.filter((r) => keep(r.question)).map((r) => r.outcome);
   console.log(`\n${set.padEnd(18)}    n right  free wrong`);

@@ -16,13 +16,14 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/\b(la|cette|une|prochaine|derniere) (?:brosse|boss)\b/g, "$1 bosse"],
   [/\b(?:le |la |les |l')?(?:chapp?ee?s?|echapee?s?)\b/g, "l'echappee"],
   [/\bde vent\b/g, "devant"],
-  [/\bpell?ett?on\b/g, "peloton"],
+  [/\bpell?e(?:tt?| t)on\b/g, "peloton"],
   [/\ba la tack\b/g, "a l'attaque"],
   [/\bdu jeu\b/g, "du jus"],
   [/\bmes gens\b/g, "mes jambes"],
   [/\bles rues\b/g, "les roues"],
   [/\bcarbone ?ise(?:e|s)?\b/g, "carbonise"],
   [/\bzone (?:cat|quatres)\b/g, "zone 4"],
+  [/\bzone (?:saint|sein|sain)\b/g, "zone 5"],
   // French of Quebec, and words run together.
   [/(\w)-tu\b(?= (?!crois|penses|vois|sais))/g, "$1"],
   [/\b(?:chu|chui|chuis|j'suis|ch'suis)\b/g, "je suis"],
@@ -34,6 +35,9 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/(?<=\bi )(?:print|sprinkle)\b/g, "sprint"],
   [/(?<=\b(?:i|to|still) )(?:old|whole)\b/g, "hold"],
   [/\bfridge\b/g, "bridge"],
+  [/\bexcel(?:l?e)?[ -]?rate\b/g, "accelerate"],
+  [/\bstain (?=it|this|that)/g, "sustain "],
+  [/(?<=\b(?:totally|completely|all) )spend\b/g, "spent"],
   [/\bout of guess\b/g, "out of gas"],
   [/\b(the|that|this) brake\b/g, "$1 break"],
   [/\b(this|the|my|next|last) (?:crime|clime|clim)\b/g, "$1 climb"],
@@ -54,8 +58,8 @@ const HESITATIONS = /\b(?:e?uh+m*|h?um+|h+m+|er+m*|ah+|oh+|ben|bah|hein|heu+)\b[
 const SAID_AGAIN = /\b([a-z']+(?: [a-z']+){0,3})(?:[ ,]+\1)+(?![a-z'\d])/g;
 
 const NUMBERS: readonly [RegExp, string][] = [
-  // "1,000 watts", "1 200 W".
-  [/\b(\d)[ ,.](\d{3})(?=\s*w\b)/g, "$1$2"],
+  // "1,000 watts", "1 200 W", "1 200 m".
+  [/(?<![\d.,]|\d )(\d)[ ,.](\d{3})(?=\s*(?:w|m|met(?:er|re)s?)\b)/g, "$1$2"],
   // One power written in two numbers: "300 20 W", "3 20 W", "3,20 W". "250-300 W" is a range, left alone.
   [/\b([1-9])00[ ,.-]+(\d)(?=\s*w\b| (?:for|pendant|sur) \d)/g, "$10$2"],
   [/\b([1-9])(?:00)?[ ,.-]+(\d\d)(?=\s*w\b| (?:for|pendant|sur) \d)/g, "$1$2"],

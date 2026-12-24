@@ -12,8 +12,8 @@ export interface LabelledQuestion {
   lang: "fr" | "en";
   /** The question as a speech recognizer writes it. */
   text: string;
-  /** The words pronounced, for a speech synthesizer. */
-  said: string;
+  /** The words pronounced, when the recognizer wrote others or wrote a number in digits. */
+  said?: string;
   expect: ParsedQuestion;
   /** Other intents a sensible coach could also choose, for the few ambiguous questions. */
   alsoOk?: Intent[];
@@ -62,4 +62,4 @@ export function tally(outcomes: readonly Outcome[]): Tally {
 }
 
 export const scoreText = (questions: readonly LabelledQuestion[]) =>
-  questions.map((question) => ({ question, got: parseQuestion(question.text) })).map((r) => ({ ...r, outcome: outcome(r.got, r.question) }));
+  questions.map((question) => ({ question, got: parseQuestion(question.text, { unseen: true }) })).map((r) => ({ ...r, outcome: outcome(r.got, r.question) }));

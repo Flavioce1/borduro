@@ -43,12 +43,12 @@ const COMME_CA = oneOf(w`
 
 /** The state of a rider. */
 const TIRED = oneOf(w`
-  cooked|worn out|running out|exhausted|smashed|broken|on (?:my|his|her|their) knees|toast|gassed|tired|dead|done|dying|
+  cooked|cactus|worn out|running out|exhausted|smashed|broken|on (?:my|his|her|their) knees|toast|gassed|tired|dead|done|dying|
     fried|spent|finished|knackered|wrecked|shot|empty|fading|hurting|suffering|struggling|cracking|fresh(?:er)?|strong(?:er)?|
     weak(?:er)?|fit(?:ter)?|(?:in|into) the red|on the limit|(?:about to|gonna|going to) (?:crack|pop|blow|die)
 `);
 const FATIGUE = oneOf(w`
-  cuite?s?|brulee?s?|carbonisee?s?|creve[es]*|kapout|mal en point|grillee?s?|explosee?s?|lessivee?s?|cramee?s?|morte?s?|
+  cuite?s?|videe?s?|a bout|au bout du rouleau|hors service|brulee?s?|carbonisee?s?|creve[es]*|kapout|mal en point|grillee?s?|explosee?s?|lessivee?s?|cramee?s?|morte?s?|
     fatiguee?s?|rince(?:e|s|es)?|fraiche?s?|frais|forte?s?|costaude?s?|a bloc|a fond|dans le (?:rouge|dur)|a la limite|
     naze?s?|epuisee?s?|entame(?:e|s|es)?|facile
 `);
@@ -60,11 +60,11 @@ const MEC = oneOf(w`mec|gars|type|coureur|coureuse|cycliste|gus|bonhomme|celui|c
 export type Rule = readonly [Intent, RegExp];
 
 /**
- * Not about the race of the moment: a past effort, a record, tomorrow, what a word means. The rules only know the
- * present, so even a question that names a power or a zone goes to the language model ("how long did I hold 300 W last
- * time?").
+ * Not for the rules, whatever else the question says. They only know the race of the moment: a past effort, a
+ * record, tomorrow or what a word means go to the language model ("how long did I hold 300 W last time?").
  */
-export const NOT_NOW = words(w`
+export const NOT_FOR_RULES = words(w`
+  what did i average|how long(?:'?s| is) (?:the|my) rest
   (?:tomorrow|yesterday|tonight|(?:last|next) (?:time|week|month|year|race|ride|session|workout)|mondays?|tuesdays?|
     wednesdays?|thursdays?|fridays?|saturdays?|sundays?)
   (?:how many )?(?:days|weeks|months)|what time (?:is|does|do|are)|(?:what|how) was
@@ -124,6 +124,8 @@ export const OTHER: Rule = ["unknown", words(w`
 
 /** A named climb, or what comes next on the road. */
 export const ROAD: Rule = ["ahead", words(w`
+  (?:much )?(?:further|higher|longer) (?:up|to the top)|(?:are we|we) going (?:down|up|downhill|uphill)|how (?:far|long) does \w+ \w+ (?:go on|last)
+  after (?:this|that|the) ${CLIMB}(?: \w+){0,3} another|(?:arrive|bientot|encore loin)(?: \w+)? en haut|encore (?:une?|des) ${BOSSE}|apres (?:la|cette|ce|le) ${BOSSE}|(?<=^|^et )ca (?:descend|monte)(?: enfin| toujours)?(?=\W*$)
   ^(?:and )?(?:the )?(?:next )?(?:climb|hill|summit|top|descent|finish)(?: (?:soon|next|now|when|long|steep|ahead|
     far))?(?=\W*$)
   ^(?:et )?(?:la |le |l')?(?:prochaine? )?${BOSSE}(?: (?:bientot|quand|apres|long(?:ue)?|raide|loin))?(?=\W*$)
@@ -177,6 +179,8 @@ export const ROAD: Rule = ["ahead", words(w`
 `)];
 /** Going with the others or not, in the first person: it wins over what the question says they do ("they're off, do I follow?"). */
 export const I_FOLLOW: Rule = ["bridge", words(w`
+  (?:group|bunch|guys|riders|break) (?:\w+ ){0,3}(?:can i|do i) (?:reach|catch|get to|make)|(?:get|jump|go) over to (?:them|the)|(?:sit|stay|ride) behind (?:these|those|them|this|the)|in (?:that|the) break,? do i
+  (?:je )?(?:fais|faire) le (?:saut|bond|trou)|(?:retourne|retourner|remonte|remonter) (?:dans|sur|avec) (?:le |la |les )?(?:groupe|peloton|paquet|roues)
   ^(?:and |so |do i )?(?:follow|chase|bridge|wait|stay|sit in|close it)(?=\W*$)|go after (?:them|him|her|it|that)
   (?:riding|getting|going|pulling|slipping) away
   ^(?:et )?(?:je )?(?:suivre|rejoindre|rouler dessus|attendre)(?=\W*$)|(?:je |j')attends (?:les|le|la|un|ici)(?: \w+)?
@@ -207,6 +211,7 @@ export const NEXT_CLIMB: Rule = ["ahead", words(w`
 
 /** Someone else: one rider, or several. */
 export const HIM: Rule = ["rival", words(w`
+  (?:far off|close to|near) (?:cracking|blowing|popping)(?: \w+)? is (?:he|she|it)|le (?:numero )?(?:\d+|dossard)(?: \w+)? est|(?:il|elle) me (?:colle|suit|marque|lache)|(?:is|will|can) (?!it\b|this\b|that\b|there\b|the\b|my\b|i\b)[a-z]+ (?:going to |gonna )?(?:hold|keep|last|crack|follow|attack)(?: that| this| up)*
   (?:what about|how about|and) (?:him|her|he|she|this one|that one)
   (?:he|she|him|her) (?:any good|strong|tired|fresh|weak|cooked|ok|okay)
   (?:stronger|weaker|fresher|faster|fitter|better|heavier|lighter) than (?:i am|i|me)
@@ -240,12 +245,13 @@ export const HIM: Rule = ["rival", words(w`
   (?:est|vaut|roule|tient)[- ](?:il|elle)
   (?:le |la |ce |cette |du |au )?${MEC} (?:juste |qui est |la )?(?:de |d')?(?:devant|derriere|a cote|en tete)(?! (?:pour|je|
     j'))
-  (?:ce|cette) ${MEC}|adversaires?|qui est (?:devant|en tete|derriere|le premier)|devant (?:est|c'est)(?:-il)?
+  (?:ce|cette) ${MEC}|adversaires?|qui est (?:devant|derriere)|devant (?:est|c'est)(?:-il)?
   (?:niveau|forme|puissance) (?:de |du |d')(?!moi|autres|la\b|groupe|peloton|paquet|jambes|energie|fatigue|reserve|forme|
     batterie|pointe|seuil)[a-z]+
   niveau devant|plus (?:fort|frais|cuit) que moi
 `)];
 export const THEM: Rule = ["peloton", words(w`
+  (?:quick|fast|strong|slow|hard|tough|easy) (?:bunch|group|pack|field)|(?:riders|people|guys|group) (?:of|at|on) my (?:level|own level)|(?:gens|groupe|coureurs|mecs|gars) (?:de|a) mon niveau|groupe (?:de |d')(?!devant|derriere|tete)\w+
   (?:what about|how about|and) (?:them|the rest|the others|these guys|the group|the bunch)
   the rest (?:look|looking|of|tired|strong|${TIRED})
   ^(?:et )?(?:eux|elles|ceux-la)(?=\W*$)|(?:qui|certains|des) (?:\w+ )?(?:faibliss|craqu|souffr|lach|coinc|pein)ent
@@ -290,6 +296,7 @@ const HOW_LONG = w`
   (?:j'explose|je craque|je (?:lache|saute|pete)) (?:dans combien|quand)|jusqu'ou
 `;
 const POWER_TO_HOLD = w`
+  (?:regle|cale|cible|fais|fait|tiens|roule)(?: \w+)? (?:a |sur )combien(?: de watts)?|(?:quel|un) objectif(?: de puissance)?
   (?:realistic|sensible|reasonable|good|max\w*|right|best|safe) (?:number|watts|wattage|power|target|figure)
   (?:minutes?|hours?|km|miles?|k)(?: right now| now| flat out)?,? how many watts
   what(?:'?s| is) my best (?:power|minute|for)|(?:pacing|pace) (?:for|to|until)
@@ -328,6 +335,7 @@ export const HOW_HARD = words(POWER_TO_HOLD);
 export const HOLD: Rule = ["hold", words(HOW_LONG + POWER_TO_HOLD)];
 /** Keeping the current effort: a yes or a no about the power of the moment, not about a harder one. */
 export const KEEP: Rule = ["hold", words(w`
+  will i (?:cope|survive|manage|last|make it|be ok|be okay|be fine)|(?:i wonder )?how long i can|je reste comme ca|je tiens comme ca|(?:if )?nothing changes
   (?:is|will|would) (?:this|that|it|the) (?:pace|power|effort|tempo|speed) (?:\w+ )?(?:ok|okay|alright|all right|fine|good|
     enough|last|work|hold)
   (?:je |j')?(?:tiendrai|tiendrais|tiendra|durerai|survivrai)\w*
@@ -367,6 +375,7 @@ export const BRIDGE: Rule = ["bridge", words(w`
 `)];
 
 export const ZONE: Rule = ["zone", words(w`
+  take it easier|(?:un peu |c'est )?(?:beaucoup|trop)(?=\W*$)|(?:comme|bonne|cette) intensite|intensite (?:ok|bonne|correcte)
   (?:take|get) my foot off(?: the gas)?|(?:calm|settle|cool|simmer|throttle|tone) (?:it )?(?:down|back)|sandbag\w*
   (?:easy|hard|recovery|endurance) (?:should|is supposed to|meant to|ride|day)
   (?:supposed|meant|should) (?:to )?(?:be |feel |breathe |ride )(?:\w+ )?(?:easy|hard|this)|soft[- ]?pedal\w*
@@ -386,6 +395,7 @@ export const ZONE: Rule = ["zone", words(w`
 `)];
 
 export const ATTACK: Rule = ["attack", words(w`
+  lift it|(?:might|could|should|shall) (?:just )?go|everything(?=\W*$)|try something|(?:je |j')?(?:demarre|tente|essaie|debranche|deboite|m'en vais|me barre)(?: \w+)?
   counter\w*|empty (?:the|my) (?:legs|tank|lot)|start (?:the|my) (?:sprint|attack|effort)|full beans
   (?:go|went|going) (?:hard|deep|big|early|now)|open(?:ing)? (?:it )?up|gambl\w*|(?:turn|tighten) the screw|get stuck in
   pedal harder|(?:have|take) a (?:go|dig|crack|punt)|(?:animate|liven) (?:it|things)|go again
@@ -431,6 +441,7 @@ export const I_SPENT: Rule = ["status", words(w`
   encore (?:de |d')(?:l'|la )?(?:essence|jus|energie|force)
 `)];
 export const STATUS: Rule = ["status", words(w`
+  am i (?:\w+ )?(?:grand|spent|toast|cactus)|(?:how'?s|how is|how are) (?:the|my) (?:body|legs|engine|motor|form)|what (?:shape|state|condition) (?:am i|are my)|(?:suis-je|je suis) (?:encore |toujours |bien )*(?:bien|dans le coup|en forme|vivant|la)|(?:mon |le )moteur|(?:dans )?quel etat|cuisses|mollets
   ^(?:am i |i'?m |already |still )*(?:${TIRED}|good|ok|okay|alright)(?=\W*$)
   ^(?:deja |encore |je suis |bien )*${FATIGUE}(?=\W*$)|how (?:\w+ )?${TIRED} (?:i am|am i)
   (?:running )?out of (?:gas|juice|steam|energy|fuel)|m'en (?:sors|tire)|(?:il )?m'en reste
@@ -447,7 +458,7 @@ export const STATUS: Rule = ["status", words(w`
   (?:am i|i'?m|i am|gonna|going to|feel(?:ing)?)(?: \w+)? (?:${TIRED}|blow(?:n|ing)?(?: up)?|crack(?:ed)?|bonk\w*|explode|
     pop|ok|okay|good|alright|fine|rough|running on empty|on empty)
   on empty|(?:update|summary|recap|report)
-  comment (?:je|j'|ca|c'est|vont|va|est-ce)(?! (?:on|pour))|(?:suis|vais|sens) comment|reserves?|(?:mon |l'|en )etat|formes?
+  comment (?:je (?:suis|vais|me|m'en|roule|tiens|gere)|j'|ca|c'est|vont|va|est-ce)(?! (?:on|pour))|(?:suis|vais|sens) comment|reserves?|(?:mon |l'|en )etat|formes?
   jauge|batterie|j'en (?:suis|est)|(?:ou|qu)?.{0,3}en suis-je|ca (?:va|donne quoi|dit quoi|roule|passe)
   (?:du |de |de la |d')(?:jus|jeu|gaz|marge|energie|essence|jambes|force|reste)
   (?:mes |les |des |de )?(?:jambes|cannes|guiboles)|cartouches?|energie|reservoir|sous la (?:pedale|semelle)
@@ -457,6 +468,9 @@ export const STATUS: Rule = ["status", words(w`
 `)];
 /** Too loose to win over anything else in the question. */
 export const LAST_RESORT: Rule = ["status", words(w`reste combien|how much(?: is)? left`)];
+
+/** "3.5 W/kg": the rules compare watts, so only the questions about others still make sense to them. */
+export const PER_KILO = words(w`\d+(?:[.,]\d+)? ?w(?:atts?)? ?(?:/|par|per|a|le|au) ?k(?:g|ilo\w*)`);
 
 /** Last words that ask for a yes without saying about what: "is that a good idea?", "ça passe ?". */
 export const NO_TOPIC = new RegExp(`^${oneOf(w`

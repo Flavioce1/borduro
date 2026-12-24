@@ -4,6 +4,9 @@
  * Speech recognition writes "320 watts" most of the time and "trois cent vingt watts" or "two minutes" the rest of
  * the time. The rules of questions.ts read digits only, so every number goes through here first. French and English
  * are both read whatever the language setting, like the rest of the question.
+ *
+ * figures.ts also reads numbers in words, for another job: it finds the figures of a sentence the model wrote, with
+ * their unit, to compare them with the facts. Here the text stays a text, without accents and with its mistakes.
  */
 
 /** Text in lower case without accents: "Accélère" and "accelere" are then the same word, and \b works in French. */

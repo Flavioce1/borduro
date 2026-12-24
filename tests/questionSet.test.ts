@@ -2,18 +2,28 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { outcome, scoreText, tally, type LabelledQuestion } from "../scripts/question-eval/score";
 
-const load = (name: string) => JSON.parse(readFileSync(new URL(`../scripts/question-eval/${name}.json`, import.meta.url), "utf8")) as LabelledQuestion[];
+const load = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as LabelledQuestion[];
+const shares = (questions: LabelledQuestion[]) => {
+  const { n, right, wrong } = tally(scoreText(questions).map((r) => r.outcome));
+  return { right: right / n, wrong: wrong / n };
+};
 
 describe("questions of a rider out of breath", () => {
   it("reads the questions the rules were written with", () => {
-    const results = scoreText(load("dev"));
-    const missed = results.filter((r) => r.outcome !== "right").map((r) => `${r.outcome}: ${r.question.text}`);
-    expect(missed.length, missed.join("\n")).toBeLessThanOrEqual(5);
+    const { right, wrong } = shares(load("../src/coach/questionExamples.json"));
+    expect(right).toBeGreaterThan(0.97);
+    expect(wrong).toBeLessThan(0.01);
   });
 
-  it("answers in time for a race, whatever the length of the text", () => {
+  it("reads questions it was not written with", () => {
+    const { right, wrong } = shares(load("../scripts/question-eval/heldout.json"));
+    expect(right).toBeGreaterThan(@@R@@);
+    expect(wrong).toBeLessThan(@@W@@);
+  });
+
+  it("does not hang on a very long text", () => {
     const start = performance.now();
-    scoreText([{ id: "long", lang: "en", text: "how long can he hold ".repeat(400), said: "", expect: { intent: "rival" }, tags: [] }]);
+    scoreText([{ id: "long", lang: "en", text: "how long can he hold ".repeat(400), expect: { intent: "rival" }, tags: [] }]);
     expect(performance.now() - start).toBeLessThan(2000);
   });
 });

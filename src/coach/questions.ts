@@ -3,12 +3,15 @@
  * The language model plays no part here: the code decides what the question is about.
  * English and French are both understood whatever the language setting: a rider may mix them.
  *
- * The rules are measured on made-up questions of a rider out of breath: see scripts/question-eval.
+ * A question no rule recognizes is compared with labelled examples (nearest.ts); if none is close, it goes to the
+ * model as a free question. Both are measured on made-up questions of a rider out of breath: scripts/question-eval.
  */
 import { readable } from "./heard";
 import { HOW_HARD } from "./intentWords";
 import { intentOf } from "./intents";
+import { nearestTo } from "./nearest";
 import { readDurationS, readPower, readRemainingKm, readZone } from "./quantities";
+import examples from "./questionExamples.json";
 
 export type Intent = "attack" | "status" | "bridge" | "rival" | "peloton" | "hold" | "zone" | "ahead" | "unknown";
 
@@ -28,18 +31,29 @@ export interface ParsedQuestion {
   horizon?: boolean;
 }
 
-export function parseQuestion(text: string): ParsedQuestion {
+/** Read on the first question no rule recognizes: about 0.1 s. */
+let nearest: ReturnType<typeof nearestTo> | undefined;
+function nearestExample(q: string, unseen: boolean): Intent | undefined {
+  nearest ??= nearestTo(examples.map((e) => ({ text: readable(e.text), intent: e.expect.intent as Intent })));
+  return nearest(q, unseen ? q : undefined);
+}
+
+/** `unseen` leaves this very question out of the examples, to measure the parser on questions they hold. */
+export function parseQuestion(text: string, { unseen = false }: { unseen?: boolean } = {}): ParsedQuestion {
   const q = readable(text);
   const remainingKm = readRemainingKm(q);
   const durationS = readDurationS(q);
   const { targetPower, deltaPower } = readPower(q);
   const zone = readZone(q);
-  const intent = intentOf(q, {
-    power: targetPower !== undefined,
-    change: deltaPower !== undefined,
-    timed: durationS !== undefined,
-    zone: zone !== undefined,
-  });
+  const intent =
+    intentOf(q, {
+      power: targetPower !== undefined,
+      change: deltaPower !== undefined,
+      timed: durationS !== undefined,
+      zone: zone !== undefined,
+    }) ??
+    nearestExample(q, unseen) ??
+    "unknown";
   return {
     intent,
     ...(remainingKm !== undefined && { remainingKm }),

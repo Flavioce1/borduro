@@ -15,6 +15,14 @@ describe("readPower", () => {
     expect(power("is 250 okay for the whole climb?")).toEqual({ targetPower: 250 });
   });
 
+  it("reads thousands written with a comma or any space", () => {
+    for (const text of ["1,200 watts for 10 s", "1 200 W", "1\u00a0200\u00a0W", "1\u202f200 watts"]) expect(power(text), text).toEqual({ targetPower: 1200 });
+  });
+
+  it("does not take a power per kilo for a power", () => {
+    for (const text of ["10 W/kg", "can I hold 45 W/kg?", "4,5 watts par kilo"]) expect(power(text), text).toEqual({});
+  });
+
   it("reads a change of power in both directions", () => {
     expect(power("je peux mettre cinquante watts de plus ?")).toEqual({ deltaPower: 50 });
     expect(power("20 watts more?")).toEqual({ deltaPower: 20 });
@@ -43,7 +51,10 @@ describe("readDurationS", () => {
     expect(duration("pendant une minute trente")).toBe(90);
     expect(duration("sur une demi-heure")).toBe(1800);
     expect(duration("for 2:30")).toBe(150);
-    expect(duration("pendant 1h30")).toBe(5400);
+    for (const text of ["1h30", "1 h 30", "1 heure 30", "1 heure et 30 minutes", "1 hour and 30 minutes", "1:30:00"]) expect(duration(text), text).toBe(5400);
+    expect(duration("for one minute")).toBe(60);
+    expect(duration("for a minute")).toBe(60);
+    expect(duration("twelve more minutes like this")).toBe(720);
     expect(duration("for ninety seconds")).toBe(90);
   });
 
@@ -60,6 +71,9 @@ describe("readRemainingKm", () => {
     expect(remaining("il reste cinq bornes, j'attaque ?")).toBe(5);
     expect(remaining("two and a half k to go")).toBe(2.5);
     expect(remaining("500 m to go")).toBe(0.5);
+    expect(remaining("il reste 800 mètres")).toBe(0.8);
+    expect(remaining("il reste 1 200 m")).toBe(1.2);
+    expect(remaining("1,200 meters to go")).toBe(1.2);
     expect(remaining("last mile, do I go?")).toBe(1.61);
     expect(remaining("flamme rouge, je sprinte ?")).toBe(1);
     expect(remaining("600 metres, start the sprint?")).toBe(0.6);

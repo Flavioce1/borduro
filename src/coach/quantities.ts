@@ -41,7 +41,7 @@ export function readRemainingKm(q: string): number | undefined {
   return LAST_ONE.test(q) ? 1 : undefined;
 }
 
-const WATTS = String.raw`(?<![\d.,])(\d{1,4})(?: ?w)\b`;
+const WATTS = String.raw`(?<![\d.,])(\d{1,4})(?: ?w)\b(?! ?/ ?k)`;
 const MORE = String.raw`(?:more|extra|harder|higher|de plus|en plus|de mieux|de rab|supplementaires?|above(?! (?:cp|ftp|threshold|my)))`;
 const LESS = String.raw`(?:less|fewer|lower|easier|de moins|en moins)`;
 const RAISE = String.raw`(?:another|an extra|extra|(?<!\bau )(?<!\bau)plus|add(?:ing)?|up(?: by)?|(?:increase|raise|go up|lift)(?: \w+)? by|r?ajout\w*|(?:mont|augment|accel|remont)\w* de|(?:en )?remet\w*|(?:en )?rajout\w*)`;
@@ -67,6 +67,7 @@ const SCENE = [
   String.raw`\b(?:je|j') ?(?:fais|roule a|tourne a|pousse|developpe|sors)(?: deja| la)? (\d{2,4})(?: ?w\b)(?= (?:la|en ce moment|depuis|actuellement|et|mais)\b|\s*[,.;])`,
   String.raw`\b(?:been|usually|normally|d'habitude|normalement|j'etais|j'ai)(?: (?:sat|sitting|stuck|riding|holding|cale|deja))? (?:at|on|a|sur)? ?(\d{2,4})(?: ?w\b)?(?: (?:for|depuis|pendant|au compteur depuis) \d+ ?(?:min\w*|mn|s\w*|h\w*))?`,
   String.raw`\bat (\d{2,4})(?: ?w\b)? (?:normally|usually)`,
+  String.raw`\b(?:says?|said|told me|dit|conseille|demande)(?: \w+){0,2} (\d{2,4})(?: ?w\b)? (?:max\w*|tops|at most|pas plus)`,
   String.raw`\b(?:ftp|cp|threshold|seuil|pma|map|average|moyenne)(?: (?:is|est|of|de|a|at|=|:))* (\d{2,4})(?: ?w\b)?`,
 ].map((p) => new RegExp(p, "g"));
 
@@ -94,7 +95,7 @@ export function readPower(question: string): Powers {
   if (less) return { deltaPower: -Number(less) };
   const more = first(asked, MORE_POWER)?.[1];
   if (more) return { deltaPower: Number(more) };
-  const target = (asked.match(/(?<![\d.,])(\d{2,4}) ?w\b/) ?? first(asked, BARE_POWER))?.[1];
+  const target = (asked.match(/(?<![\d.,])(\d{2,4}) ?w\b(?! ?\/ ?k)/) ?? first(asked, BARE_POWER))?.[1];
   return target ? { targetPower: Number(target) } : {};
 }
 
@@ -108,10 +109,11 @@ export function readDurationS(question: string): number | undefined {
   const seconds = (m: RegExpMatchArray | null, unit: number, then = 0) =>
     m?.[1] ? Math.round(decimal(m[1]) * unit + (m[2] ? Number(m[2]) * then : 0)) : 0;
   const total =
+    seconds(q.match(/\b(\d{1,2}):([0-5]\d):[0-5]\d\b/), 3600, 60) ||
     seconds(q.match(/\b(\d{1,2}):([0-5]\d)\b/), 60, 1) ||
     seconds(q.match(/(?<![\d.,])(\d+(?:[.,]\d+)?) ?h(?:rs?|ours?|eures?)?(?![a-z])(?: ?(?:and |et )?(\d{1,2})\b(?! ?(?:k|w|bornes?|m(?:et|ile)))(?: ?min(?:ute)?s?)?)?/), 3600, 60) ||
     seconds(q.match(/(?<![\d.,])(\d{1,3}) ?(?:min(?:ute)?s?|mn|m) ?(?:(?:and|et) )?(\d{1,2})(?![\d.,]*\d| ?(?:km|kilom|k\b|w\b|bornes?|miles?|m(?:et|\b)))(?: ?(?:sec(?:onde?)?s?|s)\b)?/), 60, 1) ||
-    seconds(q.match(/(?<![\d.,])(\d+(?:[.,]\d+)?) ?(?:min(?:ute)?s?|mn)\b/), 60) ||
+    seconds(q.match(/(?<![\d.,])(\d+(?:[.,]\d+)?) ?(?:(?:more|other|good|full|whole|bonnes?|petites?|autres?) )?(?:min(?:ute)?s?|mn)\b/), 60) ||
     seconds(q.match(/(?<![\d.,])(\d{1,4}) ?(?:sec(?:onde?)?s?|s)\b/), 1) ||
     (/\bbest minute\b|\b(?:meilleure|une) minute\b/.test(q) ? 60 : 0);
   return total > 0 ? total : undefined;

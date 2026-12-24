@@ -1,6 +1,6 @@
 /** Decides what a question is about from the words it holds: the lists of words are in intentWords.ts. */
 import {
-  ATTACK, BRIDGE, HIM, HOLD, I_ATTACK, I_FOLLOW, I_SPENT, KEEP, LAST_RESORT, NEXT_CLIMB, NO_TOPIC, NOT_NOW, OTHER, ROAD, STATUS, THEM, ZONE,
+  ATTACK, BRIDGE, HIM, HOLD, I_ATTACK, I_FOLLOW, I_SPENT, KEEP, LAST_RESORT, NEXT_CLIMB, NO_TOPIC, NOT_FOR_RULES, OTHER, PER_KILO, ROAD, STATUS, THEM, ZONE,
   type Rule,
 } from "./intentWords";
 import type { Intent } from "./questions";
@@ -15,10 +15,11 @@ const RULES: readonly Rule[] = [
 ];
 const FIRST_PERSON = /\b(?:i|we|je|j|on)\b/;
 
-/** What a question is about. `has` tells which numbers it holds. */
-export function intentOf(q: string, has: { power: boolean; change: boolean; timed: boolean; zone: boolean }): Intent {
+/** What a question is about, or undefined when no rule tells. `has` says which numbers the question holds. */
+export function intentOf(q: string, has: { power: boolean; change: boolean; timed: boolean; zone: boolean }): Intent | undefined {
   const matches = ([, pattern]: Rule) => pattern.test(q);
-  if (NOT_NOW.test(q)) return "unknown";
+  if (NOT_FOR_RULES.test(q)) return "unknown";
+  if (PER_KILO.test(q)) return [THEM, HIM].find(matches)?.[0] ?? "unknown";
   if (has.power || has.change) {
     // "How long can I hold 300 W?" is a hold question; "can I hold 300 W for 20 min?" is a yes or no.
     if (!has.change && !has.timed && matches(HOLD)) return "hold";
@@ -32,5 +33,5 @@ export function intentOf(q: string, has: { power: boolean; change: boolean; time
   // "The next climb, how far is it?": the pronoun is the climb, not a rider.
   if (rule === HIM && matches(ROAD)) return "ahead";
   if (rule === OTHER) return "unknown";
-  return has.zone && (!rule || rule === ATTACK || rule === STATUS) ? "zone" : (rule?.[0] ?? "unknown");
+  return has.zone && (!rule || rule === ATTACK || rule === STATUS) ? "zone" : rule?.[0];
 }
