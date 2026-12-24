@@ -85,7 +85,7 @@ class Run implements Utterance {
     if (!clean.length) return;
     this.pieces.push(...clean);
     // Prepare the piece after the one playing now, so it is ready when the voice gets there.
-    if (this.playing) this.prepare(this.next + 1);
+    if (this.playing) void this.prepare(this.next + 1);
     this.wakeUp();
   }
 
@@ -141,7 +141,7 @@ class Run implements Utterance {
         if (this.stopped) break;
         try {
           this.playing = play!();
-          this.prepare(index + 1);
+          void this.prepare(index + 1);
           await this.playing.done;
         } catch (error) {
           if (!this.stopped && this.fallback) {
