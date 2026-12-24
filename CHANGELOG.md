@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
+  offer now shows after a reload or a closed window, not only after a restart of the app.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
@@ -146,6 +148,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
+  leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
+  10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
+- Cadence: no false value after a stop of more than a minute or when the sensor restarts its counters, and the
+  trainer's own cadence is used when its crank counter never moves. Power falls back on the Fitness Machine profile
+  while the Cycling Power profile is silent.
+- A heart rate repeated without skin contact is no longer taken for a measurement. A sensor that only sends impossible
+  values no longer keeps the game's numbers out, and one impossible value no longer hides the good one before it.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
@@ -196,6 +206,8 @@ All notable changes to this project are documented here. The format follows
 - The server's Docker image installs exactly the files of the lockfile, checked against their hashes. CI no longer runs
   the install scripts of the packages, nor keeps its GitHub token on disk. No known vulnerability in the packages used
   to build the app (`semver` under electron-builder).
+- A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
+  access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
