@@ -242,7 +242,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Confirm delete": "Confirmer la suppression",
   "Delete": "Supprimer",
   "Race history": "Journal de course",
-  "All": "Toutes",
+  "All": "Tous",
   "Zwift live": "Direct Zwift",
   "Demo": "Démo",
   "Export": "Exporter",

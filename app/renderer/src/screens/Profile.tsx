@@ -11,6 +11,7 @@ import { StravaUpdate } from "../components/StravaPanel";
 import { ProgressPanel } from "../components/ProgressPanel";
 import { fmtInt, fmtWindow } from "../format";
 import { axisStep } from "../lib/axis";
+import { useWidth } from "../lib/useWidth";
 
 /** Fixed number of decimals, in the current language ("12.4" or "12,4"). */
 const fmtFixed = (n: number, digits: number) =>
@@ -166,7 +167,7 @@ function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
 
 function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightKg?: number }) {
   return (
-    <div className="figure-strip" aria-label={t("Profile values")}>
+    <div className="figure-strip" role="group" aria-label={t("Profile values")}>
       <Metric label={t("Critical power")} value={<AnimatedNumber value={profile.model.cp} from={0} format={fmtInt} durationMs={700} />} unit="W">
         {weightKg && <p className="text-xs text-muted-foreground">{fmtFixed(profile.model.cp / weightKg, 2)} W/kg</p>}
       </Metric>
@@ -216,9 +217,10 @@ function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
  * Hovering shows the exact value; the table below gives every point to keyboard and screen-reader users.
  */
 function PowerCurveChart({ curve, cp, weightKg }: { curve: LoadedProfile["curve"]; cp: number; weightKg?: number }) {
+  const [ref, measured] = useWidth();
   const [active, setActive] = useState<number>();
   if (curve.length < 2) return null;
-  const width = 640;
+  const width = measured || 640;
   const height = 250;
   const left = 46;
   const right = 18;
@@ -265,7 +267,7 @@ function PowerCurveChart({ curve, cp, weightKg }: { curve: LoadedProfile["curve"
   };
 
   return (
-    <div className="relative" onPointerMove={onMove} onPointerLeave={() => setActive(undefined)}>
+    <div ref={ref} className="relative" onPointerMove={onMove} onPointerLeave={() => setActive(undefined)}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="power-chart"

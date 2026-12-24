@@ -161,7 +161,7 @@ export function SetupWizard({
                     onClick={() => void go(i)}
                   >
                     <span className="step-mark">{i < index ? <Check className="size-3" aria-hidden /> : i + 1}</span>
-                    {stepTitle(id)}
+                    {stepTitle(id)}{i < index && <span className="sr-only">, {t("done")}</span>}
                   </button>
                 </li>
               ))}
@@ -305,20 +305,20 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
       <Field data-invalid={checked && invalidWeight} className="gap-2">
         <FieldLabel htmlFor="setup-weight">{t("Weight (optional)")}</FieldLabel>
         <InputGroup className="max-w-28">
-          <InputGroupInput id="setup-weight" inputMode="decimal" placeholder="70" aria-invalid={checked && invalidWeight} value={weightText} onChange={(event) => setWeightText(event.target.value)} />
+          <InputGroupInput id="setup-weight" inputMode="decimal" placeholder="70" aria-describedby="setup-weight-note" aria-invalid={checked && invalidWeight} value={weightText} onChange={(event) => setWeightText(event.target.value)} />
           <InputGroupAddon align="inline-end"><InputGroupText>kg</InputGroupText></InputGroupAddon>
         </InputGroup>
-        {checked && invalidWeight ? <FieldError>{t("Enter a weight between 30 and 200 kg.")}</FieldError>
-          : <FieldDescription>{t("Shows your W/kg in your profile and next to your rivals.")}</FieldDescription>}
+        {checked && invalidWeight ? <FieldError id="setup-weight-note">{t("Enter a weight between 30 and 200 kg.")}</FieldError>
+          : <FieldDescription id="setup-weight-note">{t("Shows your W/kg in your profile and next to your rivals.")}</FieldDescription>}
       </Field>
       <Field data-invalid={checked && invalidMargin} className="gap-2">
         <FieldLabel htmlFor="setup-margin">{t("Safety margin")}</FieldLabel>
         <InputGroup className="max-w-28">
-          <InputGroupInput id="setup-margin" inputMode="decimal" aria-invalid={checked && invalidMargin} value={marginText} onChange={(event) => setMarginText(event.target.value)} />
+          <InputGroupInput id="setup-margin" inputMode="decimal" aria-describedby="setup-margin-note" aria-invalid={checked && invalidMargin} value={marginText} onChange={(event) => setMarginText(event.target.value)} />
           <InputGroupAddon align="inline-end"><InputGroupText>%</InputGroupText></InputGroupAddon>
         </InputGroup>
-        {checked && invalidMargin ? <FieldError>{t("Enter a margin between 0 and 20%.")}</FieldError>
-          : <FieldDescription>{t("Reduction applied to your personal bests (0 to 20%).")}</FieldDescription>}
+        {checked && invalidMargin ? <FieldError id="setup-margin-note">{t("Enter a margin between 0 and 20%.")}</FieldError>
+          : <FieldDescription id="setup-margin-note">{t("Reduction applied to your personal bests (0 to 20%).")}</FieldDescription>}
       </Field>
       <Field className="gap-2">
         <FieldTitle id="setup-window-label">{t("Profile period")}</FieldTitle>

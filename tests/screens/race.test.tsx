@@ -66,6 +66,25 @@ describe("race window", () => {
     expect(advice()).not.toHaveTextContent("Coach is answering…");
   });
 
+  it("takes the keyboard when it opens", async () => {
+    const { rider } = await openApp({ recentKm: [20] });
+    await connectPower(rider);
+    await rider.click(button("Start the race"));
+    expect(await screen.findByRole("main", { name: "Race in progress" })).toHaveFocus();
+  });
+
+  it("tells a screen reader the headline, then the whole sentence once", async () => {
+    let reply: (message: PhraseMessage) => void = () => undefined;
+    const { rider } = await inRace({ voiceEnabled: false }, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
+    const announced = screen.getByTestId("advice-announcement");
+    expect(announced).toBeEmptyDOMElement();
+    await rider.click(button(/^Status\?/));
+    const headline = within(advice()).getByRole("heading").textContent;
+    expect(announced.textContent).toBe(headline);
+    await act(async () => reply({ text: "You are doing well, keep it steady.", ms: 300 }));
+    expect(announced.textContent).toBe(`${headline}. You are doing well, keep it steady.`);
+  });
+
   it("says that data is missing rather than giving a verdict", async () => {
     const app = await openApp({ recentKm: [20], alertsEnabled: false });
     await connectPower(app.rider);
