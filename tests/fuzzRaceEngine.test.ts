@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import * as sensors from "../app/renderer/src/race/liveSensors";
 import type { CourseMessage, GameProgressMessage, ResumeMessage } from "../app/shared/api";
+import type { FinishEstimate } from "../src/race/routeFinish";
 import type { RivalsSnapshot } from "../src/rivals/types";
 import { type ScreenReading } from "../src/screen/tracker";
 
@@ -105,6 +106,21 @@ describe("found by these races", () => {
     onScreen(100);
     // 64.7 km to go in a race of 40 km otherwise.
     expect(engine.progress()?.remainingM).toBeCloseTo(39_900);
+    engine.stop();
+  });
+
+  it("forgets the finish of the Zwift route once the rider is in another game", () => {
+    const engine = start();
+    const finish: FinishEstimate = { finishM: 39_400, nominalM: 40_000, basis: "learned", completions: 0 };
+    send.course({ rideStartMs: T0, route: { name: "Loop", routeM: 39_500, leadinM: 500 }, finish });
+    for (let s = 1; s <= 60; s++) {
+      vi.advanceTimersByTime(1000);
+      send.game({ progress: { distanceM: 10 * s, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: T0 }, fileMtimeMs: Date.now(), writeIntervalS: 40 });
+      engine.progress();
+    }
+    expect(engine.progress()?.remainingM).toBeCloseTo(38_800);
+    onScreen(0);
+    expect(engine.progress()?.remainingM).toBeCloseTo(40_000);
     engine.stop();
   });
 });

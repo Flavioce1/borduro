@@ -139,6 +139,8 @@ export class RaceDistance {
       // Anchored so far on the file of another game, whose distance has nothing to do with this one.
       this.startDistanceM = this.o.fromRideStart ? 0 : undefined;
       this.anchorRideStartMs = undefined;
+      // Nor has the finish of the route ridden there.
+      this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
     }
     // The rider went on in Zwift: its odometer has nothing to do with the distance that was on screen.
     if (fromScreen && this.startDistanceM !== undefined) {
