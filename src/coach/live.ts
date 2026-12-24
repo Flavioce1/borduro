@@ -45,6 +45,9 @@ export const SIGNALS: readonly Signal[] = ["power", "hr", "cadence"];
 /** Longest duration (s) allowed in coach requests. */
 export const MAX_DURATION_S = 86_400;
 export const BALANCE_PERCENT_BOUNDS = [-1000, 100] as const;
+/** A profile read from easy rides only is far too low: a hard race then goes under the floor, and must still get an answer. */
+export const boundedBalance = (percent: number) =>
+  Math.min(BALANCE_PERCENT_BOUNDS[1], Math.max(BALANCE_PERCENT_BOUNDS[0], Math.round(percent)));
 export const LIVE_BOUNDS = {
   powerW: [0, 3000],
   avg30sW: [0, 3000],
@@ -167,7 +170,7 @@ export function buildLiveFacts(input: {
   acceptFilePower?: boolean;
 }): LiveFacts {
   const balance = Number.isFinite(input.balancePercent)
-    ? Math.min(BALANCE_PERCENT_BOUNDS[1], Math.max(BALANCE_PERCENT_BOUNDS[0], Math.round(input.balancePercent)))
+    ? boundedBalance(input.balancePercent)
     : 0;
   const facts: LiveFacts = { balancePercent: balance };
   const lost: Signal[] = [];

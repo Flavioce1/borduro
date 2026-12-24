@@ -12,6 +12,7 @@ import { buildFreeFacts, cleanQuestion, mentionsName, withoutNames, type FreeFac
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
+  boundedBalance,
   buildLiveFacts,
   cautions,
   decideZone,
@@ -386,7 +387,7 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
     clock,
     ctx.rider,
   );
-  facts.balancePercent = Math.round(facts.balancePercent);
+  facts.balancePercent = boundedBalance(facts.balancePercent);
   facts.attackSeconds = Math.min(Math.round(facts.attackSeconds), MAX_DURATION_S);
   facts.remainingS = Math.min(facts.remainingS, MAX_DURATION_S);
   return push(s, { kind: "attack", facts }, attackText(facts, s.language));
@@ -396,7 +397,7 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
 function answerTimedAttack(s: Situation, targetPower: number, durationS: number): Prepared {
   const { ctx, remainingS, finishBasis } = s;
   const facts = decideForDuration(ctx.model, { balanceJ: ctx.balanceJ, hr: s.hrValue, remainingS }, targetPower, durationS, ctx.rider);
-  facts.balancePercent = Math.round(facts.balancePercent);
+  facts.balancePercent = boundedBalance(facts.balancePercent);
   facts.attackSeconds = Math.round(facts.attackSeconds);
   if (remainingS !== undefined && finishBasis) facts.finishBasis = finishBasis;
   return push(s, { kind: "attack", facts }, attackText(facts, s.language));
