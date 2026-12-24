@@ -8,6 +8,7 @@
 //   SHOT_SET=share   docs/images/share-image.jpg   the image of that race to share (SHOT_THEME, SHOT_LANG)
 //   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
 //   SHOT_SET=plan    docs/images/pace-plan.jpg     the pace plan of the start screen (SHOT_THEME, SHOT_LANG)
+//   SHOT_SET=demo    docs/images/demo*.jpg        the demo: start screen, opening, on the climb, review (SHOT_LANG)
 //   SHOT_SET=relief  docs/images/race-relief.jpg   the race window on a route ridden before: the relief strip
 const fs = require("node:fs/promises");
 const http = require("node:http");
@@ -93,7 +94,7 @@ async function until(test, what) {
 }
 
 async function run() {
-  if (!["start", "setup", "dark", "share", "race", "relief", "plan"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, share, race, relief or plan");
+  if (!["start", "setup", "dark", "share", "race", "relief", "plan", "demo"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, share, race, relief, plan or demo");
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
@@ -174,6 +175,23 @@ async function run() {
     // The curves of the race with the advice on them, their heading just under the app bar.
     await ev('(() => { const h = [...document.querySelectorAll("main h2, main h3")].find((e) => /Race curves/.test(e.textContent)); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 84); })()');
     await shot("review-dark", 1200);
+    return;
+  }
+
+  if (SET === "demo") {
+    // The README keeps the climb only; the rest is written when looking at the screens in another folder.
+    const look = async (name, waitMs) => (process.env.SHOTS_DIR ? shot(name, waitMs) : pause(waitMs));
+    await look("demo-start", 2000);
+    await until(() => ev('(() => { const b = [...document.querySelectorAll("main header button")][0]; b?.click(); return !!b; })()'), "demo button");
+    await until(() => ev('!!document.querySelector(".race-shell")'), "race window");
+    await look("demo-open", 2500);
+    // On the climb, the reserve going down.
+    await pause(Number(process.env.SHOT_DEMO_S || 215) * 1000);
+    await shot("demo", 0);
+    await click(process.env.SHOT_LANG === "fr" ? "Terminer" : "Finish");
+    await pause(900);
+    await click(process.env.SHOT_LANG === "fr" ? "Confirmer" : "Confirm");
+    await look("demo-review", 2500);
     return;
   }
 

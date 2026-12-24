@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
+  the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
+  race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
 - An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
   curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
   until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
@@ -212,6 +215,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
+  llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
+  20 s. Borduro now asks it to answer at once.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its

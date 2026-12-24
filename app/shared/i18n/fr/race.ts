@@ -2,6 +2,9 @@
 export const FR_RACE: Readonly<Record<string, string>> = {
   // Engine
   "Demo ×{speed}": "Démo ×{speed}",
+  "Demo · made-up race": "Démo · course inventée",
+  "This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.":
+    "Ceci est une démo : le cycliste et la course sont inventés, le coach est le vrai. Essaie « Attaquer ? » avant et après la montée.",
   "Zwift live · Sauce": "Direct Zwift · Sauce",
   "Zwift live · file": "Direct Zwift · fichier",
   "+{gap} s ({n} rider{watts})": "+{gap} s ({n} cour.{watts})",

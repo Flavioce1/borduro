@@ -8,7 +8,8 @@ import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settin
 import { Shell, type Page } from "./components/Shell";
 import { crossFade } from "./lib/motion";
 import { goToScreenStart } from "./lib/screenStart";
-import { RaceEngine, type RaceSource } from "./race/engine";
+import { demoRace } from "../../../src/demo/demoRace";
+import { RaceEngine, tourSource, type RaceSource } from "./race/engine";
 import { followScreenCapture } from "./race/screenCapture";
 import { setPreferredVoice } from "./race/speech";
 import { After, raceDate } from "./screens/After";
@@ -163,7 +164,7 @@ export function App() {
 
   /** Saves the journal of a race; resolves true once it is on disk (always false for the demo). */
   const saveRace = (race: RaceEngine): Promise<boolean> => {
-    // The demo ride drives the automated UI test only: it never belongs in the rider's history.
+    // Nobody rode a demo: it never belongs in the rider's history.
     if (race.source.kind === "demo") return Promise.resolve(false);
     const id = ++journalRequest.current;
     return window.coach.saveRace(race.journal()).then(
@@ -220,6 +221,21 @@ export function App() {
     race.start();
     playSfx("countdown");
     setEngine(race);
+    window.coach.setWindowMode("race");
+    setScreen("race");
+  };
+
+  /**
+   * The demo: a made-up rider in a made-up race, for someone without a home trainer. Nothing of the real rider goes in
+   * (profile, weight, settings of the race) and nothing comes out: a race waiting to be resumed is left as it is.
+   */
+  const startDemo = () => {
+    engine?.stop();
+    const tour = demoRace();
+    const demo = new RaceEngine(tour.model, tour.distanceM, tourSource(tour), refresh, undefined, tour.weightKg, tour.rider, "race", true);
+    demo.start();
+    playSfx("countdown");
+    setEngine(demo);
     window.coach.setWindowMode("race");
     setScreen("race");
   };
@@ -283,6 +299,13 @@ export function App() {
 
   const finish = () => {
     if (!engine) return;
+    if (engine.isTour) {
+      engine.stop();
+      playSfx("finish");
+      window.coach.setWindowMode("normal");
+      setScreen("after");
+      return;
+    }
     finished.current = engine;
     setLastRaceEndMs(Date.now());
     engine.stop();
@@ -324,6 +347,7 @@ export function App() {
       <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
         <SetupWizard
           settings={settings}
+          onDemo={startDemo}
           onSettings={setSettings}
           onDone={(updated) => {
             setSettings(updated);
@@ -352,7 +376,8 @@ export function App() {
 
   const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
-    <Shell page={page} onNavigate={navigate} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
+    // Before the setup is done, the review of the demo only leads back to it.
+    <Shell page={page} onNavigate={settings.setupDone ? navigate : undefined} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
       {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription className="gap-2">
         <p>{t("Could not save the race report to the local history.")} {t("Check the free space on the disk, then try again.")}</p>
         {finished.current && <Button type="button" variant="outline" size="sm" onClick={() => finished.current && void saveRace(finished.current)}>{t("Try again")}</Button>}
@@ -390,6 +415,7 @@ export function App() {
           mode={settings.startMode}
           onModeChange={(startMode) => patchSettings({ startMode })}
           onStart={start}
+          onDemo={startDemo}
           onProfile={() => setScreen("profile")}
           inProgress={pending?.kind === "resumable" ? {
             race: pending,
@@ -432,7 +458,7 @@ export function App() {
       {screen === "bench" && <div className="page-enter"><Bench onBack={() => setScreen("settings")} /></div>}
       {screen === "after" && engine && (
         <div className="page-enter">
-          <After engine={engine} onNew={() => setScreen("before")} onJournal={() => navigate("journal")} save={() => void saveRace(engine)} />
+          <After engine={engine} onDemo={startDemo} onNew={() => setScreen(settings.setupDone ? "before" : "setup")} onJournal={() => navigate("journal")} save={() => void saveRace(engine)} />
         </div>
       )}
       {screen === "journal" && (
