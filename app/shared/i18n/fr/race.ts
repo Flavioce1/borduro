@@ -6,6 +6,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Zwift live · file": "Direct Zwift · fichier",
   "+{gap} s ({n} rider{watts})": "+{gap} s ({n} cour.{watts})",
   "+{gap} s ({n} riders{watts})": "+{gap} s ({n} cour.{watts})",
+  "This race is not being saved: check the free space on the disk. The coach carries on.":
+    "Cette course n’est plus enregistrée : vérifie l’espace libre sur le disque. Le coach continue.",
   "Could not compute an answer.": "Impossible de calculer une réponse.",
 
   // Live sensors

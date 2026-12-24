@@ -24,7 +24,9 @@ export class AutosaveThrottle {
 
   /** True when a save is due now; the caller then saves. The first call always is, so a race is on disk from its start. */
   due(nowMs: number, reason: AutosaveReason): boolean {
-    if (reason === "tick" && this.lastMs !== undefined && nowMs - this.lastMs < this.intervalMs) return false;
+    const sinceMs = this.lastMs === undefined ? undefined : nowMs - this.lastMs;
+    // Negative: the computer's clock was set back. Waiting for it to catch up could leave the race unsaved for hours.
+    if (reason === "tick" && sinceMs !== undefined && sinceMs >= 0 && sinceMs < this.intervalMs) return false;
     this.lastMs = nowMs;
     return true;
   }

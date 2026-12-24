@@ -6,6 +6,32 @@ import { isReplaySource, type RaceJournal } from "../shared/api";
 
 const pendingWrites = new Map<string, Promise<string | undefined>>();
 
+/** On Windows, an antivirus or the search indexer can hold a file just written for a moment. */
+const HELD_FILE = new Set(["EPERM", "EACCES", "EBUSY"]);
+const RENAME_RETRY_MS = [20, 50, 100, 200, 400];
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (const waitMs of RENAME_RETRY_MS) {
+    try {
+      return await fs.rename(from, to);
+    } catch (error) {
+      if (!HELD_FILE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+  await fs.rename(from, to);
+}
+
+const LEFT_BEHIND = /\.json\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
+
+/** Removes the temporary files of writes cut short by a crash or a power cut. Only at launch, before any write. */
+export async function removeUnfinishedWrites(dirs: readonly string[]): Promise<void> {
+  for (const dir of dirs) {
+    const names = await fs.readdir(dir).catch(() => [] as string[]);
+    await Promise.all(names.filter((name) => LEFT_BEHIND.test(name)).map((name) => fs.rm(path.join(dir, name), { force: true }).catch(() => undefined)));
+  }
+}
+
 /**
  * Writes a whole file or nothing: the text goes to a temporary file in the same folder, is flushed to disk, then
  * replaces the file in one rename. A crash, power cut or full disk mid-write leaves the previous version intact.
@@ -21,7 +47,7 @@ export async function writeFileAtomic(file: string, text: string, options?: { mo
     } finally {
       await handle.close();
     }
-    await fs.rename(temp, file);
+    await renameWithRetry(temp, file);
   } catch (error) {
     await fs.rm(temp, { force: true });
     throw error;

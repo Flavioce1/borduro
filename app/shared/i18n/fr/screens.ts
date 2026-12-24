@@ -5,6 +5,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Could not load settings.": "Impossible de charger les réglages.",
   "Loading Borduro…": "Chargement de Borduro…",
   "Could not save the race report to the local history.": "Impossible d’enregistrer le bilan dans le journal local.",
+  "Check the free space on the disk, then try again.": "Vérifie l’espace libre sur le disque, puis réessaie.",
 
   // Shell
   "Start": "Départ",
