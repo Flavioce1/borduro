@@ -5,6 +5,8 @@
  * The ride dates are relative to today, so the profile (rides of the last 90 days) never ages out.
  *
  *   writeDemoData(dir) → { activitiesDir, newestRide }   (writes dir/Activities/*.fit and dir/Logs/*.txt)
+ *   writeLiveRide(dir, rideM) → write()                   (then, a ride under way on the made-up route, rideM in)
+ *   writeDemoData(dir, { training: true }) adds easy rides between the efforts, with the same power profile.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,7 +22,7 @@ const rnd = () => {
 };
 
 /** points: { atS, power, hr, cadence, speed (m/s), distanceM } */
-function fitFile(points) {
+function fitFile(points, recording = false) {
   const definition = Buffer.from([
     0x40, 0, 0, 20, 0, 7,
     253, 4, 0x86, // timestamp
@@ -35,7 +37,7 @@ function fitFile(points) {
     const b = Buffer.alloc(17);
     b.writeUInt8(0x00, 0);
     b.writeUInt32LE(p.atS - FIT_EPOCH_S, 1);
-    b.writeUInt16LE(Math.round((p.altitudeM + 500) * 5), 5);
+    b.writeUInt16LE(p.altitudeM === undefined ? 0xffff : Math.round((p.altitudeM + 500) * 5), 5);
     b.writeUInt8(Math.round(p.hr), 7);
     b.writeUInt8(Math.round(p.cadence), 8);
     b.writeUInt32LE(Math.round(p.distanceM * 100), 9);
@@ -48,10 +50,13 @@ function fitFile(points) {
   header.writeUInt8(14, 0);
   header.writeUInt8(0x20, 1);
   header.writeUInt16LE(2132, 2);
-  header.writeUInt32LE(data.length, 4);
+  // The game declares no data until the ride is saved.
+  header.writeUInt32LE(recording ? 0 : data.length, 4);
   header.write(".FIT", 8, "ascii");
-  return Buffer.concat([header, data, Buffer.alloc(2)]);
+  return Buffer.concat([header, data, Buffer.alloc(recording ? 0 : 2)]);
 }
+
+const roundAltitude = (m) => (m === undefined ? undefined : Math.round(m * 5) / 5);
 
 /** A ride from a list of blocks [seconds, watts]; noise and a slow drift make it look ridden. */
 function ride(startDate, blocks, altitude = () => 12) {
@@ -72,7 +77,7 @@ function ride(startDate, blocks, altitude = () => 12) {
       const targetSpeed = 2.05 * Math.cbrt(Math.max(30, power)) - 1.6;
       speed += (targetSpeed - speed) * 0.08;
       distance += speed;
-      points.push({ atS: startS + t, altitudeM: Math.round(altitude(distance) * 5) / 5, power, hr, cadence: power > 0 ? 84 + Math.min(18, power / 40) + (rnd() - 0.5) * 3 : 0, speed, distanceM: distance });
+      points.push({ atS: startS + t, altitudeM: roundAltitude(altitude(distance)), power, hr, cadence: power > 0 ? 84 + Math.min(18, power / 40) + (rnd() - 0.5) * 3 : 0, speed, distanceM: distance });
       t++;
     }
   }
@@ -91,8 +96,9 @@ const name = (d) => {
 const ROUTE = { name: "Demo Hills", worldId: 1, routeM: 31_000, leadinM: 600, ascentM: 214 };
 const ramp = (d, from, to, pct) => (pct / 100) * Math.min(Math.max(d - from, 0), to - from);
 function routeAltitude(rideM) {
-  // Past the finish, the route starts again, as Zwift loops it.
-  const d = rideM < ROUTE.leadinM ? rideM : ROUTE.leadinM + ((rideM - ROUTE.leadinM) % ROUTE.routeM);
+  // Past the finish, no altitude: the made-up route ends at the top of its last climb.
+  if (rideM > ROUTE.leadinM + ROUTE.routeM) return undefined;
+  const d = rideM;
   return 20
     + ramp(d, 7600, 9800, 5) - ramp(d, 11000, 13200, 5) // a 2.2 km climb at 5 %, then down
     + ramp(d, 18600, 21100, 4) - ramp(d, 22500, 25000, 4) // 2.5 km at 4 %, then down
@@ -119,6 +125,19 @@ const RIDES = [
   ]],
 ];
 
+/**
+ * Endurance rides between the efforts above, for the shot of the training load. All of them are too easy to change
+ * the power profile. Every fourth week is lighter.
+ */
+const TRAINING = [];
+for (let daysAgo = 125; daysAgo > 0; daysAgo--) {
+  const light = Math.floor(daysAgo / 7) % 4 === 1;
+  const minutes = { 2: 60, 4: 75, 6: 135 }[daysAgo % 7];
+  if (!minutes || RIDES.some(([[day]]) => day === daysAgo)) continue;
+  // The rider holds a little more each month.
+  TRAINING.push([[daysAgo, "07:30"], [...warm, [minutes * (light ? 30 : 60), 196 - Math.round(daysAgo / 5)], ...cool]]);
+}
+
 const two = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 const day = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -142,14 +161,14 @@ function rideDate(now, daysAgo, time) {
 }
 
 /** Writes the rides and the logs; the game log says the route is set now, before a ride. */
-function writeDemoData(dir, now = new Date()) {
+function writeDemoData(dir, { training = false } = {}, now = new Date()) {
   seed = SEED;
   const ACTIVITIES = path.join(dir, "Activities");
   const LOGS = path.join(dir, "Logs");
   fs.mkdirSync(ACTIVITIES, { recursive: true });
   fs.mkdirSync(LOGS, { recursive: true });
   let old = 0;
-  for (const [[daysAgo, time], blocks, route] of RIDES) {
+  for (const [[daysAgo, time], blocks, route] of training ? [...RIDES, ...TRAINING] : RIDES) {
     const date = rideDate(now, daysAgo, time);
     const file = path.join(ACTIVITIES, name(date));
     const points = ride(date, blocks, route ? routeAltitude : undefined);
@@ -168,4 +187,72 @@ function writeDemoData(dir, now = new Date()) {
   return { activitiesDir: ACTIVITIES, newestRide: rideDate(now, daysAgo, time) };
 }
 
-module.exports = { writeDemoData };
+/**
+ * A ride being recorded by the game on the made-up route, `rideM` metres in now. Call it after writeDemoData.
+ * Returns what the game does every 40 s: write the file again, up to the present second.
+ */
+function writeLiveRide(dir, rideM, now = new Date()) {
+  const blocks = [[7200, 236]];
+  const points = (start) => {
+    seed = SEED;
+    return ride(start, blocks, routeAltitude);
+  };
+  const start = new Date(now.getTime() - points(now).findIndex((p) => p.distanceM >= rideM) * 1000);
+  const write = () => {
+    const nowS = Date.now() / 1000;
+    fs.writeFileSync(path.join(dir, "Activities", name(start)), fitFile(points(start).filter((p) => p.atS <= nowS), true));
+  };
+  fs.writeFileSync(path.join(dir, "Logs", "Log.txt"), routeLog(start, now.getTime()));
+  write();
+  return write;
+}
+
+/** The newest race as [seconds, watts], shaped so that its reserve fits what the coach says in the review shot. */
+const REVIEW_BLOCKS = [
+  [40, 271], [260, 205], [20, 303], [220, 205], [60, 257], [40, 205], [120, 300], [145, 215], [120, 222], [25, 315], [125, 222],
+  [60, 279], [100, 222], [35, 293], [132, 222], [40, 330], [80, 228], [80, 226], [30, 326], [80, 226], [45, 292], [33, 226],
+  [40, 228], [50, 306], [70, 228], [30, 350], [100, 228], [60, 298], [70, 228], [80, 240], [130, 234], [40, 408], [180, 234], [101, 284],
+];
+
+/**
+ * The curves of that race, in the format of src/live/trace.ts, and the summary that goes with them: the made-up
+ * rider's CP and W′, the reserve model of src/engine/wBalance.ts, and a heart-rate strap lost for 80 s.
+ */
+function reviewCurves() {
+  seed = SEED;
+  const cp = 247;
+  const wPrime = 19_700;
+  const stepS = 5;
+  const power = [];
+  const hr = [];
+  const reserve = [];
+  let balance = wPrime;
+  let beats = 112;
+  let drift = 0;
+  let total = 0;
+  let t = 0;
+  let step = [];
+  for (const [seconds, watts] of REVIEW_BLOCKS) {
+    for (let i = 0; i < seconds; i++) {
+      drift = drift * 0.9 + (rnd() - 0.5) * 9;
+      const now = Math.round(watts + drift);
+      balance = now > cp ? balance - (now - cp) : Math.min(wPrime, balance + (wPrime - balance) / (546 * Math.exp(-0.01 * (cp - now)) + 316));
+      beats += (96 + now * 0.25 + t / 400 - beats) * 0.025;
+      total += now;
+      step.push({ now, beats, percent: (balance / wPrime) * 100 });
+      t++;
+      if (step.length < stepS) continue;
+      const mean = (key) => Math.round(step.reduce((sum, s) => sum + s[key], 0) / step.length);
+      power.push(mean("now"));
+      hr.push(t > 905 && t <= 985 ? null : mean("beats"));
+      reserve.push(Math.round(Math.min(...step.map((s) => s.percent))));
+      step = [];
+    }
+  }
+  return {
+    trace: { startS: 0, stepS, cp, power, hr, reserve },
+    summary: { durationS: t, avgPower: Math.round(total / t), minBalancePercent: Math.min(...reserve), gapS: 0 },
+  };
+}
+
+module.exports = { reviewCurves, writeDemoData, writeLiveRide };

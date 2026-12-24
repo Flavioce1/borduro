@@ -2,9 +2,36 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { RaceRecord } from "../../src/coach/rider";
+import { isRaceTrace } from "../../src/live/trace";
 import { isReplaySource, type RaceJournal } from "../shared/api";
 
 const pendingWrites = new Map<string, Promise<string | undefined>>();
+
+/** On Windows, an antivirus or the search indexer can hold a file just written for a moment. */
+const HELD_FILE = new Set(["EPERM", "EACCES", "EBUSY"]);
+const RENAME_RETRY_MS = [20, 50, 100, 200, 400];
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (const waitMs of RENAME_RETRY_MS) {
+    try {
+      return await fs.rename(from, to);
+    } catch (error) {
+      if (!HELD_FILE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+  await fs.rename(from, to);
+}
+
+const LEFT_BEHIND = /\.json\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
+
+/** Removes the temporary files of writes cut short by a crash or a power cut. Only at launch, before any write. */
+export async function removeUnfinishedWrites(dirs: readonly string[]): Promise<void> {
+  for (const dir of dirs) {
+    const names = await fs.readdir(dir).catch(() => [] as string[]);
+    await Promise.all(names.filter((name) => LEFT_BEHIND.test(name)).map((name) => fs.rm(path.join(dir, name), { force: true }).catch(() => undefined)));
+  }
+}
 
 /**
  * Writes a whole file or nothing: the text goes to a temporary file in the same folder, is flushed to disk, then
@@ -21,7 +48,7 @@ export async function writeFileAtomic(file: string, text: string, options?: { mo
     } finally {
       await handle.close();
     }
-    await fs.rename(temp, file);
+    await renameWithRetry(temp, file);
   } catch (error) {
     await fs.rm(temp, { force: true });
     throw error;
@@ -85,7 +112,7 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
     files.filter((file) => file.isFile() && file.name.endsWith(".json")).map(async ({ name }) => {
       try {
         const value: unknown = JSON.parse(await fs.readFile(path.join(dir, name), "utf8"));
-        return isJournal(value) && !isReplaySource(value.source) ? value : undefined;
+        return isJournal(value) && !isReplaySource(value.source) ? withReadableTrace(value) : undefined;
       } catch {
         return undefined;
       }
@@ -130,6 +157,13 @@ export async function deleteRace(dir: string, date: string): Promise<boolean> {
     }
   }
   return removed;
+}
+
+/** Damaged curves are left out; the rest of the race stays readable. */
+function withReadableTrace(journal: RaceJournal): RaceJournal {
+  if (journal.trace === undefined || isRaceTrace(journal.trace)) return journal;
+  const { trace: _damaged, ...rest } = journal;
+  return rest;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -42,10 +42,13 @@ const KM_PER_MILE = 1.609344;
 
 const NUMBER = /^\d{1,4}(?:[.,]\d{1,2})?$/;
 /** Rouvy's label is tiny and loses letters in a small window; "mph" has no slash, so nothing else looks like it. */
-const ROUVY_SPEED_LABEL = /^(k?m?\/h|kmh|mph)$/i;
+const ROUVY_SPEED_LABEL = /^(k?m?\/h|kmh|mph|km\/u)$/i;
+/** Beats and turns a minute as cyclists' displays abbreviate them, each for one of the two only: en, fr, de, es, it, nl, pl, cs. */
+const HEART_RATE_LABEL = /^(bpm|ppm|lpm|ud\/min|tep\/min)$/i;
+const CADENCE_LABEL = /^(rpm|tr\/min|u\/min|giri\/min|omw\/min|obr\/min|ot\/min)$/i;
 export const DISTANCE_UNIT = /^(km|mi)$/i;
 /** "km/h (avg)": what follows says it is not the current speed. */
-const LEADING_AVERAGE = /^\W*(avg|max|moy)/i;
+const LEADING_AVERAGE = /^\W*(avg|max|moy|med|prom|gem|śr|sr|ø)/i;
 
 const cx = (t: Token) => t.x + t.w / 2;
 const cy = (t: Token) => t.y + t.h / 2;
@@ -87,16 +90,25 @@ function neighbour(tokens: readonly Token[], of: Token, side: -1 | 1): Token | u
 /** The value of a number token, unless it was read badly or may be the end of a longer number ("5 5" for 55). */
 const valueOf = (t: Token | undefined): Value | undefined => (!t || t.score < MIN_SCORE || t.cut ? undefined : parseNumber(t.text));
 
+/** Is the token only a piece of a number the reader split ("6" and ".7", "47" and "1")? */
+function isPiece(tokens: readonly Token[], t: Token): boolean {
+  const [before, after] = [neighbour(tokens, t, -1), neighbour(tokens, t, 1)];
+  return (after !== undefined && /^[.,\d]/.test(after.text) && after.x - right(t) < t.h * 0.5)
+    || (before !== undefined && /[.,\d]$/.test(before.text) && t.x - right(before) < t.h * 0.5);
+}
+
 /** A number followed by its unit on the same line. */
 function beforeUnit(tokens: readonly Token[], unit: Token): Value | undefined {
   const number = neighbour(tokens, unit, -1);
-  if (!number || unit.x - right(number) > number.h * 0.8) return undefined;
+  if (!number || unit.x - right(number) > number.h * 0.8 || isPiece(tokens, number)) return undefined;
   const v = valueOf(number);
   return v && toMetric(v, unit.text);
 }
 
 /** Rouvy: big numbers at the bottom left with the unit below each, power above them, distance at the bottom centre. */
-function readRouvy(tokens: readonly Token[]): DisplayValues {
+function readRouvy(words: readonly Token[]): DisplayValues {
+  // A lone zero reads as a round letter as well; what is around it says that a number is expected there.
+  const tokens = words.map((t) => (/^[OoQD]$/.test(t.text) ? { ...t, text: "0" } : t));
   const above = (label: Token): Token | undefined =>
     tokens
       .filter((t) => /^\d/.test(t.text) && Math.abs(cx(t) - cx(label)) < 0.03 && cy(label) > cy(t) && cy(label) - cy(t) < 0.075)
@@ -105,7 +117,8 @@ function readRouvy(tokens: readonly Token[]): DisplayValues {
     const found = tokens.filter((t) => label.test(t.text) && t.x < 0.3 && above(t));
     const [only] = found;
     if (!only || found.length > 1) return undefined;
-    const v = valueOf(above(only));
+    const number = above(only)!;
+    const v = isPiece(tokens, number) ? undefined : valueOf(number);
     return v && toMetric(v, only.text);
   };
   // The current power is by far the tallest text of the corner; workout targets and the average are small.
@@ -121,8 +134,8 @@ function readRouvy(tokens: readonly Token[]): DisplayValues {
   const distances = tokens.filter((t) => DISTANCE_UNIT.test(t.text) && t.x > 0.25 && t.y > 0.8).sort((a, b) => a.x - b.x);
   const distance = distances.length === 2 ? beforeUnit(tokens, distances[0]!) : undefined;
   const speed = labelled(ROUVY_SPEED_LABEL);
-  const hr = labelled(/^bpm$/i);
-  const cadence = labelled(/^(rpm|tr\/min)$/i);
+  const hr = labelled(HEART_RATE_LABEL);
+  const cadence = labelled(CADENCE_LABEL);
   return {
     ...(distance && { distanceKm: distance }),
     ...(speed && { speedKmh: speed }),
@@ -138,7 +151,7 @@ function readRouvy(tokens: readonly Token[]): DisplayValues {
  */
 export function myWhooshSpeedUnit(words: readonly Token[]): Token | undefined {
   for (const token of words) {
-    const m = /(.*?)(km\/?h|kph|mph)(.*)/i.exec(token.text);
+    const m = /(.*?)(km\/?h|km\/u|kph|mph)(.*)/i.exec(token.text);
     if (!m) continue;
     const [, before, text, after] = m as unknown as [string, string, string, string];
     const letter = token.w / token.text.length;

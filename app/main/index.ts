@@ -14,9 +14,10 @@ import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
-import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace } from "./raceJournal";
+import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
+import { buildProgress } from "../../src/history/progress";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { connectStrava, revokeAccess } from "./stravaAuth";
@@ -34,6 +35,7 @@ import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { GameIcons } from "./gameIcons";
 import { macAppIcon } from "./macAppIcon";
+import { ZWIFT_LOG_FRESH_MS } from "../../src/game/zwift";
 import { listPrograms, windowsProgramPath } from "./gameProcess";
 import { ScreenReader, type ScreenWorkerHandle, type ScreenWorkerReply } from "./screenReader";
 import { ScreenTrial } from "./screenTrial";
@@ -42,6 +44,9 @@ import { modelDir } from "./voiceModel";
 import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
+// Development variables that replace the page or run a script in it. An installed app ignores them: whoever starts it
+// could otherwise act with the permissions the rider gave Borduro (microphone, screen).
+const devEnv: NodeJS.ProcessEnv = app.isPackaged ? {} : process.env;
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
 // The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
@@ -188,8 +193,8 @@ const shortcutHost: ShortcutHost = {
 };
 
 const NORMAL_SIZE = { width: 1060, height: 790 };
-const RACE_SIZE = { width: 352, height: 560 };
-const RACE_EXPANDED_SIZE = { width: 840, height: 610 };
+const RACE_SIZE = { width: 352, height: 640 };
+const RACE_EXPANDED_SIZE = { width: 840, height: 640 };
 const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
 const racePowerBlocker = createRacePowerBlocker(powerSaveBlocker);
 /** The canvas color of each theme (--canvas in tokens.css), shown while the page loads or the window resizes. */
@@ -211,7 +216,7 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
-  const appUrl = process.env.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
+  const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
   guardWindow(win.webContents, win.webContents.session, appUrl);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -234,16 +239,16 @@ function createWindow(): BrowserWindow {
   void win.loadURL(appUrl);
 
   // Dev tool: COACH_SCREENSHOT=/path/image.png saves a screenshot, then quits.
-  const shot = process.env.COACH_SCREENSHOT;
+  const shot = devEnv.COACH_SCREENSHOT;
   if (shot) {
     win.webContents.once("did-finish-load", () => {
-      const script = process.env.COACH_DEV_SCRIPT;
+      const script = devEnv.COACH_DEV_SCRIPT;
       if (script) void import("node:fs").then((nodeFs) => win.webContents.executeJavaScript(nodeFs.readFileSync(script, "utf8"), true));
       setTimeout(async () => {
         const image = await win.webContents.capturePage();
         await import("node:fs").then((nodeFs) => nodeFs.promises.writeFile(shot, image.toPNG()));
         app.quit();
-      }, Number(process.env.COACH_SCREENSHOT_DELAY ?? 1500));
+      }, Number(devEnv.COACH_SCREENSHOT_DELAY ?? 1500));
     });
   }
 
@@ -328,15 +333,17 @@ ipcMain.handle("profile:get", () => {
       listRaces(raceDir()).catch(() => []),
     ]);
     const { rideStats, ...profile } = p;
+    const nowMs = Date.now();
     const rider = buildRiderFacts({
       model: p.model,
       curve: p.curve,
       profileRides: p.rides,
       rides: rideStats,
       races: raceRecords(races),
-      nowMs: Date.now(),
+      nowMs,
     });
-    return { ok: true as const, ...profile, rider };
+    const progress = buildProgress(rideStats, p.model.cp, nowMs);
+    return { ok: true as const, ...profile, rider, progress };
   })().catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
   return profileCache;
 });
@@ -646,6 +653,8 @@ const gameIcons = new GameIcons({
 });
 ipcMain.handle("game:icons", () => gameIcons.urls);
 let raceWindow = false;
+/** A distance of Zwift older than this does not say that its rider moves now. */
+const ZWIFT_MOVING_MS = 15_000;
 const screenReader = new ScreenReader({
   modelDir: path.join(app.getPath("userData"), "screen-reader", SCREEN_MODEL.id),
   // The ONNX Runtime shipped for the Pocket voice also runs this reader.
@@ -654,8 +663,17 @@ const screenReader = new ScreenReader({
   pictures: () => getSettingsStore().get().screenTrial,
   programs: async () => {
     const programs = await listPrograms();
-    void gameIcons.see(programs);
+    if (programs) void gameIcons.see(programs);
     return programs;
+  },
+  zwift: () => {
+    const p = lastGameProgress?.progress;
+    const now = Date.now();
+    return {
+      // Zwift silent, its distance moves on by itself for a while: that is not a rider moving.
+      moving: p !== undefined && !p.saved && !p.estimated && p.speedKmh > 0 && now - p.lastSampleMs < ZWIFT_MOVING_MS,
+      open: lastZwiftRoute?.riding === true && now - lastZwiftRoute.logMtimeMs < ZWIFT_LOG_FRESH_MS,
+    };
   },
   // Titles only: no picture of the other windows is taken.
   windows: () => desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }),
@@ -866,6 +884,7 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 
 void app.whenReady().then(async () => {
   if (!firstInstance) return;
+  await removeUnfinishedWrites([app.getPath("userData"), raceDir()]);
   try {
     await loadStores();
   } catch (error) {

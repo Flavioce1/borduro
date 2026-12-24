@@ -4,15 +4,16 @@
 //   SHOT_SET=start   docs/images/prepare.jpg       start screen, light theme, with the course from earlier rides
 //   SHOT_SET=setup   docs/images/setup.jpg         first-time setup, the "During the race" step
 //   SHOT_SET=dark    docs/images/profile-dark.jpg  power profile, dark theme
-//                    docs/images/review-dark.jpg   a race review with answers and alerts, dark theme
+//                    docs/images/review-dark.jpg   the curves of a race with the advice on them, dark theme
 //   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
+//   SHOT_SET=relief  docs/images/race-relief.jpg   the race window on a route ridden before: the relief strip
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { app, BrowserWindow } = require("electron");
-const { writeDemoData } = require("./demo-data.cjs");
+const { reviewCurves, writeDemoData, writeLiveRide } = require("./demo-data.cjs");
 
 const SET = process.env.SHOT_SET;
 const OUT = path.resolve(process.env.SHOTS_DIR || path.join("docs", "images"));
@@ -60,16 +61,16 @@ function journal(newestRide) {
   const daysBefore = (days, h, m) => new Date(newestRide.getFullYear(), newestRide.getMonth(), newestRide.getDate() - days, h, m).toISOString();
   return [
     {
-      date: newestRide.toISOString(), raceDistanceM: 31600, summary: { durationS: 2841, avgPower: 236, minBalancePercent: 18, gapS: 0 }, bonked: false,
+      date: newestRide.toISOString(), raceDistanceM: 31600, ...reviewCurves(), bonked: false,
       exchanges: [
-        { atS: 2310, question: "can I attack?", verdict: "no", quickText: "No. Reserve at 22%, 6 km to go: hold 240 W and wait for the last kilometer.", text: "Not now. You are at 22 percent with six kilometers left: hold 240 watts and keep it for the last kilometer.", ms: 1420, useful: true },
+        { atS: 2310, question: "can I attack?", verdict: "no", quickText: "No. Reserve at 19%, 6 km to go: hold 240 W and wait for the last kilometer.", text: "Not now. You are at 19 percent with six kilometers left: hold 240 watts and keep it for the last kilometer.", ms: 1420, useful: true },
         { atS: 1502, question: "stay here or bridge?", verdict: "partial", quickText: "Partly. The gap is 8 s: 40 s at 330 W closes it, then recover in the wheel.", text: "You can bridge, but keep it short: forty seconds at 330 watts, then sit on the wheel.", ms: 1180, useful: true },
-        { atS: 640, question: "can I attack?", verdict: "go", quickText: "Yes. Reserve at 91%: 2 min at 340 W costs 27% and leaves you 64%.", text: "Go. You have 91 percent in the tank: two minutes at 340 watts and you still keep 64.", ms: 960, useful: false },
+        { atS: 640, question: "can I attack?", verdict: "go", quickText: "Yes. Reserve at 89%: 2 min at 300 W costs 32% and leaves you 57%.", text: "Go. You have 89 percent in the tank: two minutes at 300 watts and you still keep 57.", ms: 960, useful: false },
       ],
       // Watts as the alert rules compute them: CP 247 W + the reserve left over the time to the finish.
       alerts: [
-        { atS: 2525, rule: "to-go-5km", text: "5 km to go: you can hold 256 W to the line.", useful: true },
-        { atS: 1890, rule: "reserve-below-50", text: "Reserve under 50%. Stay under 257 W to the finish.", useful: true },
+        { atS: 2390, rule: "to-go-5km", text: "5 km to go: you can hold 258 W to the line.", useful: true },
+        { atS: 1527, rule: "reserve-below-50", text: "Reserve under 50%. Stay under 254 W to the finish.", useful: true },
         { atS: 905, rule: "hr-lost", text: "Heart rate signal lost." },
       ],
     },
@@ -90,15 +91,20 @@ async function until(test, what) {
 }
 
 async function run() {
-  if (!["start", "setup", "dark", "race"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark or race");
+  if (!["start", "setup", "dark", "race", "relief"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, race or relief");
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
-  const { activitiesDir, newestRide } = writeDemoData(path.join(work, "Zwift"));
+  const { activitiesDir, newestRide } = writeDemoData(path.join(work, "Zwift"), { training: SET === "dark" });
   process.env.COACH_USER_DATA = userData;
-  // The demo replays the newest ride: it enables the start button, and drives the race window.
-  process.env.COACH_DEMO_RIDE = "latest";
-  process.env.COACH_DEMO_SPEED = "5";
+  let writeRide = () => {};
+  if (SET === "relief") {
+    writeRide = writeLiveRide(path.join(work, "Zwift"), Number(process.env.SHOT_RIDE_M || 6200));
+  } else {
+    // The demo replays the newest ride: it enables the start button, and drives the race window.
+    process.env.COACH_DEMO_RIDE = "latest";
+    process.env.COACH_DEMO_SPEED = "5";
+  }
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
     setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : "light", language: "en",
@@ -115,6 +121,8 @@ async function run() {
   await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "window");
   const win = BrowserWindow.getAllWindows()[0];
   win.webContents.setBackgroundThrottling(false);
+  // macOS hides its scroll bars by itself; Linux and Windows would draw one in the shots.
+  await win.webContents.insertCSS("html { scrollbar-width: none !important; }");
   const ev = (script) => win.webContents.executeJavaScript(script, true);
   const click = (label) => ev(`(() => { const b = [...document.querySelectorAll("button")].find((i) => i.offsetWidth && (i.textContent.trim().startsWith(${JSON.stringify(label)}) || (i.getAttribute("aria-label") || "").startsWith(${JSON.stringify(label)}))); if (!b || b.disabled) return false; b.click(); return true; })()`);
   const save = async (name, image) => {
@@ -152,9 +160,23 @@ async function run() {
     await until(() => ev('!!document.querySelector("main table tbody button")'), "history rows");
     await ev('document.querySelector("main table tbody button").click()');
     await until(() => ev('/Back to history/.test(document.body.innerText)'), "race review");
-    // The list of advice, with its heading just under the app bar: answers and alerts in time order.
-    await ev('(() => { const h = [...document.querySelectorAll("main h2, main h3")].find((e) => /Coach advice/.test(e.textContent)); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 84); })()');
+    // The curves of the race with the advice on them, their heading just under the app bar.
+    await ev('(() => { const h = [...document.querySelectorAll("main h2, main h3")].find((e) => /Race curves/.test(e.textContent)); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 84); })()');
     await shot("review-dark", 1200);
+    return;
+  }
+
+  if (SET === "relief") {
+    await until(() => click("Join"), "ride under way");
+    await until(() => ev('!!document.querySelector(".relief")'), "relief strip");
+    // The game writes its file every 40 s; written every second here, it stands in for a power meter.
+    const writing = setInterval(writeRide, 1000);
+    await pause(35_000);
+    screenKm = await ev('Number(document.querySelector(".race-shell").innerText.match(/Remaining\\s*([\\d.]+)\\s*km/)[1])');
+    await click("Attack?");
+    await until(() => lastReply !== "", "reply");
+    await shot("race-relief", 2500);
+    clearInterval(writing);
     return;
   }
 

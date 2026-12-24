@@ -16,9 +16,9 @@ and get a spoken answer in one or two sentences, grounded in your live power, yo
 <p align="center">
   <img src="docs/images/setup.jpg" alt="First-time setup, light theme: the During the race step, with the switch that lets the coach speak first" width="32%">
   &nbsp;
-  <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve and the best-efforts curve" width="32%">
+  <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve, and the weekly training load with fitness and fatigue" width="32%">
   &nbsp;
-  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: answers and spoken alerts in time order, each with a usefulness rating" width="32%">
+  <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: power, heart rate and reserve over the race, with the coach's advice at the moment it was given" width="32%">
 </p>
 <p align="center"><sub>Screenshots use a made-up rider and synthetic rides.</sub></p>
 
@@ -48,7 +48,7 @@ flowchart LR
     PROFILE --> DECIDE
     COURSE --> DECIDE
     LIVE --> DECIDE["Decision engine<br/>go / partial / no + numbers"]
-    LIVE --> ALERTS["Alert rules<br/>reserve · heart rate · sensors · last km"]
+    LIVE --> ALERTS["Alert rules<br/>reserve · heart rate · sensors · climbs · last km"]
     COURSE --> ALERTS
     PARSE --> DECIDE
     DECIDE --> QUICK["Deterministic answer<br/>(shown instantly)"]
@@ -78,10 +78,10 @@ flowchart LR
    which blocks prompt injection through data and accidental leaks of personal data (rival names are replaced by
    neutral labels). The only text is a free question, cleaned of addresses, long numbers and riders' names. The
    system prompt forbids computing or inventing numbers ([`src/coach/prompt.ts`](src/coach/prompt.ts)).
-6. **Alerts without a model.** The coach also speaks first: reserve thresholds, a heart rate too high for the
-   power, a lost sensor, the last kilometres. Each alert is decided by a fixed rule and said from a template, so it is
-   instant and can only say numbers the engine computed ([`src/coach/alerts.ts`](src/coach/alerts.ts)). Cooldowns
-   and a cap of one every 90 s keep it quiet, and it never talks over the rider.
+6. **Alerts without a model.** The coach also speaks first: reserve thresholds, a heart rate too high for the power, a
+   lost sensor, a climb ahead, the last kilometres. Each alert is decided by a fixed rule and said from a template, so
+   it is instant and can only say numbers the engine computed ([`src/coach/alerts.ts`](src/coach/alerts.ts)).
+   Cooldowns and a cap of one every 90 s keep it quiet, and it never talks over the rider.
 7. **Refusal over guessing.** Stale, missing or out-of-range sensor values are flagged instead of being
    interpolated; when the facts are insufficient, the coach says so.
 8. **Swappable model.** The rider chooses who phrases the answers: the Borduro server, Claude or any
@@ -108,10 +108,12 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
 - A coach that knows the road: on a route ridden before, the course profile comes from your own earlier rides on
   it (matched through the game's log), the time to the finish is ridden on that profile instead of distance ÷ speed,
   *"what's ahead?"* lists the next climbs and descents, and the start screen sums the course up in one line.
-- The coach speaks first (on by default): short spoken alerts without a question, decided by fixed rules with no
-  AI model (reserve under 50, 25 and 10 % with the power to hold, reserve back, heart-rate warning, power or heart
-  rate lost and back, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s. In a
-  race on a known route, the power to hold to the finish is worked out on the course profile, as in the answers.
+- The coach speaks first (on by default): short spoken alerts without a question, decided by fixed rules with no AI
+  model (reserve under 50, 25 and 10 % with the power to hold, reserve back, heart-rate warning, power or heart rate
+  lost and back, a climb ahead, 5, 2 and 1 km to go, too long above critical power in a ride), at most one every 90 s.
+  On a route ridden before, a climb is announced about 800 m out: its length, its grade and the power you can hold to
+  the top. In a race on a known route, the power to hold to the finish is worked out on the course profile, as in the
+  answers.
 - Handlebar remote: any key, including a cheap Bluetooth media remote's play/pause or track keys, can ask by voice
   and ask "Status?" while the race window is open.
 - Questions by keyboard shortcut, free text, or voice (on-device `whisper.cpp`); answers read aloud like a coach on the
@@ -170,8 +172,14 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
    - answers are read aloud (one click turns the voice off);
    - the coach also speaks first, after a short chime: reserve thresholds, heart rate, a lost sensor, the last
      kilometres (**Settings → The coach speaks first** turns it off);
-   - a handlebar remote can ask by voice and ask *Status?* (see below).
-4. After the race, rate how useful each piece of advice was, and whether you blew up, in the race review or the
+   - a handlebar remote can ask by voice and ask *Status?* (see below);
+   - on a route you have ridden before, a strip shows the course from start to finish, where you are on it, and the
+     next climb: how far, how long, how steep. On a route Borduro does not know, it is simply not there.
+
+   <img src="docs/images/race-relief.jpg" alt="Race window on a known route: the course relief with the rider's position, and the next climb with its distance, length and grade" width="260">
+
+4. After the race, see power, heart rate and reserve on one time axis with each piece of advice at the moment it was
+   given, and what you did in the two minutes that followed. Rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
 
 **Sound, motion and 3D.** Short interface sounds mark buttons, a sensor connecting, the start of a race and each
@@ -338,7 +346,6 @@ See [docs/LEGAL.md](docs/LEGAL.md).
 - Evaluation set: more situations, and live ratings from the race journal next to the offline scores
   (synthetic scenarios and a script for local and cloud models are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
-- An alert before a climb, from the course profile.
 - Rouvy and MyWhoosh: checks on real rides, then their routes (GPX) and ride history.
 
 ## Contributing

@@ -130,6 +130,12 @@ jobs:
       - name: Check the app's signature and that it starts (macOS)
         if: runner.os == 'macOS'
         run: bash scripts/check-mac-app.sh
+      - name: Check that the packaged app opens on its own page only
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then app=dist/win-unpacked/Borduro.exe
+          else app=dist/mac-arm64/Borduro.app/Contents/MacOS/Borduro; fi
+          node scripts/check-packaged-app.mjs "$app"
       - name: Check the bundled whisper-cli starts (macOS)
         if: runner.os == 'macOS'
         run: |
