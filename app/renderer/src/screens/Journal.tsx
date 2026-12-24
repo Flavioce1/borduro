@@ -46,7 +46,7 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
 }) {
   const [races, setRaces] = useState<RaceJournal[]>();
   const [selectedDate, setSelectedDate] = useState<string | undefined>(focusDate);
-  const deletion = useConfirm(4000);
+  const deletion = useConfirm(8000);
   const [actionError, setActionError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [error, setError] = useState(false);
