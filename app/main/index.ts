@@ -581,7 +581,9 @@ ipcMain.handle("data:erase", async () => {
     });
   }
   // The data goes at the next launch, before anything reads it (see erase.ts).
-  app.relaunch();
+  // The portable version deletes the files it unpacked once this process ends: start the file the rider opened instead.
+  const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+  app.relaunch(portable ? { execPath: portable } : {});
   app.quit();
 });
 
