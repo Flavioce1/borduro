@@ -477,8 +477,8 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
       </Field>
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
-          <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Auto-start on a Zwift ride")}</FieldLabel>
-          <FieldDescription>{t("Opens the race window as soon as a Zwift ride is detected.")}</FieldDescription>
+          <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5">{t("Auto-start when you ride")}</FieldLabel>
+          <FieldDescription>{t("Opens the race window as soon as a ride is detected.")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-auto-start" checked={settings.autoStartRace} onCheckedChange={(on) => void save({ autoStartRace: on })} />
       </Field>

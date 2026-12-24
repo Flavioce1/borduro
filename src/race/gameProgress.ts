@@ -20,6 +20,8 @@ export interface GameProgress {
   rideStartMs?: number;
   /** True while Zwift logs no position and the distance moves on at the recent speed. */
   estimated?: boolean;
+  /** Read on the game's screen: this is the very number it shows, not to be moved on while it is fresh. */
+  screen?: boolean;
   /** Latest readings from the file (automatic fallback when no Bluetooth sensor is connected). */
   lastPowerW?: number;
   lastHr?: number;

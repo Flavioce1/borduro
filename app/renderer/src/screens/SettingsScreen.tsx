@@ -11,7 +11,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage } from "../../../shared/api";
 import { AddressField, validAddress } from "../components/AddressField";
 import { aiAddressValid, aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
+import { GameIcon } from "../components/GameIcon";
 import { RemoteKeys } from "../components/RemoteKeys";
+import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
@@ -55,6 +57,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const [sfxVolume, setSfxVolume] = useState(settings.sfxVolume);
   const [raceDark, setRaceDark] = useState(settings.raceDark);
   const [autoStartRace, setAutoStartRace] = useState(settings.autoStartRace);
+  const [readGameScreen, setReadGameScreen] = useState(settings.readGameScreen);
+  const [screenTrial, setScreenTrial] = useState(settings.screenTrial);
+  const screenReader = useScreenReader();
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
   const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
   const [sauceMessage, setSauceMessage] = useState("");
@@ -83,6 +88,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     voiceName,
     raceDark,
     autoStartRace,
+    readGameScreen,
+    screenTrial,
     rivalsEnabled,
     sauceUrl,
     ...ai,
@@ -402,8 +409,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               </Field>
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
-                  <FieldLabel htmlFor="auto-start" className="flex items-center gap-1.5"><ZwiftMark size={14} />{t("Auto-start on a Zwift ride")}</FieldLabel>
-                  <FieldDescription>{t("Opens the race window as soon as a Zwift ride is detected.")}</FieldDescription>
+                  <FieldLabel htmlFor="auto-start" className="flex items-center gap-1.5">{t("Auto-start when you ride")}</FieldLabel>
+                  <FieldDescription>{t("Opens the race window as soon as a ride is detected.")}</FieldDescription>
                 </FieldContent>
                 <Switch id="auto-start" checked={autoStartRace} onCheckedChange={setAutoStartRace} />
               </Field>
@@ -418,6 +425,31 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           <section className="panel panel-pad" aria-labelledby="remote-settings">
             <h2 className="section-title mb-4" id="remote-settings">{t("Handlebar remote")}</h2>
             <RemoteKeys settings={settings} onSaved={onSaved} />
+          </section>
+          <section className="panel panel-pad" aria-labelledby="screen-settings">
+            <h2 className="section-title mb-4 flex items-center gap-1.5" id="screen-settings"><GameIcon game="rouvy" size={18} /><GameIcon game="mywhoosh" size={18} />{t("Rouvy and MyWhoosh")}</h2>
+            <FieldGroup className="field-rows gap-0">
+              <Field orientation="horizontal" className="items-center justify-between gap-3">
+                <FieldContent className="min-w-0">
+                  <FieldLabel htmlFor="read-screen">{t("Show the same numbers as the game")}</FieldLabel>
+                  <FieldDescription>{screenNotice()}</FieldDescription>
+                </FieldContent>
+                <Switch id="read-screen" checked={readGameScreen} onCheckedChange={setReadGameScreen} />
+              </Field>
+              {readGameScreen && settings.readGameScreen && screenReader.status && (
+                <ScreenReaderState status={screenReader.status} reading={screenReader.reading} onDownload={screenReader.download} />
+              )}
+              {readGameScreen && (
+                <Field orientation="horizontal" className="items-center justify-between gap-3">
+                  <FieldContent className="min-w-0">
+                    <FieldLabel htmlFor="screen-trial">{t("Record a test")}</FieldLabel>
+                    <FieldDescription>{t("Every 10 s, keeps a picture of the game's numbers next to those Borduro read, on this computer, to compare them after the ride.")}</FieldDescription>
+                    <Button type="button" variant="outline" size="sm" className="mt-1 w-fit" onClick={() => void window.coach.showScreenTrials()}>{t("Open the tests")}</Button>
+                  </FieldContent>
+                  <Switch id="screen-trial" checked={screenTrial} onCheckedChange={setScreenTrial} />
+                </Field>
+              )}
+            </FieldGroup>
           </section>
           <section className="panel panel-pad" aria-labelledby="rivals-settings">
             <h2 className="section-title mb-4 flex items-center gap-1.5" id="rivals-settings"><ZwiftMark />{t("Live rivals (Sauce for Zwift)")}</h2>

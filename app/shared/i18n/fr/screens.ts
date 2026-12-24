@@ -118,8 +118,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Sound volume": "Volume des sons",
   "Force dark theme during races": "Forcer le thème sombre en course",
   "Useful when the app is in light mode but you want a dark race window.": "Utile si l’application est en mode clair mais que tu veux la fenêtre de course sombre.",
-  "Auto-start on a Zwift ride": "Démarrage auto sur sortie Zwift",
-  "Opens the race window as soon as a Zwift ride is detected.": "Ouvre la fenêtre de course dès qu’une sortie Zwift est détectée.",
+  "Auto-start when you ride": "Démarrage auto quand tu roules",
+  "Opens the race window as soon as a ride is detected.": "Ouvre la fenêtre de course dès qu’une sortie est détectée.",
   "Voice input (local Whisper)": "Dictée vocale (Whisper local)",
   "Downloading the speech model": "Téléchargement du modèle vocal",
   "Download the speech model ({mb} MB)": "Télécharger le modèle vocal ({mb} Mo)",
@@ -292,4 +292,32 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Save and leave": "Enregistrer et quitter",
   "Leave without saving": "Quitter sans enregistrer",
   "Stay": "Rester",
+
+  // Rouvy and MyWhoosh, read on screen
+  "Rouvy and MyWhoosh": "Rouvy et MyWhoosh",
+  "{game} detected": "{game} détecté",
+  "{game} live": "Direct {game}",
+  "{game} live · screen": "Direct {game} · écran",
+  "Show its numbers": "Afficher ses chiffres",
+  "Show the same numbers as the game": "Afficher les mêmes chiffres que le jeu",
+  "Reads the game's window on this computer, no picture is sent. Rouvy and MyWhoosh forbid robots and data extraction, without mentioning this use: it is your choice.":
+    "Lit la fenêtre du jeu sur cet ordinateur, aucune image n’est envoyée. Rouvy et MyWhoosh interdisent les robots et l’extraction de données, sans parler de cet usage : à toi de choisir.",
+  "Waiting for Rouvy or MyWhoosh.": "En attente de Rouvy ou de MyWhoosh.",
+  "The number reader must be downloaded once.": "Le lecteur de chiffres doit être téléchargé une fois.",
+  "Downloading the number reader…": "Téléchargement du lecteur de chiffres…",
+  "The number reader does not work on this computer.": "Le lecteur de chiffres ne marche pas sur cet ordinateur.",
+  "macOS must allow Borduro to see the game's window.": "macOS doit autoriser Borduro à voir la fenêtre du jeu.",
+  "Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.":
+    "Réponds à la question de macOS, puis relance Borduro. Pas de question ? Ouvre les réglages : si Borduro est déjà dans la liste (après une mise à jour), retire-le et ajoute-le à nouveau.",
+  "{game} is running, its window is not found.": "{game} est ouvert, sa fenêtre est introuvable.",
+  "Looking for the numbers of {game}: open a route in the game.": "Recherche des chiffres de {game} : ouvre un parcours dans le jeu.",
+  "Download the number reader ({mb} MB)": "Télécharger le lecteur de chiffres ({mb} Mo)",
+  "Allow in macOS": "Autoriser dans macOS",
+  "Open macOS settings": "Ouvrir les réglages de macOS",
+  "Record a test": "Enregistrer un essai",
+  "Every 10 s, keeps a picture of the game's numbers next to those Borduro read, on this computer, to compare them after the ride.":
+    "Toutes les 10 s, garde une image des chiffres du jeu à côté de ceux lus par Borduro, sur cet ordinateur, pour les comparer après la sortie.",
+  "Open the tests": "Ouvrir les essais",
+  "Compare each picture with the numbers next to it.": "Compare chaque image avec les chiffres à côté.",
+  "On the game's screen": "À l’écran du jeu",
 };

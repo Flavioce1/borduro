@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 // Three parts: "main" (Node, windows and files), "preload" (secure bridge),
 // "renderer" (the React UI). The computation engine (src/) is shared.
-// The main part has a utility process entry for each voice engine.
+// The main part has a utility process entry for each voice engine and for the reader of the game's screen.
 export default defineConfig({
   main: {
     build: {
@@ -14,6 +14,7 @@ export default defineConfig({
           index: resolve("app/main/index.ts"),
           neuralVoiceWorker: resolve("app/main/neuralVoiceWorker.ts"),
           pocketVoiceWorker: resolve("app/main/pocketVoiceWorker.ts"),
+          screenWorker: resolve("app/main/screenWorker.ts"),
         },
       },
     },
