@@ -36,11 +36,12 @@ describe("faithful", () => {
   });
 
   it("refuses a figure of the facts given in another unit", () => {
-    // The reserve is at 70 %, the heart rate at 158, the best 5 minutes at 330 W.
+    // The reserve is at 70 %, the best 5 minutes at 330 W; the heart rate, 158, is only a fact of the status question.
     expect(faithful("Your reserve is at 70 percent.", go)).toBe(true);
     expect(faithful("Hold 70 watts.", go)).toBe(false);
     expect(faithful("Hold 158 watts.", go)).toBe(false);
-    expect(faithful("Your heart is at 158 beats per minute.", go)).toBe(true);
+    expect(faithful("Hold 158 watts.", requestFor("how am I doing?"))).toBe(false);
+    expect(faithful("Your heart is at 158 beats per minute.", requestFor("how am I doing?"))).toBe(true);
     expect(faithful("Take 30 grams of sugar.", go)).toBe(false);
     expect(faithful("Drop back to zone two.", go)).toBe(false);
   });

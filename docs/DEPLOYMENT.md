@@ -32,7 +32,7 @@ docker run -d --name coach-server \
 Put an HTTPS reverse proxy in front of port `8787` (Caddy, or Nginx with `proxy_buffering off` for SSE streaming); the
 app refuses a remote server in `http://`. The port is published on `127.0.0.1` only, so that nobody can go around the
 proxy: use `-p 8787:8787` if the proxy runs on another machine. The image sets `HOST=0.0.0.0` itself, so leave `HOST`
-out of the `--env-file`. The server does not run as root.
+out of the `--env-file`. The server does not run as root. `docker stop` lets the answers under way finish, for 8 seconds at most.
 
 To try the image without a key: `docker run --rm -p 127.0.0.1:8787:8787 borduro-server --fake` (simulated answers,
 token `dev-token`). CI builds the image and asks it a question this way on every pull request.

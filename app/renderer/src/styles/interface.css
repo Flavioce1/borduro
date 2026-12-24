@@ -534,6 +534,45 @@
   }
   .chart-tooltip strong { font-size: 15px; font-weight: 660; font-stretch: 84%; }
 
+  /* The pace plan: bars, relief and reserve share one distance axis, so nothing here has a side margin. */
+  .plan-chart { position: relative; display: grid; }
+  .plan-label { margin-bottom: 4px; color: var(--ink-soft); font-size: 12px; font-weight: 520; }
+  .plan-chart > * + .plan-label { margin-top: 14px; }
+  .plan-chart > .plan-active + .plan-label { margin-top: 0; }
+  .plan-active { position: absolute; inset-block: 0; border-radius: 6px; background: var(--well); }
+  .plan-chart > :not(.plan-active, .chart-tooltip) { position: relative; }
+  .plan-power { height: 104px; border-bottom: 1px solid var(--line-strong); }
+  .plan-section { position: absolute; inset-block: 0; container-type: inline-size; }
+  .plan-section > i {
+    position: absolute;
+    inset: auto 1px 0;
+    height: calc(var(--h) * 100%);
+    border-radius: 4px 4px 0 0;
+    background: var(--line-strong);
+    opacity: 0.55;
+  }
+  .plan-section[data-kind="climb"] > i { background: var(--series); opacity: 1; }
+  .plan-section > span {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(var(--h) * 100% + 2px);
+    font-size: 15px;
+    font-weight: 650;
+    font-stretch: 82%;
+    line-height: 1.2;
+    text-align: center;
+  }
+  /* A stretch too short for its figure: the table and the tooltip still give it. */
+  @container (max-width: 25px) { .plan-section > span { display: none; } }
+  .plan-relief, .plan-reserve { display: block; width: 100%; overflow: visible; }
+  .plan-relief { height: 70px; }
+  .plan-reserve { height: 58px; }
+  .plan-relief .area { fill: var(--series-wash); }
+  .plan-relief .line, .plan-reserve .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .plan-reserve .line { stroke: var(--reserve); }
+  .plan-reserve .grid { stroke: var(--grid); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .plan-axis { display: flex; justify-content: space-between; margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
+
   /* The race on one time axis: each measure on its own scale, the advice in a lane above. */
   .race-curves { position: relative; --tone: var(--series); }
   .race-curves > svg { display: block; overflow: visible; }

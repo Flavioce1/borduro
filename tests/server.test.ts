@@ -1,6 +1,6 @@
 import http from "node:http";
-import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import net, { type AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Llm, LlmInput } from "../src/coach/coach";
 import { createCoachServer } from "../server/app";
 
@@ -33,7 +33,7 @@ describe("coach server", () => {
     const res = await post({ kind: "status", facts: { ...facts, watts: [1, 2, 3] } });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { text: string }).text).toBe("Yes, go.");
-    expect(received).toContain("Energy reserve: 64%");
+    expect(received).toContain("Energy reserve: 64 percent");
     expect(received).not.toContain("1,2,3");
   });
 
@@ -73,7 +73,7 @@ describe("coach server", () => {
       expect((await send(request)).status).toBe(200);
       expect(received).toContain('Question (the rider\'s own words): "je mange maintenant ?"');
       expect(received).toContain("Session: a ride, no finish line.");
-      expect(received).toContain("Heart rate: 140 bpm; 85% of the 165 bpm usual at critical power.");
+      expect(received).toContain("Heart rate: 140 pulsations; 85 pour cent of the 165 pulsations usual at threshold power.");
       expect((await send({ ...request, live: { ...request.live, hr: 999 } })).status).toBe(400);
       expect((await send({ ...request, facts: { ...request.facts, question: "<b>hi</b>" } })).status).toBe(400);
     } finally {
@@ -95,6 +95,52 @@ describe("coach server", () => {
       expect(res.status).toBe(413);
     } finally {
       await new Promise<void>((r) => bigServer.close(() => r()));
+    }
+  });
+
+  it.each([
+    ["without a token", "intruder", "401"],
+    ["with a token", "abc", "413"],
+  ])("cuts a refused request that goes on sending (%s)", async (_name, token, status) => {
+    const own = createCoachServer({ llm, tokens: new Set(["abc"]) });
+    await new Promise<void>((r) => own.listen(0, "127.0.0.1", r));
+    try {
+      const socket = net.connect((own.address() as AddressInfo).port, "127.0.0.1");
+      let answer = "";
+      socket.on("data", (d) => (answer += d.toString()));
+      socket.on("error", () => undefined);
+      socket.write(`POST /v1/phrase HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${token}\r\nContent-Length: 1000000000\r\n\r\n`);
+      socket.write("x".repeat(5000));
+      // A little more than allowed is ignored: the client gets its answer.
+      await vi.waitFor(() => expect(answer).toContain(`HTTP/1.1 ${status}`));
+      expect(socket.destroyed).toBe(false);
+      const closed = new Promise<void>((r) => socket.once("close", () => r()));
+      const flood = setInterval(() => socket.write("x".repeat(20_000)), 5);
+      await closed;
+      clearInterval(flood);
+    } finally {
+      await new Promise<void>((r) => own.close(() => r()));
+    }
+  });
+
+  it("does not wait minutes for a request that never ends", () => {
+    expect(server.headersTimeout).toBe(10_000);
+    expect(server.requestTimeout).toBe(10_000);
+  });
+
+  it("reports an empty model answer as an error", async () => {
+    const silent: Llm = { complete: async () => "  " };
+    const own = createCoachServer({ llm: silent, tokens: new Set(["abc"]) });
+    await new Promise<void>((r) => own.listen(0, "127.0.0.1", r));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(own.address() as AddressInfo).port}/v1/phrase`, {
+        method: "POST",
+        headers: { authorization: "Bearer abc" },
+        body: JSON.stringify({ kind: "status", facts }),
+      });
+      expect(res.status).toBe(502);
+    } finally {
+      await new Promise<void>((r) => own.close(() => r()));
     }
   });
 

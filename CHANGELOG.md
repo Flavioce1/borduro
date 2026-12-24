@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
+  descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
+  power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
+  the screen says which. Not yet compared with a real race.
 - On a route ridden before, the race window shows the course from start to finish, the rider's position on it and the
   next climb with its distance, length and grade. The window is 80 px taller to keep the coach's answer readable.
 - Race review: the whole race as curves (power, heart rate, W′ reserve), with the coach's answers and alerts at the
@@ -133,6 +137,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
+  the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
+  numbers and wording rules more often, and no longer mixes up the limits it was given.
 - Only one Borduro runs at a time: opening it again brings its window forward.
 - CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
   question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
@@ -222,6 +229,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- Server: a refused request is cut when it goes on sending, a request has 10 seconds to arrive, and `docker stop` lets
+  the answers under way finish instead of killing them after 10 seconds. An empty answer of the model is an error in
+  JSON too, as it was in streaming.
+- The server's Docker image installs exactly the files of the lockfile, checked against their hashes. CI no longer runs
+  the install scripts of the packages, nor keeps its GitHub token on disk. No known vulnerability in the packages used
+  to build the app (`semver` under electron-builder).
 - The route, its finish, the rider's position and the end of a ride are read only from the lines the game itself writes
   in its log. Words of other riders that the game logs too are left out.
 - A voice recording left behind when the app stopped in the middle of a transcription is deleted at the next launch.

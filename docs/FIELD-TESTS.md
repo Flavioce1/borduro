@@ -180,6 +180,8 @@ replace the ride below.
 5. On a route never ridden, check that "what's ahead?" says the road is unknown.
 6. With the alerts on, note when each climb is announced (distance to the foot, length, grade) against the game's
    profile, and whether the power given left some reserve at the top.
+7. Before a race on that route, note the pace plan of the start screen: its time, its watts on each climb and the
+   reserve at the finish. After the race, compare them with the time ridden, alone or in a group, and the reserve left.
 
 
 ## Finish from the game's route markers (not yet run)
