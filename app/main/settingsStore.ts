@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Language } from "../shared/i18n";
-import { normalizeSettings, type Settings } from "../shared/settings";
+import { sameOrigin } from "../shared/address";
+import { normalizeSettings, PUBLIC_TOKEN, SECRET_ADDRESS, type Settings } from "../shared/settings";
 import { writeFileAtomic } from "./raceJournal";
 
 export interface SecretCodec {
@@ -164,7 +165,15 @@ export class SettingsStore {
 
   /** Applies the change at once; the file is written in the background (see `flush`). */
   update(patch: Partial<Settings>): Settings {
-    this.current = normalizeSettings({ ...this.current, ...patch }, this.systemLanguage);
+    const before = this.current;
+    this.current = normalizeSettings({ ...before, ...patch }, this.systemLanguage);
+    // A key saved for one address must not be sent to another: without a new one, it is forgotten.
+    for (const key of ["token", "openaiKey"] as const) {
+      const address = SECRET_ADDRESS[key];
+      if (patch[key] || before[address] === this.current[address] || sameOrigin(before[address], this.current[address])) continue;
+      if (this.current[key] !== PUBLIC_TOKEN) this.current = { ...this.current, [key]: "" };
+      delete this.sealed[key];
+    }
     for (const key of SECRET_SETTINGS) {
       if (this.current[key]) delete this.sealed[key];
     }

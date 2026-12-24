@@ -9,6 +9,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Unnamed sensor": "Capteur sans nom",
   "Import .fit rides (Garmin, Strava…)": "Importer des sorties .fit (Garmin, Strava…)",
   "FIT files": "Fichiers FIT",
+  "Borduro's window keeps stopping. Quit Borduro and open it again: a race in progress is saved and can be resumed.":
+    "La fenêtre de Borduro s’arrête sans cesse. Quitte Borduro puis rouvre-le : une course en cours est enregistrée et peut être reprise.",
   "Export race journal": "Exporter le journal de course",
 
   // Coach server check (app/main/serverCheck.ts)

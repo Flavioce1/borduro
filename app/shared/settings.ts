@@ -19,7 +19,7 @@ export type ThemeMode = "system" | "light" | "dark";
 export type AiMode = "server" | "anthropic" | "openai" | "local";
 export const AI_MODES: readonly AiMode[] = ["server", "anthropic", "openai", "local"];
 
-/** Shown instead of a saved API key: the keys never go back to the interface. */
+/** Shown instead of a saved API key or access token: they never go back to the interface. */
 export const SAVED_KEY_MASK = "••••••••";
 
 export interface Settings {
@@ -243,10 +243,20 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
   };
 }
 
-/** Settings as the interface sees them: a saved API key is replaced by a mask. */
+/**
+ * The secrets that go to an address the rider types. Each belongs to that address: it is forgotten when the address
+ * leads elsewhere (see SettingsStore.update).
+ */
+export const SECRET_ADDRESS = { token: "serverUrl", openaiKey: "openaiBaseUrl" } as const satisfies Partial<Record<keyof Settings, keyof Settings>>;
+
+/** The token of the simulated server (npm run server:fake) is public: it is neither hidden nor forgotten. */
+export const PUBLIC_TOKEN = DEFAULT_SETTINGS.token;
+
+/** Settings as the interface sees them: a saved API key or access token is replaced by a mask. */
 export function withMaskedKeys(s: Settings): Settings {
   return {
     ...s,
+    token: s.token && s.token !== PUBLIC_TOKEN ? SAVED_KEY_MASK : s.token,
     anthropicKey: s.anthropicKey ? SAVED_KEY_MASK : "",
     openaiKey: s.openaiKey ? SAVED_KEY_MASK : "",
   };
@@ -255,6 +265,7 @@ export function withMaskedKeys(s: Settings): Settings {
 /** Drops the masks the interface sends back unchanged, so that saving the form keeps the saved keys. */
 export function withoutKeyMasks(patch: Partial<Settings>): Partial<Settings> {
   const out = { ...patch };
+  if (out.token === SAVED_KEY_MASK) delete out.token;
   if (out.anthropicKey === SAVED_KEY_MASK) delete out.anthropicKey;
   if (out.openaiKey === SAVED_KEY_MASK) delete out.openaiKey;
   return out;

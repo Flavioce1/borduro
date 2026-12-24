@@ -246,3 +246,24 @@ describe("sensor log report", () => {
     expect(both.sensors.find((s) => s.sensor === "power")!.dropouts.filter((d) => d.metric === "power").map((d) => d.endedBy)).toEqual(["session-end", "session-end"]);
   });
 });
+
+describe("a connected sensor that sends nothing", () => {
+  it("is logged as silent, and reported as a stale reading rather than a lost link", () => {
+    const events: SensorLogEvent[] = [];
+    const s = new SensorEventShaper((e) => events.push(e));
+    const at = Date.UTC(2026, 11, 24, 10);
+    s.link("hr", { kind: "connected", deviceId: "h", deviceName: "Strap" }, at);
+    s.value("hr", 140, at + 1000);
+    s.tick(at + 7000);
+    s.link("hr", { kind: "silent" }, at + 31_000);
+    s.link("hr", { kind: "reconnect-attempt", attempt: 1 }, at + 32_000);
+    s.link("hr", { kind: "reconnected", attempt: 1 }, at + 33_000);
+    s.value("hr", 141, at + 34_000);
+
+    expect(events.map((e) => sanitizeEvent(e)?.type)).toContain("silent");
+    expect(events.find((e) => e.type === "reconnected")).toMatchObject({ afterMs: 2000 });
+    const report = analyseLog(parseLog(events.map((e) => formatLine(e, at)).join("\n")));
+    expect(report.sensors[0]?.linkLosses).toEqual([]);
+    expect(report.sensors[0]?.dropouts.map((d) => d.cause)).toEqual(["stale-link-up"]);
+  });
+});
