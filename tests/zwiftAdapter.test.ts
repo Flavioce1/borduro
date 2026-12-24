@@ -40,7 +40,10 @@ function legacyWatcher(send: (m: Message) => void) {
 function adapterWatcher(send: (m: Message) => void) {
   const zwift = new ZwiftAdapter<Message>();
   return {
-    onFile: (m: Message, now: number) => send(zwift.onFile(m, now)),
+    onFile: (m: Message, now: number) => {
+      const update = zwift.onFile(m, now);
+      if (update) send(update);
+    },
     tick: (now: number) => {
       const m = zwift.tick(now);
       if (m) send(m);
@@ -138,9 +141,9 @@ describe("ZwiftAdapter", () => {
     const zwift = new ZwiftAdapter<Message>();
     const sent = zwift.onFile({ progress: fit(T0, 60, 600, 36), writeIntervalS: 38, fileMtimeMs: T0 }, T0 + 70_000);
     // 10 s after the last record at 36 km/h: 100 m further.
-    expect(sent.progress?.distanceM).toBeCloseTo(700);
-    expect(sent.progress?.lastSampleMs).toBe(T0 + 70_000);
-    expect(sent.writeIntervalS).toBe(38);
+    expect(sent?.progress?.distanceM).toBeCloseTo(700);
+    expect(sent?.progress?.lastSampleMs).toBe(T0 + 70_000);
+    expect(sent?.writeIntervalS).toBe(38);
     expect(zwift.tick(T0 + 71_000)?.writeIntervalS).toBeUndefined();
   });
 
@@ -149,8 +152,8 @@ describe("ZwiftAdapter", () => {
     zwift.onFile({ progress: fit(T0, 600, 6000, 36), writeIntervalS: 38, fileMtimeMs: T0 }, T0 + 600_000);
     const next = T0 + 3600_000;
     const sent = zwift.onFile({ progress: fit(next, 10, 50, 18), writeIntervalS: 38, fileMtimeMs: next }, next + 10_000);
-    expect(sent.progress?.distanceM).toBeCloseTo(50);
-    expect(sent.progress?.rideStartMs).toBe(next);
+    expect(sent?.progress?.distanceM).toBeCloseTo(50);
+    expect(sent?.progress?.rideStartMs).toBe(next);
   });
 
   it("reports live progress as exact, then estimated while the game logs no position", () => {
@@ -168,5 +171,21 @@ describe("ZwiftAdapter", () => {
     expect(bestQuality(ZWIFT_CAPABILITIES.courseProfile)).toBe("estimated");
     expect(ZWIFT_CAPABILITIES.courseProfile[0]?.untested).toBe(true);
     expect(ZWIFT_CAPABILITIES.ridersNearby.every((s) => s.optional)).toBe(true);
+  });
+
+  it("stops at the ride the game saved, and ignores the files of earlier rides", () => {
+    const zwift = new ZwiftAdapter<Message>();
+    const message = (progress: GameProgress): Message => ({ progress, writeIntervalS: 38, fileMtimeMs: T0 });
+    zwift.onFile(message(fit(T0, 600, 6000, 36)), T0 + 600_000);
+    const saved = message({ ...fit(T0, 640, 6400, 36), saved: true });
+    expect(zwift.onFile(saved, T0 + 641_000)).toBe(saved);
+    // The distance does not go on by itself between two rides.
+    expect(zwift.tick(T0 + 660_000)).toBeUndefined();
+    // The recovery copy of the ride that is over.
+    expect(zwift.onFile(message(fit(T0, 600, 6000, 36)), T0 + 661_000)).toBeUndefined();
+    const next = T0 + 900_000;
+    expect(zwift.onFile(message(fit(next, 40, 300, 36)), next + 41_000)?.progress?.rideStartMs).toBe(next);
+    expect(zwift.onFile(message(fit(T0, 600, 6000, 36)), next + 42_000)).toBeUndefined();
+    expect(zwift.tick(next + 43_000)?.progress?.rideStartMs).toBe(next);
   });
 });
