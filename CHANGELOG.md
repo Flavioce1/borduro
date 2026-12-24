@@ -200,6 +200,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A question about the rider behind ("is the rider behind me strong?", "celui qui me suit il est cuit ?") is answered
+  about that rider: it was answered about the closest one ahead.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its

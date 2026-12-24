@@ -345,13 +345,19 @@ function answerBridge(s: Situation, rivals: RivalsSnapshot, powerNow: number): P
   return push(s, { kind: "bridge", facts }, bridgeText(facts, s.language));
 }
 
-/** The rider clicked in the table, else the one named in the question, else the closest one ahead. */
+const BEHIND = /\b(?:behind|(?:on|in) my (?:wheel|tail)|(?:chasing|following) me|derri[eè]re|dans ma roue|me (?:suit|colle|chasse|poursuit|rattrape))\b/iu;
+const IN_FRONT = /\b(?:ahead|in front|devant)\b/i;
+
+/** The rider clicked in the table, else the one named in the question, else the closest one on the side asked about: ahead, unless told. */
 function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
   const { ctx, language } = s;
+  const behind = BEHIND.test(s.question) && !IN_FRONT.test(s.question);
+  const { closestAhead, closestBehind } = clusterRivals(rivals.nearby);
   const target =
     (ctx.targetRiderId ? rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
     rivals.nearby.find((r) => mentionsName(s.question, [r.name, r.firstName])) ??
-    clusterRivals(rivals.nearby).closestAhead;
+    (behind ? closestBehind : closestAhead);
+  if (!target && behind) return refuse(s.fr ? "Aucun coureur détecté derrière toi." : "No rider detected behind you.");
   if (!target) return refuse(s.fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you.");
   const facts = assessRival({ rider: target, myCpW: ctx.model.cp, myWeightKg: ctx.weightKg, language });
   return ready(s, { kind: "rival", facts }, rivalText(facts, language));
