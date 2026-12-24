@@ -27,6 +27,8 @@ export interface ClusteredRivals {
   groupBehind?: RivalGroup;
   /** Closest rider ahead of you (off your wheel, > 0.5 s). */
   closestAhead?: NearbyRider;
+  /** Closest rider behind you, on your wheel or further back. */
+  closestBehind?: NearbyRider;
 }
 
 /** Clusters nearby riders into coherent groups (my group, group ahead, group behind). */
@@ -54,11 +56,13 @@ export function clusterRivals(nearby: readonly NearbyRider[]): ClusteredRivals {
   const closestAhead = valid
     .filter((r) => r.gapS > 0.5)
     .sort((a, b) => a.gapS - b.gapS)[0];
+  const closestBehind = valid.filter((r) => r.gapS < 0).sort((a, b) => b.gapS - a.gapS)[0];
 
   return {
     ...(myGroupRiders.length > 0 && { currentGroup: makeGroup(myGroupRiders) }),
     ...(aheadCluster.length > 0 && { groupAhead: makeGroup(aheadCluster) }),
     ...(behindCluster.length > 0 && { groupBehind: makeGroup(behindCluster) }),
     ...(closestAhead && { closestAhead }),
+    ...(closestBehind && { closestBehind }),
   };
 }
