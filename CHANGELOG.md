@@ -200,6 +200,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
+  Node.js or with a debugger.
+- On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
+  longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
 - A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
   access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
