@@ -79,7 +79,8 @@ downloads when the rider accepts it.
 - `electron-builder.yml` copies `resources/whisper/darwin-${arch}` (or `win32-${arch}`) to `<resources>/whisper`
   through `extraResources`, so each installer carries the binary for its own architecture.
 - The binary is a single file: whisper.cpp and ggml are linked statically, OpenMP is off, and on Windows the C
-  runtime is linked statically (`/MT`), so no DLL or Visual C++ redistributable is needed. On macOS it links only
+  runtime is linked statically (`/MT`), so no DLL or Visual C++ redistributable is needed. Its manifest makes UTF-8 its
+  code page (Windows 10 1903 or later): without it, it cannot open a model in `C:\Users\Éloïse`. On macOS it links only
   system frameworks (Accelerate, Metal, Foundation); the build script checks this with `otool -L`.
   - **macOS arm64:** Metal on, shaders embedded in the binary (8 MB).
   - **macOS x64 and Windows x64:** CPU only, with AVX2/FMA/F16C (every Intel Mac and nearly every PC since 2013).
