@@ -92,7 +92,8 @@ export class AnthropicLlm implements Llm {
         while (true) {
           const { done, value: rawChunk } = await reader.read();
           if (done) break;
-          buffer += decoder.decode(rawChunk, { stream: true }).replace(/\r\n/g, "\n");
+          // On the whole buffer: a chunk may end between the two characters of a line end.
+          buffer = (buffer + decoder.decode(rawChunk, { stream: true })).replace(/\r\n/g, "\n");
           let splitAt = buffer.indexOf("\n\n");
           while (splitAt !== -1) {
             const block = buffer.slice(0, splitAt);
