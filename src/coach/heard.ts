@@ -1,0 +1,78 @@
+import { writeNumbers } from "./spokenNumbers";
+
+/**
+ * Puts a question in the form the rules read: lower case, no accents, numbers in digits, and without what a rider
+ * out of breath and a speech recognizer add to it (hesitations, repeated words, homophones, numbers cut in two).
+ * Only for the rules: the rider and the language model always get the question as it was heard.
+ */
+
+/** Words written for others that sound the same, where only one of them makes sense in a question to a coach. */
+const HOMOPHONES: readonly [RegExp, string][] = [
+  [/(\d)\s*(?:w|wh?at?t?'?e?s|watt|what|wat|wards|words|ouat+e?s?|volts?|vat+s?)\b(?!\s*(?:\/|par|per|a)\s*k)/g, "$1 w"],
+  // French.
+  [/\bau seul\b(?=\s*[?.,!]|$| (?:ou|la|encore|depuis))/g, "au seuil"],
+  [/^(?:et )?jacques?\b(?=\s*[?.,!]|$| (?:maintenant|la|ici|ou|quand|dans|sur|des))/g, "j'attaque"],
+  [/\bt'nir\b|(?<=\b(?:peux|peut|vais|dois|pourrais) )venir(?= (?:combien|longtemps|encore|ca\b|comme ca))/g, "tenir"],
+  [/\b(la|cette|une|prochaine|derniere) (?:brosse|boss)\b/g, "$1 bosse"],
+  [/\b(?:le |la |les |l')?(?:chapp?ee?s?|echapee?s?)\b/g, "l'echappee"],
+  [/\bde vent\b/g, "devant"],
+  [/\bpell?ett?on\b/g, "peloton"],
+  [/\ba la tack\b/g, "a l'attaque"],
+  [/\bdu jeu\b/g, "du jus"],
+  [/\bmes gens\b/g, "mes jambes"],
+  [/\bles rues\b/g, "les roues"],
+  [/\bcarbone ?ise(?:e|s)?\b/g, "carbonise"],
+  [/\bzone (?:cat|quatres)\b/g, "zone 4"],
+  // French of Quebec, and words run together.
+  [/(\w)-tu\b(?= (?!crois|penses|vois|sais))/g, "$1"],
+  [/\b(?:chu|chui|chuis|j'suis|ch'suis)\b/g, "je suis"],
+  [/\by m'/g, "il m'"],
+  [/\by'? ?en a\b/g, "il y en a"],
+  // English.
+  [/\b(?:fresh|thresh|press|flesh) ?h?old\b/g, "threshold"],
+  [/\ba tack\b|(?<=\bi )tack\b/g, "attack"],
+  [/(?<=\bi )(?:print|sprinkle)\b/g, "sprint"],
+  [/(?<=\b(?:i|to|still) )(?:old|whole)\b/g, "hold"],
+  [/\bfridge\b/g, "bridge"],
+  [/\bout of guess\b/g, "out of gas"],
+  [/\b(the|that|this) brake\b/g, "$1 break"],
+  [/\b(this|the|my|next|last) (?:crime|clime|clim)\b/g, "$1 climb"],
+  [/\b(this|the|my) grip\b/g, "$1 group"],
+  [/\b(the|my) thank\b/g, "$1 tank"],
+  [/\bmy (?:lakes|lags)\b/g, "my legs"],
+  [/\bmy will\b/g, "my wheel"],
+  [/\ba pool\b/g, "a pull"],
+  [/\bh[ae]rd rate\b|\bhart rate\b/g, "heart rate"],
+  [/\bhow many (?:cays|case|ks|k's)\b/g, "how many km"],
+  // Numbers.
+  [/\bzone (?:to|too|de)\b(?=\s*[?.,!]|$| (?:right|now|here|yeah|la|or|ou))/g, "zone 2"],
+  [/\bzone for\b(?=\s*[?.,!]|$)/g, "zone 4"],
+];
+
+const HESITATIONS = /\b(?:e?uh+m*|h?um+|h+m+|er+m*|ah+|oh+|ben|bah|hein|heu+)\b[\s,.]*/g;
+/** "je... je peux", "how far, how far to the top": said again, not said twice. Never numbers: "2 3 min" is two numbers. */
+const SAID_AGAIN = /\b([a-z']+(?: [a-z']+){0,3})(?:[ ,]+\1)+(?![a-z'\d])/g;
+
+const NUMBERS: readonly [RegExp, string][] = [
+  // "1,000 watts", "1 200 W".
+  [/\b(\d)[ ,.](\d{3})(?=\s*w\b)/g, "$1$2"],
+  // One power written in two numbers: "300 20 W", "3 20 W", "3,20 W". "250-300 W" is a range, left alone.
+  [/\b([1-9])00[ ,.-]+(\d)(?=\s*w\b| (?:for|pendant|sur) \d)/g, "$10$2"],
+  [/\b([1-9])(?:00)?[ ,.-]+(\d\d)(?=\s*w\b| (?:for|pendant|sur) \d)/g, "$1$2"],
+  // Halves and quarters.
+  [/\b(?:une? )?demi[- ]?heure\b|\bhalf (?:an|1) hour\b|\b(?:a )?half[- ]hour\b/g, "30 min"],
+  [/\b(?:une? )?demi[- ]?minute\b|\bhalf (?:a|1) min(?:ute)?\b/g, "30 s"],
+  [/\b(?:3 quarts? d'heure|3[- ]quarters of (?:an|1) hour)\b/g, "45 min"],
+  [/\b(?:un )?quart d'heure\b|\b(?:a )?quarter (?:of )?(?:(?:an|1) )?hour\b/g, "15 min"],
+  [/\b(?:a )?couple (?:of )?(?=min|k|sec|mile)/g, "2 "],
+  [/\b(\d+)( (?:min(?:ute)?s?|mn|h(?:eure|our)?s?|k|km|kilomet(?:re|er)s?|bornes?|miles?)) (?:et demie?|and (?:a )?half)\b/g, "$1.5$2"],
+  [/\b(\d+) (?:et demie?|and (?:a )?half) (?=min|mn|h|k|borne|mile)/g, "$1.5 "],
+];
+
+const replaceAll = (text: string, table: readonly [RegExp, string][]) => table.reduce((t, [pattern, to]) => t.replace(pattern, to), text);
+
+/** The question as the rules of quantities.ts and intents.ts read it. */
+export function readable(text: string): string {
+  const said = writeNumbers(text).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
+  return replaceAll(replaceAll(said.replace(SAID_AGAIN, "$1"), HOMOPHONES), NUMBERS);
+}

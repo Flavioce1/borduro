@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { readable } from "../src/coach/heard";
+import { readDurationS, readPower, readRemainingKm, readZone } from "../src/coach/quantities";
+
+const power = (text: string) => readPower(readable(text));
+const duration = (text: string) => readDurationS(readable(text));
+const remaining = (text: string) => readRemainingKm(readable(text));
+const zone = (text: string) => readZone(readable(text));
+
+describe("readPower", () => {
+  it("reads a power said in words or without its unit", () => {
+    expect(power("can I hold three twenty?")).toEqual({ targetPower: 320 });
+    expect(power("je peux tenir trois cent vingt watts ?")).toEqual({ targetPower: 320 });
+    expect(power("300 for 2 min?")).toEqual({ targetPower: 300 });
+    expect(power("is 250 okay for the whole climb?")).toEqual({ targetPower: 250 });
+  });
+
+  it("reads a change of power in both directions", () => {
+    expect(power("je peux mettre cinquante watts de plus ?")).toEqual({ deltaPower: 50 });
+    expect(power("20 watts more?")).toEqual({ deltaPower: 20 });
+    expect(power("Shave off ten watts?")).toEqual({ deltaPower: -10 });
+    expect(power("Je baisse un peu, genre 20 watts ?")).toEqual({ deltaPower: -20 });
+  });
+
+  it("leaves out the power that only sets the scene", () => {
+    expect(power("I'm at 250 watts, can I attack?")).toEqual({});
+    expect(power("je suis à 250 W, j'attaque ?")).toEqual({});
+    expect(power("my FTP is 280, can I go?")).toEqual({});
+    expect(power("I ride at 180 normally, would 230 break me?")).toEqual({ targetPower: 230 });
+  });
+
+  it("does not take another number for a power", () => {
+    expect(power("my heart rate is 180, do I ease off?")).toEqual({});
+    expect(power("je suis à 90 tours, je mets plus gros ?")).toEqual({});
+    expect(power("I'm doing 45 km/h, can I hold?")).toEqual({});
+    expect(power("can I go in 500 m?")).toEqual({});
+  });
+});
+
+describe("readDurationS", () => {
+  it("reads the length of an effort", () => {
+    expect(duration("for two and a half minutes")).toBe(150);
+    expect(duration("pendant une minute trente")).toBe(90);
+    expect(duration("sur une demi-heure")).toBe(1800);
+    expect(duration("for 2:30")).toBe(150);
+    expect(duration("pendant 1h30")).toBe(5400);
+    expect(duration("for ninety seconds")).toBe(90);
+  });
+
+  it("leaves out a time that is not the length of the effort", () => {
+    expect(duration("do I attack in 2 minutes?")).toBeUndefined();
+    expect(duration("j'attaque dans deux minutes ?")).toBeUndefined();
+    expect(duration("ça fait 40 minutes que je roule, je tiens ?")).toBeUndefined();
+    expect(duration("been sat on 270 for fifteen minutes, can I carry on?")).toBeUndefined();
+  });
+});
+
+describe("readRemainingKm", () => {
+  it("reads the distance to the finish however it is said", () => {
+    expect(remaining("il reste cinq bornes, j'attaque ?")).toBe(5);
+    expect(remaining("two and a half k to go")).toBe(2.5);
+    expect(remaining("500 m to go")).toBe(0.5);
+    expect(remaining("last mile, do I go?")).toBe(1.61);
+    expect(remaining("flamme rouge, je sprinte ?")).toBe(1);
+    expect(remaining("600 metres, start the sprint?")).toBe(0.6);
+  });
+
+  it("does not take the length of a climb for it", () => {
+    expect(remaining("the climb is 3 km long, can I hold?")).toBeUndefined();
+    expect(remaining("il reste 2 km de montée ?")).toBeUndefined();
+    expect(remaining("last km of the climb, do I push?")).toBeUndefined();
+  });
+});
+
+describe("readZone", () => {
+  it("reads a zone by its number or its name", () => {
+    expect(zone("am I in zone three?")).toBe(3);
+    expect(zone("je suis en endurance ?")).toBe(2);
+    expect(zone("on est sur du foncier là ?")).toBe(2);
+    expect(zone("am I at VO2 max?")).toBe(5);
+  });
+
+  it("names no zone for the sweet spot, which sits across two", () => {
+    expect(zone("je suis en sweet spot là ?")).toBeUndefined();
+  });
+});
