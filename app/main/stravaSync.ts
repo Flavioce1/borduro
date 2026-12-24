@@ -116,7 +116,9 @@ export async function syncStrava(options: StravaSyncOptions): Promise<StravaSync
         known.set(ride.id, previous ? { ...ride, curve: previous.curve, ...(previous.npW !== undefined && { npW: previous.npW }), complete: previous.complete } : ride);
       }
       if (nearLimit) throw new RateLimited();
-      if (items.length < 200) break;
+      // A page can come short without being the last one (Strava leaves some activities out of it): only an empty one
+      // ends the list. It goes from the oldest to the newest, so stopping early would miss the latest rides.
+      if (items.length === 0) break;
     }
     save();
 
