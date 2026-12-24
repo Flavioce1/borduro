@@ -41,16 +41,33 @@ const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "u
 const ownTarget = `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : [ownTarget];
 
+/** A server refuses or drops a download now and then, above all when several builds ask at once. */
+const RETRY_WAITS_S = [2, 5, 15, 30];
+
+/** The file at this address, only if it is the expected one. */
+async function download(url, algorithm, expected, encoding) {
+  for (let attempt = 0; ; attempt++) {
+    let problem;
+    try {
+      const res = await fetch(url);
+      const data = Buffer.from(await res.arrayBuffer());
+      if (!res.ok) problem = `HTTP ${res.status}`;
+      else if (createHash(algorithm).update(data).digest(encoding) !== expected) problem = "integrity mismatch, refusing the download";
+      else return data;
+    } catch (error) {
+      problem = error.cause?.message ?? error.message;
+    }
+    const waitS = RETRY_WAITS_S[attempt];
+    if (waitS === undefined) throw new Error(`${url}: ${problem}`);
+    console.warn(`${url}: ${problem}. Trying again in ${waitS} s.`);
+    await new Promise((resolve) => setTimeout(resolve, waitS * 1000));
+  }
+}
+
 async function unpack(name) {
   const entry = lock.packages[`node_modules/${name}`];
-  const res = await fetch(entry.resolved);
-  if (!res.ok) throw new Error(`${entry.resolved}: HTTP ${res.status}`);
-  const tarball = Buffer.from(await res.arrayBuffer());
   const [algorithm, expected] = entry.integrity.split("-", 2);
-  const actual = createHash(algorithm).update(tarball).digest("base64");
-  if (actual !== expected) throw new Error(`${name}: integrity mismatch, refusing the download.`);
-
-  return untar(tarball);
+  return untar(await download(entry.resolved, algorithm, expected, "base64"));
 }
 
 for (const target of targets) {
@@ -154,10 +171,7 @@ for (const [file, digest] of Object.entries(notices)) {
   const cached = path.join(root, "build", "tts-runtime", file);
   const valid = data => createHash("sha256").update(data).digest("hex") === digest;
   if (!fs.existsSync(cached) || !valid(fs.readFileSync(cached))) {
-    const response = await fetch(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${node.version}/${file}`);
-    const data = Buffer.from(await response.arrayBuffer());
-    if (!response.ok || !valid(data)) throw new Error(`Invalid ONNX Runtime ${file}`);
-    fs.writeFileSync(cached, data);
+    fs.writeFileSync(cached, await download(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${node.version}/${file}`, "sha256", digest, "hex"));
   }
   for (const target of targets) fs.copyFileSync(cached, path.join(root, "build", "tts-runtime", target, "pocket", file));
 }
