@@ -238,6 +238,9 @@ All notable changes to this project are documented here. The format follows
   turned back on.
 - Figures read aloud: "45–61 W" is a range, no longer two figures; "1:30" is a duration; "1 200 m" is one number; and
   French says "une minute". With an empty reserve, the coach says so instead of "in 0 s".
+- Spoken alerts: a sensor that drops twice within two minutes is announced as back when it is, instead of leaving
+  "signal lost" as the last word; and a heart rate too high again less than five minutes after the first warning is
+  said once those five minutes are over, if it is still too high.
 - The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
   riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
   refused these requests, and only the computed text was given.
