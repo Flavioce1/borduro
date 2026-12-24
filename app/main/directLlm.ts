@@ -118,7 +118,8 @@ async function readSse(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      // On the whole buffer: a chunk may end between the two characters of a line end.
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
       let splitAt = buffer.indexOf("\n\n");
       while (splitAt !== -1) {
         handle(buffer.slice(0, splitAt));
