@@ -1,6 +1,7 @@
 import type { CourseContext } from "../../../../src/coach/ahead";
 import { estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { FinishLine, type FinishLineSnapshot, type FinishLineState } from "../../../../src/race/routeFinish";
+import type { RiddenStretch } from "../../../../src/race/ridden";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import type { CourseMessage, RaceResumeState, RideMode } from "../../../shared/api";
 
@@ -51,6 +52,8 @@ export interface RaceDistanceOptions {
  */
 export class RaceDistance {
   course: CourseMessage | undefined;
+  /** The last course known for a game ride, for the road kept in the journal. */
+  private riddenCourse: CourseMessage | undefined;
   private game: GameProgress | undefined;
   private startDistanceM: number | undefined;
   /** The distance to go the rider typed, brought up to `atMs`, until the game's odometer takes over. */
@@ -275,6 +278,22 @@ export class RaceDistance {
     const lagS = Math.max(0, (Date.now() - g.lastSampleMs) / 1000);
     if (lagS > MAX_FILE_LAG_S) return undefined;
     return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS, ...(g.estimated && { estimated: true }) };
+  }
+
+  /**
+   * The road ridden since the start of the race, undefined while the distance is unknown. The game's log can stop
+   * naming the route once the ride is saved: what was known of the same game ride is kept.
+   */
+  ridden(): RiddenStretch | undefined {
+    const distanceM = this.doneM();
+    const g = this.game;
+    if (distanceM === undefined || !g) return undefined;
+    const c = this.course;
+    if (c && c.rideStartMs !== undefined && c.rideStartMs === g.rideStartMs) this.riddenCourse = c;
+    const known = this.riddenCourse;
+    if (g.screen || !known || known.rideStartMs !== g.rideStartMs || this.startDistanceM === undefined) return { distanceM };
+    const fromM = Math.max(0, this.startDistanceM);
+    return { distanceM, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: this.startDistanceM + distanceM }) };
   }
 
   /**
