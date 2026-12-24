@@ -310,7 +310,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.":
     "Réponds à la question de macOS, puis relance Borduro. Pas de question ? Ouvre les réglages : si Borduro est déjà dans la liste (après une mise à jour), retire-le et ajoute-le à nouveau.",
   "{game} is running, its window is not found.": "{game} est ouvert, sa fenêtre est introuvable.",
-  "Looking for the numbers of {game}: they show once you ride.": "Recherche des chiffres de {game} : ils s’affichent dès que tu roules.",
+  "Looking for the numbers of {game}: open a route in the game.": "Recherche des chiffres de {game} : ouvre un parcours dans le jeu.",
   "Download the number reader ({mb} MB)": "Télécharger le lecteur de chiffres ({mb} Mo)",
   "Allow in macOS": "Autoriser dans macOS",
   "Open macOS settings": "Ouvrir les réglages de macOS",
