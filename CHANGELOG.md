@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
+  back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
+  is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
+  a confirmation; the games' own files are never touched.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
