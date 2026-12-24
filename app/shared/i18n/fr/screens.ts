@@ -5,6 +5,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Could not load settings.": "Impossible de charger les réglages.",
   "Loading Borduro…": "Chargement de Borduro…",
   "Could not save the race report to the local history.": "Impossible d’enregistrer le bilan dans le journal local.",
+  "Check the free space on the disk, then try again.": "Vérifie l’espace libre sur le disque, puis réessaie.",
 
   // Shell
   "Start": "Départ",
@@ -178,6 +179,47 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Duration": "Durée",
   "Power relative to the best effort": "Puissance relative au meilleur effort",
 
+  // Progress, week after week
+  "Progress": "Progression",
+  "Last {n} weeks": "{n} dernières semaines",
+  "Load": "Charge",
+  "Time and intensity of your rides: one hour at your critical power is worth 100.":
+    "La durée et l’intensité de tes sorties : une heure à ta puissance critique vaut 100.",
+  "Fitness and fatigue": "Forme et fatigue",
+  "Your average daily load over 42 days and over 7 days. Freshness is the difference.":
+    "Ta charge moyenne par jour sur 42 jours et sur 7 jours. La fraîcheur est la différence.",
+  "Fitness": "Forme",
+  "Fatigue": "Fatigue",
+  "Freshness": "Fraîcheur",
+  "Rested": "Bon repos",
+  "Balanced": "Équilibre",
+  "Tired": "Fatigue marquée",
+  "Very tired": "Grosse fatigue",
+  "Fitness and fatigue, load per day": "Forme et fatigue, charge par jour",
+  "Load per week": "Charge par semaine",
+  "Weekly training load, with fitness and fatigue": "Charge d’entraînement par semaine, avec la forme et la fatigue",
+  "Weekly training load": "Charge d’entraînement par semaine",
+  "Week of {date}": "Semaine du {date}",
+  "This week so far": "Cette semaine, pour l’instant",
+  "Week": "Semaine",
+  "Rides": "Sorties",
+  "Riding time": "Temps",
+  "See the numbers": "Voir les chiffres",
+  "no power": "sans puissance",
+  "Fitness and fatigue appear after 6 weeks of rides: before that, these averages would mean nothing.":
+    "La forme et la fatigue s’affichent après 6 semaines de sorties : avant, ces moyennes ne voudraient rien dire.",
+  "Fitness and fatigue are hidden: too much of your recent riding has no measured power.":
+    "La forme et la fatigue sont masquées : trop de tes sorties récentes n’ont pas de puissance mesurée.",
+  "Fitness and fatigue are hidden: they need rides with power in at least 4 of the last 6 weeks.":
+    "La forme et la fatigue sont masquées : il faut des sorties avec puissance dans au moins 4 des 6 dernières semaines.",
+  "{n} ride without measured power is not in the load.": "{n} sortie sans puissance mesurée ne compte pas dans la charge.",
+  "{n} rides without measured power are not in the load.": "{n} sorties sans puissance mesurée ne comptent pas dans la charge.",
+  "No rides in the last {n} weeks.": "Aucune sortie ces {n} dernières semaines.",
+  "Recent records": "Records récents",
+  "No new record in the last {n} weeks.": "Pas de nouveau record ces {n} dernières semaines.",
+  "Records appear once you have 6 weeks of rides to compare.": "Les records s’affichent dès que tu as 6 semaines de sorties à comparer.",
+  "+{watts} W": "+{watts} W",
+
   // Journal
   "Borduro race history": "Journal Borduro",
   "Duration: {duration}": "Durée : {duration}",
@@ -226,8 +268,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
 
   // The coach speaks first
   "The coach speaks first": "Le coach parle de lui-même",
-  "Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.":
-    "De courtes alertes sans que tu demandes : seuils de réserve, cardio, capteur perdu, derniers kilomètres. Au plus une toutes les 90 secondes, sauf si elle compte davantage.",
+  "Short alerts without a question: reserve thresholds, heart rate, a lost sensor, a climb ahead, the last kilometres. At most one every 90 seconds unless it matters more.":
+    "De courtes alertes sans que tu demandes : seuils de réserve, cardio, capteur perdu, montée qui arrive, derniers kilomètres. Au plus une toutes les 90 secondes, sauf si elle compte davantage.",
 
   // Handlebar remote
   "Handlebar remote": "Télécommande au guidon",
@@ -297,6 +339,20 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Save and leave": "Enregistrer et quitter",
   "Leave without saving": "Quitter sans enregistrer",
   "Stay": "Rester",
+
+  // Race curves
+  "Race curves": "Courbes de la course",
+  "Advice on the curves": "Conseils sur les courbes",
+  "Read the curves over time": "Lire les courbes au fil du temps",
+  "no reading": "pas de mesure",
+  "{percent}%": "{percent}\u202F%",
+  "Show the figures": "Voir les chiffres",
+  "Race figures over time": "Chiffres de la course au fil du temps",
+  "{from} to {to}": "{from} à {to}",
+  "Heart rate (bpm)": "Cardio (bpm)",
+  "Lowest reserve (%)": "Réserve la plus basse (%)",
+  "Each point of the curves covers {n} s. A hole in a curve means no reading.": "Chaque point des courbes couvre {n} s. Un trou dans une courbe veut dire aucune mesure.",
+  "Over the next 2 min: {power} W on average, reserve from {from}% to {to}%.": "Sur les 2 min suivantes : {power} W de moyenne, réserve de {from}\u202F% à {to}\u202F%.",
 
   // Rouvy and MyWhoosh, read on screen
   "Rouvy and MyWhoosh": "Rouvy et MyWhoosh",

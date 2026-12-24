@@ -507,6 +507,17 @@
   .power-chart .hit:focus-visible { outline: none; }
   .power-chart .hit:focus-visible + .dot { stroke: var(--ring); }
 
+  .power-chart .curve[data-series="2"] { stroke: var(--series-2); }
+  .power-chart .dot[data-series="2"] { fill: var(--series-2); }
+  .power-chart .load-bar { fill: var(--line-strong); transition: fill var(--dur-2) var(--ease-out); }
+  .power-chart .load-bar[data-current="true"] { fill-opacity: 0.45; }
+  .power-chart .load-bar[data-active="true"] { fill: var(--ink-soft); }
+  .power-chart .load-bars { animation: fade-in 700ms var(--ease-out) 200ms both; }
+
+  .series-key { display: inline-flex; align-items: center; gap: 7px; vertical-align: top; }
+  .series-key::before { content: ""; width: 14px; height: 3px; border-radius: 999px; background: var(--series); }
+  .series-key[data-series="2"]::before { background: var(--series-2); }
+
   .chart-tooltip {
     position: absolute;
     z-index: 5;
@@ -522,6 +533,55 @@
     transform: translate(-50%, calc(-100% - 12px));
   }
   .chart-tooltip strong { font-size: 15px; font-weight: 660; font-stretch: 84%; }
+
+  /* The race on one time axis: each measure on its own scale, the advice in a lane above. */
+  .race-curves { position: relative; --tone: var(--series); }
+  .race-curves > svg { display: block; overflow: visible; }
+  .race-curves [data-tone="power"] { --tone: var(--series); }
+  .race-curves [data-tone="hr"] { --tone: var(--ink-soft); }
+  .race-curves [data-tone="reserve"] { --tone: var(--reserve); }
+  .race-curves .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .race-curves .axis-label { fill: var(--ink-soft); font-size: 11px; font-weight: 500; }
+  .race-curves .plot-title { fill: var(--ink); font-size: 13px; font-weight: 620; }
+  /* The names stay readable where the line of a piece of advice crosses them. */
+  .race-curves .plot-title, .race-curves .cp-label { paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+  .race-curves .curve { fill: none; stroke: var(--tone); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .race-curves .area { fill: var(--tone); opacity: 0.12; }
+  .race-curves .cp-line { stroke: var(--reserve); stroke-width: 1.5; }
+  .race-curves .cp-label { fill: var(--gold-ink); font-size: 11px; font-weight: 620; }
+  .race-curves .stem { stroke: var(--line-strong); stroke-width: 1; opacity: 0.4; transition: opacity var(--dur-2) var(--ease-out); }
+  .race-curves .stem[data-active="true"] { opacity: 1; }
+  .race-curves .crosshair { stroke: var(--line-strong); stroke-width: 1; }
+  .race-curves .dot { fill: var(--tone); stroke: var(--card); stroke-width: 2; }
+  .race-curves .reader { position: absolute; cursor: crosshair; border-radius: 6px; }
+  .race-curves .line-key { width: 12px; height: 2px; border-radius: 1px; background: var(--tone); }
+
+  .advice-mark {
+    position: absolute;
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 999px;
+    transform: translateX(-50%);
+  }
+  .advice-mark:hover, .advice-mark:focus-visible { z-index: 2; }
+  .advice-mark:focus-visible { outline-offset: 0; }
+  .mark-disc {
+    display: inline-grid;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    place-items: center;
+    border: 1px solid var(--verdict-ink, var(--line-strong));
+    border-radius: 999px;
+    background: var(--verdict-bg, var(--card));
+    color: var(--verdict-ink, var(--ink-soft));
+  }
+  .mark-disc > svg { width: 12px; height: 12px; stroke-width: 2.75; }
+
+  .curves-tooltip { max-width: min(270px, 60vw); white-space: normal; transform: translateX(14px); }
+  .curves-tooltip[data-side="left"] { transform: translateX(calc(-100% - 14px)); }
 
   .bar-track {
     overflow: hidden;
@@ -594,6 +654,52 @@
     transition: transform 900ms linear;
   }
 
+  /* The course and the rider on it, in place of the progress bar when the road ahead is known. What is ridden fades. */
+  .relief { flex: none; overflow: clip; padding-inline: 16px; border-bottom: 1px solid var(--border); }
+  .relief-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    font-weight: 520;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .relief-caption strong { color: var(--ink); font-weight: 640; }
+  .relief-plot { position: relative; height: 46px; }
+  /* A window made short by the rider keeps the coach and the buttons: the caption is enough. */
+  @media (max-height: 540px) { .relief-plot { display: none; } }
+  .relief-plot svg { display: block; width: 100%; height: 100%; }
+  .relief-plot .area { fill: var(--series-wash); }
+  .relief-plot .climb { fill: var(--series); opacity: 0.45; }
+  .relief-plot .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .relief-ridden {
+    position: absolute;
+    inset: 0;
+    background: var(--background);
+    opacity: 0.62;
+    transform: scaleX(var(--at));
+    transform-origin: left;
+    transition: transform 900ms linear;
+  }
+  /* A layer as wide as the drawing, moved by its own width: only transforms are animated. */
+  .relief-rider { position: absolute; inset: 0; transform: translateX(calc(var(--at) * 100%)); transition: transform 900ms linear; }
+  .relief-rider::before { content: ""; position: absolute; inset-block: 0; left: -0.5px; width: 1px; background: var(--line-strong); }
+  .relief-rider > i { position: absolute; inset: 0; transform: translateY(calc(var(--y) * 100%)); transition: transform 900ms linear; }
+  .relief-rider > i::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: -5px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--background);
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
   .coach-stage {
     position: relative;
     isolation: isolate;
@@ -652,6 +758,8 @@
     overflow-wrap: anywhere;
   }
   .advice-item:last-child { border-bottom: 0; }
+  /* Reached from its mark on the race curves. */
+  .advice-item:focus { outline: none; background: var(--accent); box-shadow: -12px 0 0 var(--accent), 12px 0 0 var(--accent); }
 
   /* ---------- Motion ---------- */
 

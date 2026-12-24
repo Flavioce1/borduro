@@ -153,6 +153,8 @@ export function App() {
     return window.coach.onProfileStale(() => loadStrava());
   }, [settings?.setupDone]);
 
+  const clearProgress = (race: RaceEngine) => void window.coach.clearRaceInProgress(race.journal().date).catch(() => undefined);
+
   /** Saves the journal of a race; resolves true once it is on disk (always false for the demo). */
   const saveRace = (race: RaceEngine): Promise<boolean> => {
     // The demo ride drives the automated UI test only: it never belongs in the rider's history.
@@ -160,6 +162,8 @@ export function App() {
     const id = ++journalRequest.current;
     return window.coach.saveRace(race.journal()).then(
       () => {
+        // The race in progress goes once its journal is on disk; until then it stays, to be resumed or saved later.
+        if (finished.current === race) clearProgress(race);
         if (id === journalRequest.current) {
           setJournalError(false);
           bumpJournal();
@@ -275,11 +279,8 @@ export function App() {
     finished.current = engine;
     setLastRaceEndMs(Date.now());
     engine.stop();
-    // The race in progress goes once its journal is on disk; if that fails it stays, to be resumed or saved later.
-    const date = engine.journal().date;
-    void saveRace(engine).then((saved) => {
-      if (saved || engine.source.kind === "demo") void window.coach.clearRaceInProgress(date).catch(() => undefined);
-    });
+    if (engine.source.kind === "demo") clearProgress(engine);
+    else void saveRace(engine);
     playSfx("finish");
     window.coach.setWindowMode("normal");
     setScreen("after");
@@ -345,7 +346,10 @@ export function App() {
   const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
     <Shell page={page} onNavigate={navigate} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
-      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription>{t("Could not save the race report to the local history.")}</AlertDescription></Alert>}
+      {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription className="gap-2">
+        <p>{t("Could not save the race report to the local history.")} {t("Check the free space on the disk, then try again.")}</p>
+        {finished.current && <Button type="button" variant="outline" size="sm" onClick={() => finished.current && void saveRace(finished.current)}>{t("Try again")}</Button>}
+      </AlertDescription></Alert>}
       {pending?.kind === "interrupted" && screen === "before" && (
         <Alert className="mb-4" data-testid="race-interrupted">
           <AlertDescription className="gap-2">

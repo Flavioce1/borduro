@@ -178,6 +178,8 @@ replace the ride below.
    game's own route profile, and the time given with the time the climb took.
 4. In a race on that route, ask "can I attack?" 5 km and 2 km out; note the time to go given and the time it took.
 5. On a route never ridden, check that "what's ahead?" says the road is unknown.
+6. With the alerts on, note when each climb is announced (distance to the foot, length, grade) against the game's
+   profile, and whether the power given left some reserve at the top.
 
 
 ## Finish from the game's route markers (not yet run)
@@ -250,15 +252,24 @@ of the distances, 92% of the speeds and nearly all the others were read. Tried a
 in the game the same day, still without riding: the five numbers shown were the game's (0 km, 0 km/h, 0 W, 0 bpm, 0 rpm)
 and the ride could be started.
 Rouvy was only tried on public screenshots and on a simulated window.
+A drawing of both displays (made-up values, backgrounds and fonts, not the games themselves) was read at nine window
+sizes, from 900 x 600 to 3840 x 2160 and up to a 32:9 screen, 15 pictures each. MyWhoosh: 674 numbers out of 675, none
+wrong. Rouvy, with the units of five languages: 640 out of 675, one wrong ("8" for "8.2"), the others left out; a
+speed that loses its decimal now waits to be confirmed. A window that is no longer drawn, a change of game, a ride
+left without saving and a misread digit that lasts are covered by automatic tests only.
 Zwift was tried the same day on that Mac, standing still and without sensors, on The Uber Pretzel: the route was found,
 but its length read 128.8 km against 129.0 km in the game, and the ride could not be started. The log gives 128.3 km
-and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets it start. Not tried again yet.
+and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets it start. Tried again
+the same day with that change, still at a standstill, on Four Horsemen: "about 90 km" (90.1 km in the game), 0 km and
+0 km/h as in the game, and the ride could be started. Not ridden yet.
 
 1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
 2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
    macOS allow Screen Recording (then restart Borduro). Turn on **Record a test**.
-3. Ride 10 minutes. The start screen, then the race window, should show the game's numbers. Include a sprint, a stop,
-   a menu opened and closed, and the game in full screen then in a window.
+3. Leave another game open in its menu for the first minute: the start screen should follow the one you ride in. Then
+   ride 10 minutes. The start screen, then the race window, should show the game's numbers. Include a sprint, a stop,
+   a menu opened and closed, the window minimized for 30 seconds (its last numbers must not stay as if they were
+   current), and the game in full screen then in a window.
 4. Look at the two distances at the same moment five times, and note any difference and the delay.
 5. Afterwards, **Open the tests**: on each line, compare the picture with the numbers next to it. A "?" is a number
    left out; a wrong number is the thing to report, with its picture.

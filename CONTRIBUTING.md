@@ -31,8 +31,8 @@ on macOS, a Homebrew `whisper-cpp` is used instead when it is installed.
 The images in `docs/images` are taken from the built app with a made-up rider, so no personal data ends up in them:
 
 ```bash
-npm run screenshots                       # build, then retake all five images
-node scripts/screenshots/run.mjs race     # retake one set only: start, setup, dark or race
+npm run screenshots                       # build, then retake all six images
+node scripts/screenshots/run.mjs race     # retake one set only: start, setup, dark, race or relief
 ```
 
 The rides, the route log and the race journal are written to a temporary folder (see
