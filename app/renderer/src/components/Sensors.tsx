@@ -60,6 +60,7 @@ function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; lin
     reconnecting: t("{name} · reconnecting…", { name }),
     lost: t("{name} · signal lost", { name }),
   }[link.state];
+  const silent = link.state === "connected" && link.silent === true;
   const linked = link.state !== "idle" && link.state !== "searching";
   const action = linked ? t("Disconnect") : t("Connect");
   const Icon = kind === "power" ? Activity : HeartPulse;
@@ -70,9 +71,14 @@ function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; lin
       <div className="min-w-0 flex-1">
         <p className="text-sm font-[600]">{sensorTitle(kind)}</p>
         <p className="flex items-center gap-1.5 text-[13px] text-pretty text-muted-foreground wrap-anywhere" role="status">
-          <span className="status-dot" data-state={link.state} aria-hidden />
-          {status}
+          <span className="status-dot" data-state={silent ? "lost" : link.state} aria-hidden />
+          {silent ? t("{name} · connected, no data", { name }) : status}
         </p>
+        {silent && (
+          <p className="text-[13px] text-pretty text-muted-foreground">
+            {kind === "power" ? t("Pedal to wake up your sensor.") : t("Moisten the strap and check that it touches your skin.")}
+          </p>
+        )}
         {link.problem && <p className="text-[13px] text-destructive" role="alert">{link.problem}</p>}
       </div>
       <Button

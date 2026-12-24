@@ -62,6 +62,7 @@ function makeFakeHrDevice(connectImpl: () => Promise<void>) {
   return {
     device,
     gatt,
+    server: server as typeof server & { connected?: boolean },
     hrChar,
     startNotifications,
   };
@@ -72,13 +73,15 @@ function makeEvents() {
   const links: LinkEvent[] = [];
   const values: Array<[string, number]> = [];
   const logs: string[] = [];
+  const silences: boolean[] = [];
   const events: SensorEvents = {
     onValue: (metric, value) => values.push([metric, value]),
     onLog: (m) => logs.push(m),
     onState: (s) => states.push(s),
     onLink: (e) => links.push(e),
+    onSilent: (s) => silences.push(s),
   };
-  return { events, states, links, values, logs };
+  return { events, states, links, values, logs, silences };
 }
 
 function deferred<T = void>() {
@@ -211,5 +214,90 @@ describe("connectSensor reconnect reliability", () => {
     expect(fake.gatt.connect).toHaveBeenCalledTimes(1);
     expect(states).toEqual([]);
     expect(links).toEqual([]);
+  });
+
+  it("sends each value once after reconnecting, even on the same characteristic", async () => {
+    const fake = makeFakeHrDevice(async () => undefined);
+    stubBluetooth(fake.device);
+    const { events, values } = makeEvents();
+    await connectSensor("hr", events);
+    fake.device.emit("gattserverdisconnected");
+    await vi.advanceTimersByTimeAsync(1_000);
+    fake.hrChar.emit("characteristicvaluechanged");
+    expect(values).toEqual([["hr", 150]]);
+  });
+
+  it("tries again when the link drops while it is being set up", async () => {
+    const fake = makeFakeHrDevice(async () => undefined);
+    stubBluetooth(fake.device);
+    const { events, states, links } = makeEvents();
+    fake.server.connected = true;
+    await connectSensor("hr", events);
+    states.length = 0;
+
+    fake.startNotifications.mockImplementationOnce(async () => {
+      fake.server.connected = false;
+      fake.device.emit("gattserverdisconnected");
+      return fake.hrChar;
+    });
+    fake.device.emit("gattserverdisconnected");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(states).toEqual(["reconnecting"]);
+    expect(links.filter((e) => e.kind === "reconnect-failed")).toHaveLength(1);
+
+    fake.server.connected = true;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(states).toEqual(["reconnecting", "connected"]);
+  });
+
+  it("drops an attempt that never answers and tries again", async () => {
+    let call = 0;
+    const fake = makeFakeHrDevice(() => (++call === 2 ? new Promise<void>(() => undefined) : Promise.resolve()));
+    stubBluetooth(fake.device);
+    const { events, states } = makeEvents();
+    await connectSensor("hr", events);
+    fake.device.emit("gattserverdisconnected");
+    // Attempt 1 at 1 s, dropped 30 s later, attempt 2 at 2 s more.
+    await vi.advanceTimersByTimeAsync(33_000);
+    expect(fake.gatt.connect).toHaveBeenCalledTimes(3);
+    expect(states).toEqual(["connected", "reconnecting", "connected"]);
+  });
+
+  it("gives up a first connection that never answers", async () => {
+    const fake = makeFakeHrDevice(() => new Promise<void>(() => undefined));
+    stubBluetooth(fake.device);
+    const { events, states } = makeEvents();
+    const outcome = expect(connectSensor("hr", events)).rejects.toThrow("did not answer");
+    await vi.advanceTimersByTimeAsync(30_000);
+    await outcome;
+    expect(fake.gatt.disconnect).toHaveBeenCalled();
+    expect(states).toEqual([]);
+  });
+
+  it("says when a connected sensor is silent and connects again once", async () => {
+    const fake = makeFakeHrDevice(async () => undefined);
+    stubBluetooth(fake.device);
+    const { events, silences, links } = makeEvents();
+    const handle = await connectSensor("hr", events);
+    fake.hrChar.emit("characteristicvaluechanged");
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(silences).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(silences).toEqual([true]);
+
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(links.filter((e) => e.kind === "silent")).toHaveLength(1);
+    expect(links.some((e) => e.kind === "disconnected")).toBe(false);
+    expect(fake.gatt.connect).toHaveBeenCalledTimes(2);
+
+    // Data again: a later silence gets its own new connection.
+    fake.hrChar.emit("characteristicvaluechanged");
+    expect(silences.at(-1)).toBe(false);
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(fake.gatt.connect).toHaveBeenCalledTimes(3);
+
+    handle.disconnect();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(fake.gatt.connect).toHaveBeenCalledTimes(3);
   });
 });
