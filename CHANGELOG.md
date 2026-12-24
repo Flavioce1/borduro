@@ -255,6 +255,8 @@ All notable changes to this project are documented here. The format follows
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
   again with `https://`.**
+- The check of the coach's answers reads figures in any characters and in kilowatts, no longer takes the figures of a
+  free question for facts, and recognizes a yes in either language or without the word.
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
 - The server also refuses to start with an access token under 16 characters when it is open to the network, which
