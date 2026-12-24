@@ -156,6 +156,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The coach's natural voice starts sooner and no longer falls silent between two sentences. The silence the model puts
+  around each piece of speech is cut, and the pause follows the punctuation. On a cloud machine, in French, the first
+  word comes after 0.5 s instead of 0.9, and the silence between two pieces is 0.3 s instead of 1.2.
 - The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
   nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every

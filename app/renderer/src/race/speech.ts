@@ -6,12 +6,12 @@
  * word to the rider: the Settings show why. The order of what is said (one utterance at a time, a new one
  * cutting the current one, sentences prepared ahead) is in ./speechQueue.ts.
  */
-import { speechChunks, splitSentences } from "../../../../src/coach/speechChunks";
-import { toSpokenText } from "../../../../src/coach/spoken";
+import { spokenPieces } from "../../../../src/coach/speechChunks";
 import { getLanguage, type Language } from "../../../shared/i18n";
 import { neuralUsable, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { neuralVoiceStatus, onNeuralVoiceStatus } from "./neuralVoiceState";
 import { playPcm, preparePcmStream } from "./pcmPlayer";
+import { pauseAfter, trimPiece } from "./pieceTrim";
 import { FIRST_AUDIO_TIMEOUT_MS, SpeechQueue, type Engines, type PlayHandle, type SpeechEngine, type Utterance } from "./speechQueue";
 import { chooseVoice, isRoboticVoice, rankVoices, type VoiceChoice } from "./voices";
 
@@ -104,7 +104,8 @@ const neuralEngine = (language: Language, voice: string): SpeechEngine => ({
     });
     if (!result.ok) throw new Error(result.error);
     if ("streamed" in result) throw new Error("Expected complete audio");
-    return () => playPcm(result.samples, result.sampleRate);
+    const samples = trimPiece(result.samples, result.sampleRate, pauseAfter(text));
+    return () => playPcm(samples, result.sampleRate);
   },
 });
 
@@ -189,12 +190,6 @@ export interface SpokenStream {
   end(): void;
 }
 
-/** The text as the voice will read it, cut into pieces; only the first piece of an utterance is kept short. */
-function pieces(text: string, first: boolean): string[] {
-  const clean = toSpokenText(text, getLanguage());
-  return first ? speechChunks(clean) : splitSentences(clean);
-}
-
 /** Starts reading an answer that streams in, interrupting what was being said. */
 export function startSpeech(voice?: string): SpokenStream {
   nextVoice = voice;
@@ -202,7 +197,7 @@ export function startSpeech(voice?: string): SpokenStream {
   let first = true;
   return {
     add: (text) => {
-      const next = pieces(text, first);
+      const next = spokenPieces(text, getLanguage(), first);
       if (next.length) first = false;
       utterance.add(next);
     },
