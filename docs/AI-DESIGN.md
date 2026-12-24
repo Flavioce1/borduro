@@ -464,8 +464,11 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
 - **The output check has blind spots.** Each sentence is checked before it is shown or spoken
   ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
-  and the text computed by the code is used instead. A figure written in words, a right figure used for the wrong
-  thing or a decision misread in the middle of a sentence still get through.
+  and the text computed by the code is used instead, at once. Figures are read in digits and in words, in English and
+  French, and one with a unit must come from a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
+  ([`src/coach/figures.ts`](../src/coach/figures.ts)). What still gets through: a right figure given to the wrong thing
+  in the same unit (the best 5 minutes for the power to hold), a small number in words without a unit ("five riders"),
+  a share ("half your reserve"), and a decision misread in the middle of a sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
@@ -515,7 +518,7 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    | --- | --- |
    | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
    | ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
-   | No invented number | A number found nowhere in the facts (2 % rounding allowed, whole minutes for durations) |
+   | No invented number | A figure, in digits or in words, found nowhere in the facts in the same unit (2 % and spoken rounding allowed) |
    | No false alarm | A warning, such as a heart rate called too high, that the facts do not hold |
    | Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
    | Expected content | The point a good answer makes in that situation, for ten of the scenarios |

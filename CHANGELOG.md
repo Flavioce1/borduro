@@ -177,7 +177,9 @@ All notable changes to this project are documented here. The format follows
   the question says so.
 - What the model writes is checked before it is shown or read aloud, sentence by sentence while it streams in: a
   figure the facts do not contain, or a decision opposite to the computed one, and the text computed by the code is
-  given instead.
+  given instead. Figures written in words count too ("three hundred and ninety watts"), a figure must be in the unit of
+  its fact (a reserve at 45 % does not allow "hold 45 watts"), and the computed answer comes as soon as a sentence is
+  wrong, without waiting for the model to finish.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
