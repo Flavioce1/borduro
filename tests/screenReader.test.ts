@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { boxesFromMap, decodeText, detectorInput, readerInput, wideBlanks, type Token } from "../src/screen/ocr";
-import { readDisplay, type DisplayValues } from "../src/screen/display";
+import { boxesFromMap, decodeNumber, decodeText, detectorInput, readerInput, wideBlanks, type Bitmap, type Box, type Token, type ValueField } from "../src/screen/ocr";
+import { myWhooshSpeedUnit, readDisplay, type DisplayValues } from "../src/screen/display";
+import { barValues, distanceText, speedText } from "../src/screen/mywhooshLayout";
 import { ScreenTracker } from "../src/screen/tracker";
 
 /** "text score x,y wxh" in thousandths of the window, as read on public screenshots of each game. */
 const tokens = (...lines: string[]): Token[] =>
   lines.map((line) => {
-    const [text, score, at, size, cut] = line.split(" ") as [string, string, string, string, string?];
+    const [text, score, at, size, note] = line.split(" ") as [string, string, string, string, string?];
     const [x, y] = at.split(",").map(Number) as [number, number];
     const [w, h] = size.split("x").map(Number) as [number, number];
-    return { text, score: Number(score), x: x / 1000, y: y / 1000, w: w / 1000, h: h / 1000, ...(cut && { cut: true }) };
+    return { text, score: Number(score), x: x / 1000, y: y / 1000, w: w / 1000, h: h / 1000, ...(note === "cut" ? { cut: true } : note && { field: note as ValueField, ...(note === "distanceKm" && { unit: "km" }) }) };
   });
 
 const ROUVY = [
@@ -24,6 +25,8 @@ const MYWHOOSH = [
   "55 0.99 255,114 19x41", "W 0.91 277,114 9x41", "01:56 1.00 602,117 38x35",
   "23 0.99 369,174 14x32", "km/h 0.98 383,174 29x32", "70 0.99 423,174 14x32", "W(Avg) 0.98 440,174 36x32",
   "2 0.74 492,175 7x31", "0.4 0.96 504,175 19x31", "km 0.98 528,175 14x31",
+  // Located on the pixels, then read alone.
+  "106 1.00 350,97 36x51 hr", "55 1.00 422,97 30x51 powerW", "32 1.00 523,97 25x51 cadence", "23 0.99 366,174 47x32 speedKmh", "0.4 0.99 502,175 23x31 distanceKm",
 ];
 const plain = (v: DisplayValues) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x?.value]));
 const without = (lines: string[], text: string, ...added: string[]) => [...lines.filter((l) => !l.startsWith(`${text} `)), ...added];
@@ -35,7 +38,7 @@ describe("reading a game's display", () => {
     expect(read.distanceKm?.decimals).toBe(2);
   });
 
-  it("takes the values without units on MyWhoosh from their place, icons and workout targets left out", () => {
+  it("takes the values located on MyWhoosh, not the words around them (icons, workout targets, average)", () => {
     expect(plain(readDisplay("mywhoosh", tokens(...MYWHOOSH)))).toEqual({ distanceKm: 0.4, speedKmh: 23, powerW: 55, hr: 106, cadence: 32 });
   });
 
@@ -44,21 +47,88 @@ describe("reading a game's display", () => {
   });
 
   it("converts miles", () => {
-    const miles = MYWHOOSH.map((l) => l.replace(/^km\/h/, "mph").replace(/^km /, "mi "));
-    const read = readDisplay("mywhoosh", tokens(...miles));
+    const miles = tokens(...MYWHOOSH.map((l) => l.replace(/^km\/h/, "mph").replace(/^km /, "mi "))).map((t) => (t.field === "speedKmh" ? { ...t, unit: "mph" } : t.unit ? { ...t, unit: "mi" } : t));
+    const read = readDisplay("mywhoosh", miles);
     expect(read.speedKmh?.value).toBeCloseTo(37.01, 1);
     expect(read.distanceKm?.value).toBeCloseTo(0.644, 2);
   });
 
   it("leaves out a number read badly, malformed, or cut in two", () => {
-    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "20.4 0.74 492,175 31x31"))).distanceKm).toBeUndefined();
-    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "2.0.4 0.99 492,175 31x31"))).distanceKm).toBeUndefined();
-    const cut = [...without(without(MYWHOOSH, "55"), "0"), "5 1.00 423,97 11x51", "5 1.00 436,97 11x51 cut"];
-    expect(readDisplay("mywhoosh", tokens(...cut)).powerW).toBeUndefined();
+    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "20.4 0.74 492,175 31x31 distanceKm"))).distanceKm).toBeUndefined();
+    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "2.0.4 0.99 492,175 31x31 distanceKm"))).distanceKm).toBeUndefined();
+    expect(readDisplay("rouvy", tokens(...without(ROUVY, "217", "2 1.00 79,748 20x73", "17 1.00 104,748 34x73 cut"))).powerW).toBeUndefined();
+  });
+
+  it("leaves MyWhoosh's speed out when its two readings differ", () => {
+    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "23", "23 0.99 369,174 14x32", "28 0.99 366,174 47x32 speedKmh"))).speedKmh).toBeUndefined();
   });
 
   it("never takes MyWhoosh's average speed for the speed", () => {
     expect(readDisplay("mywhoosh", tokens("0.0 1.00 380,174 30x30", "km/h 1.00 420,174 30x30", "(avg) 1.00 455,174 30x30"))).toEqual({});
+  });
+});
+
+describe("locating the values of MyWhoosh", () => {
+  /** The layout measured on the game: a white bar with an icon against each value, a dark strip under it. */
+  function picture(options: { icons?: number; iconGap?: number; landscape?: number } = {}) {
+    const { icons = 3, iconGap = 4, landscape = 120 } = options;
+    const image: Bitmap = { width: 480, height: 120, data: new Uint8Array(480 * 120 * 4).fill(landscape), order: "rgba" };
+    const fill = (x: number, y: number, w: number, h: number, level: number) => {
+      for (let row = y; row < y + h; row++) image.data.fill(level, (row * 480 + x) * 4, (row * 480 + x + w) * 4);
+    };
+    fill(40, 30, 400, 50, 255);
+    const digits = [70, 210, 330].slice(0, icons).map((x) => {
+      fill(x, 42, 27, 27, 60);
+      fill(x + 27 + iconGap, 42, 14, 27, 60);
+      fill(x + 27 + iconGap + 16, 42, 14, 27, 60);
+      return { from: x + 27 + iconGap, to: x + 27 + iconGap + 30 };
+    });
+    fill(110, 82, 270, 28, 50);
+    for (const [x, w] of [[120, 14], [142, 10], [156, 34], [230, 40], [290, 13], [311, 10], [323, 10], [342, 24]] as const) fill(x, 89, w, 14, 255);
+    return { image, digits };
+  }
+  const unit: Box = { x: 156, y: 83, w: 34, h: 26 };
+  /** Holds the whole value and nothing of the icon that ends at `iconEnd`. */
+  const holds = (box: Box | undefined, from: number, to: number, iconEnd: number) => {
+    expect(box!.x).toBeGreaterThan(iconEnd);
+    expect(box!.x).toBeLessThanOrEqual(from);
+    expect(box!.x + box!.w).toBeGreaterThanOrEqual(to);
+  };
+
+  it("leaves the icon out of each value of the bar", () => {
+    const { image, digits } = picture();
+    const found = barValues(image, unit);
+    [found.hr, found.powerW, found.cadence].forEach((box, i) => holds(box, digits[i]!.from, digits[i]!.to, digits[i]!.from - 4));
+  });
+
+  it("gives nothing for the bar when an icon touches its value, a value is missing or there is no bar", () => {
+    expect(barValues(picture({ iconGap: 0 }).image, unit)).toEqual({});
+    expect(barValues(picture({ icons: 2 }).image, unit)).toEqual({});
+    expect(barValues({ ...picture().image, data: new Uint8Array(480 * 120 * 4).fill(120) }, unit)).toEqual({});
+  });
+
+  it("finds the speed with its unit and the distance, whatever the landscape", () => {
+    for (const landscape of [20, 120, 240]) {
+      const { image } = picture({ landscape });
+      holds(speedText(image, unit), 142, 190, 134);
+      holds(distanceText(image, unit, { x: 341, y: 83, w: 26, h: 26 }), 311, 333, 303);
+    }
+  });
+
+  it("finds the unit of the speed when the average power is glued to it", () => {
+    const found = myWhooshSpeedUnit(tokens("23km/h70 0.99 369,174 64x32", "W(Avg) 0.98 440,174 36x32"));
+    expect(found).toMatchObject({ text: "km/h" });
+    expect(found!.x).toBeCloseTo(0.385, 3);
+  });
+
+  it("reads a lone round letter as a zero, and only a round one", () => {
+    const characters = ["0", "O", "o", "1", "k"];
+    const steps = (...all: number[][]) => decodeNumber(Float32Array.from(all.flat()), all.length, 6, characters);
+    const zero = steps([0.9, 0, 0, 0, 0, 0.1], [0.1, 0.4, 0.3, 0.2, 0, 0]);
+    expect(zero.text).toBe("0");
+    expect(zero.score).toBeCloseTo(0.9, 5);
+    expect(steps([0.1, 0, 0, 0, 0.9, 0], [1, 0, 0, 0, 0, 0], [0.1, 0, 0, 0, 0, 0.9]).text).toBe("1k");
+    expect(steps([1, 0, 0, 0, 0, 0])).toEqual({ text: "", score: 0 });
   });
 });
 
@@ -69,6 +139,15 @@ describe("following a display over time", () => {
     for (let s = 0; s < seconds; s++) last = tracker.add({ distanceKm: v(Number(km(s).toFixed(2)), 2), ...extra }, from + s * 1000);
     return last;
   };
+
+  it("shows the zeros of a rider standing still, and no impossible heart rate", () => {
+    const tracker = new ScreenTracker("mywhoosh");
+    const still = { distanceKm: v(0), speedKmh: v(0), powerW: v(0), hr: v(0), cadence: v(0) };
+    tracker.add(still, 0);
+    expect(tracker.add(still, 1000)).toMatchObject({ distanceM: 0, speedKmh: 0, powerW: 0, hr: 0, cadence: 0 });
+    tracker.add({ hr: v(12) }, 20_000);
+    expect(tracker.add({ hr: v(12) }, 21_000)).toBeUndefined();
+  });
 
   it("gives the very number shown", () => {
     const last = ride(new ScreenTracker("rouvy"), 0, 10, (s) => 24.8 + s * 0.01);

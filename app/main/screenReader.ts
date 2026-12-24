@@ -13,7 +13,7 @@ import { downloadModel, isModelInstalled, type DownloadResult } from "./voiceMod
 
 export type ScreenWorkerRequest =
   | { type: "init"; addonPath: string; modelDir: string }
-  | { type: "read"; width: number; height: number; data: Uint8Array };
+  | { type: "read"; game: ScreenGame; width: number; height: number; data: Uint8Array };
 export type ScreenWorkerReply = { type: "ready" } | { type: "tokens"; tokens: Token[] } | { type: "error"; message: string };
 
 export interface ScreenWorkerHandle {
@@ -166,7 +166,7 @@ export class ScreenReader {
   frame(frame: ScreenFrame): void {
     if (!this.capture || !this.worker?.ready || this.reading) return;
     this.reading = frame;
-    this.worker.handle.postMessage({ type: "read", width: frame.width, height: frame.height, data: frame.data });
+    this.worker.handle.postMessage({ type: "read", game: this.capture.game, width: frame.width, height: frame.height, data: frame.data });
   }
 
   private startWorker(addonPath: string): void {

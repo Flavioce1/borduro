@@ -257,8 +257,8 @@ model (13 MB, downloaded once); no picture is sent. A number read with doubt, or
 is left out rather than guessed. Expect a delay of one to two seconds, sometimes a few more when a number has to be
 confirmed. Limits, stated plainly:
 
-- Tried on public screenshots and on a simulated game window, not yet on a real ride
-  ([field-test protocol](docs/FIELD-TESTS.md#rouvy-and-mywhoosh-on-screen-not-yet-run)).
+- Tried on public screenshots, on a simulated game window and on MyWhoosh standing still, not yet on a real ride
+  ([field-test protocol](docs/FIELD-TESTS.md#rouvy-and-mywhoosh-on-screen)).
 - **The game must run on the same computer as Borduro.** With Rouvy or MyWhoosh on a tablet, a phone or an Apple TV,
   Borduro neither detects the game nor sees its numbers. The coach still works from the rider's own sensors, when they
   accept a second Bluetooth connection, but without the game's distance or speed.

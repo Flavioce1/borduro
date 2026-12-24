@@ -44,11 +44,12 @@ describe("which game is running", () => {
   });
 });
 
+const FIELDS = [undefined, "hr", "powerW", "cadence", undefined, undefined, "distanceKm", undefined] as const;
 /** The five numbers of MyWhoosh, placed in the part of the window that is captured. */
 const hud = (km: string): Token[] => {
   const r = HUD_REGION.mywhoosh;
   return ([["01:05", 419, 42, 55, 45], ["106", 352, 101, 33, 43], ["155", 424, 101, 40, 45], ["88", 525, 97, 21, 51], ["34", 369, 174, 14, 32], ["km/h", 383, 174, 29, 32], [km, 492, 175, 31, 31], ["km", 528, 175, 14, 31]] as const)
-    .map(([text, x, y, w, h]) => ({ text, score: 0.99, x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
+    .map(([text, x, y, w, h], i) => ({ text, score: 0.99, ...(FIELDS[i] && { field: FIELDS[i] }), x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
 };
 const frame = (atMs: number) => ({ width: 64, height: 32, data: new Uint8Array(64 * 32 * 4), atMs });
 
@@ -264,6 +265,13 @@ describe("a race followed on the game's screen", () => {
     expect([now.power.value, now.hr.value, now.cadence.value]).toEqual([210, 150, 90]);
     expect(engine.sourceLabel()).toBe("MyWhoosh live · screen");
     expect(engine.journal().game).toBe("mywhoosh");
+    engine.stop();
+  });
+
+  it("does not take the 0 of a game without a heart rate strap for a heart rate", () => {
+    const engine = race();
+    onScreen(reading({ powerW: 0, hr: 0, cadence: 0 }));
+    expect(engine.readings.snapshot(Date.now()).hr.value).not.toBe(0);
     engine.stop();
   });
 });

@@ -41,6 +41,7 @@ This document sets out the data protection principles and the usage limits of Bo
   - Off by default. The app gives the notice below before the rider turns it on, and nothing is captured until then.
   - Borduro looks at the picture of the window, like the rider does. It does not read the game's memory, network traffic or files, changes nothing in the game and presses no key in it.
   - The terms of both games (read in December 2026) forbid robots, automated means and data extraction. Neither mentions a rider reading their own numbers on their own screen. This is a **grey area**, not a permission: each rider decides for their own account, and a publisher who objects should be heard.
+  - Borduro ships no logo of Rouvy or MyWhoosh. The icon beside their name is the one of the app installed on the rider's computer, given by the system and kept in `userData/game-icons/`.
   - **Zwift is not read on screen.** Its terms forbid data extraction by any application without authorization; Borduro reads only the ride and log files that Zwift writes on the rider's computer.
 
 - **Strava (optional):**

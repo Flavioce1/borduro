@@ -1,4 +1,4 @@
-import type { Token } from "./ocr";
+import type { Token, ValueField } from "./ocr";
 
 /**
  * Finds the rider's own values among the words read on a game's display. Each game has its own layout, known from
@@ -41,18 +41,18 @@ const MIN_SCORE = 0.85;
 const KM_PER_MILE = 1.609344;
 
 const NUMBER = /^\d{1,4}(?:[.,]\d{1,2})?$/;
-const SPEED_UNIT = /^(km\/?h|kph|mph)$/i;
 /** Rouvy's label is tiny and loses letters in a small window; "mph" has no slash, so nothing else looks like it. */
 const ROUVY_SPEED_LABEL = /^(k?m?\/h|kmh|mph)$/i;
-const DISTANCE_UNIT = /^(km|mi)$/i;
-const AVERAGE = /avg|max|moy/i;
+export const DISTANCE_UNIT = /^(km|mi)$/i;
+/** "km/h (avg)": what follows says it is not the current speed. */
+const LEADING_AVERAGE = /^\W*(avg|max|moy)/i;
 
 const cx = (t: Token) => t.x + t.w / 2;
 const cy = (t: Token) => t.y + t.h / 2;
 const right = (t: Token) => t.x + t.w;
 
 function parseNumber(read: string): Value | undefined {
-  // No number starts with a zero and another digit: that zero is the round icon left of the value.
+  // No number starts with a zero and another digit: that zero is a round icon left of the value.
   const text = read.replace(/^0(?=\d)/, "");
   if (!NUMBER.test(text)) return undefined;
   const fraction = text.split(/[.,]/)[1] ?? "";
@@ -132,41 +132,57 @@ function readRouvy(tokens: readonly Token[]): DisplayValues {
   };
 }
 
-/** MyWhoosh: a clock at the top centre; below it heart rate, power and cadence without units; below, speed and distance. */
-function readMyWhoosh(tokens: readonly Token[]): DisplayValues {
-  const average = (unit: Token) => AVERAGE.test(neighbour(tokens, unit, 1)?.text ?? "") || AVERAGE.test(unit.text);
-  const speedUnit = tokens.find((t) => SPEED_UNIT.test(t.text) && t.y < 0.27 && cx(t) > 0.3 && cx(t) < 0.7 && !average(t));
-  if (!speedUnit) return {};
-  const speed = beforeUnit(tokens, speedUnit);
-  const distanceUnit = tokens.filter((t) => DISTANCE_UNIT.test(t.text) && sameLine(t, speedUnit) && t.x > speedUnit.x).sort((a, b) => a.x - b.x)[0];
-  const distance = distanceUnit && beforeUnit(tokens, distanceUnit);
+/**
+ * The text under MyWhoosh's white bar that all its values are located from: the unit of the rider's speed, at the top
+ * centre. What stands beside it ("23km/h70") is left out of its box.
+ */
+export function myWhooshSpeedUnit(words: readonly Token[]): Token | undefined {
+  for (const token of words) {
+    const m = /(.*?)(km\/?h|kph|mph)(.*)/i.exec(token.text);
+    if (!m) continue;
+    const [, before, text, after] = m as unknown as [string, string, string, string];
+    const letter = token.w / token.text.length;
+    const unit: Token = { ...token, text, x: token.x + before.length * letter, w: text.length * letter };
+    if (LEADING_AVERAGE.test(after || (neighbour(words, token, 1)?.text ?? ""))) continue;
+    if (unit.y < 0.27 && cx(unit) > 0.3 && cx(unit) < 0.7) return unit;
+  }
+  return undefined;
+}
 
-  const clock = tokens
-    .filter((t) => /^\d{1,2}:\d\d(:\d\d)?$/.test(t.text) && t.y < speedUnit.y && Math.abs(cx(t) - 0.5) < 0.2)
-    .sort((a, b) => a.y - b.y)[0];
-  const slot = (from: number, to: number): Value | undefined => {
-    if (!clock) return undefined;
-    // An icon stands left of each value and may be read as a character: the value is the rightmost number.
-    const numbers = tokens
-      .filter((t) => cy(t) > cy(clock) + clock.h * 0.4 && cy(t) < cy(speedUnit) - speedUnit.h * 0.8 && /\d/.test(t.text))
-      .filter((t) => cx(t) - cx(clock) >= from && cx(t) - cx(clock) < to)
-      .sort((a, b) => cx(b) - cx(a));
-    const v = valueOf(numbers[0]);
-    return v && v.decimals === 0 ? v : undefined;
-  };
-  const hr = slot(-0.14, -0.045);
-  const powerW = slot(-0.045, 0.035);
-  const cadence = slot(0.035, 0.13);
-  return {
-    ...(distance && { distanceKm: distance }),
-    ...(speed && { speedKmh: speed }),
-    ...(powerW && { powerW }),
-    ...(hr && { hr }),
-    ...(cadence && { cadence }),
-  };
+/** The speed when its number was read as a word of its own, clear of the icon at its left. */
+function speedAmongWords(words: readonly Token[]): Value | undefined {
+  const tokens = unglue(words);
+  const unit = myWhooshSpeedUnit(tokens);
+  // A unit glued to something before it hides part of the number.
+  if (!unit || !tokens.some((t) => t.x === unit.x && t.y === unit.y)) return undefined;
+  const number = neighbour(tokens.filter((t) => t.x < unit.x), unit, -1);
+  if (!number || unit.x - right(number) > number.h * 0.8) return undefined;
+  const v = valueOf(number);
+  return v && toMetric(v, unit.text);
+}
+
+/**
+ * MyWhoosh: heart rate, power and cadence in a white bar, speed and distance under it. An icon touches each value, so
+ * they are located on the pixels (see mywhooshLayout.ts) and come already named.
+ */
+function readMyWhoosh(tokens: readonly Token[]): DisplayValues {
+  const values: DisplayValues = {};
+  const speed = speedAmongWords(tokens.filter((t) => !t.field));
+  if (speed) values.speedKmh = speed;
+  for (const token of tokens) {
+    const v = token.field && valueOf(token);
+    if (!v) continue;
+    if (token.field === "speedKmh") {
+      // Read twice, two ways: when the two differ, neither is sure.
+      const located = toMetric(v, token.unit ?? "km");
+      if (speed && speed.value !== located.value) delete values.speedKmh;
+      else values.speedKmh = located;
+    } else if (token.field === "distanceKm") values.distanceKm = toMetric(v, token.unit ?? "km");
+    else if (token.field && v.decimals === 0) values[token.field] = v;
+  }
+  return values;
 }
 
 export function readDisplay(game: ScreenGame, words: readonly Token[]): DisplayValues {
-  const tokens = unglue(words);
-  return game === "rouvy" ? readRouvy(tokens) : readMyWhoosh(tokens);
+  return game === "rouvy" ? readRouvy(unglue(words)) : readMyWhoosh(words);
 }

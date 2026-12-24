@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { StravaStatusMessage } from "../../../shared/api";
 import { AddressField, validAddress } from "../components/AddressField";
 import { aiAddressValid, aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
+import { GameIcon } from "../components/GameIcon";
 import { RemoteKeys } from "../components/RemoteKeys";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { StravaPanel } from "../components/StravaPanel";
@@ -426,7 +427,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
             <RemoteKeys settings={settings} onSaved={onSaved} />
           </section>
           <section className="panel panel-pad" aria-labelledby="screen-settings">
-            <h2 className="section-title mb-4" id="screen-settings">{t("Rouvy and MyWhoosh")}</h2>
+            <h2 className="section-title mb-4 flex items-center gap-1.5" id="screen-settings"><GameIcon game="rouvy" size={18} /><GameIcon game="mywhoosh" size={18} />{t("Rouvy and MyWhoosh")}</h2>
             <FieldGroup className="field-rows gap-0">
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">

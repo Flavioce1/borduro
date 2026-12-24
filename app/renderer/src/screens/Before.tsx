@@ -9,6 +9,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
+import { GameIcon } from "../components/GameIcon";
 import { PageHeading, ZwiftMark } from "../components/Shell";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { TrainerHero } from "../components/TrainerHero";
@@ -130,7 +131,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   const ride = mode === "ride";
   const meters = ride || distance === undefined ? 0 : distance * 1000;
   const validDistance = ride || (meters > 0 && Number.isFinite(meters));
-  const liveReady = power.state === "connected" || riding;
+  // A game whose numbers are read is a source too, even before the first pedal stroke.
+  const liveReady = power.state === "connected" || riding || reading !== undefined;
   const sourceReady = liveReady || demo !== undefined;
   const ready = profile?.ok === true && validDistance && sourceReady;
 
@@ -158,7 +160,9 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")
-    : !sourceReady ? t("Connect a power sensor or start a ride in your game.")
+    : !sourceReady ? otherGame && !readScreen
+      ? t("Connect a power sensor, or choose “Show its numbers”.")
+      : t("Connect a power sensor or start a ride in your game.")
     : !validDistance ? t("Enter the target distance.") : "";
 
   const zwiftSummary = freshSauceSelf
@@ -211,7 +215,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
           {otherGame && screen && (
             <div className="rise grid gap-1 rounded-[14px] border border-border bg-secondary px-3.5 py-1.5" data-testid="game-detected">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-[620]" role="status">{t("{game} detected", { game: otherGame })}</p>
+                <p className="flex min-w-0 items-center gap-2 text-sm font-[620]" role="status">
+                  {screen.game && <GameIcon game={screen.game} size={22} />}
+                  <span>{t("{game} detected", { game: otherGame })}</span>
+                </p>
                 {!readScreen
                   ? <Button type="button" variant="outline" size="sm" onClick={onReadScreen}>{t("Show its numbers")}</Button>
                   : ready && riding && <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>}

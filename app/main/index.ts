@@ -31,7 +31,8 @@ import { guardWindow } from "./windowGuard";
 import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
-import { listPrograms } from "./gameProcess";
+import { GameIcons } from "./gameIcons";
+import { listPrograms, windowsProgramPath } from "./gameProcess";
 import { ScreenReader, type ScreenWorkerHandle, type ScreenWorkerReply } from "./screenReader";
 import { ScreenTrial } from "./screenTrial";
 import { SCREEN_MODEL, type ScreenFrame } from "../shared/screen";
@@ -248,6 +249,7 @@ function createWindow(): BrowserWindow {
   win.webContents.once("did-finish-load", () => {
     startWatcher(win);
     syncRivalsWatcher(win);
+    void gameIcons.load();
     screenReader.start();
   });
   win.on("closed", () => {
@@ -612,6 +614,20 @@ const sendToWindows = (channel: string, value: unknown) => {
 };
 const screenTrial = new ScreenTrial(path.join(app.getPath("userData"), "screen-tests"));
 const screenPermission = () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted";
+const gameIcons = new GameIcons({
+  dir: path.join(app.getPath("userData"), "game-icons"),
+  platform: process.platform,
+  appDirs: ["/Applications", path.join(app.getPath("home"), "Applications")],
+  iconOf: async (file) => {
+    const icon = await app.getFileIcon(file, { size: "normal" });
+    if (icon.isEmpty()) return undefined;
+    // The sharpest version the system gives.
+    return icon.toPNG({ scaleFactor: Math.max(1, ...icon.getScaleFactors()) });
+  },
+  pathOf: windowsProgramPath,
+  onChange: (icons) => sendToWindows("game:icons-changed", icons),
+});
+ipcMain.handle("game:icons", () => gameIcons.urls);
 let raceWindow = false;
 const screenReader = new ScreenReader({
   modelDir: path.join(app.getPath("userData"), "screen-reader", SCREEN_MODEL.id),
@@ -619,7 +635,11 @@ const screenReader = new ScreenReader({
   addonPath: pocketRuntime,
   enabled: () => getSettingsStore().get().readGameScreen,
   pictures: () => getSettingsStore().get().screenTrial,
-  programs: () => listPrograms(),
+  programs: async () => {
+    const programs = await listPrograms();
+    void gameIcons.see(programs);
+    return programs;
+  },
   // Titles only: no picture of the other windows is taken.
   windows: () => desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }),
   permitted: screenPermission,

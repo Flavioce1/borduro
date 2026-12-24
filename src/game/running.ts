@@ -16,6 +16,10 @@ const HELPER = /helper|crash|update|launcher|install|setup|uninst/i;
 /** The program's own name: the last part of a macOS or Windows path. */
 const programName = (path: string) => path.trim().split(/[\\/]/).at(-1) ?? "";
 
+/** The running program of a game: its path on macOS and Linux, its name on Windows. */
+export const gameProgram = (programs: readonly string[], game: GameApp): string | undefined =>
+  programs.find((path) => !HELPER.test(programName(path)) && PROGRAM[game].test(programName(path)));
+
 /** The game running, `current` first when it still is (two can be open while the rider changes from one to the other). */
 export function runningGame(programs: readonly string[], current?: GameApp): GameApp | undefined {
   const names = programs.map(programName).filter((name) => !HELPER.test(name));
