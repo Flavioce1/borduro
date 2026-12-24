@@ -3,10 +3,11 @@ import type { CriticalPowerModel } from "./criticalPower";
 /**
  * Tracks the remaining W′ balance, in joules.
  * Above cp, W′ is depleted; below cp, it recovers.
- * Recovery follows Skiba's differential model (an estimate, not a measurement).
+ * Recovery is an estimate, not a measurement: the time constant of Skiba's 2012 model, applied second by second. It is
+ * too slow in repeated efforts and too fast just under cp (see docs/PHYSIOLOGY.md).
  *
- * The value can go negative: this means the model underestimates
- * your capacity (or your profile is out of date). The coach must then say so.
+ * The value can go negative: the profile is out of date, or this recovery is slower than the rider's.
+ * The coach must then say so.
  */
 export class WBalanceTracker {
   private balance: number;

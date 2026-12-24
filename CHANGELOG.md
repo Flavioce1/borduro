@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
+  was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
+  or that the training load reads a little low, are corrected.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
@@ -177,6 +180,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
+  hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
