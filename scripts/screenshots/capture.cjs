@@ -150,7 +150,7 @@ async function run() {
     return;
   }
 
-  await until(() => ev('/Critical power/.test(document.body.innerText)'), "profile");
+  await until(() => ev('/Critical power|Puissance critique/.test(document.body.innerText)'), "profile");
   if (SET === "start") {
     await until(() => ev('!!document.querySelector("[data-testid=course-brief]") && !document.querySelector("main form button[type=submit]").disabled'), "course and demo");
     await shot("prepare", 2800);
