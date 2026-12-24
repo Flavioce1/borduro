@@ -2,7 +2,7 @@
 
 Audit réalisé le 21 décembre 2026 sur le commit `8e6e5b0` (branche `main`), en lecture seule. Tous les tests ont tourné dans des copies jetables, avec des données fabriquées : aucun appel réel à Strava, à Anthropic ou à OpenAI.
 
-Le cadre fourni contenait des champs vides. J'ai donc déduit le contexte du dépôt : application de bureau Electron (macOS et Windows) qui conseille un cycliste en direct pendant une course sur home trainer, plus un petit serveur Node facultatif. Il n'y a ni base de données, ni site web, ni paiement.
+Contexte : application de bureau Electron (macOS et Windows) qui conseille un cycliste en direct pendant une course sur home trainer, plus un petit serveur Node facultatif. Il n'y a ni base de données, ni site web, ni paiement.
 
 > **Mise à jour du même jour.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 39 problèmes sur 48 sont corrigés, dont les 8 élevés. Le détail est en [section 7](#7-suivi-des-correctifs).
 
@@ -98,7 +98,7 @@ Effort : S = moins d'une demi-journée, M = un à deux jours, L = davantage. C'e
 | R2 | Faible | RGPD | Un nom écrit sans accent n'est pas retiré d'une question libre | `src/coach/free.ts:48-54`. « José Müller » est masqué, « Jose Muller » est envoyé | Nom d'un coureur transmis au modèle | Comparer sans accents | S |
 | R3 | Faible | RGPD | Documentation contredite par le code | `docs/LEGAL.md:34` : lecture des rivaux « désactivée par défaut », `app/shared/settings.ts:117` : activée | Information inexacte | Corriger le document ou le réglage | S |
 | R4 | Faible | RGPD | Pas de suppression globale ni de sauvegarde | Historique conservé sans limite, export en Markdown seulement | Effacer ou transférer ses données demande de fouiller les dossiers | Bouton « Tout effacer » et export complet | M |
-| R5 | Faible | RGPD | `docs/PRD.md` reste dans l'historique public | Retiré le 6 décembre (`13b2d13`), toujours lisible dans les anciens commits | Document jugé privé, encore public | Votre choix : l'accepter ou réécrire l'historique | M |
+| R5 | Faible | RGPD | Un ancien document de travail reste dans l'historique public | Retiré du dépôt le 6 décembre, toujours lisible dans les anciens commits | Document interne, encore public | L'accepter ou réécrire l'historique | M |
 | S6 | Faible | Sécurité | Essais de jetons illimités | `server/app.ts` : 1 000 mauvais jetons, 1 000 réponses 401 | Sans effet avec un jeton long | Limiter les essais | S |
 | S7 | Faible | Sécurité | Durcissement de l'intégration continue | `ci.yml` sans bloc `permissions`, actions fixées par étiquette, conteneur lancé en administrateur | Surface d'attaque inutile | Droits en lecture seule, utilisateur simple | S |
 | C1 | Faible | Coûts | Le modèle continue de répondre à un client parti | `server/app.ts` : après 1 morceau reçu, le modèle va au bout des 20 | Jetons payés pour rien | Annuler l'appel à la déconnexion | S |
@@ -140,7 +140,7 @@ flowchart LR
 | Nouvelles tâches d'intégration continue | Elles ne se lancent que sur `main` ou sur une demande de fusion : j'ai rejoué leurs étapes ici, pas sur GitHub | Ouvrir une demande de fusion |
 | macOS et Windows | Tests faits sous Linux | Un essai manuel sur chaque système |
 | Capteurs Bluetooth réels | Aucun matériel | Une séance avec votre home trainer, journal de capteurs activé |
-| Strava, Anthropic et OpenAI réels | Interdit par la règle « jamais en production » | Des comptes de test et un petit budget |
+| Strava, Anthropic et OpenAI réels | Aucun appel réel pendant l'audit | Des comptes de test et un petit budget |
 | Lecteurs d'écran | Non disponibles ici | Un essai avec VoiceOver et NVDA, surtout sur la réponse lue mot à mot |
 | Core Web Vitals | Mesure peu utile pour une application locale ; non mesurés | Rien, sauf si une version web est prévue |
 | Fin de vie du modèle `claude-haiku-4-5-20251001` | Encore actif, mais la date garantie du 15 octobre 2026 est passée et aucun retrait n'est annoncé | Surveiller la page officielle, prévoir le remplacement par `COACH_MODEL` |
@@ -149,7 +149,7 @@ flowchart LR
 
 ## 7. Suivi des correctifs
 
-Corrections faites sur la branche `claude/exciting-faraday-b58e0w` (18 commits), poussée sur GitHub. Rien n'est fusionné dans `main`.
+Les corrections listées ici sont fusionnées dans `main`.
 
 ```mermaid
 pie showData
