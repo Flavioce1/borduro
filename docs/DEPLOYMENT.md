@@ -87,7 +87,8 @@ downloads when the rider accepts it.
   code page (Windows 10 1903 or later): without it, it cannot open a model in `C:\Users\Éloïse`. On macOS it links only
   system frameworks (Accelerate, Metal, Foundation); the build script checks this with `otool -L`.
   - **macOS arm64:** Metal on, shaders embedded in the binary (8 MB).
-  - **macOS x64 and Windows x64:** CPU only, with AVX2/FMA/F16C (every Intel Mac and nearly every PC since 2013).
+  - **macOS x64 and Windows x64:** CPU only, with AVX2/FMA/F16C (nearly every Intel Mac and PC since 2013).
+    An older processor is told so instead of failing at each question: a build without AVX2 would be six times slower.
     Metal stays off on Intel Macs: it is untested on their GPUs, and the CPU path cannot fail on a missing GPU feature.
 - Lookup order in the app (`whisperBinaryCandidates` in `app/main/whisper.ts`): the path set in the settings
   (`whisperBinaryPath`, no screen for it), then the bundled binary, then Homebrew (`/opt/homebrew/bin`,
