@@ -1,6 +1,7 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { WBalanceTracker } from "../engine/wBalance";
 import { LIMITS } from "../sensors/liveReadings";
+import { TraceRecorder } from "./trace";
 
 /**
  * Tracks a live race: W′ balance, power averages, data gaps.
@@ -51,6 +52,8 @@ const DRIFT_BASELINE_FROM_S = 300;
 const MAX_HR_GAP_S = 10;
 
 export class RaceSession {
+  /** The whole ride in coarse steps, for the race review; its clock starts at the first power sample (see startT). */
+  readonly trace = new TraceRecorder();
   private readonly tracker: WBalanceTracker;
   private readonly points: Point[] = [];
   private readonly hrPoints: HrPoint[] = [];
@@ -58,7 +61,8 @@ export class RaceSession {
   private baseline: { power: number; hr: number } | undefined;
   private baselineTried = false;
   private lastT: number | undefined;
-  private startT: number | undefined;
+  /** Time of the first power sample, on the session's clock (seconds). */
+  startT: number | undefined;
   private minBalance: number;
   private totalJ = 0;
   private ridingS = 0;
@@ -121,6 +125,7 @@ export class RaceSession {
     this.tracker.update(power, dt);
     this.minBalance = Math.min(this.minBalance, this.tracker.remaining);
     this.points.push({ t: tS, power, dt, balanceJ: this.tracker.remaining });
+    if (this.startT !== undefined) this.trace.addPower(tS - this.startT, power, dt, this.tracker.percent);
     // Keep 10 minutes of history: enough for the 5-min average.
     while (this.points.length > 0 && (this.points[0] as Point).t < tS - 600) this.points.shift();
     this.totalJ += power * dt;
@@ -156,6 +161,7 @@ export class RaceSession {
     const last = this.hrPoints.at(-1);
     if (last && tS <= last.t) return;
     this.hrPoints.push({ t: tS, hr });
+    if (this.startT !== undefined) this.trace.addHr(tS - this.startT, hr);
     while (this.hrPoints.length > 0 && (this.hrPoints[0] as HrPoint).t < tS - 600) this.hrPoints.shift();
     this.captureBaseline();
   }
