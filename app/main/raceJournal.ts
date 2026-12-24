@@ -4,24 +4,12 @@ import { randomUUID } from "node:crypto";
 import type { RaceRecord } from "../../src/coach/rider";
 import { isRaceTrace } from "../../src/live/trace";
 import { isReplaySource, type RaceJournal } from "../shared/api";
+import { retryWhileHeld } from "./heldFile";
 
 const pendingWrites = new Map<string, Promise<string | undefined>>();
 
 /** On Windows, an antivirus or the search indexer can hold a file just written for a moment. */
-const HELD_FILE = new Set(["EPERM", "EACCES", "EBUSY"]);
-const RENAME_RETRY_MS = [20, 50, 100, 200, 400];
-
-async function renameWithRetry(from: string, to: string): Promise<void> {
-  for (const waitMs of RENAME_RETRY_MS) {
-    try {
-      return await fs.rename(from, to);
-    } catch (error) {
-      if (!HELD_FILE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-    }
-  }
-  await fs.rename(from, to);
-}
+const RENAME_WAITS_MS = [20, 50, 100, 200, 400];
 
 const LEFT_BEHIND = /\.json\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
 
@@ -48,7 +36,7 @@ export async function writeFileAtomic(file: string, text: string, options?: { mo
     } finally {
       await handle.close();
     }
-    await renameWithRetry(temp, file);
+    await retryWhileHeld(() => fs.rename(temp, file), RENAME_WAITS_MS);
   } catch (error) {
     await fs.rm(temp, { force: true });
     throw error;

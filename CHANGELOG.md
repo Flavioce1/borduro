@@ -182,6 +182,12 @@ All notable changes to this project are documented here. The format follows
   afterwards, and the side panel opens inside the screen.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
+- Windows: rides left in Documents or OneDrive when Zwift moved its folder to `%LOCALAPPDATA%` count again in the power
+  profile and in the profile of a route. The folder followed is the one the game wrote in last, even if that changes
+  while Borduro is open.
+- Windows: Borduro starts when the Documents folder is on a missing drive or was deleted, reads the game's files again
+  at once when Windows refuses them for a moment, and finds the icon of a game whose path has accents. Listing the
+  rides no longer opens the old ones, which OneDrive may keep online only.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.

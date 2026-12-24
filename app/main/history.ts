@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/criticalPower";
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
-import { parseFit, parseFitDetailed } from "../../src/history/fit";
+import { isRecordingFit, parseFit, parseFitDetailed } from "../../src/history/fit";
 import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
 import { profileFromCurve } from "../../src/profile";
 import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
@@ -10,15 +10,18 @@ import type { Sample } from "../../src/types";
 import { t, tn } from "../shared/i18n";
 import { isRecording } from "./gameFile";
 
-/** Folder where Zwift stores rides (same relative path on Mac and Windows). */
-export const activitiesDir = (documents: string) => path.join(documents, "Zwift", "Activities");
-
 export interface RideInfo {
   file: string;
   sizeKb: number;
   sizeBytes: number;
   mtimeMs: number;
 }
+
+/**
+ * A ride being recorded is written every ~40 s. Older files are not opened to tell: OneDrive would download each one kept
+ * online only, and the app would wait for it.
+ */
+const RECORDING_FRESH_MS = 24 * 3_600_000;
 
 /** Finished rides: skips the ride being recorded, the in-progress copy and empty files (under 10 KB). */
 export function listRides(dir: string): RideInfo[] {
@@ -31,13 +34,27 @@ export function listRides(dir: string): RideInfo[] {
         const stat = fs.statSync(path.join(dir, file));
         if (!stat.isFile()) return [];
         const sizeKb = Math.round(stat.size / 1024);
-        if (sizeKb < 10 || isRecording(path.join(dir, file))) return [];
+        if (sizeKb < 10) return [];
+        if (Date.now() - stat.mtimeMs < RECORDING_FRESH_MS && isRecording(path.join(dir, file))) return [];
         return [{ file, sizeKb, sizeBytes: stat.size, mtimeMs: stat.mtimeMs }];
       } catch {
         return [];
       }
     })
     .sort((a, b) => b.file.localeCompare(a.file));
+}
+
+/** The rides of the game's folders, the one used now first: a ride copied from one to another counts once. */
+export function listGameRides(dirs: readonly string[]): { dir: string; ride: RideInfo }[] {
+  const seen = new Set<string>();
+  return dirs.flatMap((dir) =>
+    listRides(dir).flatMap((ride) => {
+      const name = ride.file.toLowerCase();
+      if (seen.has(name)) return [];
+      seen.add(name);
+      return [{ dir, ride }];
+    }),
+  );
 }
 
 export interface ProfileResult {
@@ -63,6 +80,8 @@ export interface ComputeProfileOptions {
   safety?: number;
   /** 0 = full history; otherwise rides from the last N days. */
   windowDays?: number;
+  /** Folders the game used before `dir`, whose rides it left there. */
+  earlierDirs?: readonly string[];
   /** Extra folders (e.g. .fit files imported from Garmin / Strava). */
   extraDirs?: string[];
   /** JSON cache of per-ride curves (avoids re-reading every FIT file on each launch). */
@@ -147,7 +166,7 @@ export async function computeProfile(
   const windowDays = opts.windowDays ?? 0;
   const nowMs = opts.nowMs ?? Date.now();
 
-  const primaryRides = listRides(dir).map((ride) => ({ dir, ride, imported: false }));
+  const primaryRides = listGameRides([dir, ...(opts.earlierDirs ?? [])]).map((entry) => ({ ...entry, imported: false }));
   const extraRides = (opts.extraDirs ?? []).flatMap((extraDir) =>
     listRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
   );
@@ -185,7 +204,10 @@ export async function computeProfile(
       continue;
     }
     try {
-      const { startMs, samples } = await parseFitDetailed(await fs.promises.readFile(path.join(sourceDir, ride.file)));
+      const content = await fs.promises.readFile(path.join(sourceDir, ride.file));
+      // Never finished: the game stopped during the ride.
+      if (isRecordingFit(content)) continue;
+      const { startMs, samples } = await parseFitDetailed(content);
       const stats = rideStatsFromSamples(samples, startMs ?? rideTimestampMs(ride));
       // A cached curve whose file no longer yields samples is kept: the profile does not lose a ride it had.
       const curve = stats?.curve ?? (cached?.curve.length ? cached.curve : powerCurve(toPerSecondPower(samples)));
