@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
+  the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
+  race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
 - An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
   curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
   until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
@@ -50,6 +53,14 @@ All notable changes to this project are documented here. The format follows
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
 - Borduro interface: profile and race journal screens, floating race window, light and dark themes.
+- Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
+  when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
+  chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
+  setting and Windows contrast themes. Checked with an automatic audit and emulated settings, not yet with a real
+  screen reader or on Windows.
+- The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
+  speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
+  that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
 - Peloton mode: group clustering, bridge-or-stay and rival assessment.
 - Voice questions transcribed on device with whisper.cpp; spoken answers.
 - Server: access tokens, hourly quotas, streamed answers (SSE), Dockerfile.
@@ -148,6 +159,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The coach's natural voice starts sooner and no longer falls silent between two sentences. The silence the model puts
+  around each piece of speech is cut, and the pause follows the punctuation. On a cloud machine, in French, the first
+  word comes after 0.5 s instead of 0.9, and the silence between two pieces is 0.3 s instead of 1.2.
 - The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
   nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
@@ -202,11 +216,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
+  llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
+  20 s. Borduro now asks it to answer at once.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
+  is listed at once. The summary of the first-time setup shows it too.
+- First-time setup: going back keeps the values typed in the step.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.

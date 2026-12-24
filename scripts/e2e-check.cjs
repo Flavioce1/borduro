@@ -173,6 +173,29 @@ async function run() {
     await waitText("Première installation");
     assert.ok(await button("English"));
     await waitText("First-time setup");
+
+    // 1b. The demo, before anything is set up: no rides, no sensor. It says it is one and leaves nothing on disk.
+    assert.ok(await button("Try a demo"));
+    await waitText("Demo · made-up race");
+    await waitText("This is a demo");
+    await until(() => win.getBounds().width === 352, "floating window (demo)");
+    await until(() => evaluate('!!document.querySelector(".relief")'), "relief strip (demo)");
+    await checkFit("demo", true);
+    assert.ok(await button("Status?"));
+    await waitText("Reserve 100%");
+    assert.ok(await button("Finish"));
+    await confirm("Confirm");
+    await waitText("Demo review");
+    await waitText("Nothing of it is saved");
+    assert.ok(!(await evaluate('/Open history|rated useful|blow up/i.test(document.body.innerText)')), "a demo is neither rated nor kept");
+    assert.ok(!(await evaluate('!!document.querySelector("nav")')), "the demo gives no way around the setup");
+    await until(() => win.getBounds().width === 1060, "size restored (demo)");
+    assert.deepEqual((await fs.readdir(userData)).filter((name) => name.startsWith("race-in-progress")), [], "no race in progress from the demo");
+    assert.equal((await fs.readdir(path.join(userData, "courses"))).length, 4, "no journal from the demo");
+    assert.ok(await button("Leave the demo"));
+    await waitText("Step 1 of 9");
+    phraseRequests = 0;
+    phrased.length = 0;
     assert.ok(await button("Continue"));
     await waitText("Step 2 of 9");
     await until(() => evaluate('/[0-9]+ FIT rides?/.test(document.querySelector("main [role=status]")?.textContent ?? "")'), "FIT folder");
@@ -282,6 +305,8 @@ async function run() {
     assert.ok(win.isAlwaysOnTop());
     await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "remaining distance");
 
+    assert.ok(await evaluate('document.activeElement?.matches("main[aria-label]")'), "the keyboard starts in the race window");
+
     // Dark theme toggle, Peloton + My data panel, and pause
     assert.ok(await button("Switch to dark theme"));
     await until(() => evaluate('document.querySelector("[data-theme=dark]") !== null'), "dark theme active");
@@ -299,6 +324,9 @@ async function run() {
     assert.ok(await button("Attack?"));
     await waitText("Simulated reply");
     assert.ok(await evaluate('["go", "partial", "no"].includes(document.querySelector(".coach-stage").dataset.verdict)'));
+    // A screen reader hears the verdict and the whole sentence once, not the words as they arrive.
+    await until(() => evaluate('/^(Yes|Partly|No)/.test(document.querySelector("[data-testid=advice-announcement]").textContent)'), "verdict announced");
+    assert.equal(await evaluate('document.querySelector(".coach-text").closest("[aria-live], [role=status]")'), null);
     await checkFit("race", true);
 
     assert.ok(await button("Other"));
