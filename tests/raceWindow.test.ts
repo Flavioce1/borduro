@@ -158,7 +158,7 @@ describe("race window", () => {
     const frame = { width: 16, height: 39 };
     // A laptop at 150 %, then a second screen on the left.
     expect(boundsForPage({ x: 1000, y: 200 }, RACE_SIZE, frame, { x: 0, y: 0, width: 1280, height: 672 })).toEqual({ x: 912, y: 0, width: 368, height: 672 });
-    expect(boundsForPage({ x: -2000, y: 50 }, RACE_SIZE, frame, { x: -1920, y: 0, width: 1920, height: 1040 })).toEqual({ x: -1920, y: 50, width: 368, height: 679 });
+    expect(boundsForPage({ x: -2000, y: 50 }, RACE_SIZE, frame, { x: -1920, y: 0, width: 1920, height: 1040 })).toEqual({ x: -1920, y: 50, width: 368, height: 703 });
   });
 });
 

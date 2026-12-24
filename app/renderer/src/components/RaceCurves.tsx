@@ -1,5 +1,5 @@
 import { Activity, Bell, Check, ChevronDown, CircleHelp, Contrast, X, type LucideIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,6 +8,7 @@ import { t } from "../../../shared/i18n";
 import { fmtClock, fmtInt } from "../format";
 import { axis } from "../lib/axis";
 import { prefersReducedMotion } from "../lib/motion";
+import { useWidth } from "../lib/useWidth";
 
 export type MarkKind = "go" | "partial" | "no" | "status" | "refused" | "alert";
 
@@ -36,21 +37,6 @@ const MARK_SIZE = 24;
 const MARK_ROWS_MAX = 3;
 
 type Series = readonly (number | null)[];
-
-/** Follows the width of an element, so that the chart keeps its text size in a narrow window. */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    setWidth(element.clientWidth);
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 
 function extent(series: Series): [number, number] | undefined {
   const known = series.filter((v) => v !== null);
