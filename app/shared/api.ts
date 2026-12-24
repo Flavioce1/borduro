@@ -297,6 +297,14 @@ export interface SetupStatus {
   rides: number;
 }
 
+/** A backup saved, or why it was not. */
+export type BackupMessage = { ok: true; file: string; races: number; rides: number } | { ok: false; message: string };
+
+/** A backup restored: what it added, and the races and rides that were already there. */
+export type RestoreMessage =
+  | { ok: true; settings: Settings; races: number; rides: number; known: number }
+  | { ok: false; message: string };
+
 export interface CoachApi {
   /** Sensors found during a Bluetooth search. */
   onBleDevices(callback: (devices: BleDeviceChoice[]) => void): () => void;
@@ -347,6 +355,12 @@ export interface CoachApi {
   saveImage(png: Uint8Array, name: string): Promise<string | undefined>;
   /** Puts the image of a race (PNG) on the clipboard. */
   copyImage(png: Uint8Array): Promise<void>;
+  /** Saves the races, the imported rides and the settings to a file the rider chooses; undefined if cancelled. */
+  backupData(): Promise<BackupMessage | undefined>;
+  /** Adds what a backup chosen by the rider holds and this computer lacks, and takes its settings. */
+  restoreData(): Promise<RestoreMessage | undefined>;
+  /** Erases everything Borduro keeps about the rider, disconnects Strava, then restarts the app. */
+  eraseData(): Promise<void>;
   /** Updates from the inProgressActivity.fit file written by Zwift. */
   onGameProgress(callback: (message: GameProgressMessage) => void): () => void;
   /** The running game and what is happening with the reading of its screen (see app/shared/screen.ts). */

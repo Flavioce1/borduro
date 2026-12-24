@@ -12,7 +12,7 @@ const pendingWrites = new Map<string, Promise<string | undefined>>();
 const HELD_FILE = new Set(["EPERM", "EACCES", "EBUSY"]);
 const RENAME_RETRY_MS = [20, 50, 100, 200, 400];
 
-async function renameWithRetry(from: string, to: string): Promise<void> {
+export async function renameWithRetry(from: string, to: string): Promise<void> {
   for (const waitMs of RENAME_RETRY_MS) {
     try {
       return await fs.rename(from, to);
@@ -24,7 +24,7 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
   await fs.rename(from, to);
 }
 
-const LEFT_BEHIND = /\.json\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
+const LEFT_BEHIND = /\.(json|fit)\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/i;
 
 /** Removes the temporary files of writes cut short by a crash or a power cut. Only at launch, before any write. */
 export async function removeUnfinishedWrites(dirs: readonly string[]): Promise<void> {
@@ -35,16 +35,16 @@ export async function removeUnfinishedWrites(dirs: readonly string[]): Promise<v
 }
 
 /**
- * Writes a whole file or nothing: the text goes to a temporary file in the same folder, is flushed to disk, then
+ * Writes a whole file or nothing: the content goes to a temporary file in the same folder, is flushed to disk, then
  * replaces the file in one rename. A crash, power cut or full disk mid-write leaves the previous version intact.
  */
-export async function writeFileAtomic(file: string, text: string, options?: { mode?: number }): Promise<void> {
+export async function writeFileAtomic(file: string, content: string | Uint8Array, options?: { mode?: number }): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temp = `${file}.${randomUUID()}.tmp`;
   const handle = await fs.open(temp, "wx", options?.mode);
   try {
     try {
-      await handle.writeFile(text, "utf8");
+      await handle.writeFile(content, "utf8");
       await handle.sync();
     } finally {
       await handle.close();
@@ -161,7 +161,7 @@ export async function deleteRace(dir: string, date: string): Promise<boolean> {
 }
 
 /** Damaged curves or a damaged road are left out; the rest of the race stays readable. */
-function withReadableDrawings(journal: RaceJournal): RaceJournal {
+export function withReadableDrawings(journal: RaceJournal): RaceJournal {
   const { trace, road, ...rest } = journal;
   return { ...rest, ...(isRaceTrace(trace) && { trace }), ...(isRiddenRoad(road) && { road }) };
 }
