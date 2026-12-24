@@ -1,8 +1,15 @@
 import { execFile } from "node:child_process";
+import path from "node:path";
+
+/**
+ * Full path of a program that comes with Windows. By its name alone, Windows would first look in the folder the app was
+ * started from (often Downloads for the portable version) and run whatever has that name there.
+ */
+export const windowsProgram = (...parts: string[]) => path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", ...parts);
 
 /** Names or paths of the running programs, from the system's own command; empty when it fails. */
 export function listPrograms(platform: NodeJS.Platform = process.platform): Promise<string[]> {
-  const [command, args] = platform === "win32" ? ["tasklist", ["/fo", "csv", "/nh"]] as const : ["ps", ["-axo", "comm="]] as const;
+  const [command, args] = platform === "win32" ? [windowsProgram("tasklist.exe"), ["/fo", "csv", "/nh"]] as const : ["/bin/ps", ["-axo", "comm="]] as const;
   return new Promise((resolve) => {
     execFile(command, args, { timeout: 5000, windowsHide: true, maxBuffer: 4 << 20 }, (error, stdout) => {
       if (error) return resolve([]);
@@ -18,7 +25,7 @@ export function windowsProgramPath(name: string): Promise<string | undefined> {
   if (!/^[\w .-]+$/.test(process)) return Promise.resolve(undefined);
   const command = `(Get-Process -Name '${process}' -ErrorAction SilentlyContinue | Select-Object -First 1).Path`;
   return new Promise((resolve) => {
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? undefined : stdout.trim() || undefined));
+    execFile(windowsProgram("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", command], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? undefined : stdout.trim() || undefined));
   });
 }
 

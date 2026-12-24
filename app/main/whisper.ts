@@ -130,7 +130,9 @@ export function whisperBinaryCandidates(
   if (config.binaryPath?.trim()) candidates.push(config.binaryPath.trim());
   if (config.bundledDir) candidates.push(join(config.bundledDir, `whisper-cli${exe}`));
   if (!isWin) candidates.push("/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli", "/opt/homebrew/bin/whisper-cpp");
-  for (const dir of pathEnv.split(isWin ? ";" : ":").filter(Boolean)) {
+  // A relative folder of the PATH would mean the one the app was started from.
+  const isAbsolute = isWin ? path.win32.isAbsolute : path.posix.isAbsolute;
+  for (const dir of pathEnv.split(isWin ? ";" : ":").filter(isAbsolute)) {
     candidates.push(join(dir, `whisper-cli${exe}`), join(dir, `whisper-cpp${exe}`));
   }
   return [...new Set(candidates)];
@@ -353,7 +355,8 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
 
   const tmpFile = path.join(os.tmpdir(), `coach-voice-${randomUUID()}.wav`);
   try {
-    await fsp.writeFile(tmpFile, wav);
+    // The rider's voice: readable by this user only, for the second it exists.
+    await fsp.writeFile(tmpFile, wav, { mode: 0o600 });
     const { stdout } = await execFileAsync(
       status.binaryPath,
       whisperArgs(status.modelPath, tmpFile, config.language ?? getLanguage(), config.threads ?? whisperThreads()),
@@ -481,6 +484,7 @@ async function downloadOnce(spec: WhisperModelSpec, tmp: string, options: Requir
         if (chunk.done) break;
         armStall();
         received += chunk.value.byteLength;
+        if (received > spec.bytes) throw new DownloadError(t("{file} is larger than expected.", { file: spec.file }), false);
         if (writeError) break;
         if (!file.write(chunk.value)) await drained(file);
         const percent = Math.min(99, Math.floor((received / total) * 100));

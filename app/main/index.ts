@@ -42,6 +42,9 @@ import { modelDir } from "./voiceModel";
 import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
+// Development variables that replace the page or run a script in it. An installed app ignores them: whoever starts it
+// could otherwise act with the permissions the rider gave Borduro (microphone, screen).
+const devEnv: NodeJS.ProcessEnv = app.isPackaged ? {} : process.env;
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
 // The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
@@ -211,7 +214,7 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
-  const appUrl = process.env.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
+  const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
   guardWindow(win.webContents, win.webContents.session, appUrl);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -234,16 +237,16 @@ function createWindow(): BrowserWindow {
   void win.loadURL(appUrl);
 
   // Dev tool: COACH_SCREENSHOT=/path/image.png saves a screenshot, then quits.
-  const shot = process.env.COACH_SCREENSHOT;
+  const shot = devEnv.COACH_SCREENSHOT;
   if (shot) {
     win.webContents.once("did-finish-load", () => {
-      const script = process.env.COACH_DEV_SCRIPT;
+      const script = devEnv.COACH_DEV_SCRIPT;
       if (script) void import("node:fs").then((nodeFs) => win.webContents.executeJavaScript(nodeFs.readFileSync(script, "utf8"), true));
       setTimeout(async () => {
         const image = await win.webContents.capturePage();
         await import("node:fs").then((nodeFs) => nodeFs.promises.writeFile(shot, image.toPNG()));
         app.quit();
-      }, Number(process.env.COACH_SCREENSHOT_DELAY ?? 1500));
+      }, Number(devEnv.COACH_SCREENSHOT_DELAY ?? 1500));
     });
   }
 
