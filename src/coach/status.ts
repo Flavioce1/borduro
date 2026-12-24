@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
+import { boundedBalance } from "./live";
 
 /** Facts for "how am I doing?". Everything is computed by the code. */
 export interface StatusFacts {
@@ -31,7 +32,7 @@ export function buildStatusFacts(input: {
 }): StatusFacts {
   const { model, balanceJ, avg30s, avg5min, hr, remainingS, recentWeekKm, bests } = input;
   const facts: StatusFacts = {
-    balancePercent: Math.round((balanceJ / model.wPrime) * 100),
+    balancePercent: boundedBalance((balanceJ / model.wPrime) * 100),
     cp: Math.round(model.cp),
     profileLikelyLow: balanceJ < 0,
   };

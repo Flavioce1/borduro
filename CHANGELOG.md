@@ -212,6 +212,17 @@ All notable changes to this project are documented here. The format follows
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
   sent only when the facts hold one.
+- Spoken answers start with the first sentence as it arrives, one sentence earlier than before, and an answer with a line
+  break in it is no longer read again from the start. An answer more than a minute old stays silent when the voice is
+  turned back on.
+- Figures read aloud: "45–61 W" is a range, no longer two figures; "1:30" is a duration; "1 200 m" is one number; and
+  French says "une minute". With an empty reserve, the coach says so instead of "in 0 s".
+- Spoken alerts: a sensor that drops twice within two minutes is announced as back when it is, instead of leaving
+  "signal lost" as the last word; and a heart rate too high again less than five minutes after the first warning is
+  said once those five minutes are over, if it is still too high.
+- The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
+  riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
+  refused these requests, and only the computed text was given.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
