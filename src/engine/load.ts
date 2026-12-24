@@ -2,14 +2,16 @@
  * Training load and freshness, from power only.
  *
  * Method (stated so it can be checked):
- * - Load of a ride = hours × (NP / CP)² × 100: the TSS formula, with critical power standing in for FTP
- *   (CP is usually a few percent above FTP, so the load reads a little low). NP is the normalized power;
- *   when only the average power is known (older Strava summaries), the average is used, which under-counts
- *   variable rides. A ride without measured power has no load: it is counted in time and distance only.
+ * - Load of a ride = hours × (NP / CP)² × 100: the TSS formula, with critical power standing in for FTP. The CP
+ *   given here carries the profile's safety margin (5 % by default), so the load reads about 12 % above a TSS built on
+ *   95 % of the 20-minute power (see docs/PHYSIOLOGY.md). NP is the normalized power; when only the average power is
+ *   known (older Strava summaries), the average is used, which under-counts variable rides. A ride without measured
+ *   power has no load: it is counted in time and distance only.
  * - Fitness (chronic load) and fatigue (acute load) are exponentially weighted daily averages over 42 and 7 days
- *   (Banister's impulse-response model, as popularized by the Performance Manager Chart). Both start from the
- *   average daily load of the first 42 days: the history usually begins when the app was installed, not when the
- *   rider started training, and starting from zero would read a steady rider as tired for months.
+ *   (the Performance Manager Chart, a simplification of Banister's impulse-response model: same constants for
+ *   everybody, and no prediction of performance). Both start from the average daily load of the first 42 days: the
+ *   history usually begins when the app was installed, not when the rider started training, and starting from zero
+ *   would read a steady rider as tired for months.
  * - Freshness = fitness − fatigue, at the end of yesterday (going into today). It is reported only when the history
  *   is long enough (42 days), most of the last 42 days of riding has a power-based load, and there was riding in at
  *   least 4 of the last 6 weeks (see src/coach/rider.ts); otherwise the coach is told nothing about freshness.
@@ -44,7 +46,7 @@ export function intensityFactor(ride: LoadInput, cp: number): number | undefined
 export type Form = "fresh" | "normal" | "tired" | "very-tired";
 
 /**
- * Freshness band. The thresholds follow the usual reading of the Performance Manager Chart:
+ * Freshness band. The thresholds are a coaching convention around the Performance Manager Chart, not a measurement:
  * above +10 rested, −10 to +10 neutral, −25 to −10 productive fatigue, below −25 deep fatigue.
  */
 export function formOf(freshness: number): Form {
