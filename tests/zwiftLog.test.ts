@@ -14,6 +14,8 @@ describe("parseZwiftLogRoute", () => {
       routeDistanceM: 20792,
       leadinM: 1332,
       ascentM: 226,
+      riding: false,
+      atStart: false,
       logMtimeMs: 1_700_000_000_000,
     });
   });
@@ -25,5 +27,37 @@ describe("parseZwiftLogRoute", () => {
 
   it("returns undefined when there is no Route stats line", () => {
     expect(parseZwiftLogRoute("[18:00:00] INFO: startup", 1000)).toBeUndefined();
+  });
+
+  describe("a ride open in the game", () => {
+    const opened = [
+      "[11:27:02] INFO LEVEL: [GameState] ZSF_LOADING -> ZSF_DROPIN_SCREEN",
+      "[11:27:10] FPS 120.00, 1000,  500, -300",
+      "[11:27:40] INFO LEVEL: [Route] Setting Route:   Made-up Loop",
+      "[11:27:41] INFO LEVEL: [Route] Route stats: 1000000.000000cm long with 100000.000000cm leadin and 12000.000000cm ascent",
+      "[11:27:42] INFO LEVEL: [GameState] ZSF_DROPIN_SCREEN -> ZSF_RIDE",
+    ];
+    const still = ["[11:27:50] FPS 120.00, 93588,  9493, -32124", "[11:27:58] FPS 118.42, 93588,  9493, -32124"];
+    const parse = (...lines: string[]) => parseZwiftLogRoute(lines.join("\n"), 1000);
+
+    it("is seen before the first pedal stroke, with the name of its route", () => {
+      expect(parse(...opened, ...still)).toMatchObject({ name: "Made-up Loop", riding: true, atStart: true });
+    });
+
+    it("reads a log written on Windows", () => {
+      expect(parseZwiftLogRoute([...opened, ...still].join("\r\n"), 1000)).toMatchObject({ name: "Made-up Loop", riding: true, atStart: true });
+    });
+
+    it("is no longer at its start once a position changes", () => {
+      expect(parse(...opened, ...still, "[11:28:06] FPS 120.00, 93590,  9493, -32124")).toMatchObject({ riding: true, atStart: false });
+    });
+
+    it("does not claim a standstill before any position is logged", () => {
+      expect(parse(...opened)).toMatchObject({ riding: true, atStart: false });
+    });
+
+    it("ends when the rider goes back to the menu", () => {
+      expect(parse(...opened, ...still, "[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN")).toMatchObject({ riding: false, atStart: false });
+    });
   });
 });
