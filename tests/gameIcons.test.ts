@@ -71,7 +71,8 @@ describe.runIf(process.platform === "darwin")("icons given by macOS", () => {
     fs.mkdirSync(blank);
     const [chess, calculator, none] = await Promise.all(["/System/Applications/Chess.app", "/System/Applications/Calculator.app", blank].map(macAppIcon));
     expect(chess!.readUInt32BE(16)).toBe(64);
-    expect(calculator!.length).toBeGreaterThan(500);
+    // A picture where nothing was drawn takes 233 bytes.
+    for (const icon of [chess, calculator, none]) expect(icon!.length).toBeGreaterThan(500);
     expect(chess!.equals(calculator!)).toBe(false);
     expect(chess!.equals(none!)).toBe(false);
   }, 30_000);
