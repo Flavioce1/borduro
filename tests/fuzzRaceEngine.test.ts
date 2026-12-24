@@ -95,4 +95,16 @@ describe("found by these races", () => {
     expect(engine.progress()?.remainingM).toBeCloseTo(5000);
     engine.stop();
   });
+
+  it("counts from zero when the game on screen is closed and opened again", () => {
+    const engine = start();
+    onScreen(24_800);
+    onScreen(30_000);
+    expect(engine.progress()?.remainingM).toBeCloseTo(34_800);
+    vi.advanceTimersByTime(60_000);
+    onScreen(100);
+    // 64.7 km to go in a race of 40 km otherwise.
+    expect(engine.progress()?.remainingM).toBeCloseTo(39_900);
+    engine.stop();
+  });
 });

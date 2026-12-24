@@ -145,7 +145,9 @@ export class RaceDistance {
       this.anchorRideStartMs = undefined;
       this.anchorAgain(now, Math.max(0, this.o.raceDistanceM - (fromScreen.distanceM - this.startDistanceM)));
     }
-    if (p.screen && this.game?.screen && p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs) {
+    // A game closed and opened again is read afresh: nothing says its ride is a new one, except its distance.
+    const reopened = p.distanceM <= RIDE_JUST_STARTED_M && p.distanceM < (this.game?.distanceM ?? 0);
+    if (p.screen && this.game?.screen && (reopened || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
       // The distance on screen started again from zero: the warm-up is over, the race counts from there.
       this.startDistanceM = 0;
       this.anchorRideStartMs = p.rideStartMs;
