@@ -1,8 +1,9 @@
+import nodeFs from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { computeProfile, importFitFiles } from "../app/main/history";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { computeProfile, importFitFiles, listRides } from "../app/main/history";
 import { setLanguage } from "../app/shared/i18n";
 import type { StravaRide } from "../src/strava/activities";
 import { fitFile } from "./fixtures/fitFile";
@@ -218,6 +219,51 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     await fs.mkdir(downloads);
     return { zwiftDir, downloads, importDir, cacheFile: path.join(dir, "fit-cache.json") };
   };
+
+  it("adds the rides the game left in its former folder, once each and dated like its own", async () => {
+    const { zwiftDir, cacheFile } = await setup();
+    const formerDir = path.join(path.dirname(zwiftDir), "former");
+    await fs.mkdir(formerDir);
+    const now = Date.now();
+    const ride = (daysAgo: number) => {
+      const start = new Date(now - daysAgo * 86_400_000);
+      return { name: `${start.toISOString().slice(0, 19).replace(/[T:]/g, "-")}.fit`, bytes: rideFile(start.getTime(), 330, 240) };
+    };
+    const [recent, both, old] = [ride(3), ride(20), ride(40)] as const;
+    await fs.writeFile(path.join(zwiftDir, recent.name), recent.bytes);
+    for (const dir of [zwiftDir, formerDir]) await fs.writeFile(path.join(dir, both.name), both.bytes);
+    await fs.writeFile(path.join(formerDir, old.name), old.bytes);
+
+    const alone = await computeProfile(zwiftDir, { cacheFile, windowDays: 90 });
+    expect(alone.rides).toBe(2);
+    const all = await computeProfile(zwiftDir, { cacheFile, windowDays: 90, earlierDirs: [formerDir] });
+    expect(all).toMatchObject({ rides: 3, importedRides: 0 });
+    expect(all.rideStats).toHaveLength(3);
+    // The folder used now is still empty: the former rides are enough.
+    await fs.mkdir(path.join(path.dirname(zwiftDir), "empty"));
+    const former = await computeProfile(path.join(path.dirname(zwiftDir), "empty"), { windowDays: 90, earlierDirs: [formerDir] });
+    expect(former.rides).toBe(2);
+  });
+
+  it("leaves out a ride the game never finished, without opening old files to list them", async () => {
+    const { zwiftDir } = await setup();
+    const startMs = Date.UTC(2026, 10, 20, 18);
+    const names = ["2026-11-20-18-00-00.fit", "2026-11-22-18-00-00.fit"] as const;
+    const saved = rideFile(startMs, 330, 240);
+    // The header of a ride never saved: no data size yet.
+    const unfinished = Buffer.from(saved);
+    unfinished.writeUInt32LE(0, 4);
+    await fs.writeFile(path.join(zwiftDir, names[0]), saved);
+    await fs.writeFile(path.join(zwiftDir, names[1]), unfinished);
+    expect(listRides(zwiftDir).map((ride) => ride.file)).toEqual([names[0]]);
+
+    for (const name of names) await fs.utimes(path.join(zwiftDir, name), startMs / 1000, startMs / 1000);
+    const open = vi.spyOn(nodeFs, "openSync");
+    expect(listRides(zwiftDir)).toHaveLength(2);
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+    expect((await computeProfile(zwiftDir)).rides).toBe(1);
+  });
 
   it("dates an imported ride by its content, not by the day it was copied", async () => {
     const { zwiftDir, downloads, importDir, cacheFile } = await setup();
