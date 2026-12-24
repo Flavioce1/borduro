@@ -492,7 +492,7 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-rivals">{t("Read nearby riders")}</FieldLabel>
-          <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (kept in memory only).")}</FieldDescription>
+          <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (names are not saved).")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => void save({ rivalsEnabled: on })} />
       </Field>

@@ -89,7 +89,8 @@ flowchart LR
    path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
    Reasoning models work too: their thinking is never shown or read aloud, only the answer.
 
-More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
+More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). The models against published studies, and their limits:
+[docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
 ## Features
 
@@ -259,7 +260,7 @@ what it offers (progress, grade, course profile, event, riders nearby, ride hist
 | Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it (**untested**) |
 | Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None | None |
 | Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance | None: the rider types the distance |
-| Riders nearby | Sauce for Zwift (optional), in memory only | None | None |
+| Riders nearby | Sauce for Zwift (optional), names never saved | None | None |
 | Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) | None (import FIT files or connect Strava) |
 
 **Zwift** is read from the files it writes on the rider's computer ([`src/game/zwift.ts`](src/game/zwift.ts)).
