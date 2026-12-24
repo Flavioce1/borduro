@@ -235,6 +235,9 @@ All notable changes to this project are documented here. The format follows
 - The server's Docker image installs exactly the files of the lockfile, checked against their hashes. CI no longer runs
   the install scripts of the packages, nor keeps its GitHub token on disk. No known vulnerability in the packages used
   to build the app (`semver` under electron-builder).
+- The route, its finish, the rider's position and the end of a ride are read only from the lines the game itself writes
+  in its log. Words of other riders that the game logs too are left out.
+- A voice recording left behind when the app stopped in the middle of a transcription is deleted at the next launch.
 - The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
   Node.js or with a debugger.
 - On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
