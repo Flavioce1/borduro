@@ -137,6 +137,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
+  nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
