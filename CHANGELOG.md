@@ -58,6 +58,8 @@ All notable changes to this project are documented here. The format follows
 - The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
   speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
   that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
+- Each screen opens from its top, also after a long page was scrolled, and a control reached with the keyboard is no
+  longer hidden behind the top bar.
 - Peloton mode: group clustering, bridge-or-stay and rival assessment.
 - Voice questions transcribed on device with whisper.cpp; spoken answers.
 - Server: access tokens, hourly quotas, streamed answers (SSE), Dockerfile.
