@@ -253,7 +253,10 @@ async function main() {
   if (temperature !== undefined && !(temperature >= 0)) throw new Error("--temperature must be a number, or none.");
   const { model, ask } = chooseModel();
   const timed = parallel === 1;
-  const cases = SCENARIOS.map((scenario) => ({ scenario, ...requestOf(scenario) }));
+  // One language after the other, as with a real rider: the server keeps the instructions it has just read.
+  const cases = SCENARIOS.map((scenario) => ({ scenario, ...requestOf(scenario) })).sort(
+    (a, b) => Number(a.request.language === "fr") - Number(b.request.language === "fr"),
+  );
   // Warm-up: loads a local model so the first scenario is not charged for it, and stops early on a wrong key or model.
   const { error } = await ask(cases[0]!.request, 0);
   if (error) throw new Error(error);
@@ -277,9 +280,9 @@ async function main() {
       for (let c = queue.shift(); c; c = queue.shift()) for (const run of everyRun) await answerOnce(c, run);
     };
     await Promise.all(Array.from({ length: parallel }, work));
-    const order = new Map(cases.map((c, i) => [c.scenario.name, i]));
-    results.sort((a, b) => a.run - b.run || order.get(a.scenario)! - order.get(b.scenario)!);
   }
+  const order = new Map(SCENARIOS.map((s, i) => [s.name, i]));
+  results.sort((a, b) => a.run - b.run || order.get(a.scenario)! - order.get(b.scenario)!);
 
   console.log(summary(model, runs, results, timed));
   if (args.out) {
