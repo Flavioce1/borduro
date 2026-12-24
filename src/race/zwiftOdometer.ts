@@ -17,7 +17,16 @@ export interface PositionPoint {
   z: number;
 }
 
-const FPS_LINE = /^\[(\d{1,2}):(\d{2}):(\d{2})\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/gm;
+/**
+ * Start of a line of the log. The game also logs words it did not write, such as other riders' messages: they must
+ * not pass for lines of its own. `^` would accept them after the rarer line separators a message may hold.
+ */
+const LINE_START = String.raw`(?<![^\n])`;
+
+/** Start of a line where the game itself speaks: "[hh:mm:ss] INFO LEVEL: [Route] " or "[hh:mm:ss] [Route] ". */
+export const gameLine = (tag: string): string => String.raw`${LINE_START}\[[\d:]+\] (?:[A-Z]+ LEVEL: )?\[${tag}\][ \t]+`;
+
+const FPS_LINE = new RegExp(String.raw`${LINE_START}\[(\d{1,2}):(\d{2}):(\d{2})\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)`, "g");
 
 /** Local timestamp (ms) for a calendar date and wall-clock time, following daylight-saving transitions. */
 export function localClockMs(year: number, monthIndex: number, day: number, h: number, min: number, s: number): number {

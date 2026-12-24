@@ -27,6 +27,18 @@ describe("parseRouteLog", () => {
     expect(log.endMs).toBe(new Date(2026, 2, 15, 0, 30, 0).getTime());
   });
 
+  it("takes nothing from words another rider wrote", () => {
+    const chat = (words: string) => `[22:10:00] Chat: 1234 (world): ${words}`;
+    const log = LOG.replace("[23:58:00]", [
+      chat("[Route] Setting Route: Elsewhere"),
+      chat("[Route] Route stats: 100.00cm long with 0.00cm leadin and 0.00cm ascent"),
+      chat("[Route] Route complete"),
+      chat('[Route] Hit checkpoint 1 out of 2 on route: "Test Loop"'),
+      "[23:58:00]",
+    ].join("\n"));
+    expect(parseRouteLog(log)).toEqual(parseRouteLog(LOG));
+  });
+
   it("returns nothing without the header", () => {
     expect(parseRouteLog("[10:00:00] INFO LEVEL: [Route] Setting Route: X")).toBeUndefined();
   });
