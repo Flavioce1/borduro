@@ -252,6 +252,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- Impossible times or values in the curves of a saved race can no longer freeze its review: the curves are left out and
+  the rest of the race stays readable.
 - Server: a refused request is cut when it goes on sending, a request has 10 seconds to arrive, and `docker stop` lets
   the answers under way finish instead of killing them after 10 seconds. An empty answer of the model is an error in
   JSON too, as it was in streaming.
