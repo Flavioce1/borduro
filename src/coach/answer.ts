@@ -445,6 +445,9 @@ const fmtDecimal = (value: number, language: Language) => {
   return language === "fr" ? text.replace(".", ",") : text;
 };
 
+/** A gap in seconds, rounded by the facts: "14.4", "14,4" in French. */
+const fmtGap = (gapS: number, language: Language) => (language === "fr" ? String(gapS).replace(".", ",") : String(gapS));
+
 /** With a duration asked and a known finish, maxPowerToFinish is about the finish, not about that duration. */
 const toFinish = (f: CoachFacts) => f.targetDurationS !== undefined && f.remainingS !== f.targetDurationS;
 
@@ -504,6 +507,8 @@ export function holdText(f: HoldFacts, language: Language = "en"): string {
   if (f.holdS === undefined) {
     return fr ? `Oui : ${f.powerW} W ne vident pas ta réserve.` : `Yes: ${f.powerW} W doesn't drain your reserve.`;
   }
+  // Under half a second left: there is no duration to give.
+  if (f.holdS === 0) return fr ? "Non : ta réserve est vide, lève le pied." : "No: your reserve is empty, ease off.";
   const span = fmtDuration(f.holdS);
   if (fr) {
     if (f.verdict === "go") return `Oui : ${f.powerW} W pendant ${span} environ.`;
@@ -550,7 +555,8 @@ export function aheadText(f: AheadFacts, language: Language = "en"): string {
     if (f.finishInKm !== undefined) {
       return fr ? `Rien de marqué jusqu'à l'arrivée, dans ${km(f.finishInKm)} km.` : `Nothing steep before the finish, ${km(f.finishInKm)} km away.`;
     }
-    return fr ? `Rien de marqué sur les ${km(f.withinKm)} prochains km.` : `Nothing steep in the next ${km(f.withinKm)} km.`;
+    if (fr) return f.withinKm === 1 ? "Rien de marqué sur le prochain kilomètre." : `Rien de marqué sur les ${km(f.withinKm)} prochains km.`;
+    return `Nothing steep in the next ${km(f.withinKm)} km.`;
   }
   const grade = `${km(Math.abs(first.gradePct))}${fr ? " %" : "%"}`;
   const time = first.estS !== undefined ? (fr ? `, environ ${fmtDuration(first.estS)}` : `, about ${fmtDuration(first.estS)}`) : "";
@@ -565,22 +571,23 @@ export function aheadText(f: AheadFacts, language: Language = "en"): string {
 }
 
 export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
+  const gap = fmtGap(f.gapS, language);
   if (language === "fr") {
     if (f.verdict === "bridge") {
-      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (+${f.gapS} s), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
+      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (+${gap} s), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
     }
     if (f.verdict === "wait") {
-      return `Partiel : le pont (+${f.gapS} s) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
+      return `Partiel : le pont (+${gap} s) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
     }
-    return `Non : reste dans ton groupe, boucher +${f.gapS} s à ${f.bridgePowerW} W viderait ta réserve.`;
+    return `Non : reste dans ton groupe, boucher +${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
   if (f.verdict === "bridge") {
-    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (+${f.gapS} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
+    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (+${gap} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
   }
   if (f.verdict === "wait") {
-    return `Partly: bridging (+${f.gapS} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
+    return `Partly: bridging (+${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
-  return `No: stay in your group, closing +${f.gapS} s at ${f.bridgePowerW} W would empty your reserve.`;
+  return `No: stay in your group, closing +${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
 }
 
 export function rivalText(f: RivalFacts, language: Language = "en"): string {
@@ -596,7 +603,7 @@ export function rivalText(f: RivalFacts, language: Language = "en"): string {
     f.liveHr !== undefined ? `${f.liveHr} bpm` : undefined,
     f.category ? `cat. ${f.category}` : undefined,
   ].filter(Boolean);
-  const gap = f.gapS >= 0 ? `+${f.gapS}` : `${f.gapS}`;
+  const gap = `${f.gapS >= 0 ? "+" : ""}${fmtGap(f.gapS, language)}`;
   return `${levelText} (${gap} s${details.length ? ` · ${details.join(", ")}` : ""}).`;
 }
 
