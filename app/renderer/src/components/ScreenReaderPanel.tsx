@@ -53,7 +53,7 @@ export function ScreenReaderState({ status, reading, onDownload }: { status: Scr
     downloading: t("Downloading the number reader…"),
     "download-failed": t("Download failed."),
     unavailable: t("The number reader does not work on this computer."),
-    "needs-permission": t("macOS must allow Borduro to see the game's window. Restart Borduro once it is allowed."),
+    "needs-permission": t("macOS must allow Borduro to see the game's window. If Borduro is already in the list (after an update), remove it and add it again, then restart it."),
     "no-window": t("{game} is running, its window is not found.", { game }),
     searching: t("Looking for the numbers of {game}: they show once you ride.", { game }),
     reading: reading ? readingText(reading) : "",

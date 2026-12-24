@@ -32,6 +32,7 @@ import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
 import { GameIcons } from "./gameIcons";
+import { macAppIcon } from "./macAppIcon";
 import { listPrograms, windowsProgramPath } from "./gameProcess";
 import { ScreenReader, type ScreenWorkerHandle, type ScreenWorkerReply } from "./screenReader";
 import { ScreenTrial } from "./screenTrial";
@@ -615,10 +616,11 @@ const sendToWindows = (channel: string, value: unknown) => {
 const screenTrial = new ScreenTrial(path.join(app.getPath("userData"), "screen-tests"));
 const screenPermission = () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted";
 const gameIcons = new GameIcons({
-  dir: path.join(app.getPath("userData"), "game-icons"),
+  dir: path.join(app.getPath("userData"), "app-icons"),
   platform: process.platform,
   appDirs: ["/Applications", path.join(app.getPath("home"), "Applications")],
   iconOf: async (file) => {
+    if (process.platform === "darwin") return macAppIcon(file);
     const icon = await app.getFileIcon(file, { size: "normal" });
     if (icon.isEmpty()) return undefined;
     // The sharpest version the system gives.

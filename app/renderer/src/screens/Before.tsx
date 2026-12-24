@@ -162,6 +162,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
     : !profile.ok ? t("Check your rides folder in Settings.")
     : !sourceReady ? otherGame && !readScreen
       ? t("Connect a power sensor, or choose “Show its numbers”.")
+      : otherGame && screen?.state === "needs-permission"
+      ? t("Allow Borduro in macOS to read the game, or connect a power sensor.")
       : t("Connect a power sensor or start a ride in your game.")
     : !validDistance ? t("Enter the target distance.") : "";
 
