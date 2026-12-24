@@ -175,6 +175,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
+  page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
+  afterwards, and the side panel opens inside the screen.
+- Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
+  Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
