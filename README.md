@@ -16,7 +16,7 @@ and get a spoken answer in one or two sentences, grounded in your live power, yo
 <p align="center">
   <img src="docs/images/setup.jpg" alt="First-time setup, light theme: the During the race step, with the switch that lets the coach speak first" width="32%">
   &nbsp;
-  <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve and the best-efforts curve" width="32%">
+  <img src="docs/images/profile-dark.jpg" alt="Power profile, dark theme: critical power, W' reserve, and the weekly training load with fitness and fatigue" width="32%">
   &nbsp;
   <img src="docs/images/review-dark.jpg" alt="Race review, dark theme: answers and spoken alerts in time order, each with a usefulness rating" width="32%">
 </p>

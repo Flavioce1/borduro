@@ -29,6 +29,8 @@ export function fmtDuration(s: number): string {
   const r = total % 60;
   return m > 0 ? `${m} min ${r} s` : `${r} s`;
 }
+/** Length of an effort: 300 -> "5 min"; 15 -> "15 s". */
+export const fmtWindow = (windowS: number) => (windowS % 60 === 0 ? `${windowS / 60} min` : fmtDuration(windowS));
 /** Accepts "42,5" as well as "42.5". Returns undefined unless the text is a positive number. */
 export function parsePositive(text: string): number | undefined {
   const n = Number(text.trim().replace(",", "."));
