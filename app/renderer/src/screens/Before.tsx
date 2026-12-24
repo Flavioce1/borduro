@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { courseBrief, rideBriefEndM } from "../../../../src/race/brief";
+import { GAME_NAMES } from "../../../../src/game/running";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
 import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RideMode, ZwiftRouteInfo } from "../../../shared/api";
 import { t, tn } from "../../../shared/i18n";
@@ -9,6 +10,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { PageHeading, ZwiftMark } from "../components/Shell";
+import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { TrainerHero } from "../components/TrainerHero";
 import { clock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceSource } from "../race/engine";
@@ -27,12 +29,15 @@ export interface InProgressOffer {
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
   /** Starts by itself on a Zwift ride (setting), when the screen shown allows it. */
   autoStartRace?: boolean;
+  /** The numbers on the game's screen are read (setting), and the button that turns it on. */
+  readScreen?: boolean;
+  onReadScreen?: () => void;
   /** When the last race of this session ended: the ride it took place in never starts another one by itself. */
   lastRaceEndMs?: number;
   /** A race has a finish line and a target distance; a ride has neither. */
@@ -48,6 +53,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
   const [seenIdle, setSeenIdle] = useState(false);
   const [km, setKmText] = useState(recentKm[0] !== undefined ? fmtKm(recentKm[0] * 1000) : "");
   const [userEditedKm, setUserEditedKm] = useState(false);
+  /** The distance shown came from Zwift's route. */
+  const filledIn = useRef(false);
   const [demo, setDemo] = useState<DemoRide>();
   const [liveGame, setLiveGame] = useState<GameProgressMessage>();
   const [liveRivals, setLiveRivals] = useState<RivalsSnapshot>();
@@ -77,16 +84,22 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
     };
   }, []);
 
-  const freshSauceSelf = liveRivals?.self && now - liveRivals.updatedAtMs < 15_000 ? liveRivals.self : undefined;
-  const freshFit = liveGame?.progress && !liveGame.progress.saved && now - liveGame.progress.lastSampleMs < 90_000 ? liveGame.progress : undefined;
-  const freshLogRoute = zwiftRoute && now - zwiftRoute.logMtimeMs < 2 * 3_600_000 ? zwiftRoute : undefined;
+  const { status: screen, reading: lastReading, download: downloadReader } = useScreenReader();
+  const otherGame = screen?.game && screen.game !== "zwift" ? GAME_NAMES[screen.game] : undefined;
+  // Zwift's route and files say nothing of a ride in another game.
+  const freshSauceSelf = !otherGame && liveRivals?.self && now - liveRivals.updatedAtMs < 15_000 ? liveRivals.self : undefined;
+  const freshFit = !otherGame && liveGame?.progress && !liveGame.progress.saved && now - liveGame.progress.lastSampleMs < 90_000 ? liveGame.progress : undefined;
+  const freshLogRoute = !otherGame && zwiftRoute && now - zwiftRoute.logMtimeMs < 2 * 3_600_000 ? zwiftRoute : undefined;
   const zwiftActive = freshSauceSelf !== undefined || freshFit !== undefined;
+  // Read on screen, a ride is under way once the rider moves.
+  const reading = otherGame && screen?.state === "reading" ? lastReading : undefined;
+  const riding = zwiftActive || (reading !== undefined && ((reading.speedKmh ?? 0) > 0 || (reading.distanceM ?? 0) > 0));
   // After a race, only another ride counts: one whose file started later, or activity after a silence of the game.
   useEffect(() => {
-    if (!zwiftActive) idleSince.current = Date.now();
+    if (!riding) idleSince.current = Date.now();
     else if (Date.now() - idleSince.current >= NEW_RIDE_IDLE_MS) setSeenIdle(true);
-  }, [zwiftActive]);
-  const rideStartMs = freshFit?.rideStartMs;
+  }, [riding]);
+  const rideStartMs = freshFit?.rideStartMs ?? reading?.rideStartMs;
   const newRide = lastRaceEndMs === undefined || (rideStartMs !== undefined ? rideStartMs > lastRaceEndMs : seenIdle);
   // The route's finish in ride metres: where earlier rides logged it, else lead-in + length.
   const learnedFinishM =
@@ -101,8 +114,13 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
       setKmText(fmtKm(freshSauceSelf.remainingM));
     } else if (routeTotalM) {
       setKmText(fmtKm(routeTotalM));
+      filledIn.current = true;
+    } else if (otherGame && filledIn.current) {
+      // Filled in from Zwift's last route, before the other game was detected.
+      setKmText(recentKm[0] !== undefined ? fmtKm(recentKm[0] * 1000) : "");
+      filledIn.current = false;
     }
-  }, [userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
+  }, [userEditedKm, freshSauceSelf?.remainingM, routeTotalM, otherGame]);
 
   const setKm = (value: string) => {
     setUserEditedKm(true);
@@ -112,7 +130,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
   const ride = mode === "ride";
   const meters = ride || distance === undefined ? 0 : distance * 1000;
   const validDistance = ride || (meters > 0 && Number.isFinite(meters));
-  const liveReady = power.state === "connected" || zwiftActive;
+  const liveReady = power.state === "connected" || riding;
   const sourceReady = liveReady || demo !== undefined;
   const ready = profile?.ok === true && validDistance && sourceReady;
 
@@ -130,17 +148,17 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
   useEffect(() => {
     // A race left by the last session waits for the rider's choice: a new one never starts over it by itself.
     if (!autoStartRace || autoStarted.current || inProgress) return;
-    if (ready && zwiftActive && newRide) {
+    if (ready && riding && newRide) {
       autoStarted.current = true;
       // A distance filled in from the route counts from the start of the ride, already under way.
       const fromRoute = !userEditedKm && !freshSauceSelf?.remainingM && routeTotalM !== undefined;
       onStart({ kind: "sensors", ...(mode === "race" && fromRoute && { fromRideStart: true }) }, meters, mode);
     }
-  }, [autoStartRace, ready, zwiftActive, newRide, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
+  }, [autoStartRace, ready, riding, newRide, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")
-    : !sourceReady ? t("Connect a power sensor or start a Zwift ride.")
+    : !sourceReady ? t("Connect a power sensor or start a ride in your game.")
     : !validDistance ? t("Enter the target distance.") : "";
 
   const zwiftSummary = freshSauceSelf
@@ -157,7 +175,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
         : undefined;
 
   // Before the ride only: the course from its start to the finish (one lap in a ride), from the rider's earlier rides.
-  const brief = course?.profile && !freshFit && (ride || meters > 0) ? courseBrief(course.profile, ride ? rideBriefEndM(course.profile) : meters) : undefined;
+  const brief = course?.profile && !otherGame && !freshFit && (ride || meters > 0) ? courseBrief(course.profile, ride ? rideBriefEndM(course.profile) : meters) : undefined;
   const briefText = brief && [
     `${fmtKm(brief.km * 1000)} km`,
     brief.climbs > 0 ? tn(brief.climbs, "{n} climb", "{n} climbs") : t("no climb"),
@@ -188,6 +206,22 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, las
                   {t("Course from your earlier rides: {brief}", { brief: briefText })}
                 </p>
               )}
+            </div>
+          )}
+          {otherGame && screen && (
+            <div className="rise grid gap-2 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5" data-testid="game-detected">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-[620]" role="status">{t("{game} detected", { game: otherGame })}</p>
+                {ready && riding && !zwiftActive && <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>}
+              </div>
+              {readScreen
+                ? <ScreenReaderState status={screen} reading={reading} onDownload={downloadReader} />
+                : (
+                  <>
+                    <p className="text-sm text-muted-foreground">{screenNotice()}</p>
+                    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onReadScreen}>{t("Show the same numbers as {game}", { game: otherGame })}</Button>
+                  </>
+                )}
             </div>
           )}
           <div className="panel px-4 py-1">

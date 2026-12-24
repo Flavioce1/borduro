@@ -314,6 +314,9 @@ describe("RaceEngine partial answer replacement", () => {
         };
       },
       onGameProgress: () => () => undefined,
+      onScreenReading: () => () => undefined,
+      onScreenStatus: () => () => undefined,
+      screenStatus: async () => ({ state: "idle" }),
       onRivals: () => () => undefined,
       onCourse: () => () => undefined,
       getLiveGame: async () => ({}),

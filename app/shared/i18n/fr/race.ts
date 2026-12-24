@@ -40,7 +40,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   // Before the race
   "Computing your profile…": "Calcul du profil en cours…",
   "Check your rides folder in Settings.": "Vérifie ton dossier de sorties dans les réglages.",
-  "Connect a power sensor or start a Zwift ride.": "Connecte un capteur de puissance ou lance une sortie Zwift.",
+  "Connect a power sensor or start a ride in your game.": "Connecte un capteur de puissance ou lance une sortie dans ton jeu.",
   "Enter the target distance.": "Renseigne la distance cible.",
   "Zwift race detected ({event})": "Course Zwift détectée ({event})",
   "Zwift ride detected": "Sortie Zwift détectée",

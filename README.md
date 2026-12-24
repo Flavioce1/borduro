@@ -235,22 +235,39 @@ Borduro reads a game through a small adapter ([`src/game/adapter.ts`](src/game/a
 what it offers (progress, grade, course profile, event, riders nearby, ride history), each with a quality,
 **exact** (from the game), **estimated** (computed by Borduro) or **none**, and its typical lag.
 
-| | Zwift | Sensors only (any game, or none) |
-| --- | --- | --- |
-| Distance and speed | Exact: activity file every ~40 s + positions in the log every ~8 s | Estimated from power with a road-cycling model, always shown with "≈" |
-| Power, heart rate, cadence | From your sensors; else from the activity file (written every ~40 s), ignored past 90 s | From your sensors |
-| Grade | None from the game | The grade the game sends the trainer, if the trainer shares it (**untested**) |
-| Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None |
-| Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance |
-| Riders nearby | Sauce for Zwift (optional), in memory only | None |
-| Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) |
+| | Zwift | Rouvy and MyWhoosh (screen reading, off by default, **untested** in a live ride) | Sensors only (any game, or none) |
+| --- | --- | --- | --- |
+| Distance and speed | Exact: activity file every ~40 s + positions in the log every ~8 s | The game's own numbers, read about once a second | Estimated from power with a road-cycling model, always shown with "≈" |
+| Power, heart rate, cadence | From your sensors; else from the activity file (written every ~40 s), ignored past 90 s | The game's numbers on display; your sensors, when connected, for the reserve | From your sensors |
+| Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it (**untested**) |
+| Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None | None |
+| Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance | None: the rider types the distance |
+| Riders nearby | Sauce for Zwift (optional), in memory only | None | None |
+| Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) | None (import FIT files or connect Strava) |
 
 **Zwift** is read from the files it writes on the rider's computer ([`src/game/zwift.ts`](src/game/zwift.ts)).
 
+**Which game is running** is detected by itself, from the names of the running programs
+([`src/game/running.ts`](src/game/running.ts)).
+
+**Rouvy and MyWhoosh** write no live ride file. When the rider turns it on (**Settings → Rouvy and MyWhoosh**),
+Borduro reads the numbers in the game's window, so that both show the same distance, speed, power, heart rate and
+cadence. One part of that one window is captured once a second and read on the computer by a small text recognition
+model (13 MB, downloaded once); no picture is sent. A number read with doubt, or that jumps without being confirmed,
+is left out rather than guessed. Expect a delay of one to two seconds, sometimes a few more when a number has to be
+confirmed. Limits, stated plainly:
+
+- Tried on public screenshots and on a simulated game window, not yet on a real ride
+  ([field-test protocol](docs/FIELD-TESTS.md#rouvy-and-mywhoosh-on-screen-not-yet-run)).
+- A game update that moves its numbers can stop the reading until Borduro is updated. The game's window must stay
+  open, with its numbers visible.
+- On macOS, Borduro needs the **Screen Recording** permission.
+- The terms of both games forbid robots and data extraction, and do not mention reading one's own numbers on
+  screen. It is a grey area, so it is off by default and the app says so before it is turned on
+  ([docs/LEGAL.md](docs/LEGAL.md)). Zwift is never read on screen.
+
 **Sensors only** ([`src/game/sensorsOnly.ts`](src/game/sensorsOnly.ts)) works with the rider's own trainer and
-sensors and nothing else. It is the shared base for games that write no live ride file: Rouvy and MyWhoosh,
-for example, record the ride to a FIT file or Strava only after it ends, and their terms forbid packet capture
-and reverse engineering, so the trainer and sensors are the only legitimate live source. Speed and distance come
+sensors and nothing else, for any game that shares nothing live. Speed and distance come
 from the standard power-to-speed model ([`src/game/virtualSpeed.ts`](src/game/virtualSpeed.ts)): gravity, rolling
 resistance and air drag, with the rider's weight from Settings (no weight, no estimate) and an 8 kg bike. The
 grade comes from the trainer's Fitness Machine Status notifications when they arrive, else the road is taken as
@@ -262,9 +279,6 @@ How good is the estimate? On a synthetic Zwift-like ride with hidden game physic
 distance; fitted to the game's speed (the calibration hook, possible on Zwift where the exact speed is known), the
 error falls to about 0.2 %. Without any grade, on a hilly course, it is off by about 24 %: the trainer grade
 matters. The estimate is shown in **Settings → Sensor diagnostics** and is not used by the coach yet.
-
-Rouvy and MyWhoosh adapters do not exist yet; the interface leaves room for what they offer (no live distance,
-GPX routes before the ride, FIT history after it, Strava sync).
 
 ## Field testing
 
@@ -298,6 +312,7 @@ handlebar remote.
 | [`src/sensors`](src/sensors), [`src/live`](src/live) | Bluetooth decoding, live session |
 | [`src/race`](src/race) | Race progress, live distance, course profile, time to the finish on the road |
 | [`src/game`](src/game) | Game adapters (Zwift, sensors only) and the power-to-speed model |
+| [`src/screen`](src/screen) | Reading Rouvy's and MyWhoosh's numbers on screen |
 | [`src/history`](src/history) | FIT file parsing |
 | [`server/`](server) | Minimal API server: access tokens, fact validation, quotas, streaming (SSE) |
 | [`app/`](app) | Electron app: main process, sandboxed preload, React renderer |
@@ -306,7 +321,7 @@ handlebar remote.
 
 ## Privacy
 
-FIT files, raw power series, Strava data, voice recordings and the sensor log never leave the rider's computer. Speech is transcribed
+FIT files, raw power series, Strava data, voice recordings, pictures of the game's window and the sensor log never leave the rider's computer. Speech is transcribed
 locally and the audio file is deleted right away; the coach's voice is synthesized locally too. The server receives aggregated facts only and stores no
 race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
 leaves the computer. API keys are encrypted with the system keychain and never sent back to the interface.
@@ -318,7 +333,7 @@ See [docs/LEGAL.md](docs/LEGAL.md).
   (synthetic scenarios and a local-model script are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
 - An alert before a climb, from the course profile.
-- Rouvy and MyWhoosh adapters, built on the sensors-only base.
+- Rouvy and MyWhoosh: checks on real rides, then their routes (GPX) and ride history.
 
 ## Contributing
 

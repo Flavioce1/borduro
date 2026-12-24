@@ -2,6 +2,8 @@
  * What the main process (Node) exposes to the UI, through the preload script.
  * The UI has no direct access to Node: it is safer that way.
  */
+import type { GameApp } from "../../src/game/running";
+import type { ScreenCaptureRequest, ScreenFrame, ScreenReading, ScreenStatus } from "./screen";
 import type { AlertMonitorSnapshot } from "../../src/coach/alerts";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
@@ -83,6 +85,8 @@ export interface RaceJournal {
   date: string;
   /** "sensors" for a live race; "replay <file>" in journals saved by the former replay mode. */
   source: string;
+  /** The app ridden in, when it was not Zwift. */
+  game?: GameApp;
   /** Absent from journals saved before rides were coached: those are races. */
   mode?: RideMode;
   /** Target distance of a race; 0 for a ride. */
@@ -327,6 +331,21 @@ export interface CoachApi {
   exportJournal(markdown: string): Promise<string | undefined>;
   /** Updates from the inProgressActivity.fit file written by Zwift. */
   onGameProgress(callback: (message: GameProgressMessage) => void): () => void;
+  /** The running game and what is happening with the reading of its screen (see app/shared/screen.ts). */
+  screenStatus(): Promise<ScreenStatus & { capture?: ScreenCaptureRequest; reading?: ScreenReading }>;
+  onScreenStatus(callback: (status: ScreenStatus) => void): () => void;
+  /** Downloads the reader; resolves with the status once it ends. */
+  downloadScreenReader(): Promise<ScreenStatus>;
+  /** macOS: asks to see the game's window, then opens the system setting when it was refused before. */
+  allowScreenReading(): Promise<void>;
+  /** The window to capture, or undefined to stop. */
+  onScreenCapture(callback: (request: ScreenCaptureRequest | undefined) => void): () => void;
+  sendScreenFrame(frame: ScreenFrame): void;
+  screenCaptureEnded(): void;
+  /** Numbers read on the game's screen, about once a second. */
+  onScreenReading(callback: (reading: ScreenReading) => void): () => void;
+  /** Reveals the test recordings in the system file manager. */
+  showScreenTrials(): Promise<void>;
   /** Nearby riders and live game telemetry (Phase 4, read-only, in memory). */
   onRivals(callback: (snapshot: RivalsSnapshot) => void): () => void;
   /** Last known state of the current Zwift ride (FIT file + route log + Sauce). */
