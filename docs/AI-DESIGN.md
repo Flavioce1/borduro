@@ -488,6 +488,8 @@ these, because it writes the word it expects, so the audio was read by a
 pronunciation. [`frenchVoice.ts`](../src/coach/frenchVoice.ts) respells those words the way they sound ("watte",
 "soissante", "vint"), for this voice only: the screen, the system voices and Pocket keep the real spelling. On twelve
 sentences made of the difficult words, read once by each of the ten voices, wrong sounds fell from 12.6 % to 4.5 %.
+On the lines of `scripts/voice-eval`, Whisper large-v3-turbo got 8.3 % of the French words wrong before and 2.3 % after,
+and read 54 then 58 of the 58 figures; in English, 1.6 % then none, and all 52 figures both times.
 
 The Supertonic defaults were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
 twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
