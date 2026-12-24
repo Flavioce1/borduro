@@ -38,11 +38,23 @@ const fakeLlm: Llm = {
 };
 const llm = fake || !apiKey ? fakeLlm : new AnthropicLlm(apiKey, model);
 
-createCoachServer({
+const server = createCoachServer({
   llm,
   tokens,
   perHour,
   log: (l) => console.log(new Date().toISOString(), l),
-}).listen(port, host, () =>
+});
+server.listen(port, host, () =>
   console.log(`Coach server on http://${host}:${port} (model: ${fake ? "simulated" : model})`),
 );
+
+// `docker stop` and Ctrl+C: take no new question, let the answers under way finish, then exit. As the first process of
+// a container, Node ignores SIGTERM without a handler, and Docker kills it after 10 seconds, answers included.
+const STOP_TIMEOUT_MS = 8000;
+const stop = () => {
+  console.log("Stopping the coach server.");
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), STOP_TIMEOUT_MS).unref();
+};
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);
