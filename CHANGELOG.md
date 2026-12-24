@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
+  offer now shows after a reload or a closed window, not only after a restart of the app.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a

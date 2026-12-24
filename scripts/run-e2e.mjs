@@ -28,6 +28,9 @@ env.E2E_ACTIVITIES_DIR = writeDemoData(rides).activitiesDir;
 const main = electron("scripts/e2e-check.cjs");
 if (main.status !== 0) process.exit(main.status ?? 1);
 
+const windowCrash = electron("scripts/e2e-resume.cjs", { E2E_RESUME_PHASE: "window-crash", E2E_USER_DATA: userData });
+if (windowCrash.status !== 0) process.exit(windowCrash.status ?? 1);
+
 // A race that survives the app being killed: the same data folder across three launches (see e2e-resume.cjs).
 const crash = electron("scripts/e2e-resume.cjs", { E2E_RESUME_PHASE: "crash", E2E_USER_DATA: userData });
 // The crash phase ends by killing itself once the race is saved (it leaves a marker first); any other end is a failure.
