@@ -240,10 +240,24 @@ describe("Borduro killed during a race", () => {
     // Only the seconds the game had not written yet are missing from the reserve.
     expect(Math.abs(engine.session.balanceJ - reference.balanceJ) / MODEL.wPrime).toBeLessThan(0.17);
 
+    // The curves go on where they were, on the race clock, with a hole only where nothing was recorded.
+    const trace = engine.journal().trace;
+    if (!trace) throw new Error("No curves");
+    expect(Math.abs(trace.startS + trace.power.length * trace.stepS - engine.elapsedS())).toBeLessThanOrEqual(2 * trace.stepS);
+    expect(trace.power.filter((w) => w === null).length * trace.stepS).toBeLessThanOrEqual(60);
+    const surge = Math.round((330 - trace.startS) / trace.stepS);
+    expect([330, 215]).toContain(trace.power[surge]);
+
     const { seen, each } = follow();
     await ride(() => live.zwift.distanceM > 11_200, each);
     expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
     expectFinishAtTheLine(seen);
+
+    // Frozen at the finish: the review reads the same curves however long it stays open.
+    engine.stop();
+    const final = engine.journal().trace;
+    await live.wait(30);
+    expect(engine.journal().trace).toEqual(final);
   }, 30_000);
 
   it("keeps the learned finish and the distance to go steady across the restart", async () => {

@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Race review: the whole race as curves (power, heart rate, W′ reserve), with the coach's answers and alerts at the
+  moment they were given, and what the rider did in the two minutes after each one. The curves are recorded in steps
+  of 5 s or more, saved with the race on the computer and never sent. Races saved before this have no curves and
+  read as before.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a

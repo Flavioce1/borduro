@@ -77,6 +77,10 @@ words, and sensor states are written, so nothing depends on color alone. Text an
 
 - The power curve is an inline SVG: one series, a wash under it, the critical power as a labeled reference line,
   a crosshair with a tooltip under the pointer, and the same numbers in a table underneath.
+- The race curves of the review are three plots on one time axis (power, heart rate, reserve), each with its own
+  scale and never two scales on one plot. Power wears `--series`, heart rate `--ink-soft`, the reserve `--reserve`.
+  The advice sits in a lane above, one icon per verdict so that color is never alone; the pointer or the arrow keys
+  read the values, a press opens the advice, and a table gives the same figures. A hole in a curve is a missing reading.
 - The reserve gauge is a bar cut in leaning segments; its value is always written next to it.
 - Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
 

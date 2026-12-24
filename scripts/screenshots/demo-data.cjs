@@ -168,4 +168,52 @@ function writeDemoData(dir, now = new Date()) {
   return { activitiesDir: ACTIVITIES, newestRide: rideDate(now, daysAgo, time) };
 }
 
-module.exports = { writeDemoData };
+/** The newest race as [seconds, watts], shaped so that its reserve fits what the coach says in the review shot. */
+const REVIEW_BLOCKS = [
+  [40, 271], [260, 205], [20, 303], [220, 205], [60, 257], [40, 205], [120, 300], [145, 215], [120, 222], [25, 315], [125, 222],
+  [60, 279], [100, 222], [35, 293], [132, 222], [40, 330], [80, 228], [80, 226], [30, 326], [80, 226], [45, 292], [33, 226],
+  [40, 228], [50, 306], [70, 228], [30, 350], [100, 228], [60, 298], [70, 228], [80, 240], [130, 234], [40, 408], [180, 234], [101, 284],
+];
+
+/**
+ * The curves of that race, in the format of src/live/trace.ts, and the summary that goes with them: the made-up
+ * rider's CP and W′, the reserve model of src/engine/wBalance.ts, and a heart-rate strap lost for 80 s.
+ */
+function reviewCurves() {
+  seed = SEED;
+  const cp = 247;
+  const wPrime = 19_700;
+  const stepS = 5;
+  const power = [];
+  const hr = [];
+  const reserve = [];
+  let balance = wPrime;
+  let beats = 112;
+  let drift = 0;
+  let total = 0;
+  let t = 0;
+  let step = [];
+  for (const [seconds, watts] of REVIEW_BLOCKS) {
+    for (let i = 0; i < seconds; i++) {
+      drift = drift * 0.9 + (rnd() - 0.5) * 9;
+      const now = Math.round(watts + drift);
+      balance = now > cp ? balance - (now - cp) : Math.min(wPrime, balance + (wPrime - balance) / (546 * Math.exp(-0.01 * (cp - now)) + 316));
+      beats += (96 + now * 0.25 + t / 400 - beats) * 0.025;
+      total += now;
+      step.push({ now, beats, percent: (balance / wPrime) * 100 });
+      t++;
+      if (step.length < stepS) continue;
+      const mean = (key) => Math.round(step.reduce((sum, s) => sum + s[key], 0) / step.length);
+      power.push(mean("now"));
+      hr.push(t > 905 && t <= 985 ? null : mean("beats"));
+      reserve.push(Math.round(Math.min(...step.map((s) => s.percent))));
+      step = [];
+    }
+  }
+  return {
+    trace: { startS: 0, stepS, cp, power, hr, reserve },
+    summary: { durationS: t, avgPower: Math.round(total / t), minBalancePercent: Math.min(...reserve), gapS: 0 },
+  };
+}
+
+module.exports = { reviewCurves, writeDemoData };

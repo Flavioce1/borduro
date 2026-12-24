@@ -77,6 +77,18 @@ describe("local journal", () => {
     await expect(listRaces(dir)).resolves.toEqual([withAlerts, before]);
   });
 
+  it("keeps the curves of the race, still reads journals without them, and leaves damaged curves out", async () => {
+    const trace = { startS: 0, stepS: 5, cp: 250, power: [200, null, 310], hr: [140, 141, null], reserve: [100, null, 97] };
+    const withCurves: RaceJournal = { ...race, trace };
+    const before = { ...race, date: "2026-11-29T11:00:00.000Z" };
+    const damaged = { ...race, date: "2026-11-28T11:00:00.000Z" };
+    await saveRace(dir, withCurves);
+    await fs.writeFile(path.join(dir, "before-curves.json"), JSON.stringify(before));
+    await fs.writeFile(path.join(dir, "damaged-curves.json"), JSON.stringify({ ...damaged, trace: { ...trace, power: [200, "x"] } }));
+
+    await expect(listRaces(dir)).resolves.toEqual([withCurves, before, damaged]);
+  });
+
   it("skips a journal whose alerts are damaged, like one with a damaged exchange", async () => {
     await fs.writeFile(path.join(dir, "bad-alert.json"), JSON.stringify({ ...race, alerts: [{ atS: "soon", rule: "x", text: "y" }] }));
     await fs.writeFile(path.join(dir, "bad-alerts.json"), JSON.stringify({ ...race, date: "2026-11-28T10:00:00.000Z", alerts: "none" }));

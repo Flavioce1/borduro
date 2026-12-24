@@ -523,6 +523,55 @@
   }
   .chart-tooltip strong { font-size: 15px; font-weight: 660; font-stretch: 84%; }
 
+  /* The race on one time axis: each measure on its own scale, the advice in a lane above. */
+  .race-curves { position: relative; --tone: var(--series); }
+  .race-curves > svg { display: block; overflow: visible; }
+  .race-curves [data-tone="power"] { --tone: var(--series); }
+  .race-curves [data-tone="hr"] { --tone: var(--ink-soft); }
+  .race-curves [data-tone="reserve"] { --tone: var(--reserve); }
+  .race-curves .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .race-curves .axis-label { fill: var(--ink-soft); font-size: 11px; font-weight: 500; }
+  .race-curves .plot-title { fill: var(--ink); font-size: 13px; font-weight: 620; }
+  /* The names stay readable where the line of a piece of advice crosses them. */
+  .race-curves .plot-title, .race-curves .cp-label { paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+  .race-curves .curve { fill: none; stroke: var(--tone); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .race-curves .area { fill: var(--tone); opacity: 0.12; }
+  .race-curves .cp-line { stroke: var(--reserve); stroke-width: 1.5; }
+  .race-curves .cp-label { fill: var(--gold-ink); font-size: 11px; font-weight: 620; }
+  .race-curves .stem { stroke: var(--line-strong); stroke-width: 1; opacity: 0.4; transition: opacity var(--dur-2) var(--ease-out); }
+  .race-curves .stem[data-active="true"] { opacity: 1; }
+  .race-curves .crosshair { stroke: var(--line-strong); stroke-width: 1; }
+  .race-curves .dot { fill: var(--tone); stroke: var(--card); stroke-width: 2; }
+  .race-curves .reader { position: absolute; cursor: crosshair; border-radius: 6px; }
+  .race-curves .line-key { width: 12px; height: 2px; border-radius: 1px; background: var(--tone); }
+
+  .advice-mark {
+    position: absolute;
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 999px;
+    transform: translateX(-50%);
+  }
+  .advice-mark:hover, .advice-mark:focus-visible { z-index: 2; }
+  .advice-mark:focus-visible { outline-offset: 0; }
+  .mark-disc {
+    display: inline-grid;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    place-items: center;
+    border: 1px solid var(--verdict-ink, var(--line-strong));
+    border-radius: 999px;
+    background: var(--verdict-bg, var(--card));
+    color: var(--verdict-ink, var(--ink-soft));
+  }
+  .mark-disc > svg { width: 12px; height: 12px; stroke-width: 2.75; }
+
+  .curves-tooltip { max-width: min(270px, 60vw); white-space: normal; transform: translateX(14px); }
+  .curves-tooltip[data-side="left"] { transform: translateX(calc(-100% - 14px)); }
+
   .bar-track {
     overflow: hidden;
     height: 6px;
@@ -652,6 +701,8 @@
     overflow-wrap: anywhere;
   }
   .advice-item:last-child { border-bottom: 0; }
+  /* Reached from its mark on the race curves. */
+  .advice-item:focus { outline: none; background: var(--accent); box-shadow: -12px 0 0 var(--accent), 12px 0 0 var(--accent); }
 
   /* ---------- Motion ---------- */
 
