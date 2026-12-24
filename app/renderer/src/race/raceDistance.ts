@@ -1,0 +1,254 @@
+import type { CourseContext } from "../../../../src/coach/ahead";
+import { estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
+import { FinishLine, type FinishLineSnapshot, type FinishLineState } from "../../../../src/race/routeFinish";
+import type { RivalsSnapshot } from "../../../../src/rivals/types";
+import type { CourseMessage, RaceResumeState, RideMode } from "../../../shared/api";
+
+/**
+ * The game first writes a ride file about 40 s into the ride: a ride this young when Start is pressed (or one that
+ * begins after it) is raced from its start.
+ */
+const RIDE_JUST_STARTED_MS = 60_000;
+
+/** A gradient read from the game file is passed on for this long after its record. */
+const GRADE_MAX_AGE_MS = 60_000;
+
+export interface Progress {
+  remainingM: number;
+  /** Average speed over 5 min, used to estimate the time remaining. */
+  speedKmh: number;
+  /** Lag of the distance source, in seconds (game file). */
+  lagS: number;
+  /** Zwift is logging no position: the distance moves on at the recent speed. */
+  estimated?: boolean;
+  /** The game logged the last lap of the route as complete: the finish is reached. */
+  finished?: boolean;
+}
+
+export interface RaceDistanceOptions {
+  raceDistanceM: number;
+  mode: RideMode;
+  /** False in the demo, whose distance comes from the recorded ride (see DemoRide). */
+  live: boolean;
+  /** Joining a ride under way: distance and clock count from the start of the game ride. */
+  fromRideStart: boolean;
+  /** When the race started, on the wall clock (ms). */
+  startedAt: number;
+  /** The rider's own figures from Sauce, undefined when absent or stale. */
+  sauce: (nowMs: number) => RivalsSnapshot["self"];
+  /** Adds a line to the race's notes. */
+  note: (text: string) => void;
+}
+
+/**
+ * Where the rider is in the race, from the game's file: start of the race on the game's odometer, distance typed by
+ * the rider, finish learned from the game's log, place on the course.
+ */
+export class RaceDistance {
+  course: CourseMessage | undefined;
+  private game: GameProgress | undefined;
+  private startDistanceM: number | undefined;
+  /** The distance to go the rider typed, brought up to `atMs`, until the game's odometer takes over. */
+  private manual: { remainingM: number; atMs: number } | undefined;
+  /** The rider corrected the distance: Sauce's figure, the one they corrected, no longer replaces it. */
+  private corrected = false;
+  /** Where the game puts the finish, from its log (see src/race/routeFinish.ts). */
+  private readonly finishLine = new FinishLine();
+  /** The game ride the start distance belongs to (first record of its file). */
+  private anchorRideStartMs: number | undefined;
+  /** Joining a ride under way: the race clock counts from the start of that game ride. */
+  private clockRideStartMs: number | undefined;
+  /** Distance to go when the race was saved, to anchor it again if the game started another ride meanwhile. */
+  private resumedRemainingM: number | undefined;
+
+  constructor(private readonly o: RaceDistanceOptions) {
+    if (o.fromRideStart) this.startDistanceM = 0;
+  }
+
+  /** Distance anchor and corrections of a race saved before a restart. */
+  restore(r: RaceResumeState, savedAtMs: number): void {
+    this.startDistanceM = r.startDistanceM;
+    // The race went on while the app was closed: the typed distance catches up as soon as a speed is known.
+    if (r.manualRemainingM !== undefined) this.manual = { remainingM: r.manualRemainingM, atMs: savedAtMs };
+    this.corrected = r.manualRemainingM !== undefined || r.finishLine?.manual === true;
+    this.anchorRideStartMs = r.rideStartMs;
+    if (this.o.fromRideStart) this.clockRideStartMs = r.rideStartMs;
+    this.resumedRemainingM = r.remainingM;
+    if (r.finishLine) this.finishLine.restore(r.finishLine);
+  }
+
+  finishSnapshot(): FinishLineSnapshot {
+    return this.finishLine.snapshot();
+  }
+
+  /** The anchor on the game's odometer, as saved with the race. */
+  anchorSnapshot(): Pick<RaceResumeState, "rideStartMs" | "startDistanceM" | "manualRemainingM"> {
+    return {
+      ...(this.anchorRideStartMs !== undefined && { rideStartMs: this.anchorRideStartMs }),
+      ...(this.startDistanceM !== undefined && { startDistanceM: this.startDistanceM }),
+      ...(this.manual && { manualRemainingM: this.manual.remainingM }),
+    };
+  }
+
+  /** Time of the last distance read from the game's file (ms). */
+  get lastSampleMs(): number | undefined {
+    return this.game?.lastSampleMs;
+  }
+
+  /** Start of the race clock (ms). */
+  get clockStartMs(): number {
+    return this.clockRideStartMs ?? this.o.startedAt;
+  }
+
+  /** The rider's figure for the distance to go wins over the game's log from now on. */
+  setRemaining(remainingM: number): void {
+    // The correction already applied stays in it.
+    const correctionM = this.finishState().correctionM;
+    this.finishLine.freeze();
+    const now = Date.now();
+    this.corrected = true;
+    const fileLagS = this.game ? Math.max(0, (now - this.game.lastSampleMs) / 1000) : Infinity;
+    // Zwift file too old: anchoring to it would leave the distance unknown. The typed value moves on by itself.
+    if (this.o.live && this.game && fileLagS <= MAX_FILE_LAG_S) {
+      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * fileLagS;
+      this.startDistanceM = currentM - (this.o.raceDistanceM + correctionM - remainingM);
+      this.manual = undefined;
+    } else {
+      this.manual = { remainingM, atMs: now };
+    }
+  }
+
+  /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
+  onGame(p: GameProgress, now: number): boolean {
+    // A ride already over when the race started is not the one being raced.
+    if (p.saved && p.rideStartMs !== this.anchorRideStartMs) return false;
+    const lagS = (now - p.lastSampleMs) / 1000;
+    if (this.o.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
+    if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
+      this.anchorAgain(now);
+    }
+    this.game = p;
+    if ((this.startDistanceM === undefined || this.manual) && lagS < 90) this.align(p, lagS, now);
+    if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
+    return true;
+  }
+
+  /**
+   * The game started another ride (it restarted while the race was saved): the start distance belongs to the old
+   * file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
+   */
+  private anchorAgain(now: number): void {
+    const remainingM = this.progress()?.remainingM ?? this.resumedRemainingM;
+    this.startDistanceM = undefined;
+    if (this.o.mode === "race" && remainingM !== undefined) this.manual = { remainingM, atMs: now };
+    // That distance already includes the correction learned on the old file: it must not be added a second time.
+    this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
+    this.o.note("The game started another ride: distance anchored again.");
+  }
+
+  /** Sets the start of the race on the game's odometer. */
+  private align(p: GameProgress, lagS: number, now: number): void {
+    const currentM = p.distanceM + (p.speedKmh / 3.6) * lagS;
+    const manualM = this.advanceManual(now);
+    if (manualM !== undefined) {
+      this.startDistanceM = currentM - (this.o.raceDistanceM + this.finishState(now).correctionM - manualM);
+      this.manual = undefined;
+    } else {
+      // What was ridden before the file first showed up belongs to the race too.
+      const fromItsStart = p.rideStartMs !== undefined && p.rideStartMs >= this.o.startedAt - RIDE_JUST_STARTED_MS;
+      this.startDistanceM = fromItsStart ? 0 : currentM;
+    }
+    this.o.note("Start aligned with the Zwift odometer.");
+  }
+
+  /** Remaining distance and speed, or undefined when unknown (always in a ride, which has no finish). */
+  progress(): Progress | undefined {
+    if (this.o.mode === "ride") return undefined;
+    const now = Date.now();
+    // Exact remaining distance of the Zwift race from Sauce (takes priority unless manually reset)
+    const self = this.o.sauce(now);
+    if (self?.remainingM !== undefined && !this.corrected) {
+      return { remainingM: self.remainingM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0 };
+    }
+    // The rider's figure comes first: with one in force, the game's odometer is the one that was silent or wrong.
+    const manualM = this.advanceManual(now);
+    if (manualM !== undefined) return { remainingM: manualM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0, estimated: true };
+    if (this.game && this.startDistanceM !== undefined) {
+      const finish = this.finishState(now);
+      const r = estimateRemaining(Math.max(1, this.o.raceDistanceM + finish.correctionM), this.startDistanceM, this.game, now);
+      if (finish.finished) return { remainingM: 0, speedKmh: this.game.trendSpeedKmh, lagS: r?.lagS ?? 0, finished: true };
+      if (r) {
+        return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS, ...(this.game.estimated && { estimated: true }) };
+      }
+    }
+    // Corrected, but the odometer went silent since: Sauce's own figure is still better than none.
+    if (self?.remainingM !== undefined) return { remainingM: self.remainingM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0 };
+    return undefined;
+  }
+
+  /** Speed to use without the game's odometer: Sauce's, or the last trend read from the game's file. */
+  private recentSpeedKmh(now: number): number | undefined {
+    return this.o.sauce(now)?.speedKmh ?? this.game?.trendSpeedKmh;
+  }
+
+  /** Moves the typed distance on by the road ridden since the last call; undefined when none is in force. */
+  private advanceManual(now: number): number | undefined {
+    const speedKmh = this.recentSpeedKmh(now);
+    // Without any speed yet, the time is kept to catch up once one is known.
+    if (!this.manual || speedKmh === undefined) return this.manual?.remainingM;
+    const dtS = Math.max(0, (now - this.manual.atMs) / 1000);
+    this.manual = { remainingM: Math.max(0, this.manual.remainingM - (speedKmh / 3.6) * dtS), atMs: now };
+    return this.manual.remainingM;
+  }
+
+  /**
+   * The finish as the game's log places it, for a race on the route being ridden: a correction of the race distance
+   * and whether the game logged the finish. While the course of this ride is not known (just after a restart, or once
+   * the ride is saved in the game), what was already learned holds: dropping it would make the distance jump.
+   */
+  private finishState(now = Date.now()): FinishLineState {
+    const c = this.course;
+    const g = this.game;
+    if (this.o.mode === "ride" || !this.o.live) return { correctionM: 0, finished: false };
+    if (this.startDistanceM === undefined || !c?.finish || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return this.finishLine.state();
+    return this.finishLine.update(c.route, c.finish, this.startDistanceM + this.o.raceDistanceM, now);
+  }
+
+  /** Recent in-game speed (km/h, last ~16 s), undefined when the source is too old. */
+  liveSpeedKmh(): number | undefined {
+    if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
+    return this.game.speedKmh;
+  }
+
+  /** Distance covered since the start (m), or undefined when the game's distance is unknown or too old. */
+  doneM(): number | undefined {
+    const now = Date.now();
+    if (!this.game || this.startDistanceM === undefined) return undefined;
+    const lagS = Math.max(0, (now - this.game.lastSampleMs) / 1000);
+    if (lagS > MAX_FILE_LAG_S) return undefined;
+    return Math.max(0, this.game.distanceM - this.startDistanceM + (this.game.speedKmh / 3.6) * lagS);
+  }
+
+  /**
+   * The route profile and the rider's place on it, in the game file's distance (lead-in included). Only a profile
+   * built with this very ride counts: one from another ride, or from before it, says nothing of this position.
+   */
+  courseContext(): CourseContext | undefined {
+    const c = this.course;
+    const g = this.game;
+    if (!c?.profile || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return undefined;
+    const lagS = Math.max(0, (Date.now() - g.lastSampleMs) / 1000);
+    if (lagS > MAX_FILE_LAG_S) return undefined;
+    return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS };
+  }
+
+  /**
+   * Gradient of the last 200 m ridden, from the game file. The file is written about every 40 s: an older
+   * record describes another part of the road, so it is left out rather than passed as current.
+   */
+  gradePct(): number | undefined {
+    const g = this.game;
+    if (g?.gradePct === undefined || g.fileSampleMs === undefined) return undefined;
+    return Date.now() - g.fileSampleMs <= GRADE_MAX_AGE_MS ? g.gradePct : undefined;
+  }
+}
