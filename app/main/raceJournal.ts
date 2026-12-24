@@ -4,26 +4,17 @@ import { randomUUID } from "node:crypto";
 import type { RaceRecord } from "../../src/coach/rider";
 import { isRaceTrace } from "../../src/live/trace";
 import { isReplaySource, type RaceJournal } from "../shared/api";
+import { retryWhileHeld } from "./heldFile";
 
 const pendingWrites = new Map<string, Promise<string | undefined>>();
 
 /** On Windows, an antivirus or the search indexer can hold a file just written for a moment. */
-const HELD_FILE = new Set(["EPERM", "EACCES", "EBUSY"]);
-const RENAME_RETRY_MS = [20, 50, 100, 200, 400];
+const RENAME_WAITS_MS = [20, 50, 100, 200, 400];
 /** A downloaded model weighs up to 100 MB: its scan lasts longer. */
-export const MODEL_RENAME_RETRY_MS = [...RENAME_RETRY_MS, 1000, 2000, 4000];
+export const MODEL_RENAME_WAITS_MS = [...RENAME_WAITS_MS, 1000, 2000, 4000];
 
-export async function renameWithRetry(from: string, to: string, waits: readonly number[] = RENAME_RETRY_MS): Promise<void> {
-  for (const waitMs of waits) {
-    try {
-      return await fs.rename(from, to);
-    } catch (error) {
-      if (!HELD_FILE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-    }
-  }
-  await fs.rename(from, to);
-}
+export const renameWithRetry = (from: string, to: string, waitsMs: readonly number[] = RENAME_WAITS_MS): Promise<void> =>
+  retryWhileHeld(() => fs.rename(from, to), waitsMs);
 
 const LEFT_BEHIND = /\.(json|fit)\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/i;
 

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { getLanguage, t, type Language } from "../shared/i18n";
-import { MODEL_RENAME_RETRY_MS, renameWithRetry } from "./raceJournal";
+import { MODEL_RENAME_WAITS_MS, renameWithRetry } from "./raceJournal";
 
 const execFileAsync = promisify(execFile);
 
@@ -590,7 +590,7 @@ export async function downloadWhisperModel(
     const tmp = `${target}.${randomUUID()}.tmp`;
     try {
       await downloadOnce(spec, tmp, opts);
-      await renameWithRetry(tmp, target, MODEL_RENAME_RETRY_MS);
+      await renameWithRetry(tmp, target, MODEL_RENAME_WAITS_MS);
       opts.onProgress?.({ phase: "verifying", percent: 100 });
       return { ok: true, modelPath: target };
     } catch (e) {
