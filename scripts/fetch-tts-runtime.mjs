@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -40,16 +41,33 @@ const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "u
 const ownTarget = `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : [ownTarget];
 
+/** A server refuses or drops a download now and then, above all when several builds ask at once. */
+const RETRY_WAITS_S = [2, 5, 15, 30];
+
+/** The file at this address, only if it is the expected one. */
+async function download(url, algorithm, expected, encoding) {
+  for (let attempt = 0; ; attempt++) {
+    let problem;
+    try {
+      const res = await fetch(url);
+      const data = Buffer.from(await res.arrayBuffer());
+      if (!res.ok) problem = `HTTP ${res.status}`;
+      else if (createHash(algorithm).update(data).digest(encoding) !== expected) problem = "integrity mismatch, refusing the download";
+      else return data;
+    } catch (error) {
+      problem = error.cause?.message ?? error.message;
+    }
+    const waitS = RETRY_WAITS_S[attempt];
+    if (waitS === undefined) throw new Error(`${url}: ${problem}`);
+    console.warn(`${url}: ${problem}. Trying again in ${waitS} s.`);
+    await new Promise((resolve) => setTimeout(resolve, waitS * 1000));
+  }
+}
+
 async function unpack(name) {
   const entry = lock.packages[`node_modules/${name}`];
-  const res = await fetch(entry.resolved);
-  if (!res.ok) throw new Error(`${entry.resolved}: HTTP ${res.status}`);
-  const tarball = Buffer.from(await res.arrayBuffer());
   const [algorithm, expected] = entry.integrity.split("-", 2);
-  const actual = createHash(algorithm).update(tarball).digest("base64");
-  if (actual !== expected) throw new Error(`${name}: integrity mismatch, refusing the download.`);
-
-  return untar(tarball);
+  return untar(await download(entry.resolved, algorithm, expected, "base64"));
 }
 
 for (const target of targets) {
@@ -118,6 +136,32 @@ for (const target of targets) {
   console.log(`Pocket ${target} onnxruntime-node@${node.version}: ${native.join(", ")}`);
 }
 
+// Windows: the Pocket runtime needs Microsoft's C++ runtime, which a new PC does not have. Its files, copied from Visual
+// Studio (their license allows it), go next to the addon: Windows looks there first, before any older copy on the PC.
+const CRT_FILES = ["msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"];
+/** The version ONNX Runtime was linked with: an older runtime can crash it. */
+const CRT_MINIMUM = [14, 40];
+
+function visualStudioRuntime() {
+  if (process.platform !== "win32") throw new Error("The Windows runtime can only be prepared on Windows: it needs Visual Studio's C++ runtime.");
+  const vswhere = path.join(process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)", "Microsoft Visual Studio", "Installer", "vswhere.exe");
+  const { stdout } = spawnSync(vswhere, ["-products", "*", "-utf8", "-find", "VC\\Redist\\MSVC\\*\\x64\\Microsoft.VC*.CRT\\msvcp140.dll"], { encoding: "utf8" });
+  const found = (stdout ?? "")
+    .split(/\r?\n/)
+    .map((file) => ({ dir: path.dirname(file), version: (/\\MSVC\\(\d+)\.(\d+)/.exec(file) ?? []).slice(1).map(Number) }))
+    .filter(({ version: [major, minor] }) => major === CRT_MINIMUM[0] && minor >= CRT_MINIMUM[1])
+    .sort((a, b) => b.version[1] - a.version[1]);
+  if (!found[0]) throw new Error(`Visual Studio's C++ runtime ${CRT_MINIMUM.join(".")} or later was not found: install or update the C++ workload of Visual Studio.`);
+  return found[0].dir;
+}
+
+for (const target of targets.filter((name) => name.startsWith("win-"))) {
+  const crt = visualStudioRuntime();
+  const dest = path.join(root, "build", "tts-runtime", target, "pocket", "bin", "napi-v6", "win32", target.split("-")[1]);
+  for (const file of CRT_FILES) fs.copyFileSync(path.join(crt, file), path.join(dest, file));
+  console.log(`Pocket ${target}: ${CRT_FILES.join(", ")} from ${crt}`);
+}
+
 // The runtime tarballs omit Microsoft's license and third-party notices.
 const notices = {
   "LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
@@ -127,10 +171,7 @@ for (const [file, digest] of Object.entries(notices)) {
   const cached = path.join(root, "build", "tts-runtime", file);
   const valid = data => createHash("sha256").update(data).digest("hex") === digest;
   if (!fs.existsSync(cached) || !valid(fs.readFileSync(cached))) {
-    const response = await fetch(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${node.version}/${file}`);
-    const data = Buffer.from(await response.arrayBuffer());
-    if (!response.ok || !valid(data)) throw new Error(`Invalid ONNX Runtime ${file}`);
-    fs.writeFileSync(cached, data);
+    fs.writeFileSync(cached, await download(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${node.version}/${file}`, "sha256", digest, "hex"));
   }
   for (const target of targets) fs.copyFileSync(cached, path.join(root, "build", "tts-runtime", target, "pocket", file));
 }

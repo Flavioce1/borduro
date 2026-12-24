@@ -154,6 +154,39 @@ To fill in afterwards:
 | Alert timing and frequency during a real race | Not yet run |
 | No overlap between alerts, answers and interface sounds | Not yet run |
 
+## On a Windows PC (not yet run)
+
+**Status: never run on a rider's PC.** CI's Windows machines install, start, update and remove the app, drive it from the
+setup to the review, ask it a recorded question and play its local voices. They have no game, no sensor, no microphone,
+no OneDrive account and no antivirus at work, and run Windows Server in English. This is what is left for a real PC:
+
+1. Download the installer with a browser and open it. Note SmartScreen's message, any reaction of the antivirus, and the
+   time until the window shows. Do the same with the portable version.
+2. Open Zwift, then Rouvy and MyWhoosh. Note whether Borduro names the game and shows its icon, and for Zwift the folder
+   in use (Documents, OneDrive or `%LOCALAPPDATA%`) and whether the older rides are listed.
+3. Start a race with the game in full screen, then in a window. The race window should stay in front, without the game
+   leaving full screen or stuttering.
+4. Pair the trainer and the strap in both apps. Note whether each keeps its values.
+5. Ask three questions with a real microphone while the game runs, and note the time until the answer. Then press the
+   remote's buttons with the game in front.
+6. Save an API key, restart the PC, and check that the coach still answers. Shut Windows down during a race: at the next
+   start Borduro should offer to resume it.
+7. Install the next version over this one with Borduro open, then uninstall it.
+
+Worth a try on other PCs: a user folder with an accent or an apostrophe, an account that is not an administrator, a
+display scaled to 125 or 150 %, a screen 768 pixels high, a processor without AVX2 (voice questions should say why they
+cannot work).
+
+| Check | Result |
+| --- | --- |
+| Install from a browser download (SmartScreen, antivirus) | Not yet run |
+| Game named, its folder and older rides found | Not yet run |
+| Race window above Zwift, Rouvy and MyWhoosh in full screen | Not yet run |
+| Trainer and strap shared with the game | Not yet run |
+| Spoken question during a game, with a real microphone | Not yet run |
+| Handlebar remote with the game in front | Not yet run |
+| Key kept and race resumed after a shutdown | Not yet run |
+
 ## Fallback if Web Bluetooth fails under Electron
 1. **Bluetooth on the Node side** (`@stoprocent/noble`, CoreBluetooth on Mac, WinRT on Windows):
    same standards, same decoders (`src/sensors`), only the transport changes.

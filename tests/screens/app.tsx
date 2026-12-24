@@ -5,7 +5,7 @@ import { App } from "../../app/renderer/src/App";
 import { disconnect } from "../../app/renderer/src/race/liveSensors";
 import type { CoachApi, ProfileMessage, RaceInProgress, RaceJournal, StravaStatusMessage } from "../../app/shared/api";
 import { normalizeSettings, withMaskedKeys, withoutKeyMasks, type Settings } from "../../app/shared/settings";
-import { bluetooth, sensors } from "./bluetooth";
+import { bluetooth, SENSOR_NAMES, sensors } from "./bluetooth";
 
 /** A 70 kg rider with a critical power of 250 W. */
 export const PROFILE: Extract<ProfileMessage, { ok: true }> = {
@@ -77,7 +77,10 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
     onWhisperStatus: listen("onWhisperStatus"),
     onNeuralVoiceStatus: listen("onNeuralVoiceStatus"),
     chooseBleDevice: vi.fn(),
-    expectBle: vi.fn(),
+    // The real one saves the sensor chosen in the list; here the only one around is chosen at once.
+    expectBle: vi.fn((kind: "power" | "hr") => {
+      settings = { ...settings, devices: { ...settings.devices, [kind]: { id: `${kind}-1`, name: SENSOR_NAMES[kind] } } };
+    }),
     forgetBle: vi.fn((kind: "power" | "hr") => {
       settings = { ...settings, devices: { ...settings.devices, [kind]: undefined } };
     }),
