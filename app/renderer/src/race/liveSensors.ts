@@ -1,6 +1,6 @@
-import { LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
+import { inRange, LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
 import type { FitnessMachineStatus } from "../../../../src/sensors/fitnessMachineStatus";
-import { SensorEventShaper, type LinkEvent } from "../../../../src/sensors/sensorLog";
+import { SENSOR_OF, SensorEventShaper, type LinkEvent } from "../../../../src/sensors/sensorLog";
 import { TrainerStatusLog } from "../../../../src/sensors/trainerGrade";
 import { t } from "../../../shared/i18n";
 import { connectSensor, type SensorHandle, type SensorKind } from "../ble/sensors";
@@ -16,12 +16,22 @@ const valueListeners = new Set<ValueListener>();
 const stateListeners = new Set<() => void>();
 
 export type LinkState = "idle" | "searching" | "connected" | "reconnecting" | "lost";
-/** `problem`: why the last attempt to connect failed, until the next one. */
-export const links: Record<SensorKind, { state: LinkState; handle?: SensorHandle; problem?: string }> = {
+/** `problem`: why the last attempt to connect failed, until the next one. `silent`: connected, but no data arrives. */
+export const links: Record<SensorKind, { state: LinkState; handle?: SensorHandle; problem?: string; silent?: boolean }> = {
   power: { state: "idle" },
   hr: { state: "idle" },
 };
+/** On-screen log, latest first. */
 export const sensorLog: string[] = [];
+const MAX_LOG_LINES = 200;
+
+/** A fault repeated at every notification (several a second) is written once. */
+function note(message: string) {
+  if (sensorLog[0] === message) return;
+  sensorLog.unshift(message);
+  sensorLog.length = Math.min(sensorLog.length, MAX_LOG_LINES);
+  changed();
+}
 
 /** Status notifications of the smart trainer (grade sent by the game), when it shares them. */
 export const trainerStatus = new TrainerStatusLog();
@@ -73,7 +83,8 @@ export function onPower(cb: (power: number, tS: number) => void): () => void {
 
 function push(metric: Metric, value: number) {
   const now = Date.now();
-  liveReadings.set(metric, value, now);
+  // One implausible value does not hide the good one just before it, nor the one of another source.
+  if (inRange(metric, value) || liveReadings.get(metric, now).status !== "ok") liveReadings.set(metric, value, now);
   shaper.value(metric, value, now);
   const tS = performance.now() / 1000;
   valueListeners.forEach((cb) => cb(metric, value, tS));
@@ -100,8 +111,9 @@ export async function connect(kind: SensorKind): Promise<void> {
       onValue: push,
       onLink: (event) => logLink(kind, event),
       onContact: (contact) => shaper.contact(contact, Date.now()),
-      onLog: (m) => {
-        sensorLog.unshift(m);
+      onLog: note,
+      onSilent: (silent) => {
+        links[kind] = { ...links[kind], silent };
         changed();
       },
       onState: (state) => {
@@ -122,7 +134,7 @@ export async function connect(kind: SensorKind): Promise<void> {
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     logLink(kind, { kind: "connect-failed", error });
-    sensorLog.unshift(t("Could not connect: {error}", { error }));
+    note(t("Could not connect: {error}", { error }));
     const problem = connectProblem(e);
     links[kind] = { state: "idle", ...(problem && { problem }) };
   }
@@ -133,6 +145,8 @@ export function disconnect(kind: SensorKind): void {
   if (links[kind].handle) logLink(kind, { kind: "closed" });
   links[kind].handle?.disconnect();
   links[kind] = { state: "idle" };
+  // Disconnected by the rider: no data, not a lost signal.
+  for (const metric of ["power", "cadence", "hr"] as const) if (SENSOR_OF[metric] === kind) liveReadings.clear(metric);
   if (kind === "power") trainerStatusLink = "idle";
   changed();
 }
