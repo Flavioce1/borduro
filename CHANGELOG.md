@@ -141,6 +141,8 @@ All notable changes to this project are documented here. The format follows
 
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
+- Small local models warn far less often about a heart rate that is fine: the rule about warnings is
+  sent only when the facts hold one.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,

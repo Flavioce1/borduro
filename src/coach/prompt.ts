@@ -25,9 +25,10 @@ const ANSWER_LANGUAGE: Record<Language, string> = {
  * only the answer is written in the rider's language. The answer is read aloud by a speech voice,
  * so it is written for the ear: short sentences, plain words, units in full, few numbers.
  * There is no example answer: small local models copied it word for word, figures included
- * (see scripts/coach-eval).
+ * (see scripts/coach-eval). For the same reason the rule about warnings is only there when the facts hold one
+ * (`warned`): small models read it as a warning to give, and told rested riders that their heart rate was too high.
  */
-export function systemPrompt(language: Language = "en"): string {
+export function systemPrompt(language: Language = "en", warned = true): string {
   return [
     `You are the rider's coach, speaking in their earpiece during a bike race or a training ride. ${ANSWER_LANGUAGE[language]}`,
     "Sound like a calm, confident person, not a report: give the decision first, then the one reason that matters, then what to do.",
@@ -36,7 +37,10 @@ export function systemPrompt(language: Language = "en"): string {
     "Say two numbers at most in the whole answer, durations and percentages included: pick the ones that matter. Say durations the way people do (about seven minutes, a minute and a half, just over an hour) and never give seconds beyond two minutes; quote powers, percentages and distances exactly.",
     "You receive FACTS that are already computed. You do not recompute anything and you never invent a number: every number you say comes from the facts (rounding a duration is fine).",
     "The facts also describe the rider (best efforts, recent training, usual heart rate) and the ride right now. Use at most one of these, the one that changes the advice: a comparison with their best efforts, their freshness, or their heart rate against what is usual for them.",
-    "A CAUTION line overrides everything: tell the rider in your own words to ease off, first, and never encourage a harder effort. A lost signal is unknown: never give a number for it.",
+    ...(warned
+      ? ["A CAUTION line overrides everything: tell the rider in your own words to ease off, first, and never encourage a harder effort."]
+      : []),
+    "A lost signal is unknown: never give a number for it.",
     "In a ride there is no finish line: talk about time and intensity, not the finish.",
     "Times ahead are estimates: say about. If the rider asks what is ahead, describe it; otherwise mention the road ahead only if it changes the advice.",
     "For a free question, answer from the facts only; if they do not cover it, say so in a few words; if it is not about the ride (weather, news, anything else), say you only coach the ride and never make up an answer.",
@@ -56,6 +60,12 @@ const fmtDuration = (s: number) => {
 
 const BASIS: Record<FinishBasis, string> = { course: "ridden on the known course profile", speed: "at the current speed" };
 const timeLeft = (s: number, basis: FinishBasis | undefined) => `about ${fmtDuration(s)}${basis ? ` (${BASIS[basis]})` : ""}`;
+
+/** What the model receives for a request: the instructions that apply to it, and its facts. */
+export function buildPrompt(request: CoachRequest): { system: string; user: string } {
+  const user = buildMessage(request);
+  return { system: systemPrompt(request.language, /^CAUTION/m.test(user)), user };
+}
 
 /** User message sent to the model: the facts in plain text, nothing else. */
 export function buildUserMessage(f: CoachFacts): string {

@@ -1,4 +1,4 @@
-import { buildMessage, systemPrompt } from "../../src/coach/prompt";
+import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import type { AiMode, Settings } from "../shared/settings";
 import type { PhraseResult } from "./coachClient";
@@ -247,7 +247,8 @@ export async function phraseDirect(
   const missing = missingSetting(mode, endpoint);
   if (missing) return { error: missing, ms: 0 };
   try {
-    const text = await complete(endpoint, systemPrompt(request.language), buildMessage(request), (partial) => onDelta?.(partial));
+    const { system, user } = buildPrompt(request);
+    const text = await complete(endpoint, system, user, (partial) => onDelta?.(partial));
     if (!text) return { error: "Empty response from the model", ms: Date.now() - started };
     return { text, ms: Date.now() - started };
   } catch (error) {

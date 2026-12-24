@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAnswer, SCENARIOS } from "../scripts/coach-eval/scenarios";
 import { prepareAnswer } from "../src/coach/answer";
-import { buildMessage } from "../src/coach/prompt";
+import { buildMessage, buildPrompt } from "../src/coach/prompt";
 import { validateCoachRequest } from "../src/coach/request";
 
 /**
@@ -22,6 +22,13 @@ describe.each(SCENARIOS)("scenario: $name", ({ question, context, expect: wanted
   it("gives the model the context that matters", () => {
     for (const pattern of wanted.context ?? []) expect(message).toMatch(pattern);
     if (wanted.caution !== undefined) expect(message.includes("CAUTION:")).toBe(wanted.caution);
+  });
+
+  it("tells the model about warnings only when there is one", () => {
+    const prompt = buildPrompt(request);
+    expect(prompt.user).toBe(message);
+    expect(prompt.system.includes("CAUTION")).toBe(message.includes("CAUTION:"));
+    expect(prompt.system).toContain("A lost signal is unknown");
   });
 
   it("survives the server's validation unchanged", () => {

@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 import { phraseDirect } from "../../app/main/directLlm";
 import { DEFAULT_SETTINGS } from "../../app/shared/settings";
 import { prepareAnswer } from "../../src/coach/answer";
-import { buildMessage, systemPrompt } from "../../src/coach/prompt";
+import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import { checkAnswer, SCENARIOS, type AnswerCheck } from "./scenarios";
 
@@ -52,6 +52,7 @@ type Ask = (request: CoachRequest) => Promise<Answer>;
 /** Ollama's own API: it reports the prompt's tokens and lets thinking be turned off, as it would only delay the answer. */
 function askOllama(model: string, baseUrl: string): Ask {
   return async (request) => {
+    const { system, user } = buildPrompt(request);
     const t0 = performance.now();
     const res = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
@@ -60,7 +61,7 @@ function askOllama(model: string, baseUrl: string): Ask {
         stream: true,
         think: false,
         options: { temperature: 0.3 },
-        messages: [{ role: "system", content: systemPrompt(request.language) }, { role: "user", content: buildMessage(request) }],
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
     });
     if (!res.ok || !res.body) throw new Error(`Ollama answered ${res.status}`);
