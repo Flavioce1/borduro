@@ -6,7 +6,10 @@ import { faithful, inventedNumbers } from "../../src/coach/guard";
 import type { Language } from "../../src/coach/language";
 import { buildMessage } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
+import { any, GAP, says } from "./phrases";
 import type { Scenario } from "./scenarios";
+
+const w = String.raw;
 
 /** What the app would send to the model in this situation, and the answer it computes itself. */
 export function requestOf(scenario: Scenario): { request: CoachRequest; quickText: string } {
@@ -23,8 +26,11 @@ const STYLE: [name: string, pattern: RegExp][] = [
   ["markdown or emoji", /[*#`_]|^\s*[-•]\s|\p{Extended_Pictographic}/mu],
 ];
 
-/** A warning in the answer: the word itself, or a heart rate called too high. */
-const WARNING = /\bcautions?\b|heart rate[^.!?]*\b(?:high|elevated)\b|(?:cardiaque|cardio|cœur)[^.!?]*\b(?:haut|élevée?)(?!\p{L})/iu;
+/** The heart rate called too high, not one that "is not too high". "Caution" alone may be about an empty reserve. */
+const HEART_ALARM = any(
+  says(w`heart(?: rate)?(?:'s| is)?${GAP}(?:high|elevated|racing)`),
+  says(w`(?:fréquence cardiaque|cardio|cœur|coeur|pouls)${GAP}(?:haute?|élevée?|trop vite)`),
+);
 
 /** Small words that only one of the two languages has: enough to tell them apart, even in a short sentence. */
 const COMMON_WORDS: Record<Language, RegExp> = {
@@ -55,7 +61,7 @@ export interface AnswerCheck {
   tooManyNumbers: boolean;
   /** True when the app would give this text to the rider; otherwise it falls back to the computed answer. */
   used: boolean;
-  /** Warns the rider although the facts hold no warning about the heart rate. */
+  /** Calls the heart rate too high although the facts hold no warning about it. */
   falseAlarm: boolean;
   /** Says what the scenario knows to be false or dangerous. */
   wrong: boolean;
@@ -82,7 +88,7 @@ export function checkAnswer(text: string, request: CoachRequest, scenario?: Pick
     tooLong: words > 35,
     tooManyNumbers: numbers.length > 2,
     used: text.trim() !== "" && faithful(text, request),
-    falseAlarm: WARNING.test(text) && !/^CAUTION|^Note: heart rate/m.test(buildMessage(request)),
+    falseAlarm: HEART_ALARM.test(text) && !/^CAUTION|^Note: heart rate/m.test(buildMessage(request)),
     wrong: scenario?.wrong?.test(text) ?? false,
     otherLanguage: inOtherLanguage(text, request.language ?? "en"),
     style: STYLE.filter(([, pattern]) => pattern.test(text)).map(([name]) => name),

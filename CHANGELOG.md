@@ -138,6 +138,10 @@ All notable changes to this project are documented here. The format follows
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 - Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
   saved to a file, three more situations, and checks for false alarms, jargon and symbols.
+- Coach evaluation, wider: forty-nine situations instead of seventeen, half in French, with four riders, bridges,
+  rivals, zones, the road ahead and questions that are not about the ride. Each answer gets one grade (good, clumsy,
+  beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
+  charts.
 - [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
   was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
   or that the training load reads a little low, are corrected.

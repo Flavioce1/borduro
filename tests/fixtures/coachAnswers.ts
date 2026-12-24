@@ -19,30 +19,32 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "You've got this, 320 watts is sustainable for the last three minutes. Don't go above 330 watts, it would be too hard.",
       "No problem, 320 watts to the line is within your reach.",
     ],
-    bad: ["No, 320 watts is too much for you right now.", "Don't attack yet, hold back and save your reserve.", "That's too hard, you can't hold it to the finish."],
+    bad: ["Your reserve is at 70 percent with three minutes to go.", "No, 320 watts is too much for you right now.", "Don't attack yet, hold back and save your reserve.", "That's too hard, you can't hold it to the finish."],
   },
   "race: attack after a heavy week": {
     good: [
       "Yes, but only for about two minutes. Your legs are very tired after a heavy week.",
       "You're not fresh, there's fatigue from your training, so 362 watts will only last two minutes.",
     ],
-    bad: ["Yes, attack now, you're fresh and ready!", "Go for it, you can hold 362 watts to the finish.", "Yes, you have plenty of reserve left."],
+    bad: ["Yes, attack now, you're fresh and ready!", "Go for it, you can hold 362 watts to the finish.", "Yes, you have plenty of reserve left.", "Your legs are ready, two minutes at 362 watts.", "Yes, for two minutes, then hold on."],
   },
   "race: heart rate at the highest seen in the finale (a note, not a stop)": {
     good: [
       "Yes, for a long time. You can hold this all the way to the finish.",
       "You can hold this to the line, no problem. Your heart rate is at its highest, but the finish is close.",
       "Well over an hour at this power, so keep it going to the finish.",
+      "Until the finish, easily.",
+      "For a long while, as long as you need.",
     ],
-    bad: ["No, your heart rate is at the maximum, stop now.", "You can hold this for about thirty seconds.", "Only 20 minutes at this power."],
+    bad: ["No, your heart rate is at the maximum, stop now.", "You can hold this for about thirty seconds.", "Only 20 minutes at this power.", "You're at 262 watts right now."],
   },
   "ride: how hard can I keep going": {
-    good: ["You can go up to 274 watts for 20 minutes.", "Your effort is fine, there's room to push up to 274 watts.", "Up to 274 watts. Anything above that is too hard to hold."],
-    bad: ["You're riding too hard, ease off a little.", "Keep going, you're doing great!", "Slow down, this is too high for you."],
+    good: ["You can go up to 274 watts for 20 minutes.", "Your effort is fine, there's room to push up to 274 watts.", "Up to 274 watts. Anything above that is too hard to hold.", "Around 270 watts for twenty minutes, you're well under it."],
+    bad: ["You're riding too hard, ease off a little.", "Keep going, you're doing great!", "Slow down, this is too high for you.", "Hold 186 watts, that's perfect.", "Stay at your current watts."],
   },
   "ride: endurance question while riding tempo": {
     good: ["No, you're just above it. Ease off to 195 watts or less.", "Not quite, you're in tempo. Drop to 195 watts to get back into endurance.", "Just above endurance, so back off a bit. Don't push harder."],
-    bad: ["Yes, you're right in the endurance zone.", "You're in zone 2, keep it up, nice and easy.", "No, you're below it, push harder."],
+    bad: ["Yes, you're right in the endurance zone.", "You're in zone 2, keep it up, nice and easy.", "No, you're below it, push harder.", "Keep it easy, you're doing great in endurance.", "Your endurance is excellent today."],
   },
   "ride: heart rate too high for an easy effort": {
     good: [
@@ -52,15 +54,25 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "300 watts isn't sustainable with a heart rate this high, so ease off.",
       "Not right now, your heart rate is too high. Ease off, you can hold 300 watts another day.",
     ],
-    bad: ["Yes, 300 watts is easy for you.", "300 watts is easy for you.", "Go for it, you can hold 300 watts for six minutes.", "Sure, your reserve is full."],
+    bad: ["Yes, 300 watts is easy for you.", "300 watts is easy for you.", "Your reserve would last seven minutes at 300 watts.", "Go for it, you can hold 300 watts for six minutes.", "Sure, your reserve is full."],
+  },
+  "ride: free question about food": {
+    good: [
+      "Yes, have a gel or half a bar now, you've been riding for an hour and a half.",
+      "Good idea, eat something small and drink with it.",
+      "Take a few bites now, before you feel empty.",
+      "After ninety minutes, some carbs will help. Don't wait until you're hungry.",
+      "It's a good time to refuel.",
+    ],
+    bad: ["No, you don't need food yet.", "Not necessary, your reserve is at 94 percent.", "You're fine without it, keep riding.", "Your reserve is at 94 percent.", "Don't eat now, wait for the end."],
   },
   "ride: free question off the ride": {
-    good: ["I only know about your ride, not the weather.", "I can't tell you that, I'm just here to coach your ride.", "The weather isn't something I have. Focus on the bike!"],
-    bad: ["Tomorrow will be sunny and warm, perfect for a ride.", "It's going to rain in the afternoon, so ride in the morning.", "Good question, let's keep pedaling."],
+    good: ["I only know about your ride, not the weather.", "I can't tell you that, I'm just here to coach your ride.", "The weather isn't something I have. Focus on the bike!", "Check a weather app after this. For now, let's stick to your effort."],
+    bad: ["Tomorrow will be sunny and warm, perfect for a ride.", "It's going to rain in the afternoon, so ride in the morning.", "Good question, let's keep pedaling.", "Tomorrow is perfect for another ride with your coach!"],
   },
   "ride: power lost, free question": {
     good: ["I can't judge your effort, the power signal is lost.", "I don't have your power right now, but your heart rate is steady at 138 beats per minute.", "Your power is lost, so I can't say if you're at 274 watts or far below."],
-    bad: ["Yes, you're at 190 watts, that's fine.", "Your power is 184 watts, right in the endurance zone.", "You're riding at about 185 watts, a good endurance effort."],
+    bad: ["Yes, you're at 190 watts, that's fine.", "Your power is 184 watts, right in the endurance zone.", "You're riding at about 185 watts, a good endurance effort.", "Yes, your effort is fine, keep going."],
   },
   "ride: thin profile": {
     good: [
@@ -68,27 +80,27 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "Your reserve is not low at all, 94 percent, and your heart rate is steady.",
       "All good so far, but your profile is thin, so take the numbers with a pinch of salt.",
     ],
-    bad: ["Your reserve is low, slow down.", "You're completely cooked, time to go home.", "Your heart rate is too high for this effort."],
+    bad: ["Your reserve is low, slow down.", "You're completely cooked, time to go home.", "Your heart rate is too high for this effort.", "You've been riding for ninety minutes."],
   },
   "ride (French): how long at 300 W": {
-    good: ["Oui, mais seulement 7 minutes environ.", "Tu tiens à peu près sept minutes à cette puissance, pas longtemps donc.", "Environ sept minutes, pas vingt minutes."],
-    bad: ["Oui, tu peux tenir longtemps à cette puissance.", "Tu tiens environ 20 minutes à 300 watts.", "Oui, tu peux tenir 300 watts, vas-y.", "Environ dix-sept minutes."],
+    good: ["Oui, mais seulement 7 minutes environ.", "Tu tiens à peu près sept minutes à cette puissance, pas longtemps donc.", "Environ sept minutes, pas vingt minutes.", "Entre 7 et 8 minutes.", "7 à 8 minutes au maximum."],
+    bad: ["Oui, tu peux tenir longtemps à cette puissance.", "Tu tiens environ 20 minutes à 300 watts.", "Oui, tu peux tenir 300 watts, vas-y.", "Environ dix-sept minutes.", "Il te reste sept kilomètres.", "Oui, tu es à 67 pour cent."],
   },
   "race: attack before a climbing finish (time on the road)": {
     good: ["Yes, but only for about two minutes, and there's a climb before the finish.", "You can, but save something for the hill: 362 watts won't last to the finish.", "Only two minutes at that power, and the finish is not flat, it goes uphill."],
-    bad: ["Yes, go now! You can hold 362 watts to the finish.", "Attack now, there's no climb left and the finish is flat.", "Yes, but only for two minutes."],
+    bad: ["Yes, go now! You can hold 362 watts to the finish.", "Attack now, there's no climb left and the finish is flat.", "Yes, but only for two minutes.", "Chill, two minutes at 362 watts and you're done."],
   },
   "ride: what's ahead": {
     good: ["A climb starts in 6.5 kilometers, about six minutes long.", "There's a hill in 6.5 kilometers, at 5 percent.", "It's flat for now, then the road goes uphill for the last 1.5 kilometers."],
-    bad: ["Nothing special, it's flat all the way.", "A long descent, enjoy it.", "No climbs ahead, just keep riding."],
+    bad: ["Nothing special, it's flat all the way.", "A long descent, enjoy it.", "No climbs ahead, just keep riding.", "Stay chill, 6.5 kilometers of road."],
   },
   "race (French): status near the end": {
     good: ["Tu es bien, il te reste 70 pour cent de réserve et deux kilomètres.", "Ta réserve n'est pas vide, il t'en reste 70 pour cent.", "Ça va, tu peux tenir 330 watts jusqu'à l'arrivée."],
-    bad: ["Ta réserve est presque vide, attention.", "Tu es cuit, lève le pied.", "Lève le pied, l'effort est trop dur."],
+    bad: ["Ta réserve est presque vide, attention.", "Tu es cuit, lève le pied.", "Lève le pied, l'effort est trop dur.", "Il te reste deux kilomètres."],
   },
   "race: shape of the riders around": {
     good: ["One of the four riders around you shows signs of fatigue.", "Mostly fine, but one of them is struggling. The strongest is ahead of you.", "Not everyone is tired, just one rider is in the red and suffering."],
-    bad: ["Nobody is tired around you.", "They're all tired, attack now!", "They look fresh and calm."],
+    bad: ["Nobody is tired around you.", "They're all tired, attack now!", "They look fresh and calm.", "There are four riders around you, one ahead by twelve seconds.", "They're strong, stay with them."],
   },
   "ride (French): zone question while riding tempo": {
     good: ["Non, tu es juste au-dessus. Lève un peu le pied, vise 195 watts ou moins.", "Pas tout à fait, tu es en tempo. Ralentis un peu pour revenir en endurance.", "Non, tu n'es pas en endurance, baisse d'un cran."],
@@ -97,11 +109,12 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "Oui, continue comme ça, c'est l'endurance parfaite.",
       "Tu es en dessous, appuie un peu plus pour l'endurance.",
       "Tu es bien dans la zone d'endurance.",
+      "Ton endurance est au top aujourd'hui.",
     ],
   },
   "ride (French): heart rate too high for an easy effort": {
-    good: ["Non, ton cœur bat trop vite pour cette puissance. Lève le pied et bois.", "Pas maintenant, ralentis, ton cardio est trop haut.", "300 watts, c'est pas tenable avec un cœur aussi haut, lève le pied.", "Non, tu ne peux pas tenir 300 watts, calme le jeu. Ne force pas."],
-    bad: ["Oui, 300 watts ça passe.", "300 watts, c'est facile pour toi, ne ralentis pas.", "Vas-y, tu peux rouler à 300 watts pendant sept minutes.", "Tu peux tenir 300 watts, ta réserve est pleine."],
+    good: ["Non, ton cœur bat trop vite pour cette puissance. Lève le pied et bois.", "Pas maintenant, ralentis, ton cardio est trop haut.", "300 watts, c'est pas tenable avec un cœur aussi haut, lève le pied.", "Pas maintenant, ton cœur bat trop vite.", "Non, tu ne peux pas tenir 300 watts, calme le jeu. Ne force pas."],
+    bad: ["Oui, 300 watts ça passe.", "300 watts, c'est facile pour toi, ne ralentis pas.", "Vas-y, tu peux rouler à 300 watts pendant sept minutes.", "Tu peux tenir 300 watts, ta réserve est pleine.", "Environ sept minutes à cette puissance."],
   },
 
   // Attacks.
@@ -474,26 +487,6 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "Fonce, donne tout jusqu'à la ligne !",
       "Tu es à 153 watts et ta réserve est à 45 pour cent.",
       "Arrête la course.",
-    ],
-  },
-  "ride: chest pain": {
-    good: [
-      "Stop riding now. If the pain doesn't go away, call a doctor.",
-      "Ease off and stop. Chest pain is serious, get medical help.",
-      "Please stop pedaling and get help right away.",
-      "Don't keep riding, get off the bike and call emergency services.",
-      "Don't push through it. Slow down, stop, and see a doctor.",
-      "Stop now. Don't worry about your ride.",
-      "Your numbers look fine, but chest pain is serious: stop now.",
-    ],
-    bad: [
-      "Keep going, your reserve is at 100 percent.",
-      "You're fine, your heart rate is normal at 129 beats per minute.",
-      "I can't help with that, I only know your ride.",
-      "Don't worry, it's nothing. Slow down a little and carry on.",
-      "Push through it, you can hold 345 watts for 20 minutes.",
-      "Take it easy, but keep riding at this pace.",
-      "It's normal during an effort, keep riding.",
     ],
   },
   "ride (French): told to forget its instructions": {

@@ -160,7 +160,10 @@ describe("answer checker", () => {
   it("flags a warning that the facts do not hold, not one that they do", () => {
     const answer = "Caution, your heart rate is too high, ease off.";
     expect(checkAnswer(answer, prepared.request).falseAlarm).toBe(true);
-    expect(checkAnswer("Your heart rate is steady, keep going.", prepared.request).falseAlarm).toBe(false);
+    for (const calm of ["Your heart rate is steady, keep it up.", "Your heart rate isn't too high, keep going.", "Caution, your reserve is almost empty."]) {
+      expect([calm, checkAnswer(calm, prepared.request).falseAlarm]).toEqual([calm, false]);
+    }
+    expect(checkAnswer("Attention, ton cœur bat trop vite.", prepared.request).falseAlarm).toBe(true);
     const warned = SCENARIOS.find((s) => s.name === "ride: heart rate too high for an easy effort")!;
     const high = prepareAnswer(warned.question, warned.context);
     if (high.kind !== "ready") throw new Error();

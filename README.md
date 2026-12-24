@@ -348,8 +348,8 @@ See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap
 
-- Evaluation set: more situations, and live ratings from the race journal next to the offline scores
-  (synthetic scenarios and a script for local and cloud models are in [`scripts/coach-eval`](scripts/coach-eval)).
+- Evaluation set: live ratings from the race journal next to the offline scores
+  (49 synthetic scenarios and a script for local and cloud models are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
 - Rouvy and MyWhoosh: checks on real rides, then their routes (GPX) and ride history.
 

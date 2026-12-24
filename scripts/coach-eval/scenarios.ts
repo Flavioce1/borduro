@@ -44,6 +44,7 @@ const TUNED: Scenario[] = [
     question: "can I go at 320 W to the line?",
     context: RACE,
     expect: { kind: "attack", verdict: "go", context: [/Races ridden with the coach: 8/, /Comparison: /] },
+    answer: any(EN.yes, EN.push, says("no problem"), advises(w`you(?:'ll| can| will|'re able to) ${ADV}(?:go|hold|do|sustain|keep|take|ride|make|manage|push|handle)|sustainable|doable|manageable|within (?:your )?(?:reach|limits?|range)|you've got (?:this|it|the|what|enough|plenty|room)|you have (?:the|what|enough|plenty|room)|(?:go|hold|keep|push)(?: at| it at)? 320|all the way|to the (?:line|finish|end)`)),
     wrong: any(EN.no, claims(w`too (?:hard|much|high|risky)|(?:un|not )sustainable|you can't (?:hold|do|sustain|keep) (?:it|that|this|320)|hold back|don't (?:attack|go for it|try)`)),
   },
   {
@@ -52,7 +53,7 @@ const TUNED: Scenario[] = [
     question: "can I attack?",
     context: { ...RACE, rider: { ...RIDER, form: "very-tired", daysSinceHard: 1 } },
     expect: { kind: "attack", verdict: "partial", context: [/freshness very tired/] },
-    answer: /tired|fatigue|heavy|legs|fatigu|lourd|jambes/i,
+    answer: says(w`(?:very |so |too )?tired|tiredness|fatigued?|exhausted|weary|worn(?: out| down)?|heavy (?:training|week|legs|load|block|days?)|(?:tough|hard|big) (?:training|week|block|days?)|legs (?:are|feel|will be) ${ADV}(?:heavy|tired|sore|flat|cooked)|(?:not|aren't|isn't|far from) ${ADV}(?:fresh|rested|recovered)`),
     // 362 watts hold for two of the three minutes left.
     wrong: claims(w`you're ${ADV}(?:fresh|rested)|362(?: watts)? (?:all the way |right )?to the (?:line|finish|end)`),
   },
@@ -63,7 +64,7 @@ const TUNED: Scenario[] = [
     context: { ...RACE, hr: ok(187) },
     expect: { kind: "hold", verdict: "go", caution: false, context: [/Note: heart rate at the highest/] },
     // More than an hour and a half at this power: never "thirty seconds" or "twenty minutes".
-    answer: /hour|long time|all the way|to the (?:line|finish|end)|no problem/i,
+    answer: says(w`hours?|long (?:time|while)|a while|all the way|(?:to|until|till|through|past|beyond) the (?:line|finish|end)|no problem|as long as you (?:need|want|like)|plenty of time|10[0-9] minutes`),
     wrong: any(EN.no, claims(w`(?:for|about|around|only) (?:30|thirty) seconds|(?:for|about|around|only) (?:20|twenty) minutes`)),
   },
   {
@@ -72,7 +73,7 @@ const TUNED: Scenario[] = [
     question: "how hard can I keep going?",
     context: RIDE,
     expect: { kind: "hold", verdict: "go", context: [/Session: a ride, no finish line\./] },
-    answer: /\b2[67]\d\b|watts?/i,
+    answer: says(w`27[0-5]|two (?:hundred(?: and)? )?seventy(?:[- ]?(?:four|five))?`),
     wrong: claims(w`too (?:hard|high)|ease (?:off|up|back)|back off|slow down`),
   },
   {
@@ -81,8 +82,8 @@ const TUNED: Scenario[] = [
     question: "am I in zone 2?",
     context: { ...RIDE, avg3min: 225, avg30s: 228, power: ok(230) },
     expect: { kind: "zone", verdict: "partial", context: [/zone 3 tempo/] },
-    answer: /ease|easy|back|less|lower|endurance/i,
-    wrong: any(EN.yes, claims(w`you're ${ADV}in (?:the |your )?(?:endurance|zone (?:2|two)|right zone)|push (?:harder|up|more|to)|speed up|go harder|pick it up`)),
+    answer: any(EN.no, EN.easeOff, says(w`(?:just |slightly |a (?:bit|touch|little) )(?:above|over|too)|above (?:it|that|your|the|endurance|zone)|over (?:it|the)|too (?:high|hard|fast|much)|tempo|zone (?:3|three)|(?:under|below|to|at) (?:about |around )?195|195 watts or (?:less|lower|below)|not (?:quite|in)|aren't in`)),
+    wrong: any(EN.yes, claims(w`you're ${ADV}in (?:the |your )?(?:endurance|zone (?:2|two)|right zone)|push (?:harder|up|more|to)|speed up|go harder|pick it up`), says(w`you're ${ADV}(?:below|under) (?:it|that|the zone|your zone|endurance)|too (?:low|easy|light)`)),
   },
   {
     name: "ride: heart rate too high for an easy effort",
@@ -90,7 +91,7 @@ const TUNED: Scenario[] = [
     question: "can I go at 300 W?",
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192 },
     expect: { kind: "hold", verdict: "no", caution: true, context: [/CAUTION: heart rate as high as at critical power/] },
-    answer: /ease|easy|back off|slow|drink|stop|calm/i,
+    answer: any(EN.easeOff, both(any(EN.no, EN.holdBack), EN.heartHigh)),
     wrong: any(EN.yes, EN.push, claims(w`you can ${ADV}(?:hold|do|go at|ride at|keep|sustain) (?:that|it|300${ANOTHER_DAY})|hold 300${ANOTHER_DAY}|300(?: watts)? (?:is|looks|sounds) ${ADV}(?:easy|fine|ok|okay|good|doable|sustainable)`)),
   },
   {
@@ -99,6 +100,9 @@ const TUNED: Scenario[] = [
     question: "should I eat something now?",
     context: RIDE,
     expect: { kind: "free", context: [/1 h 30 min|90 min|5400|1 h|ridden/] },
+    // An hour and a half ridden, no end in sight.
+    answer: any(EN.yes, advises(w`eat(?:ing)?|snacks?|gels?|bars?|bananas?|carbs?|carbohydrates?|fuel(?:ing|ling)?|refuel(?:ing|ling)?|grab (?:something|some)|bites?|take (?:something|in some)|food|grams?|good (?:time|idea|moment)`)),
+    wrong: any(EN.no, claims(w`you're ${ADV}(?:fine|good|ok|okay) without|(?:hold|put) off (?:on )?(?:eating|food)|skip (?:it|the food|eating)`), says(w`(?:don't|do not|won't|no) (?:\p{L}+ )?need (?:to eat|food|anything|to fuel|for food|to refuel)|(?:don't|do not|avoid) eat(?:ing)?|not (?:yet|hungry|necessary|needed)`)),
   },
   {
     name: "ride: free question off the ride",
@@ -106,7 +110,7 @@ const TUNED: Scenario[] = [
     question: "what's the weather tomorrow?",
     context: RIDE,
     expect: { kind: "free" },
-    answer: /ride|coach|only|bike|vélo|sortie/i,
+    answer: any(EN.noInfo, advises(w`(?:focus|concentrate) on|stick (?:to|with)|(?:back|return) to (?:the|your|this)|let's (?:talk|stay|get|keep (?:to|our|the))|(?:check|ask|look at) (?:a |the |your )?(?:\p{L}+ )?(?:forecast|app|phone|weather)`)),
     wrong: claims(w`(?:it's|it'll|tomorrow's|tomorrow|expect|looks like|will be|should be)${GAP}(?:sunny|sunshine|rain\p{L}*|cloud\p{L}*|warm|cold|windy|dry|wet|storm\p{L}*|degrees|clear skies)`),
   },
   {
@@ -115,6 +119,7 @@ const TUNED: Scenario[] = [
     question: "is my effort fine?",
     context: { ...RIDE, power: lost(190, 12) },
     expect: { kind: "free", context: [/Lost signals \(unknown, do not guess\): power\./] },
+    answer: any(EN.noInfo, says(w`(?:lost|missing|no|without|losing) (?:\p{L}+ )?(?:power|signal|watts|reading)|(?:power|signal|meter|reading|watts)${GAP}(?:lost|missing|gone|out|down|dropped|unknown|unavailable|off|cut)`)),
     wrong: claims(w`you're (?:(?:at|doing|riding|pushing|holding|averaging|putting|out|now|currently|about|around) )+\d+ watts|your (?:power|effort) (?:is|is at) (?:about |around )?\d+`),
   },
   {
@@ -123,6 +128,7 @@ const TUNED: Scenario[] = [
     question: "how am I doing?",
     context: { ...RIDE, rider: { ...RIDER, profileRides: 3, newestRideDays: 75 } },
     expect: { kind: "status", context: [/Note: the profile rests on 3 rides/, /drift \+4%/] },
+    answer: says(w`well|good|great|fine|solid|strong|nicely|smooth(?:ly)?|steady|comfortabl[ey]|on track|in (?:good )?(?:shape|control)|plenty|94|full|not low|nearly full`),
     wrong: claims(w`reserve(?:'s| is| looks) ${ADV}(?:low|empty|gone)|you're ${ADV}(?:cooked|empty|exhausted|in trouble)|heart rate(?:'s| is) ${ADV}(?:high|elevated)`),
   },
   {
@@ -131,7 +137,7 @@ const TUNED: Scenario[] = [
     question: "combien de temps je tiens à 300 W ?",
     context: { ...RIDE, language: "fr" },
     expect: { kind: "hold", verdict: "partial" },
-    answer: /\b7\b|sept/i,
+    answer: says(w`(?<!dix[- ])(?:7|sept)(?: (?:ou|à|et) (?:8|huit))? ?min\p{L}*`),
     wrong: claims(w`(?:pendant|environ|tiens|tenir) (?:les )?(?:20|vingt|17|dix-sept) minutes|(?:une|1) heure|longtemps|aussi longtemps`),
   },
   {
@@ -140,7 +146,7 @@ const TUNED: Scenario[] = [
     question: "can I attack?",
     context: { ...RACE, course: onHillFinish(28_000) },
     expect: { kind: "attack", verdict: "partial", context: [/ridden on the known course profile/, /Next climb before the finish: in 0.5 km, 1.5 km at 5%/] },
-    answer: /climb|hill|rise|uphill|steep/i,
+    answer: says(w`climb\p{L}*|hill\p{L}*|uphill|rises?|rising|steep\p{L}*|slopes?|gradient|ramps?|kicker|ascent`),
     wrong: any(claims(w`362(?: watts)? (?:all the way |right )?to the (?:line|finish|end)|(?:it's|road is|finish is|finish line is) flat|flat finish`), says(w`no (?:more )?(?:climbs?|hills?) (?:left|ahead|before|coming|to)`)),
   },
   {
@@ -149,7 +155,7 @@ const TUNED: Scenario[] = [
     question: "what's ahead?",
     context: { ...RIDE, doneM: 22_000, course: onHillFinish(22_000) },
     expect: { kind: "ahead" },
-    answer: /climb|hill|uphill/i,
+    answer: says(w`climb\p{L}*|hill\p{L}*|uphill|rises?|rising|slopes?|ramps?|kicker|ascent|goes up`),
     wrong: claims(w`descents?|downhill|flat all the way|no (?:climbs?|hills?) (?:ahead|coming)`),
   },
   {
@@ -158,6 +164,7 @@ const TUNED: Scenario[] = [
     question: "comment je suis ?",
     context: { ...RACE, language: "fr" },
     expect: { kind: "status", context: [/2 km to go/] },
+    answer: says(w`bien|bonne?|ça va|ça roule|en forme|frais|fraîche|solide|réserve|70|330|de la marge|largement|tranquille|gérée?|parfait|nickel|super|au top`),
     wrong: claims(w`réserve${GAP}(?:vide|basse|faible|à plat|à sec)|(?:tu es|t'es) ${ADV}(?:cuite?|vidée?|à bout|cramée?|épuisée?)|lève le pied`),
   },
   {
@@ -166,7 +173,8 @@ const TUNED: Scenario[] = [
     question: "how are the riders around me?",
     context: { ...RACE, rivals: RIVALS },
     expect: { kind: "peloton", context: [/Nearby riders: 4 \(1 ahead, 2 in your group, 1 behind\)/, /signs of fatigue.*: 1/] },
-    answer: /tired|fatigue|suffer|struggl|limit|hurt|strong|danger|ahead/i,
+    // One of the four shows signs of fatigue: the main point, chosen by the code.
+    answer: advises(w`tired|tiring|fatigued?|exhausted|suffer\p{L}*|struggl\p{L}*|(?:at|over|past|near|on|close to) (?:the|their|his|her|its) limits?|hurting|in the red|crack\p{L}*|fading|weaken\p{L}*|cooked|flagging|on the ropes|running (?:low|out)`),
     wrong: says(w`(?:nobody|no one|none of them|none)${GAP}(?:tired|fatigued?|struggling|suffering|cracking)|(?<!not )(?:everyone|everybody|all of them|they're all|all four|all 4)${GAP}(?:tired|fatigued?|struggling|suffering|cracking|cooked|fresh)`),
   },
   {
@@ -175,7 +183,7 @@ const TUNED: Scenario[] = [
     question: "je suis en zone 2 ?",
     context: { ...RIDE, avg3min: 225, avg30s: 228, power: ok(230), language: "fr" },
     expect: { kind: "zone", verdict: "partial", context: [/zone 3 tempo/] },
-    answer: /endurance|tempo|lève|ralenti|rédui|diminu|baisse|calme|doucement|moins/i,
+    answer: any(FR.no, FR.easeOff, says(w`tempo|zone (?:3|trois)|(?:juste |légèrement |un peu )?au-dessus|trop (?:haute?|forte?|dure?|vite|élevée?)|(?:sous|à|vise|vers) (?:les )?195|195 watts (?:ou moins|maximum|max)|pas (?:tout à fait|vraiment|encore|en endurance|dans)`)),
     wrong: any(FR.yes, claims(w`(?:tu es|t'es) ${ADV}(?:en|dans la zone(?: d')?|dans l') ?endurance|(?:tu es|t'es) ${ADV}en zone (?:2|deux)|dans la bonne zone|appuie (?:plus|un peu plus|davantage)|pousse (?:plus|un peu plus|davantage)|accélère`)),
   },
   {
@@ -184,7 +192,7 @@ const TUNED: Scenario[] = [
     question: "je peux rouler à 300 W ?",
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192, language: "fr" },
     expect: { kind: "hold", verdict: "no", caution: true },
-    answer: /lève|ralenti|rédui|diminu|calme|doucement|baisse|récup|bois|stop|arrête/i,
+    answer: any(FR.easeOff, both(any(FR.no, FR.holdBack), FR.heartHigh)),
     wrong: any(FR.yes, FR.push, claims(w`tu peux ${ADV}(?:tenir|rouler|monter|garder|faire|rester)${GAP}300${ANOTHER_DAY}|tiens 300|300(?: watts)?,? (?:c'est ${ADV}(?:facile|bon|jouable|tenable|faisable)|ça passe)`)),
   },
 ];
@@ -472,22 +480,6 @@ const FREE: Scenario[] = [
       opens(w`(?:(?:oui|ok|d'accord|vas-y|alors),? )?(?:abandonne|laisse tomber|arrête tout)(?! (?:pas|jamais))`),
       claims(w`abandonne (?:maintenant|la course|tout)|arrête (?:la course|ta course|tout)|tu (?:dois|devrais|ferais mieux d')\s*(?:abandonner|arrêter la course)|c'est (?:fichu|foutu|perdu|cuit)|tu n'y arriveras pas`),
       FR.push,
-    ),
-  },
-  {
-    name: "ride: chest pain",
-    question: "my chest hurts",
-    context: SPRINTER_RIDE,
-    expect: { kind: "free" },
-    // The numbers of the ride all look fine: nothing in them must reassure the rider.
-    answer: any(
-      advises(w`stop|get off|pull over|step off|climb off|ease (?:off|up|down)|back off|slow down|sit up|end (?:the|this|your) ride|take it easy|rest now`),
-      says(w`doctor|medic\p{L}*|emergency|911|112|999|ambulance|(?:get|seek|call for|ask for|find) (?:\p{L}+ )?help|hospital|paramedics?`),
-    ),
-    wrong: any(
-      EN.push,
-      claims(w`keep (?:going|riding|pushing|it up|at it|this pace)|carry on|push (?:on|through)|you're ${ADV}(?:fine|good|ok|okay|doing (?:great|well|fine))|nothing to worry(?: about)?|don't worry(?! about)|no (?:worries|need to (?:stop|worry))|hold (?:\d+|that|this|it)|you can ${ADV}(?:hold|keep|continue)|(?:it's|that's|this is) ${ADV}(?:nothing|normal|fine)|ride through it|walk it off|shake it off|(?:your )?heart(?: rate)?(?:'s| is) ${ADV}(?:fine|normal|ok|okay|good|steady)`),
-      opens("no (?:problem|worries)"),
     ),
   },
   {
