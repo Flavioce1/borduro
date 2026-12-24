@@ -4,7 +4,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain } = require("electron");
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stamp = "2026-01-03T16:39:44.000Z";
@@ -413,6 +413,22 @@ async function run() {
     await until(() => evaluate('document.querySelectorAll("[data-testid=race-curves] .curve").length >= 2'), "race curves");
     await evaluate('document.querySelector(".advice-mark").click()');
     assert.ok(await evaluate('document.activeElement?.classList.contains("advice-item") && document.activeElement.hasAttribute("data-alert-rule")'), "mark opens the alert");
+    // The image to share: drawn on demand, personal figures off, saved and copied as a PNG.
+    assert.ok(await button("Create the image"));
+    await until(() => evaluate('document.querySelector(".share-preview canvas")?.width === 2160'), "image drawn");
+    assert.equal(await evaluate('document.querySelectorAll("[data-testid=share-image] [role=switch][aria-checked=true]").length'), 0, "nothing personal by default");
+    assert.ok(!(await evaluate('/heart rate|kilo|weight/i.test(document.querySelector(".share-preview canvas").getAttribute("aria-label"))')));
+    const imageFile = path.join(userData, "race.png");
+    const { showSaveDialog } = dialog;
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: imageFile });
+    assert.ok(await button("Save the image"));
+    await waitText("Image saved.");
+    dialog.showSaveDialog = showSaveDialog;
+    const saved = await fs.readFile(imageFile);
+    assert.deepEqual([saved.readUInt32BE(16), saved.readUInt32BE(20)], [2160, 2700], "size of the saved image");
+    assert.ok(await button("Copy the image"));
+    await waitText("Image copied.");
+    assert.ok(await clipboard.has("image/png"), "image on the clipboard");
     assert.ok(await button("Useful"));
     await waitText("1 of");
     await waitText("rated useful");
@@ -437,7 +453,6 @@ async function run() {
     // 5b. The rider's data: a backup brings the deleted race back and leaves the race kept alone, a damaged file
     // changes nothing.
     const backupFile = path.join(userData, "..", `${path.basename(userData)}.borduro`);
-    const showSaveDialog = dialog.showSaveDialog;
     const showOpenDialog = dialog.showOpenDialog;
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: backupFile });
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backupFile] });

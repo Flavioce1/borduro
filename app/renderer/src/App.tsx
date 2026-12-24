@@ -34,7 +34,8 @@ export function App() {
   const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
   /** The race left by the last session: offered to resume, or saved as interrupted (see src/race/resume.ts). */
   const [pending, setPending] = useState<PendingRace>();
-  const [resumeError, setResumeError] = useState(false);
+  /** What went wrong with that race, for the rider. */
+  const [pendingError, setPendingError] = useState("");
   const [resuming, setResuming] = useState(false);
   /** A race to open straight away in the history. */
   const [journalFocus, setJournalFocus] = useState<string>();
@@ -242,7 +243,7 @@ export function App() {
   const resume = async () => {
     if (!profile?.ok || !settings || pending?.kind !== "resumable" || resuming) return;
     setResuming(true);
-    setResumeError(false);
+    setPendingError("");
     try {
       const message = await window.coach.resumeRace();
       if (!message) throw new Error("No race in progress");
@@ -258,7 +259,7 @@ export function App() {
       setPending(undefined);
       launch(source, saved.raceDistanceM, saved.mode, saved.model, message);
     } catch {
-      setResumeError(true);
+      setPendingError(pending.mode === "ride" ? t("Could not resume the ride.") : t("Could not resume the race."));
     } finally {
       setResuming(false);
     }
@@ -269,14 +270,14 @@ export function App() {
     try {
       const journal = await window.coach.endPendingRace(action);
       setPending(undefined);
-      setResumeError(false);
+      setPendingError("");
       if (journal) {
         bumpJournal();
         setJournalFocus(journal.date);
         setScreen("journal");
       }
     } catch {
-      setResumeError(true);
+      setPendingError(action === "save" ? t("Could not save the race report to the local history.") : t("Could not delete this race."));
     }
   };
 
@@ -418,7 +419,7 @@ export function App() {
           inProgress={pending?.kind === "resumable" ? {
             race: pending,
             resuming,
-            error: resumeError,
+            error: pendingError,
             onResume: () => void resume(),
             onSave: () => void endPending("save"),
             onDiscard: () => void endPending("discard"),
@@ -456,7 +457,7 @@ export function App() {
       {screen === "bench" && <div className="page-enter"><Bench onBack={() => setScreen("settings")} /></div>}
       {screen === "after" && engine && (
         <div className="page-enter">
-          <After engine={engine} onDemo={startDemo} onNew={() => setScreen(settings.setupDone ? "before" : "setup")} onJournal={() => setScreen("journal")} save={() => void saveRace(engine)} />
+          <After engine={engine} onDemo={startDemo} onNew={() => setScreen(settings.setupDone ? "before" : "setup")} onJournal={() => navigate("journal")} save={() => void saveRace(engine)} />
         </div>
       )}
       {screen === "journal" && (

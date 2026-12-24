@@ -54,6 +54,9 @@ const CATEGORIES: readonly RiderCategory[] = ["A+", "A", "B", "C", "D"];
 const MODES: readonly Mode[] = ["race", "ride"];
 const FORMS: readonly Form[] = ["fresh", "normal", "tired", "very-tired"];
 const FINISH_BASES: readonly FinishBasis[] = ["course", "speed"];
+/** Sauce for Zwift lists every rider up to 15 minutes ahead and behind: hundreds of them in a big event. */
+const MAX_GAP_S = 900;
+const MAX_RIDERS = 10_000;
 const FEATURE_KINDS: readonly AheadFeatureFacts["kind"][] = ["climb", "descent"];
 
 function num(o: Record<string, unknown>, key: string, min: number, max: number): number {
@@ -274,11 +277,11 @@ function bridgeRequest(f: Record<string, unknown>, language: Language): CoachReq
     language,
     facts: {
       verdict: f.verdict as BridgeVerdict,
-      gapS: num(f, "gapS", 0.1, 600),
-      groupSize: num(f, "groupSize", 1, 200),
+      gapS: num(f, "gapS", 0.1, MAX_GAP_S),
+      groupSize: num(f, "groupSize", 1, MAX_RIDERS),
       ...(groupAheadPowerW !== undefined && { groupAheadPowerW }),
       bridgePowerW: num(f, "bridgePowerW", 0, 3000),
-      bridgeSeconds: num(f, "bridgeSeconds", 1, 3600),
+      bridgeSeconds: num(f, "bridgeSeconds", 1, MAX_DURATION_S),
       balancePercent: num(f, "balancePercent", -1000, 100),
       afterBridgeBalancePercent: num(f, "afterBridgeBalancePercent", -1000, 100),
       ...(remainingS !== undefined && { remainingS }),
@@ -299,7 +302,7 @@ function rivalRequest(f: Record<string, unknown>, language: Language): CoachRequ
   const ftpWkg = optNum(f, "ftpWkg", 0, 12);
   const peak5mW = optNum(f, "peak5mW", 0, 2000);
   const myCpWkg = optNum(f, "myCpWkg", 0, 12);
-  const gapS = num(f, "gapS", -600, 600);
+  const gapS = num(f, "gapS", -MAX_GAP_S, MAX_GAP_S);
   return {
     kind: "rival",
     language,
@@ -325,7 +328,7 @@ function pelotonRequest(f: Record<string, unknown>, language: Language): CoachRe
   const strongestCategory = CATEGORIES.includes(f.strongestCategory as RiderCategory)
     ? (f.strongestCategory as RiderCategory)
     : undefined;
-  const strongestGapS = optNum(f, "strongestGapS", -600, 600);
+  const strongestGapS = optNum(f, "strongestGapS", -MAX_GAP_S, MAX_GAP_S);
   const strongestPowerW = optNum(f, "strongestPowerW", 0, 3000);
   const strongestWkg = optNum(f, "strongestWkg", 0, 25);
   const strongestEffortPct = optNum(f, "strongestEffortPct", 0, 400);
@@ -336,16 +339,16 @@ function pelotonRequest(f: Record<string, unknown>, language: Language): CoachRe
     kind: "peloton",
     language,
     facts: {
-      nearbyCount: num(f, "nearbyCount", 1, 200),
-      aheadCount: num(f, "aheadCount", 0, 200),
-      inGroupCount: num(f, "inGroupCount", 0, 200),
-      behindCount: num(f, "behindCount", 0, 200),
+      nearbyCount: num(f, "nearbyCount", 1, MAX_RIDERS),
+      aheadCount: num(f, "aheadCount", 0, MAX_RIDERS),
+      inGroupCount: num(f, "inGroupCount", 0, MAX_RIDERS),
+      behindCount: num(f, "behindCount", 0, MAX_RIDERS),
       ...(strongestGapS !== undefined && { strongestGapS }),
       ...(strongestPowerW !== undefined && { strongestPowerW }),
       ...(strongestWkg !== undefined && { strongestWkg }),
       ...(strongestCategory && { strongestCategory }),
       ...(strongestEffortPct !== undefined && { strongestEffortPct }),
-      fatiguedCount: num(f, "fatiguedCount", 0, 200),
+      fatiguedCount: num(f, "fatiguedCount", 0, MAX_RIDERS),
       ...(avgGroupPowerW !== undefined && { avgGroupPowerW }),
       ...(avgGroupWkg !== undefined && { avgGroupWkg }),
       myCpW: num(f, "myCpW", 1, 1000),

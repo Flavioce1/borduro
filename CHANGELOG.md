@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 - A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
   the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
+- An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
+  curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
+  until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
+  distance, the route's name and the relief ridden; races saved before show the distance aimed for, without relief.
 - **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
   back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
   is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
@@ -147,6 +151,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
+  few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
+  profile.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
@@ -201,6 +208,9 @@ All notable changes to this project are documented here. The format follows
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
+  When saving or discarding it fails, the message says so instead of "Could not resume the race".
+- "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
@@ -215,6 +225,17 @@ All notable changes to this project are documented here. The format follows
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
   sent only when the facts hold one.
+- Spoken answers start with the first sentence as it arrives, one sentence earlier than before, and an answer with a line
+  break in it is no longer read again from the start. An answer more than a minute old stays silent when the voice is
+  turned back on.
+- Figures read aloud: "45–61 W" is a range, no longer two figures; "1:30" is a duration; "1 200 m" is one number; and
+  French says "une minute". With an empty reserve, the coach says so instead of "in 0 s".
+- Spoken alerts: a sensor that drops twice within two minutes is announced as back when it is, instead of leaving
+  "signal lost" as the last word; and a heart rate too high again less than five minutes after the first warning is
+  said once those five minutes are over, if it is still too high.
+- The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
+  riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
+  refused these requests, and only the computed text was given.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
@@ -272,9 +293,14 @@ All notable changes to this project are documented here. The format follows
   the game stayed open overnight.
 - Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
   hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
+- Close to the line on a known route, the power to the finish was too high: the rider's best short efforts were read for
+  the time of a faster ride than the one they allow. In the last 300 m at 8 %, one profile was told 617 W, a power the
+  coach answers "no" to when asked; it is now 472 W.
 
 ### Security
 
+- Impossible times or values in the curves of a saved race can no longer freeze its review: the curves are left out and
+  the rest of the race stays readable.
 - Server: a refused request is cut when it goes on sending, a request has 10 seconds to arrive, and `docker stop` lets
   the answers under way finish instead of killing them after 10 seconds. An empty answer of the model is an error in
   JSON too, as it was in streaming.
@@ -308,6 +334,10 @@ All notable changes to this project are documented here. The format follows
   paths of the programs it runs can no longer be set from the page.
 - Disconnecting Strava renews an expired access first, so that Strava really revokes it, and says when it could not.
 - Names typed without their accents are removed from free questions too.
+- A damaged ride file can no longer freeze the app at every launch: one far too heavy to be a ride is refused when it is
+  imported or restored from a backup, and skipped when it is already among the rides.
+- An answer from a model or a coach server is limited in size: past it, the computed answer is given. The Anthropic key
+  no longer follows a redirect to another host.
 
 ### Removed
 

@@ -8,6 +8,7 @@ import { locale, t } from "../../../shared/i18n";
 import { followUp, type RaceTrace } from "../../../../src/live/trace";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { RaceCurves, type AdviceMark } from "../components/RaceCurves";
+import { ShareImage } from "../components/ShareImage";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
@@ -57,7 +58,7 @@ export function After({ engine, onNew, onDemo, onJournal, save }: {
         }>
           <p>{t("A made-up rider in a made-up race. Nothing of it is saved: neither in the history, nor in your profile. After a real race, you rate each piece of advice here.")}</p>
         </PageHeading>
-        <RaceReport race={race} />
+        <RaceReport race={race} madeUp />
       </>
     );
   }
@@ -120,12 +121,15 @@ export function RaceReport({
   onJudge,
   onJudgeAlert,
   onBonked,
+  madeUp = false,
 }: {
   race: RaceJournal;
   onJudge?: (index: number, value: boolean) => void;
   /** Rates the alert at this index of race.alerts. */
   onJudgeAlert?: (index: number, value: boolean) => void;
   onBonked?: (value: boolean) => void;
+  /** The demo: no image to share, which would pass for a race that was ridden. */
+  madeUp?: boolean;
 }) {
   const { summary, exchanges } = race;
   const answered = exchanges.filter((exchange) => !exchange.refused);
@@ -175,6 +179,8 @@ export function RaceReport({
       </section>
 
       {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} />}
+
+      {!madeUp && <ShareImage race={race} />}
 
       <section className="panel panel-pad min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
