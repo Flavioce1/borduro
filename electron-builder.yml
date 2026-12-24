@@ -81,3 +81,6 @@ portable:
   # under the Borduro already open, which lost its voices and its speech engine. (The option is documented the other way
   # round: with `false` the folder is shared.)
   unpackDirName: true
+  # Unpacked in one go: 61 MB more to download, but the window shows after 7 s instead of 12 (measured in CI) and half the
+  # room is taken in the temporary folder. Nothing shows until then, at each start.
+  useZip: true
