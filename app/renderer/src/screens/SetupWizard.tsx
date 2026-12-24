@@ -17,7 +17,7 @@ import { AddressField, validAddress } from "../components/AddressField";
 import { aiAddressValid, aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
-import { statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
+import { DEFAULT_NEURAL_VOICE, modelMB, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { fmtDecimal, parsePositive } from "../format";
@@ -136,8 +136,7 @@ export function SetupWizard({
     }
   };
 
-  // The speech model downloads in the background from the first step, so voice questions are ready by the end.
-  const voice = useWhisperStatus({ automatic: true });
+  const voice = useWhisperStatus();
   const whisper = voice.status;
 
   const props: StepProps = { settings, save, onSaver: (fn) => (saver.current = fn) };
@@ -388,8 +387,36 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
 }
 
 function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
+  const setting = voiceForLanguage(settings.voiceName, settings.language);
+  // A chosen system voice needs no download.
+  const natural = neuralVoice(setting || DEFAULT_NEURAL_VOICE[settings.language]);
+  const neural = statusFor(useNeuralVoiceStatus(), setting);
+  const speechMB = voice.status?.downloadMB;
+  const bothMissing =
+    settings.voiceEnabled && natural && neural?.model === "missing" && neural.engine !== "unavailable" && speechMB !== undefined;
   return (
     <FieldGroup className="field-rows gap-0">
+      {bothMissing && (
+        <div className="grid gap-2 pb-4">
+          <p className="text-sm font-[580]">{t("Two one-time downloads")}</p>
+          <Hint>
+            {t("The coach's natural voice ({voice} MB) and the speech model for voice questions ({speech} MB). Both then work without the network. You can also do it later in Settings.", {
+              voice: modelMB(natural.model),
+              speech: speechMB,
+            })}
+          </Hint>
+          <Button
+            type="button"
+            className="w-fit"
+            onClick={() => {
+              void window.coach.downloadNeuralVoice(natural.id);
+              void voice.download();
+            }}
+          >
+            {t("Download both ({mb} MB)", { mb: modelMB(natural.model) + speechMB })}
+          </Button>
+        </div>
+      )}
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-voice">{t("Coach voice")}</FieldLabel>
@@ -398,7 +425,7 @@ function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<ty
         <Switch id="setup-voice" checked={settings.voiceEnabled} onCheckedChange={(on) => void save({ voiceEnabled: on })} />
       </Field>
       {settings.voiceEnabled && (
-        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} autoDownload />
+        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} />
       )}
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">

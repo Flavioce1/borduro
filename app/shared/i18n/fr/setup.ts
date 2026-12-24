@@ -101,6 +101,10 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Download the natural voice ({mb} MB)": "Télécharger la voix naturelle ({mb} Mo)",
   "The download of the natural voice failed: {error} A system voice speaks.":
     "Le téléchargement de la voix naturelle a échoué : {error} Une voix du système parle.",
+  "Two one-time downloads": "Deux téléchargements, une seule fois",
+  "The coach's natural voice ({voice} MB) and the speech model for voice questions ({speech} MB). Both then work without the network. You can also do it later in Settings.":
+    "La voix naturelle du coach ({voice} Mo) et le modèle vocal pour poser tes questions à la voix ({speech} Mo). Les deux marchent ensuite sans réseau. Tu peux aussi le faire plus tard dans les Réglages.",
+  "Download both ({mb} MB)": "Télécharger les deux ({mb} Mo)",
   "Retry the download": "Relancer le téléchargement",
   "The natural voice stopped working: {error} A system voice speaks.": "La voix naturelle ne fonctionne plus : {error} Une voix du système parle.",
   "Try the natural voice again": "Réessayer la voix naturelle",

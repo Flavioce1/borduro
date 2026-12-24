@@ -154,16 +154,16 @@ Corrections faites sur la branche `claude/exciting-faraday-b58e0w` (18 commits),
 ```mermaid
 pie showData
     title Où en sont les 48 problèmes
-    "Corrigé" : 41
+    "Corrigé" : 42
     "En partie" : 1
-    "Non traité" : 6
+    "Non traité" : 5
 ```
 
 | Gravité | Corrigé | En partie | Non traité |
 |---|:---:|:---:|:---:|
 | Élevée | 8 | 0 | 0 |
 | Moyenne | 23 | 0 | 1 |
-| Faible | 10 | 1 | 5 |
+| Faible | 11 | 1 | 4 |
 
 ### Ce qui est corrigé
 
@@ -184,6 +184,7 @@ pie showData
 | B16 | Pauses exclues de la charge d'entraînement | `ffe005e` |
 | Q1 | Code mort et dépendance inutile supprimés | `df2de7a` |
 | B10 | Avertissement quand il manque un vrai effort de 5 ou 20 minutes | `37a66c8`, `2a9c17b` |
+| C2 | Taille des téléchargements affichée, rien ne part sans un clic | `8d6f297` |
 | S6 | Jeton de moins de 16 caractères refusé quand le serveur est ouvert au réseau ; les essais ne sont pas comptés, car ils n'aboutissent pas contre un jeton long et aléatoire | `dc2b8d8` |
 | S7 | Actions GitHub fixées par empreinte, en plus des droits en lecture seule et de l'utilisateur simple | `69d28e4` |
 
@@ -195,7 +196,6 @@ pie showData
 | R5 | Non traité | Réécrire un historique public est votre choix |
 | B17 | Non traité | Un test existant ignore volontairement les puissances négatives ; il faut un essai avec un vrai capteur |
 | R4 | Non traité | Effacement global et sauvegarde : une nouvelle fonction à concevoir |
-| C2 | Non traité | Annoncer les 280 Mo avant le téléchargement |
 | Q3 | Non traité | Choix d'un linter et d'un seuil de couverture |
 | Q2 | En partie | La formule est partagée ; les fonctions longues ne sont pas découpées |
 
