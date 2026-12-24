@@ -7,10 +7,10 @@ page were compared in December 2026; the sources are [at the end](#sources).
 | Model | In the code | Against the studies |
 | --- | --- | --- |
 | Critical power | `P = CP + W′ / t`, from the best 5 and 20 minutes | Right form, valid for about 2 to 20 minutes |
-| W′ recovery | Exponential, `τ = 546 e^(−0.01 (CP − P)) + 316` s | **Too slow** in repeated efforts, too fast just under CP |
+| W′ recovery | Exponential, `τ = W′ / (CP − P)` (Skiba 2015) | Close in repeated efforts; too fast after a full emptying |
 | Training load | `hours × (NP / CP)² × 100`, averages over 42 and 7 days | Usual formulas; a convention, little tested |
 | Heart-rate drift | Heart rate now against minutes 5 to 10, at the same power | Same comparison as the studies; no agreed limit |
-| Long efforts | Power law past an hour, in the pace plan only | Right form; extrapolated from 5 and 20-minute efforts |
+| Long efforts | Power law past an hour | Right form; extrapolated from 5 and 20-minute efforts |
 | Speed on the road | Weight, rolling and air resistance (Martin 1998) | Right form; bike and position are assumed |
 
 ## Critical power and W′
@@ -29,16 +29,24 @@ riders lasted 43.5 minutes on average, from 20 to 67 [3].
 
 ## Recovery of the reserve
 
-This is the least certain number on the screen. The code takes the time constant published for one form of the model
-(Skiba 2012, an average over a whole session) and uses it second by second in another (Skiba 2015). A 2025 study tested
-exactly this mix on 13 competitive cyclists riding intervals to exhaustion [4]: the computed reserve was far under zero
-when they gave up. Replaying their 20 s / 10 s intervals gives −95 % of W′ on average, where 0 % is expected.
+This is the least certain number on the screen. What was spent comes back exponentially, faster the easier the rider
+goes: `τ = W′ / (CP − P)`, Skiba's differential model. At CP nothing comes back; 10 % under it, about a third in 5
+minutes; at half of CP, most of it.
 
-At CP itself the opposite happens: the code gives back half of what was spent in 10 minutes, where the 2015 model gives
-nothing back.
+A 2025 study compared five formulas on 13 competitive cyclists riding intervals to exhaustion [4]. When they gave up,
+the reserve should read 0 %. Replaying their 20 s / 10 s intervals:
+
+| Formula | Reserve at exhaustion, average | Typical error for one rider |
+| --- | --- | --- |
+| `τ = W′ / (CP − P)`, used now | −13 % of W′ | 25 points |
+| `τ = 546 e^(−0.01 (CP − P)) + 316` s, used before December 2026 | −95 % | 95 points |
+
+The former formula belongs to another form of the model (Skiba 2012, an average over a whole session) and was used
+second by second by mistake. It also gave back half of the reserve in 10 minutes at CP itself.
 
 No formula is right for everybody. Measured recovery is fast in the first half minute, then slow [5]; it differs from
-one rider to the next, and slows down after each effort. A single time constant cannot follow that.
+one rider to the next, and slows down after each effort. A single time constant cannot follow that. In particular,
+after a reserve emptied to the bottom and more than 4 minutes easy, the reserve reads about 25 points too high.
 
 ## Training load and freshness
 
@@ -66,11 +74,11 @@ drift says that something costs more than at the start; it does not say what (he
 ## Long efforts
 
 Fitted on short efforts, the critical power model is unrealistic past 15 to 25 minutes, and a power law describes long
-efforts better [10]. The pace plan ([`pacePlan.ts`](../src/race/pacePlan.ts)) keeps CP and W′ up to an hour, then lowers
-the average power along the power law through the rider's 5 and 20-minute powers. The coach's answers during a race do
-not have this limit yet: more than an hour from the finish they still promise CP.
+efforts better [10]. The pace plan and the coach's answers ([`longEfforts.ts`](../src/engine/longEfforts.ts)) keep CP and
+W′ up to an hour, then lower the power along the power law through the rider's 5 and 20-minute powers.
 
-Nothing here accounts for heat, sleep, food or the hours already ridden.
+Nothing here accounts for heat, sleep, food or the hours already ridden: two hours from the finish, the answer is the
+same after ten minutes or after three hours of riding.
 
 ## Sources
 

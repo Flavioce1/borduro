@@ -236,7 +236,7 @@ function reviewCurves() {
     for (let i = 0; i < seconds; i++) {
       drift = drift * 0.9 + (rnd() - 0.5) * 9;
       const now = Math.round(watts + drift);
-      balance = now > cp ? balance - (now - cp) : Math.min(wPrime, balance + (wPrime - balance) / (546 * Math.exp(-0.01 * (cp - now)) + 316));
+      balance = now > cp ? balance - (now - cp) : wPrime - (wPrime - balance) * Math.exp((now - cp) / wPrime);
       beats += (96 + now * 0.25 + t / 400 - beats) * 0.025;
       total += now;
       step.push({ now, beats, percent: (balance / wPrime) * 100 });
