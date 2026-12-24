@@ -43,6 +43,11 @@ export function parseCyclingPower(view: DataView): CyclingPowerMeasurement {
   return result;
 }
 
+/** Past this, the 16-bit clock of the crank events (it wraps every 64 s) no longer tells the time elapsed. */
+const CLOCK_WRAP_MS = 60_000;
+/** Faster than anyone pedals: the sensor restarted its counters. */
+const MAX_PLAUSIBLE_RPM = 250;
+
 /**
  * Derives cadence from the crank revolution counters.
  * The sensor does not send cadence directly: we divide revolutions by elapsed time.
@@ -55,7 +60,10 @@ export class CadenceFromCrank {
   /** With no new crank revolution for longer than this, you are considered to have stopped pedaling. */
   constructor(private readonly stopAfterMs = 3000) {}
 
-  /** Returns cadence in rpm (undefined until two measurements have arrived). */
+  /**
+   * Returns cadence in rpm. Undefined when two measurements cannot be compared: at the start, after a minute
+   * without a crank revolution, or when the counters jump.
+   */
   update(crank: CrankData, nowMs: number): number | undefined {
     const prev = this.previous;
     this.previous = crank;
@@ -66,8 +74,12 @@ export class CadenceFromCrank {
     const revs = (crank.revolutions - prev.revolutions + 0x10000) % 0x10000;
     const ticks = (crank.eventTime1024 - prev.eventTime1024 + 0x10000) % 0x10000;
     if (revs > 0 && ticks > 0) {
-      this.cadence = (revs / (ticks / 1024)) * 60;
+      const sinceMs = this.lastChangeMs === undefined ? 0 : nowMs - this.lastChangeMs;
+      const rpm = (revs / (ticks / 1024)) * 60;
       this.lastChangeMs = nowMs;
+      if (sinceMs > CLOCK_WRAP_MS || rpm > MAX_PLAUSIBLE_RPM) this.cadence = undefined;
+      // The first revolution after a stop is spread over the whole stop: not a cadence yet.
+      else this.cadence = rpm < 60_000 / this.stopAfterMs ? 0 : rpm;
     } else if (this.lastChangeMs !== undefined && nowMs - this.lastChangeMs > this.stopAfterMs) {
       this.cadence = 0;
     }
