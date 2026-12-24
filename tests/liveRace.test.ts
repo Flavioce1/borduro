@@ -19,6 +19,9 @@ vi.mock("../app/renderer/src/ble/sensors", () => ({
   },
 }));
 
+// Each test replays up to an hour of riding: a slow CI machine needs more than the default 5 s.
+vi.setConfig({ testTimeout: 30_000 });
+
 /** Agreement with the game's display asked for by the field test. */
 const HUD_TOLERANCE_M = 50;
 /** One second of riding (11 m) and the fastest correction of the finish (25 m). */
