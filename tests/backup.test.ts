@@ -8,6 +8,7 @@ import { listRaces, saveRace } from "../app/main/raceJournal";
 import type { RaceJournal } from "../app/shared/api";
 import { TRACE_MAX_STEPS } from "../src/live/trace";
 import { DEFAULT_SETTINGS, type Settings } from "../app/shared/settings";
+import { fitFile, tooHeavy } from "./fixtures/fitFile";
 
 const race: RaceJournal = {
   date: "2026-11-30T12:00:00.000Z",
@@ -30,6 +31,7 @@ const settings: Settings = {
   activitiesDir: "/home/rider/Zwift",
   whisperBinaryPath: "/usr/bin/whisper",
 };
+const heavy = tooHeavy(fitFile([{ atS: 1_764_000_000, distanceM: 0, power: 200 }], false));
 const fit = (text: string) => Buffer.concat([Buffer.from([14, 0, 0, 0, 9, 0, 0, 0]), Buffer.from(`.FIT${text}`)]);
 
 let root: string;
@@ -133,11 +135,23 @@ describe("backup of the rider's data", () => {
       { type: "race", race: { ...race, summary: {} } },
       { type: "ride", name: "a.fit", data: Buffer.from("not a ride").toString("base64") },
       { type: "ride", name: 3, data: fit("x").toString("base64") },
+      { type: "ride", name: "heavy.fit", data: heavy.toString("base64") },
       { type: "program", path: "/bin/sh" },
     ]) {
       await craft([good, bad]);
       expect(await refusal(), JSON.stringify(bad)).toBe("damaged");
     }
+  });
+
+  it("leaves out an imported ride too heavy to be read, so the backup can be restored", async () => {
+    const from = folders("from");
+    await saveRace(from.raceDir, race);
+    await fs.mkdir(from.importDir);
+    await fs.writeFile(path.join(from.importDir, "heavy.fit"), heavy);
+    await fs.writeFile(path.join(from.importDir, "activity.fit"), fit("one"));
+    expect(await writeBackup(file, settings, from)).toEqual({ races: 1, rides: 1 });
+    expect(await restoreBackup(file, folders("to"))).toMatchObject({ races: 1, rides: 1 });
+    expect(await names(folders("to").importDir)).toEqual(["activity.fit"]);
   });
 
   it("tells a backup of a newer Borduro and a missing file from a damaged one", async () => {

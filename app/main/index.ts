@@ -428,7 +428,8 @@ ipcMain.handle("fits:import", async (event) => {
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   if (r.canceled || r.filePaths.length === 0) return { imported: 0 };
   const imported = await importFitFiles(r.filePaths, importedFitsDir());
-  if (imported > 0) profileCache = undefined;
+  if (imported === 0) throw new Error("None of the chosen files could be imported"); // shown by the screen that asked
+  profileCache = undefined;
   return { imported };
 });
 ipcMain.handle("setup:status", (): SetupStatus => {
