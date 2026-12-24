@@ -120,6 +120,26 @@ describe("answers written by the model", () => {
     expect(shown.filter(Boolean)).toEqual([]);
   });
 
+  it("gives the computed answer as soon as a sentence is wrong, without waiting for the model to finish", async () => {
+    let onDelta: (m: { requestId: string; text: string }) => void = () => undefined;
+    const phrase = vi.fn((_request: unknown, requestId: string) => {
+      onDelta({ requestId, text: "Yes, go for it. Push four hundred and ten watts. Then" });
+      return new Promise<never>(() => undefined);
+    });
+    vi.stubGlobal("window", {
+      coach: { autosaveRace: async () => undefined, phrase, onCoachDelta: (cb: typeof onDelta) => ((onDelta = cb), () => undefined) },
+    });
+    const engine = makeDemoEngine(vi.fn());
+    engine.start();
+    engine.readings.set("power", 240, Date.now());
+    vi.spyOn(engine, "progress").mockReturnValue({ remainingM: 5000, speedKmh: 40, lagS: 0 });
+    const ex = await engine.ask("can I do 280 W?");
+    engine.stop();
+    expect(ex.ms).toBeDefined();
+    expect(ex.text).toBeUndefined();
+    expect(ex.quickText).toContain("280 W");
+  });
+
   it("gives the computed answer instead of a yes on a computed no", async () => {
     const { engine } = engineAnswering("Yes, go for it.");
     const ex = await engine.ask("can I do 1800 W?");

@@ -29,6 +29,9 @@ export const ZWIFT_CAPABILITIES: GameCapabilities = {
   rideHistory: [{ quality: "exact", via: "FIT files in Zwift/Activities, after the ride" }],
 };
 
+/** Zwift writes its log every few seconds while it runs: a state read in an older one is no longer current. */
+export const ZWIFT_LOG_FRESH_MS = 30_000;
+
 /** What the file watcher reports (GameProgressMessage in the app satisfies it). */
 export interface ZwiftFileMessage {
   progress: GameProgress | undefined;
@@ -46,6 +49,7 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
   private lastFit: M | undefined;
   /** Start of the last ride the game saved: it is over. */
   private savedRideMs = -Infinity;
+  private closed = false;
   private profile: CourseProfile | undefined;
 
   /** The profile of the route ridden, built from the rider's earlier rides on it (see app/main/course.ts). */
@@ -76,7 +80,8 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
     if (startMs !== undefined && startMs !== currentMs) this.distance = new LiveDistance();
     this.lastFit = m;
     if (m.progress) this.distance.onFit(m.progress);
-    const update = this.withEstimate(m, nowMs) ?? m;
+    // Back in the menu, the last write of the file is where the ride ended.
+    const update = this.closed ? { ...m, ...(m.progress && { progress: { ...m.progress, speedKmh: 0 } }) } : (this.withEstimate(m, nowMs) ?? m);
     if (update.progress && m.progress?.fileRecords) update.progress.fileRecords = m.progress.fileRecords;
     return update;
   }
@@ -86,8 +91,20 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
     for (const p of points) this.distance.onPosition(p);
   }
 
+  /**
+   * Whether the rider is back in the game's menu. A ride left without being saved writes nothing more: without this,
+   * its distance would go on at the recent speed. Returns the message that stops it, once.
+   */
+  onRideClosed(closed: boolean, nowMs: number): M | undefined {
+    if (closed === this.closed) return undefined;
+    const last = closed ? this.tick(nowMs) : undefined;
+    this.closed = closed;
+    return last?.progress && { ...last, progress: { ...last.progress, speedKmh: 0 } };
+  }
+
   /** Message to send every second between two file writes, or undefined when nothing is recent enough. */
   tick(nowMs: number): M | undefined {
+    if (this.closed) return undefined;
     return this.lastFit && this.withEstimate({ ...this.lastFit, writeIntervalS: undefined }, nowMs);
   }
 

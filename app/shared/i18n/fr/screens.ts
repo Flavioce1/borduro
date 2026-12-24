@@ -340,6 +340,20 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Leave without saving": "Quitter sans enregistrer",
   "Stay": "Rester",
 
+  // Race curves
+  "Race curves": "Courbes de la course",
+  "Advice on the curves": "Conseils sur les courbes",
+  "Read the curves over time": "Lire les courbes au fil du temps",
+  "no reading": "pas de mesure",
+  "{percent}%": "{percent}\u202F%",
+  "Show the figures": "Voir les chiffres",
+  "Race figures over time": "Chiffres de la course au fil du temps",
+  "{from} to {to}": "{from} à {to}",
+  "Heart rate (bpm)": "Cardio (bpm)",
+  "Lowest reserve (%)": "Réserve la plus basse (%)",
+  "Each point of the curves covers {n} s. A hole in a curve means no reading.": "Chaque point des courbes couvre {n} s. Un trou dans une courbe veut dire aucune mesure.",
+  "Over the next 2 min: {power} W on average, reserve from {from}% to {to}%.": "Sur les 2 min suivantes : {power} W de moyenne, réserve de {from}\u202F% à {to}\u202F%.",
+
   // Rouvy and MyWhoosh, read on screen
   "Rouvy and MyWhoosh": "Rouvy et MyWhoosh",
   "{game} detected": "{game} détecté",
