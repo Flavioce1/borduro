@@ -50,6 +50,8 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 3. **Do not guess missing data.** A stale, missing or out-of-range sensor value is reported as such, never interpolated.
 4. **Test what you change.** Engine, coach and parsing code needs unit tests in `tests/`. `npm run test:coverage` shows the
    lines they miss, and fails when `src/` and `server/` fall under the thresholds of [vitest.config.ts](vitest.config.ts).
+   The `tests/fuzz*.test.ts` files throw made-up and damaged inputs at them, the same ones every run: a failure gives
+   the seed that replays it, and `FUZZ_RUNS=10 npx vitest run tests/fuzz --testTimeout 0` tries ten times more.
 5. **Real-world claims need a field test.** Anything about sensors or the game should say on which hardware it was
    checked (see [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md)).
 
