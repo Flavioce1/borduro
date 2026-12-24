@@ -27,6 +27,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{name} · connected": "{name} · connecté",
   "Connected": "Connecté",
   "{name} · reconnecting…": "{name} · reconnexion…",
+  "{name} · connected, no data": "{name} · connecté, aucune donnée",
+  "Moisten the strap and check that it touches your skin.": "Humidifie la ceinture et vérifie qu’elle touche ta peau.",
   "{name} · signal lost": "{name} · signal perdu",
   "Disconnect": "Déconnecter",
   "Connect": "Connecter",
@@ -37,6 +39,9 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   // Bluetooth
   "Unnamed sensor": "Capteur sans nom",
   "This sensor does not accept connections.": "Ce capteur n’accepte pas de connexion.",
+  "The sensor dropped the connection.": "Le capteur a coupé la connexion.",
+  "{name}: connected but silent, connecting again": "{name} : connecté mais muet, nouvelle connexion",
+  "Heart rate monitor: same value repeated without skin contact, ignored": "Ceinture cardio : même valeur répétée sans contact avec la peau, ignorée",
   "{name}: connection lost": "{name} : connexion perdue",
   "{name}: reconnected (attempt {attempt})": "{name} : reconnecté (essai {attempt})",
   "{name}: reconnection attempt {attempt} failed": "{name} : essai de reconnexion {attempt} échoué",
