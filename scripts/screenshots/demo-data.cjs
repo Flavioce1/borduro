@@ -255,4 +255,10 @@ function reviewCurves() {
   };
 }
 
-module.exports = { reviewCurves, writeDemoData, writeLiveRide };
+/** The made-up route ridden whole, as the journal keeps it (src/race/ridden.ts). */
+function reviewRoad() {
+  const distanceM = ROUTE.leadinM + ROUTE.routeM;
+  return { distanceM, route: ROUTE.name, altM: Array.from({ length: 161 }, (_, i) => Math.round(routeAltitude((i / 160) * distanceM) * 10) / 10) };
+}
+
+module.exports = { reviewRoad, reviewCurves, writeDemoData, writeLiveRide };

@@ -9,6 +9,7 @@ import { RaceSession } from "../../../../src/live/session";
 import { isRaceTrace, type RaceTrace } from "../../../../src/live/trace";
 import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
+import { isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
 import { RideClock } from "../../../../src/race/rideClock";
 import { GAME_NAMES, type GameApp } from "../../../../src/game/running";
 import type { ScreenReading } from "../../../../src/screen/tracker";
@@ -106,6 +107,11 @@ export class RaceEngine {
   private stopped = false;
   /** Curves of the finished race: the clocks they are placed with are only compared while it goes on. */
   private finalTrace: RaceTrace | undefined;
+  /** The road ridden so far, held once the finish is reached: the cool-down is not part of the race. */
+  private stretch: RiddenStretch | undefined;
+  private arrived = false;
+  /** The road saved before a restart, until the game's distance is known again. */
+  private savedRoad: RiddenRoad | undefined;
 
   constructor(
     readonly model: CriticalPowerModel,
@@ -161,6 +167,7 @@ export class RaceEngine {
     this.notes = [...r.notes, "Resumed after a restart."];
     const { journal } = state;
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
+    if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
     this.questions.restore(journal.exchanges, this.startedAt);
@@ -250,7 +257,10 @@ export class RaceEngine {
   }
 
   start(): void {
-    const autosave = setInterval(() => this.autosave("tick"), AUTOSAVE_TICK_MS);
+    const autosave = setInterval(() => {
+      this.followRoad();
+      this.autosave("tick");
+    }, AUTOSAVE_TICK_MS);
     this.stops.push(() => clearInterval(autosave));
     this.autosave("tick");
     if (this.monitor) {
@@ -300,7 +310,10 @@ export class RaceEngine {
   }
 
   stop(): void {
-    if (!this.stopped) this.finalTrace = this.trace();
+    if (!this.stopped) {
+      this.finalTrace = this.trace();
+      this.followRoad();
+    }
     this.stopped = true;
     this.stops.forEach((s) => s());
     this.stops = [];
@@ -440,6 +453,17 @@ export class RaceEngine {
     return this.distance.courseContext();
   }
 
+  private followRoad(): void {
+    const remainingM = this.progress()?.remainingM;
+    // The distance to go can fall silent after the finish: the race is still over.
+    const arrived = remainingM === undefined ? this.arrived : remainingM <= 0;
+    if (arrived && this.arrived) return;
+    this.arrived = arrived;
+    const doneM = this.demo?.doneM();
+    const stretch = this.demo ? doneM !== undefined && { distanceM: doneM } : this.distance.ridden();
+    if (stretch) this.stretch = stretch;
+  }
+
   /** Elapsed race time, in seconds (file time in the demo). */
   elapsedS(): number {
     if (this.demo) return this.demo.t ?? 0;
@@ -560,6 +584,7 @@ export class RaceEngine {
   /** Journal saved on the computer: summary, advice and curves. */
   journal(): RaceJournal {
     const trace = this.trace();
+    const road = this.stretch ? riddenRoad(this.stretch) : this.savedRoad;
     return {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
@@ -579,6 +604,7 @@ export class RaceEngine {
         })),
       }),
       ...(trace && { trace }),
+      ...(road && { road }),
     };
   }
 

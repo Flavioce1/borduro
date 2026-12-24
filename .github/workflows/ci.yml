@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Only the last push counts: checks of an older one are stopped on a pull request, and no longer start on main.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # npm ci --ignore-scripts: the packages' own install scripts do not run here. The app needs only Electron's, started by
 # name (it checks what it downloads against the hashes in the electron package).
 

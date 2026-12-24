@@ -214,7 +214,7 @@ describe("backup of the rider's data", () => {
       { type: "ride", name: "C:\\Windows\\evil.exe", data: fit("b").toString("base64") },
       { type: "ride", name: "CON.fit", data: fit("c").toString("base64") },
       { type: "ride", name: ".fit", data: fit("d").toString("base64") },
-      { type: "race", race: { ...race, game: "toString", trace: { power: "x" } } },
+      { type: "race", race: { ...race, game: "toString", trace: { power: "x" }, road: { distanceM: 1e300 } } },
     ]);
     const to = folders("to");
     const { settings: taken } = await restoreBackup(file, to);
@@ -227,5 +227,6 @@ describe("backup of the rider's data", () => {
     const [saved] = await listRaces(to.raceDir);
     expect(saved).not.toHaveProperty("game");
     expect(saved).not.toHaveProperty("trace");
+    expect(saved).not.toHaveProperty("road");
   });
 });
