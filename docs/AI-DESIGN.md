@@ -528,9 +528,11 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
   and the text computed by the code is used instead, at once. Figures are read in digits and in words, in English and
   French, and one with a unit must come from a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
-  ([`src/coach/figures.ts`](../src/coach/figures.ts)). What still gets through: a right figure given to the wrong thing
-  in the same unit (the best 5 minutes for the power to hold), a small number in words without a unit ("five riders"),
-  a share ("half your reserve"), and a decision misread in the middle of a sentence.
+  ([`src/coach/figures.ts`](../src/coach/figures.ts)). The figures of a free question are not facts: the coach may only
+  repeat them to say no. What still gets through: a right figure given to the wrong thing in the same unit (the best
+  5 minutes for the power to hold), a small number in words without a unit ("five riders"), a share or a multiple
+  ("half your reserve", "twice your threshold"), a number in words of a third language, a wrong statement without a
+  figure ("your reserve is full"), and a decision misread in the middle of a sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
