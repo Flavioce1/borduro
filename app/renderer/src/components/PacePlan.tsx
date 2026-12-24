@@ -8,21 +8,20 @@ import { t } from "../../../shared/i18n";
 import { fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import { Metric, Panel } from "./Shell";
 
-/** Why the start screen has no plan: the engine's reasons, and those only the screen knows. */
-export type PlanStatus = PacePlanResult | { ok: false; reason: "no-route" | "other-game" | "no-profile" };
+/** The plan, or why there is none: the engine's reasons, and those only the screen knows. */
+export type PlanStatus = PacePlanResult | { ok: false; reason: "other-game" | "no-profile" };
 
-function whyNoPlan(status: NoPlanReason | { reason: "no-route" | "other-game" | "no-profile" }): string {
+function whyNoPlan(status: NoPlanReason | { reason: "other-game" | "no-profile" }): string {
   switch (status.reason) {
-    case "no-route": return t("No plan yet: choose a route in Zwift, so that Borduro knows the course.");
-    case "other-game": return t("No plan in this game: Borduro only knows the course of Zwift routes.");
-    case "no-profile": return t("No plan: your power profile is missing. It needs a hard effort of 5 minutes and one of 20 minutes.");
-    case "doubtful-profile": return t("No plan: your power profile is incomplete. Ride 5 minutes and 20 minutes flat out, then come back.");
-    case "no-weight": return t("No plan: enter your weight in Settings. The time on a climb depends on it.");
-    case "unknown-route": return t("No plan: you have not ridden this route yet, so its course is unknown. Your first ride on it will give it.");
-    case "passes-disagree": return t("No plan: your earlier rides on this route do not agree on its course.");
-    case "unknown-start": return t("No plan: the start of this course is unknown, your earlier rides began elsewhere.");
-    case "partly-known": return t("No plan: only the first {km} km of this course are known.", { km: fmtKm(status.knownM) });
-    case "too-short": return t("No plan under 1 km: go flat out.");
+    case "other-game": return t("No pace plan: courses are known on Zwift only.");
+    case "no-profile": return t("No pace plan: it needs your power profile.");
+    case "doubtful-profile": return t("No pace plan: your power profile is incomplete.");
+    case "no-weight": return t("No pace plan: enter your weight in Settings.");
+    case "unknown-route": return t("No pace plan: you have not ridden this route yet.");
+    case "passes-disagree": return t("No pace plan: your earlier rides here disagree.");
+    case "unknown-start": return t("No pace plan: the start of this route is unknown.");
+    case "partly-known": return t("No pace plan: only the first {km} km are known.", { km: fmtKm(status.knownM) });
+    case "too-short": return t("No pace plan under 1 km: go flat out.");
   }
 }
 
@@ -40,30 +39,37 @@ function fmtAbout(seconds: number): string {
 /** One decimal, never "-0.0". */
 const fmtGrade = (pct: number) => t("{pct}%", { pct: fmtDecimal(Math.round(pct * 10) / 10 || 0) });
 
-/** The race before it starts: the power to aim for on each stretch, the time it takes and the reserve it leaves. */
-export function PacePlanPanel({ status }: { status: PlanStatus }) {
-  const plan = status.ok ? status.plan : undefined;
+const PANEL_ID = "pace-plan-panel";
+
+/** In the card of the route detected: the plan in one line, with a way down to it, or why there is none. */
+export function PacePlanLine({ status }: { status: PlanStatus }) {
+  if (!status.ok) return <p className="w-full text-[13px] text-muted-foreground" data-testid="no-pace-plan">{whyNoPlan(status)}</p>;
   return (
-    <Panel className="mt-6 grid gap-4" aria-labelledby="pace-plan" data-testid="pace-plan">
+    <div className="flex w-full items-center justify-between gap-2 text-sm">
+      <p>{t("Pace plan: about {time} at {watts} W", { time: fmtAbout(status.plan.seconds), watts: fmtInt(status.plan.averageW) })}</p>
+      <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById(PANEL_ID)?.scrollIntoView({ block: "center" })}>{t("See the plan")}</Button>
+    </div>
+  );
+}
+
+/** The race before it starts: the power to aim for on each stretch, the time it takes and the reserve it leaves. */
+export function PacePlanPanel({ plan }: { plan: PacePlan }) {
+  return (
+    <Panel className="rise mt-6 grid gap-4" id={PANEL_ID} aria-labelledby="pace-plan" data-testid="pace-plan">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="section-title" id="pace-plan">{t("Pace plan")}</h2>
-        {plan && <p className="text-[13px] text-muted-foreground">{t("Estimate")}</p>}
+        <p className="text-[13px] text-muted-foreground">{t("Estimate")}</p>
       </div>
-      {!status.ok && <p className="text-sm text-muted-foreground">{whyNoPlan(status)}</p>}
-      {plan && (
-        <>
-          <div className="figure-strip" data-columns="3">
-            <Metric label={t("Estimated time")} value={`≈ ${fmtAbout(plan.seconds)}`} />
-            <Metric label={t("Average power")} value={fmtInt(plan.averageW)} unit="W" />
-            <Metric label={t("Reserve at the finish")} value={fmtInt(plan.finishReservePct)} unit="%" />
-          </div>
-          <PlanChart plan={plan} />
-          <SectionTable sections={plan.sections} />
-          <p className="text-[13px] text-muted-foreground">
-            {t("Computed from your earlier rides on this route, your power profile and your weight, for a rider alone. In a group, the same power goes faster. Race moves are not in it: follow the coach once you have started.")}
-          </p>
-        </>
-      )}
+      <div className="figure-strip" data-columns="3">
+        <Metric label={t("Estimated time")} value={`≈ ${fmtAbout(plan.seconds)}`} />
+        <Metric label={t("Average power")} value={fmtInt(plan.averageW)} unit="W" />
+        <Metric label={t("Reserve at the finish")} value={fmtInt(plan.finishReservePct)} unit="%" />
+      </div>
+      <PlanChart plan={plan} />
+      <SectionTable sections={plan.sections} />
+      <p className="text-[13px] text-muted-foreground">
+        {t("Computed from your earlier rides on this route, your power profile and your weight, for a rider alone. In a group, the same power goes faster. Race moves are not in it: follow the coach once you have started.")}
+      </p>
     </Panel>
   );
 }

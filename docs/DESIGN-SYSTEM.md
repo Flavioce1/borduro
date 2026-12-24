@@ -88,7 +88,8 @@ words, and sensor states are written, so nothing depends on color alone. Text an
 - The reserve gauge is a bar cut in leaning segments; its value is always written next to it.
 - The pace plan is three plots on one distance axis, each with its own scale: the power of each stretch as bars from
   zero (climbs in `--series`), the relief, the reserve in gold. The watts are written over the bars; a stretch too
-  short for its figure is in the tooltip and in the table underneath. Without a plan, one sentence says why.
+  short for its figure is in the tooltip and in the table underneath. It sits under the start
+  screen, which fits the window without it: the card of the route sums it up in one line, or says why there is none.
 - Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
 
 ## Motion
@@ -154,7 +155,7 @@ configuration is in `components.json`.
 | Screen | Layout |
 | --- | --- |
 | First-time setup | The stage with the nine steps on the left, one step at a time on the right, a summary at the end. |
-| Start | The stage with the power profile, then sensors, target distance and the start button; the pace plan of a race underneath. |
+| Start | The stage with the power profile, then sensors, target distance and the start button; underneath, the pace plan of a race on a known route. |
 | Profile | Critical power and W′ reserve, the last 12 weeks of training and recent records, the power curve and best efforts, key terms. |
 | In race | A floating window: the verdict up front, reserve and power below, shortcuts at the bottom. |
 | Review and journal | Advice with its verdict, usefulness ratings, measurements, Markdown export. |
