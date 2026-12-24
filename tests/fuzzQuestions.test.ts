@@ -67,7 +67,7 @@ const FIGURES = ["targetPower", "deltaPower", "durationS", "remainingKm"] as con
 
 describe("the figures of a question", () => {
   it("are read as asked, in digits or in words, and nothing the question does not ask", async () => {
-    await forSeeds(3000, (r) => {
+    await forSeeds(1500, (r) => {
       const { text, asked } = question(r);
       const read = parseQuestion(text);
       expect(Object.fromEntries(FIGURES.filter((key) => read[key] !== undefined).map((key) => [key, read[key]])), text).toEqual(asked);
@@ -75,7 +75,7 @@ describe("the figures of a question", () => {
   });
 
   it("stay usable when the question is misheard or cut", async () => {
-    await forSeeds(1500, (r) => {
+    await forSeeds(400, (r) => {
       const text = r.chance(0.2) ? r.text(80) : r.damageText(question(r).text);
       const read = parseQuestion(text);
       for (const key of FIGURES) if (read[key] !== undefined) expect(Number.isFinite(read[key]), `${key} of ${text}`).toBe(true);

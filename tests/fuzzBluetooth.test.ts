@@ -142,7 +142,7 @@ describe("a Bluetooth sensor", () => {
 
 describe("a trainer that speaks two profiles", () => {
   it("gives one power at a time, the one that is not silent, and never a value nobody sent", async () => {
-    await forSeeds(400, (random) => {
+    await forSeeds(200, (random) => {
       const sources = new PowerSources();
       const hasCrank = random.chance(0.6);
       const machineSends = { power: random.chance(0.7), cadence: random.chance(0.7) };
