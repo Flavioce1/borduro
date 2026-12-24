@@ -12,7 +12,7 @@ import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
 import { isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
 import { RideClock } from "../../../../src/race/rideClock";
-import { GAME_NAMES, type GameApp } from "../../../../src/game/running";
+import { GAME_NAMES, isGameApp, type GameApp } from "../../../../src/game/running";
 import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
@@ -182,11 +182,16 @@ export class RaceEngine {
     const { journal } = state;
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
+    // Closed after the finish: the cool-down is still not part of the race.
+    this.arrived = this.savedRoad !== undefined && r.remainingM !== undefined && r.remainingM <= 0;
+    if (isGameApp(journal.game)) this.game = journal.game;
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
-    this.questions.restore(journal.exchanges, this.startedAt);
+    // Race times count from the race clock, which starts with the game ride when it was joined under way.
+    const clockStartMs = this.distance.clockStartMs;
+    this.questions.restore(journal.exchanges, clockStartMs);
     for (const a of journal.alerts ?? []) {
-      this.alerts.push({ at: a.atS, atMs: this.startedAt + a.atS * 1000, rule: a.rule, text: a.text, ...(a.useful !== undefined && { useful: a.useful }) });
+      this.alerts.push({ at: a.atS, atMs: clockStartMs + a.atS * 1000, rule: a.rule, text: a.text, ...(a.useful !== undefined && { useful: a.useful }) });
     }
     if (this.monitor && r.alerts) this.monitor.restore(r.alerts);
     return this.restoreBalance({ state, gap });
@@ -318,7 +323,7 @@ export class RaceEngine {
     this.stops.push(window.coach.onScreenStatus(({ game }) => this.onRunningGame(game)));
     void window.coach.screenStatus().then(
       ({ game, reading }) => {
-        this.game ??= game;
+        this.onRunningGame(game);
         if (reading) this.onScreenReading(reading);
       },
       () => undefined,

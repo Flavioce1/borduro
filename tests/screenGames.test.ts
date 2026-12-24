@@ -409,6 +409,20 @@ describe("a race followed on the game's screen", () => {
     engine.stop();
   });
 
+  it("keeps the game of a race resumed once it is closed, until another one runs", async () => {
+    const before = race();
+    onScreen(reading());
+    const state = before.inProgress();
+    before.stop();
+    const after = new RaceEngine(model, 40_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, { state, gap: { unavailable: "no-game-file" } });
+    after.start();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(after.journal().game).toBe("mywhoosh");
+    onStatus({ state: "idle", game: "rouvy" });
+    expect(after.journal().game).toBe("rouvy");
+    after.stop();
+  });
+
   it("goes on in Zwift from the distance to go, once the rider moves there", () => {
     const engine = race();
     onScreen(reading());

@@ -275,6 +275,9 @@ All notable changes to this project are documented here. The format follows
   ride: the distance to go was several hundred metres too long all race, and the finish was not detected.
 - The finish learned from the game's log is kept across a restart of Borduro and once Zwift saves the ride: the
   distance to go no longer jumps, and a race already finished stays finished.
+- A race resumed after a restart is still the one it was: Rouvy or MyWhoosh stays its game once closed, a cool-down after
+  the finish is not added to its distance, and in a ride joined under way the earlier answers and alerts are no longer
+  dated in the future, which kept new ones off the race window.
 - A ride Zwift has saved is over at once: its distance no longer keeps moving for up to 15 minutes, nor passes for the
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
