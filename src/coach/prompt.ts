@@ -236,13 +236,14 @@ export function buildPelotonMessage(f: PelotonFormFacts): string {
     lines.push(`Average power of the group: ${f.avgGroupPowerW} W${f.avgGroupWkg !== undefined ? ` (${f.avgGroupWkg} W/kg)` : ""}`);
   }
   if (f.strongestPowerW !== undefined || f.strongestWkg !== undefined) {
-    lines.push(
-      `Most dangerous rider: gap ${f.strongestGapS ?? 0} s, ${f.strongestPowerW ?? "?"} W${
-        f.strongestWkg !== undefined ? ` (${f.strongestWkg} W/kg)` : ""
-      }${f.strongestCategory ? `, cat. ${f.strongestCategory}` : ""}${
-        f.strongestEffortPct !== undefined ? `, at ${f.strongestEffortPct}% FTP` : ""
-      }`,
-    );
+    const wkg = f.strongestWkg !== undefined ? `${f.strongestWkg} W/kg` : undefined;
+    const known = [
+      f.strongestGapS !== undefined ? `gap ${f.strongestGapS} s` : undefined,
+      f.strongestPowerW !== undefined ? `${f.strongestPowerW} W${wkg ? ` (${wkg})` : ""}` : wkg,
+      f.strongestCategory ? `cat. ${f.strongestCategory}` : undefined,
+      f.strongestEffortPct !== undefined ? `at ${f.strongestEffortPct}% FTP` : undefined,
+    ];
+    lines.push(`Most dangerous rider: ${known.filter(Boolean).join(", ")}`);
   }
   return lines.join("\n");
 }

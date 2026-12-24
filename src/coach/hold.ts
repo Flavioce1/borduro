@@ -68,7 +68,8 @@ export function decideHorizon(
     powerW: Math.round(currentW),
     current: true,
     ...(holdS !== undefined && holdS <= MAX_DURATION_S && { holdS }),
-    durationS: Math.round(durationS),
+    // On the finish line the time left rounds to nothing.
+    durationS: Math.max(1, Math.round(durationS)),
     ...(assumed && { durationAssumed: true }),
     maxPowerW: Math.round(maxPowerW),
   };

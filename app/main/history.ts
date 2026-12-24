@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/criticalPower";
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
-import { isRecordingFit, parseFit, parseFitDetailed } from "../../src/history/fit";
+import { checkFitWeight, isRecordingFit, parseFit, parseFitDetailed } from "../../src/history/fit";
 import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
 import { profileFromCurve } from "../../src/profile";
 import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
@@ -302,10 +302,12 @@ export async function importFitFiles(filePaths: readonly string[], importDir: st
   for (const src of filePaths) {
     if (!src.toLowerCase().endsWith(".fit")) continue;
     try {
-      await fs.promises.copyFile(src, await importDestination(src, importDir, await fs.promises.readFile(src)));
+      const content = await fs.promises.readFile(src);
+      checkFitWeight(content);
+      await fs.promises.copyFile(src, await importDestination(src, importDir, content));
       count += 1;
     } catch {
-      // Skip inaccessible files.
+      // Skip inaccessible files, and those too heavy to be a ride.
     }
   }
   return count;
