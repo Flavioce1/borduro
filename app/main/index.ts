@@ -350,7 +350,7 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
   return settings.aiMode === "server" ? phrase(valid, settings, onDelta) : phraseDirect(valid, settings.aiMode, settings, onDelta);
 });
 
-// API keys never go back to the interface: it sees a mask, and sends it back unchanged to keep the key.
+// API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   const store = getSettingsStore();
