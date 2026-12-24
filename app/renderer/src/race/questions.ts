@@ -151,7 +151,7 @@ export class Questions {
     this.exchanges.unshift(ex);
     this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") ex.refused = true;
-    else {
+    else if (prepared.kind === "ready") {
       this.o.save();
       const verdict = verdictOf(prepared.request);
       if (verdict) ex.verdict = verdict;

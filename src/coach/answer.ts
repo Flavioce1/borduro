@@ -9,6 +9,7 @@ import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, mentionsName, withoutRiders, type FreeFacts } from "./free";
+import { readable } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
@@ -29,6 +30,7 @@ import { parseQuestion, type ParsedQuestion } from "./questions";
 import { fitRiderFacts, type CoachRequest, type Mode } from "./request";
 import type { RiderFacts } from "./rider";
 import { buildStatusFacts, type StatusFacts } from "./status";
+import { saysUnwell, unwellText } from "./unwell";
 
 /** Default power increase when the question gives no number ("can I attack?"). */
 export const DEFAULT_ATTACK_DELTA_W = 100;
@@ -75,6 +77,8 @@ export interface AnswerContext {
 
 export type Prepared =
   | { kind: "refuse"; text: string }
+  /** Said as it is: no language model may reword it. */
+  | { kind: "alone"; text: string }
   /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
   | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
 
@@ -115,10 +119,11 @@ interface Situation {
 
 /**
  * Prepares the answer: parses the question, checks the data, computes the facts.
- * Returns either a refusal with its reason, or a request for the model plus an immediate text
+ * Returns a refusal with its reason, an answer to give as it is, or a request for the model plus an immediate text
  * (shown right away, and kept if the server does not respond).
  */
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
+  if (saysUnwell(readable(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
   const s = readSituation(question, ctx);
   // These two can do without a power reading.
   if (s.q.intent === "unknown") return answerFree(s);
