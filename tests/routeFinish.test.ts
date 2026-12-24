@@ -221,4 +221,14 @@ describe("FinishLine", () => {
     expect(line.update(route, est(nominal, 1), twoLaps, 0).finished).toBe(false);
     expect(line.update(route, est(nominal, 2), twoLaps, 1000).finished).toBe(true);
   });
+
+  it("keeps the finish reached across a restart, until the rider corrects the distance", () => {
+    const line = new FinishLine();
+    expect(line.update(route, est(nominal, 1), nominal, 0).finished).toBe(true);
+    const again = new FinishLine();
+    again.restore(JSON.parse(JSON.stringify(line.snapshot())));
+    expect(again.state()).toEqual({ correctionM: 0, finished: true });
+    again.freeze();
+    expect(again.state().finished).toBe(false);
+  });
 });

@@ -47,7 +47,8 @@ afterEach(() => {
 
 function write(end: number, after = -1) {
   const progress = progressFromSamples(start, ride.slice(0, end + 1), start + after * 1000);
-  send(zwift.onFile({ progress, fileMtimeMs: Date.now(), writeIntervalS: 40 }, Date.now()));
+  const update = zwift.onFile({ progress, fileMtimeMs: Date.now(), writeIntervalS: 40 }, Date.now());
+  if (update) send(update);
 }
 
 it("matches live power and heart rate across two delayed writes including an overlapping read", () => {

@@ -146,6 +146,9 @@ To fill in afterwards:
 rides (`scripts/course-benchmark.ts`); the live path (Log.txt, the ride file being recorded, the race screen) has
 not been checked on a ride.
 
+`tests/liveRace.test.ts` replays this path with a simulated Zwift that writes its files as time passes. It does not
+replace the ride below.
+
 1. Pick a route ridden before (its ride file still in the Activities folder) and start Borduro before Zwift.
 2. On the start screen, after choosing the route in Zwift: the line "Course from your earlier rides: …" should
    appear; note whether its distance and climbs match the route.
@@ -162,6 +165,9 @@ Log.txt and placing the finish was measured offline on 8 saved rides with their 
 (`scripts/finish-benchmark.ts`). None of those routes was ridden twice, so the gain on a second ride was measured by
 replaying a ride against its own record (an upper bound), and the live path (Log.txt read every 2 s, the ride file
 written every ~40 s, the race window) has not been checked.
+
+`tests/liveRace.test.ts` replays this path with a simulated Zwift that writes its files as time passes. It does not
+replace the ride below.
 
 1. Ride Douce France again as a race, with the distance filled in from the route. Note the distance on the start
    screen: after the first ride it should be about 24.3 km, not 24.8 km.
@@ -187,6 +193,9 @@ written every ~40 s, the race window) has not been checked.
 **Status: not yet run in the app.** The autosave, the resume decision, the W′ gap fill and the interrupted save are
 covered by unit tests, and the end-to-end test kills a demo race and resumes it. The live path (sensors, Zwift
 rewriting its ride file about every 40 s, the gap filled from that file) has not been checked on a ride.
+
+`tests/liveRace.test.ts` replays this path with a simulated Zwift that writes its files as time passes. It does not
+replace the ride below.
 
 1. Start a race of 20–30 km in Zwift with sensors. After about 10 minutes, ask a question, then quit Borduro from
    the Dock (or kill it) while Zwift keeps recording. Note the reserve and the remaining distance just before.
