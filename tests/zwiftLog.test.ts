@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseZwiftLogRoute } from "../app/main/zwiftLog";
+import { parseZwiftLogRoute, rideClosed } from "../app/main/zwiftLog";
 
 describe("parseZwiftLogRoute", () => {
   it("extracts the total distance (route + lead-in) and elevation gain from Log.txt", () => {
@@ -58,6 +58,12 @@ describe("parseZwiftLogRoute", () => {
 
     it("ends when the rider goes back to the menu", () => {
       expect(parse(...opened, ...still, "[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN")).toMatchObject({ riding: false, atStart: false });
+      expect(rideClosed("[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN")).toBe(true);
+    });
+
+    it("is not over in a state Borduro does not know, or without any", () => {
+      expect(rideClosed("[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_OTHER")).toBe(false);
+      expect(rideClosed("")).toBe(false);
     });
   });
 });

@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { isReplaySource, type JournalAlert, type RaceJournal } from "../../../shared/api";
 import { locale, t } from "../../../shared/i18n";
+import { followUp, type RaceTrace } from "../../../../src/live/trace";
 import { AnimatedNumber } from "../components/AnimatedNumber";
+import { RaceCurves, type AdviceMark } from "../components/RaceCurves";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
@@ -76,6 +78,21 @@ function timeline(race: RaceJournal) {
   return items.sort((a, b) => a.atS - b.atS);
 }
 
+const adviceId = (item: { kind: "exchange" | "alert"; index: number }) => `advice-${item.kind}-${item.index}`;
+
+/** The advice as marks on the race curves. */
+function adviceMarks(items: ReturnType<typeof timeline>): AdviceMark[] {
+  return items.map((item) => {
+    const place = { targetId: adviceId(item), atS: item.atS };
+    if (item.kind === "alert") return { ...place, kind: "alert", label: alertTitle(item.alert.rule), text: item.alert.text };
+    const { refused, verdict, text, quickText } = item.exchange;
+    const said = text ?? quickText;
+    if (refused) return { ...place, kind: "refused", label: t("Not enough data"), text: said };
+    if (verdict === "go" || verdict === "partial" || verdict === "no") return { ...place, kind: verdict, label: verdictWord(verdict), text: said };
+    return { ...place, kind: "status", label: t("Status"), text: said };
+  });
+}
+
 /** Everything the rider can rate: the answers (not the refusals) and the alerts. */
 export function ratedAdvice(race: RaceJournal): { useful?: boolean }[] {
   return [...race.exchanges.filter((exchange) => !exchange.refused), ...(race.alerts ?? [])];
@@ -140,6 +157,8 @@ export function RaceReport({
         )}
       </section>
 
+      {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} />}
+
       <section className="panel panel-pad min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="section-title" id="report-advice">{t("Coach advice")}</h2>
@@ -149,9 +168,9 @@ export function RaceReport({
         {items.length > 0 && (
           <ol className="mt-1">
             {items.map((item) => item.kind === "alert" ? (
-              <AlertItem key={`alert-${item.index}`} alert={item.alert} onJudge={onJudgeAlert && ((value) => onJudgeAlert(item.index, value))} />
+              <AlertItem key={`alert-${item.index}`} id={adviceId(item)} trace={race.trace} alert={item.alert} onJudge={onJudgeAlert && ((value) => onJudgeAlert(item.index, value))} />
             ) : (
-              <ExchangeItem key={`exchange-${item.index}`} exchange={item.exchange} onJudge={onJudge && ((value) => onJudge(item.index, value))} />
+              <ExchangeItem key={`exchange-${item.index}`} id={adviceId(item)} trace={race.trace} exchange={item.exchange} onJudge={onJudge && ((value) => onJudge(item.index, value))} />
             ))}
           </ol>
         )}
@@ -160,9 +179,20 @@ export function RaceReport({
   );
 }
 
-function ExchangeItem({ exchange, onJudge }: { exchange: Exchange; onJudge?: (value: boolean) => void }) {
+/** What the rider did in the two minutes after a piece of advice, to judge whether it was right. */
+function FollowUpLine({ trace, atS }: { trace: RaceTrace | undefined; atS: number }) {
+  const after = trace && followUp(trace, atS);
+  if (!after) return null;
   return (
-    <li className="advice-item">
+    <p className="text-sm text-muted-foreground" data-testid="follow-up">
+      {t("Over the next 2 min: {power} W on average, reserve from {from}% to {to}%.", { power: fmtInt(after.avgPower), from: after.reserveFrom, to: after.reserveTo })}
+    </p>
+  );
+}
+
+function ExchangeItem({ id, trace, exchange, onJudge }: { id: string; trace: RaceTrace | undefined; exchange: Exchange; onJudge?: (value: boolean) => void }) {
+  return (
+    <li className="advice-item" id={id} tabIndex={-1}>
       <div className="flex items-center gap-3">
         <time dateTime={`PT${exchange.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(exchange.atS)}</time>
         <ExchangeTag exchange={exchange} />
@@ -179,6 +209,7 @@ function ExchangeItem({ exchange, onJudge }: { exchange: Exchange; onJudge?: (va
           <CollapsibleContent className="max-w-[72ch] pt-1 text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
         </Collapsible>
       )}
+      {!exchange.refused && <FollowUpLine trace={trace} atS={exchange.atS} />}
       {onJudge && !exchange.refused ? <Rating value={exchange.useful} onJudge={onJudge} /> : exchange.useful !== undefined && (
         <p className="text-sm text-muted-foreground">{exchange.useful ? t("Useful") : t("Not useful")}</p>
       )}
@@ -187,15 +218,16 @@ function ExchangeItem({ exchange, onJudge }: { exchange: Exchange; onJudge?: (va
 }
 
 /** Something the coach said without being asked: the rule that spoke, the sentence, and the same rating. */
-function AlertItem({ alert, onJudge }: { alert: JournalAlert; onJudge?: (value: boolean) => void }) {
+function AlertItem({ id, trace, alert, onJudge }: { id: string; trace: RaceTrace | undefined; alert: JournalAlert; onJudge?: (value: boolean) => void }) {
   return (
-    <li className="advice-item" data-alert-rule={alert.rule}>
+    <li className="advice-item" id={id} tabIndex={-1} data-alert-rule={alert.rule}>
       <div className="flex items-center gap-3">
         <time dateTime={`PT${alert.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(alert.atS)}</time>
         <span className="verdict-tag">{t("Alert")}</span>
         <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert.rule)}</span>
       </div>
       <p className="max-w-[72ch] text-base">{alert.text}</p>
+      {!/^(power|hr)-(lost|back)$/.test(alert.rule) && <FollowUpLine trace={trace} atS={alert.atS} />}
       {onJudge ? <Rating value={alert.useful} onJudge={onJudge} /> : alert.useful !== undefined && (
         <p className="text-sm text-muted-foreground">{alert.useful ? t("Useful") : t("Not useful")}</p>
       )}

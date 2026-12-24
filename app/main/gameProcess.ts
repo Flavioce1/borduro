@@ -7,13 +7,13 @@ import path from "node:path";
  */
 export const windowsProgram = (...parts: string[]) => path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", ...parts);
 
-/** Names or paths of the running programs, from the system's own command; empty when it fails. */
-export function listPrograms(platform: NodeJS.Platform = process.platform): Promise<string[]> {
+/** Names or paths of the running programs, from the system's own command; undefined when it fails, which says nothing of what runs. */
+export function listPrograms(platform: NodeJS.Platform = process.platform): Promise<string[] | undefined> {
   const [command, args] = platform === "win32" ? [windowsProgram("tasklist.exe"), ["/fo", "csv", "/nh"]] as const : ["/bin/ps", ["-axo", "comm="]] as const;
   return new Promise((resolve) => {
     execFile(command, args, { timeout: 5000, windowsHide: true, maxBuffer: 4 << 20 }, (error, stdout) => {
-      if (error) return resolve([]);
-      resolve(parsePrograms(stdout, platform));
+      const programs = error ? [] : parsePrograms(stdout, platform);
+      resolve(programs.length > 0 ? programs : undefined);
     });
   });
 }
