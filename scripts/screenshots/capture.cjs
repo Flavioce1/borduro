@@ -6,6 +6,7 @@
 //   SHOT_SET=dark    docs/images/profile-dark.jpg  power profile, dark theme
 //                    docs/images/review-dark.jpg   a race review with answers and alerts, dark theme
 //   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
+//   SHOT_SET=plan    docs/images/pace-plan.jpg     the pace plan of the start screen (SHOT_THEME, SHOT_LANG)
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const os = require("node:os");
@@ -90,7 +91,7 @@ async function until(test, what) {
 }
 
 async function run() {
-  if (!["start", "setup", "dark", "race"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark or race");
+  if (!["start", "setup", "dark", "race", "plan"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, race or plan");
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
@@ -101,7 +102,7 @@ async function run() {
   process.env.COACH_DEMO_SPEED = "5";
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
-    setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : "light", language: "en",
+    setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : process.env.SHOT_THEME || "light", language: process.env.SHOT_LANG || "en",
     activitiesDir, serverUrl: `http://127.0.0.1:${server.address().port}`, token: "shots",
     voiceEnabled: false, sfxEnabled: false, weightKg: 72, recentKm: [31.6, 42, 23.5],
   }));
@@ -137,6 +138,15 @@ async function run() {
     for (let step = 1; step < 8; step++) await click("Continue");
     await until(() => ev('/Step 8 of/.test(document.body.innerText)'), "step 8");
     await shot("setup", 2600);
+    return;
+  }
+
+  if (SET === "plan") {
+    await until(() => ev('!!document.querySelector("[data-testid=pace-plan] .plan-chart")'), "pace plan");
+    await ev('window.scrollTo(0, document.querySelector("[data-testid=pace-plan]").getBoundingClientRect().top + window.scrollY - 84)');
+    await pause(2000);
+    const box = await ev('(() => { const b = document.querySelector("[data-testid=pace-plan]").getBoundingClientRect(); return { x: Math.floor(b.x) - 16, y: Math.floor(b.y) - 12, width: Math.ceil(b.width) + 32, height: Math.ceil(b.height) + 24 }; })()');
+    await save("pace-plan", await win.webContents.capturePage(box));
     return;
   }
 

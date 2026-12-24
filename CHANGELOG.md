@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
+  descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
+  power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
+  the screen says which. Not yet compared with a real race.
 - Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
   records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
   little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
