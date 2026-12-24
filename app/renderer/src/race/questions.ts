@@ -1,0 +1,202 @@
+import type { Prepared } from "../../../../src/coach/answer";
+import type { Verdict } from "../../../../src/coach/decide";
+import { faithful, faithfulSoFar } from "../../../../src/coach/guard";
+import type { CoachRequest } from "../../../../src/coach/request";
+import type { RaceJournal } from "../../../shared/api";
+import { t } from "../../../shared/i18n";
+
+/** A repeat of the same question is ignored for this long while its answer is still pending. */
+const REPEAT_ASK_MS = 1500;
+
+export interface Exchange {
+  /** When the question was asked, in race time (s). */
+  at: number;
+  /** Wall-clock time of the question (ms), used to tell whether the answer is still current. */
+  atMs: number;
+  /** The rider's feedback after the race. */
+  useful?: boolean;
+  question: string;
+  /** Text computed by the code, shown immediately. */
+  quickText: string;
+  verdict?: Verdict;
+  refused?: boolean;
+  /** The coach's sentence (Haiku), updated while streaming, then final. */
+  text?: string;
+  error?: string;
+  /** Time from question to final answer, in milliseconds. */
+  ms?: number;
+  /** Local Whisper transcription time (voice questions only), in milliseconds. */
+  transcribeMs?: number;
+  /** Asked before a restart and restored with the race: never read aloud again, never waited for. */
+  restored?: boolean;
+}
+
+export interface AskOptions {
+  transcribeMs?: number;
+  targetRiderId?: string;
+}
+
+export interface QuestionsOptions {
+  /** Computes the facts of the answer, as the ride stands at `nowMs`. */
+  prepare: (question: string, nowMs: number, targetRiderId: string | undefined) => Prepared;
+  /** Elapsed race time (s). */
+  elapsedS: () => number;
+  onChange: () => void;
+  /** Saves the race in progress at once. */
+  save: () => void;
+}
+
+/** The questions asked during the race and their answers, streamed ones included. */
+export class Questions {
+  /** Latest first. */
+  readonly exchanges: Exchange[] = [];
+  /** When the last answer to a question arrived (ms): alerts let it sink in. */
+  lastAnswerMs: number | undefined;
+  private readonly pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest }>();
+  private reqCounter = 0;
+  private lastTargetRiderId: string | undefined;
+
+  constructor(private readonly o: QuestionsOptions) {}
+
+  /** Puts back the questions of a race saved before a restart. */
+  restore(saved: RaceJournal["exchanges"], startedAt: number): void {
+    for (const e of saved) {
+      this.exchanges.unshift({
+        at: e.atS,
+        atMs: startedAt + e.atS * 1000,
+        question: e.question,
+        quickText: e.quickText,
+        ...(e.text !== undefined && { text: e.text }),
+        ...(isVerdict(e.verdict) && { verdict: e.verdict }),
+        ...(e.refused !== undefined && { refused: e.refused }),
+        ...(e.ms !== undefined && { ms: e.ms }),
+        ...(e.transcribeMs !== undefined && { transcribeMs: e.transcribeMs }),
+        ...(e.useful !== undefined && { useful: e.useful }),
+        restored: true,
+      });
+    }
+  }
+
+  /** The questions as saved in the journal, oldest first. */
+  journal(): RaceJournal["exchanges"] {
+    return [...this.exchanges].reverse().map((e) => ({
+      atS: Math.round(e.at),
+      question: e.question,
+      quickText: e.quickText,
+      ...(e.text !== undefined && { text: e.text }),
+      ...(e.verdict !== undefined && { verdict: e.verdict }),
+      ...(e.refused !== undefined && { refused: e.refused }),
+      ...(e.ms !== undefined && { ms: Math.round(e.ms) }),
+      ...(e.transcribeMs !== undefined && { transcribeMs: Math.round(e.transcribeMs) }),
+      ...(e.useful !== undefined && { useful: e.useful }),
+    }));
+  }
+
+  /** The last question still waits for its answer. */
+  get pending(): boolean {
+    const last = this.exchanges[0];
+    return last !== undefined && last.ms === undefined && !last.restored;
+  }
+
+  /** Privacy: forgets what the pending answers are about, and ignores their streams. */
+  clearPending(): void {
+    this.pendingStreams.clear();
+  }
+
+  /** A piece of a streamed answer. */
+  onDelta(requestId: string, text: string): void {
+    const stream = this.pendingStreams.get(requestId);
+    if (!stream) return;
+    // Shown and read sentence by sentence, each one checked against the facts first (see src/coach/guard.ts).
+    const checked = faithfulSoFar(text, stream.request);
+    if (checked === undefined) this.pendingStreams.delete(requestId);
+    if (!checked || checked === stream.exchange.text) return;
+    stream.exchange.text = checked;
+    this.o.onChange();
+  }
+
+  async ask(question: string, options?: AskOptions): Promise<Exchange> {
+    const t0 = performance.now();
+    const now = Date.now();
+    const repeated = this.repeated(question, now, options?.targetRiderId);
+    if (repeated) return repeated;
+    const prepared = this.prepare(question, now, options?.targetRiderId);
+    const ex: Exchange = {
+      at: this.o.elapsedS(),
+      atMs: now,
+      question,
+      quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text,
+      ...(options?.transcribeMs !== undefined && { transcribeMs: options.transcribeMs }),
+    };
+    this.exchanges.unshift(ex);
+    this.lastTargetRiderId = options?.targetRiderId;
+    if (prepared.kind === "refuse") ex.refused = true;
+    else {
+      this.o.save();
+      const verdict = verdictOf(prepared.request);
+      if (verdict) ex.verdict = verdict;
+      this.o.onChange();
+      await this.phrase(ex, prepared.request, prepared.note);
+    }
+    ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
+    this.lastAnswerMs = Date.now();
+    this.o.onChange();
+    this.o.save();
+    return ex;
+  }
+
+  /** The same question asked again while its answer is on its way. */
+  private repeated(question: string, now: number, targetRiderId: string | undefined): Exchange | undefined {
+    const prev = this.exchanges[0];
+    const same =
+      prev &&
+      !prev.restored &&
+      prev.ms === undefined &&
+      now - prev.atMs < REPEAT_ASK_MS &&
+      prev.question.trim().toLowerCase() === question.trim().toLowerCase() &&
+      this.lastTargetRiderId === targetRiderId;
+    return same ? prev : undefined;
+  }
+
+  private prepare(question: string, now: number, targetRiderId: string | undefined): Prepared {
+    try {
+      return this.o.prepare(question, now, targetRiderId);
+    } catch (e) {
+      console.error("Could not prepare answer:", e);
+      return { kind: "refuse", text: t("Could not compute an answer.") };
+    }
+  }
+
+  /** Has the model phrase the answer; the text computed by the code stays when it fails. */
+  private async phrase(ex: Exchange, request: CoachRequest, note: string | undefined): Promise<void> {
+    const requestId = `req-${++this.reqCounter}`;
+    this.pendingStreams.set(requestId, { exchange: ex, request });
+    try {
+      const r = await window.coach.phrase(request, requestId);
+      if (r.text && faithful(r.text, request)) ex.text = note ? `${r.text} ${note}` : r.text;
+      else if (r.text) {
+        // The model got a figure or the decision wrong: the text computed by the code is the answer.
+        delete ex.text;
+        ex.error = "The model's sentence did not match the facts";
+      } else {
+        delete ex.text;
+        ex.error = r.error ?? "No response from the server";
+      }
+    } catch (e) {
+      delete ex.text;
+      ex.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.pendingStreams.delete(requestId);
+    }
+  }
+}
+
+/** The headline of an answer that carries a decision. */
+function verdictOf(request: CoachRequest): Verdict | undefined {
+  if (request.kind === "attack" || request.kind === "hold" || request.kind === "zone") return request.facts.verdict;
+  if (request.kind !== "bridge") return undefined;
+  const v = request.facts.verdict;
+  return v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
+}
+
+const isVerdict = (value: string | undefined): value is Verdict => value === "go" || value === "partial" || value === "no";
