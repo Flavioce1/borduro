@@ -188,6 +188,25 @@ describe("own AI: incomplete and failing streams", () => {
     expect(res.error).toBe("Overloaded");
   });
 
+  it.each(["max_tokens", "refusal"])("fails an Anthropic answer stopped by %s", async (reason) => {
+    const provider = await fakeProvider((_seen, res) =>
+      sse(res, [
+        { type: "content_block_delta", delta: { type: "text_delta", text: "Réserve pleine, " } },
+        { type: "message_delta", delta: { stop_reason: reason } },
+        { type: "message_stop" },
+      ]),
+    );
+    const res = await phraseDirect(
+      request,
+      "anthropic",
+      settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
+      () => undefined,
+      provider.url,
+    );
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Incomplete response from the model");
+  });
+
   it("fails an Anthropic stream that ends without message_stop after partial text", async () => {
     const provider = await fakeProvider((_seen, res) =>
       sse(res, [{ type: "content_block_delta", delta: { type: "text_delta", text: "Réserve pleine, " } }]),
