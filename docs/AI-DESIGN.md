@@ -322,6 +322,14 @@ or account number) are removed, then every character outside letters, digits and
 result is capped at 160 characters. The names of the riders around are replaced by "the rider". The server
 rejects a question that this cleaning would change.
 
+### A rider who feels unwell
+
+"I feel dizzy" was once taken for "how long can I hold this?" and got a yes: the reserve was full. Words like these
+(dizziness, faintness, nausea, chest or left arm pain, trouble breathing, in English and French) are now looked for
+before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
+chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
+has a part in it. A phrase the list does not know still goes to the rules or the model: the coach is no medical device.
+
 ### Grounding the language model
 
 The model receives a short list of facts, for example (a made-up rider):
