@@ -5,6 +5,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 import { GAME_NAMES } from "../../src/game/running";
+import { checkFitWeight } from "../../src/history/fit";
 import type { RaceJournal } from "../shared/api";
 import { backupSettings, type Settings } from "../shared/settings";
 import { importDestination } from "./history";
@@ -86,7 +87,16 @@ function raceScale(limits: BackupLimits): (line: string) => void {
   };
 }
 
-const isFit = (content: Buffer) => content.length >= 12 && content.toString("latin1", 8, 12) === ".FIT";
+/** A ride the app can read: one far too heavy would be refused at every launch. */
+function isRide(content: Buffer): boolean {
+  if (content.length < 12 || content.toString("latin1", 8, 12) !== ".FIT") return false;
+  try {
+    checkFitWeight(content);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The name of an imported ride as a plain file name on every system: no folder, no reserved character or name. */
 function rideFileName(name: string): string {
@@ -128,7 +138,7 @@ export async function writeBackup(
     }
     for (const { name } of rideFiles) {
       const content = await fs.promises.readFile(path.join(importDir, name));
-      if (!isFit(content)) continue;
+      if (!isRide(content)) continue;
       yield line({ type: "ride", name, data: content.toString("base64") });
       rides++;
     }
@@ -194,7 +204,7 @@ function readRecord(value: Record<string, unknown>): BackupRecord {
   }
   if (value.type === "ride" && typeof value.name === "string" && typeof value.data === "string") {
     const content = Buffer.from(value.data, "base64");
-    if (isFit(content)) return { type: "ride", name: rideFileName(value.name), content };
+    if (isRide(content)) return { type: "ride", name: rideFileName(value.name), content };
   }
   throw new BackupError("damaged");
 }

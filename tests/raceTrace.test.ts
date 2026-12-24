@@ -75,7 +75,7 @@ describe("curves of a race", () => {
   it("refuse damaged or oversized data", () => {
     const good: RaceTrace = { startS: 0, stepS: 5, cp: 250, power: [1], hr: [null], reserve: [100] };
     expect(isRaceTrace(good)).toBe(true);
-    for (const bad of [undefined, null, {}, { ...good, stepS: 0 }, { ...good, hr: [] }, { ...good, power: ["1"] }, { ...good, cp: null }]) {
+    for (const bad of [undefined, null, {}, { ...good, stepS: 0 }, { ...good, hr: [] }, { ...good, power: ["1"] }, { ...good, cp: null }, { ...good, startS: 1e17 }, { ...good, power: [1e300] }]) {
       expect(isRaceTrace(bad)).toBe(false);
     }
     const long = Array.from({ length: TRACE_MAX_STEPS + 1 }, () => 1);
