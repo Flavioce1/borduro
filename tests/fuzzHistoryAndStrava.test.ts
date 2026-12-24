@@ -214,5 +214,6 @@ describe("the Strava file", () => {
       await reopened.flush();
       expect((await StravaStore.load(file, keychain)).get()).toEqual(reopened.get());
     });
-  });
+    // Hundreds of small files: a second here, more than five on the Windows machines of the CI.
+  }, 30_000);
 });

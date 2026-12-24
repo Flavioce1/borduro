@@ -18,6 +18,8 @@ interface Endpoint {
   baseUrl: string;
   key: string;
   model: string;
+  /** Ask the model to answer at once instead of thinking first. */
+  noThinking?: boolean;
   firstTextTimeoutMs: number;
   totalTimeoutMs: number;
 }
@@ -43,7 +45,7 @@ export function endpointFor(mode: DirectMode, s: Settings, anthropicUrl = ANTHRO
   if (mode === "openai") {
     return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
   }
-  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, noThinking: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
 }
 
 /** What a model may send in all: its thinking first, for some, and the envelope of each streamed piece. */
@@ -147,6 +149,13 @@ async function readSse(
   }
 }
 
+/**
+ * Ollama and llama.cpp make every model that can think do so unless told otherwise, and stream the thinking apart from
+ * the answer: the rider would hear nothing until the timeout. Servers without this field ignore it, except a few
+ * versions that refuse its value (Ollama 0.11.5 to 0.12.3): the question is then asked again without it.
+ */
+const NO_THINKING = { reasoning_effort: "none" };
+
 /** One streamed completion; `onText` receives the visible answer so far. */
 async function complete(e: Endpoint, system: string, user: string, onText: (text: string) => void): Promise<string> {
   const anthropic = e.protocol === "anthropic";
@@ -166,19 +175,24 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
   };
 
   try {
-    const res = await fetch(`${e.baseUrl}/${anthropic ? "messages" : "chat/completions"}`, {
-      method: "POST",
-      signal: controller.signal,
-      headers: headersFor(e),
-      // Anthropic's key travels in a header of its own, which would follow a redirect to another host.
-      ...(anthropic && { redirect: "error" as const }),
-      body: JSON.stringify(
-        anthropic
-          ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
-          : // No token limit here: OpenAI's newer models refuse `max_tokens`, and the prompt already asks for 35 words at most.
-            { model: e.model, stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
-      ),
-    });
+    const body = anthropic
+      ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
+      : // No token limit here: OpenAI's newer models refuse `max_tokens`, and the prompt already asks for 35 words at most.
+        { model: e.model, stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+    const send = (extra = {}) =>
+      fetch(`${e.baseUrl}/${anthropic ? "messages" : "chat/completions"}`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: headersFor(e),
+        // Anthropic's key travels in a header of its own, which would follow a redirect to another host.
+        ...(anthropic && { redirect: "error" as const }),
+        body: JSON.stringify({ ...body, ...extra }),
+      });
+    let res = await send(e.noThinking ? NO_THINKING : {});
+    if (e.noThinking && res.status === 400) {
+      await res.body?.cancel();
+      res = await send();
+    }
     if (!res.ok || !res.body) throw statusError(res.status);
 
     let raw = "";
