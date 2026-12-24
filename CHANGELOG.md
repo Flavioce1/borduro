@@ -140,6 +140,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The W′ reserve recovers with the time constant of Skiba's differential model. The former one mixed two forms of the
+  model: the reserve fell far under zero in repeated efforts, and came back while riding at critical power. Checked
+  against published intervals to exhaustion, not on a real race yet.
+- More than an hour from the finish, the coach no longer promises critical power to the line: its answers follow the
+  same limit as the pace plan, about 7 % lower for two hours and 14 % for four on a typical profile.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,

@@ -42,7 +42,7 @@ formula compares with published studies, and its limits, are in [PHYSIOLOGY.md](
 Both are fitted from the best 5-minute and 20-minute efforts found in the rider's FIT files over a recent window
 ([`criticalPower.ts`](../src/engine/criticalPower.ts)). A configurable safety margin lowers the profile.
 
-During the race, W′ balance is updated at every power sample with a W′ balance model after Skiba
+During the race, W′ balance is updated at every power sample with Skiba's differential model
 ([`wBalance.ts`](../src/engine/wBalance.ts)): the reserve drains above CP and recovers below it. A negative
 balance is allowed and reported: the profile underestimates the rider, or the recovery does.
 
@@ -62,14 +62,15 @@ time is estimated), and returns:
 - `partial`: it can be held for a limited time, at least 30 seconds;
 - `no`: not worth it.
 
-It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative.
+It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative. More than an
+hour from the finish, both follow the limit of long efforts ([`longEfforts.ts`](../src/engine/longEfforts.ts)), under CP.
 
 The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)):
 
 - *How long can I hold this?* Time until W′ is empty at the current 30-second power (or a power named in the
   question): `go` from 20 minutes, `partial` from 30 seconds, `no` below. At or under CP the reserve sets no limit,
   and the facts say so rather than giving a time.
-- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t`: the time to the finish in a race,
+- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t` (lower past an hour): the time to the finish in a race,
   the duration asked for, or 20 minutes in a ride (marked as chosen by the coach). `go` when the current effort is
   at or under it, `partial` within 10 % over it.
 - *Am I in the right zone?* The 3-minute power placed in Coggan's power zones, applied to CP instead of FTP
