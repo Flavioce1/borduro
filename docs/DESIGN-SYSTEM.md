@@ -29,6 +29,8 @@ Borduro is a tool you read mid-effort, so the interface is calm and the figures 
 
 - Every screen has one priority. In the race window it is the verdict; the reserve and power come second, and
   everything else is hidden behind *Details*.
+- The race window is read from the saddle, about a meter away: the answer is at least 17 px, the reserve and power 42 px,
+  labels 13 px or more. A four-line answer fits next to the relief without scrolling.
 - Real copy and real figures everywhere, in screens, tests and screenshots: no placeholder text.
 - Keyboard first: every control is reachable with the keyboard and shows a visible focus ring; targets are large
   enough to hit mid-effort.

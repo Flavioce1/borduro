@@ -1,8 +1,8 @@
 import type { Rectangle, Size } from "electron";
 
 /** Sizes of the race window, for the page inside it: the title bar and the borders of Windows come on top. */
-export const RACE_SIZE: Size = { width: 352, height: 640 };
-export const RACE_EXPANDED_SIZE: Size = { width: 840, height: 640 };
+export const RACE_SIZE: Size = { width: 352, height: 664 };
+export const RACE_EXPANDED_SIZE: Size = { width: 940, height: 664 };
 /** How often the race window is put back in front of the game (Windows). */
 const KEEP_IN_FRONT_MS = 2000;
 

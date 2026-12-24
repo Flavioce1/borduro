@@ -665,6 +665,10 @@
 
   .race-header { padding: 10px 16px 11px; }
   .race-header .metric-value { font-size: 38px; }
+  /* Read from the saddle, about a meter away: the figures that decide are the largest. */
+  .race-key .metric-value { font-size: 42px; }
+  .race-shell .metric-label { font-size: 13.5px; }
+  .race-shell .metric-unit { font-size: 14px; }
 
   .race-source {
     display: flex;
@@ -677,7 +681,7 @@
   }
 
   .live-value {
-    font-size: 21px;
+    font-size: 25px;
     font-weight: 620;
     font-stretch: 82%;
     line-height: 1.15;
@@ -702,7 +706,7 @@
     justify-content: space-between;
     gap: 8px;
     color: var(--ink-soft);
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 520;
     line-height: 1.25;
     white-space: nowrap;

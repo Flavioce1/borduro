@@ -99,7 +99,7 @@ export function Race({
   const [typing, setTyping] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [riderFilter, setRiderFilter] = useState<"all" | "ahead" | "group">("all");
-  const end = useConfirm(4000);
+  const end = useConfirm(8000);
   const [recalKm, setRecalKm] = useState("");
   const [shortcutWarning, setShortcutWarning] = useState(false);
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
@@ -393,26 +393,26 @@ export function Race({
           aria-label={t("Coach advice")}
           data-verdict={fresh ? verdict : undefined}
           data-alert-rule={alert?.rule}
-          className="coach-stage flex flex-1 basis-0 flex-col overflow-y-auto px-4 py-3"
+          className="coach-stage flex flex-1 basis-0 flex-col overflow-y-auto px-4 py-2"
         >
           {shownAt !== undefined && <span key={shownAt} className="coach-wash" aria-hidden />}
           <div className="my-auto grid gap-2">
             <p className="sr-only" role="status" data-testid="advice-announcement">{announcement}</p>
             <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
               <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
-              <p className="coach-text mt-1.5 text-[15px]/5 wrap-anywhere">
+              <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
                 {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
               </p>
             </div>
             {voiceState !== "idle" ? (
-              <p className="flex items-center gap-1.5 text-xs font-[560] text-foreground" role="status">
+              <p className="flex items-center gap-1.5 text-[13px] font-[560] text-foreground" role="status">
                 <Spinner />
                 {voiceState === "recording" ? t("Listening… ({shortcut} to send)", { shortcut: shortcutLabel("V") }) : t("Transcribing locally…")}
               </p>
             ) : voiceNotice ? (
-              <p className="text-xs text-muted-foreground" role="status">{voiceNotice}</p>
+              <p className="text-[13px] text-muted-foreground" role="status">{voiceNotice}</p>
             ) : shownAt !== undefined && (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 {pending && <Spinner />}
                 {alert && `${t("The coach spoke first")} · `}
                 {!fresh ? t("Old advice · ask again")
@@ -420,19 +420,19 @@ export function Race({
                   : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
               </p>
             )}
-            {engine.unsaved && <p className="text-xs text-muted-foreground" role="alert" data-testid="unsaved-notice">{t("This race is not being saved: check the free space on the disk. The coach carries on.")}</p>}
-            {remoteNotice && <p className="text-xs text-muted-foreground" role="status">{remoteNotice}</p>}
-            {resumeNotice && <p className="text-xs text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
+            {engine.unsaved && <p className="text-[13px] text-muted-foreground" role="alert" data-testid="unsaved-notice">{t("This race is not being saved: check the free space on the disk. The coach carries on.")}</p>}
+            {remoteNotice && <p className="text-[13px] text-muted-foreground" role="status">{remoteNotice}</p>}
+            {resumeNotice && <p className="text-[13px] text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-3 border-t px-4 py-2.5" aria-label={t("Key measures")}>
+        <section className="race-key grid grid-cols-2 gap-3 border-t px-4 py-2" aria-label={t("Key measures")}>
           <Metric label={t("W′ reserve")} value={<AnimatedNumber value={reserve} format={fmtInt} />} unit="%">
             <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve) / 100 } as CSSProperties} /></div>
-            {reserve < 0 && <p className="text-xs text-muted-foreground">{t("Beyond your profile")}</p>}
+            {reserve < 0 && <p className="text-[13px] text-muted-foreground">{t("Beyond your profile")}</p>}
           </Metric>
           <Metric label={t("Power · 30 s")} value={<AnimatedNumber value={avg30} format={fmtInt} />} unit="W">
-            <p className="text-xs text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
+            <p className="text-[13px] text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
           </Metric>
         </section>
         <section className="grid grid-cols-3 gap-2 border-t px-4 py-2" aria-label={t("Live measures")}>
@@ -753,7 +753,7 @@ function LiveValue({ label, reading, unit }: { label: string; reading: Reading; 
   return (
     <div className="min-w-0">
       <p className="metric-label">{label}</p>
-      <p className={ok ? "live-value" : "pt-1 text-xs text-muted-foreground"}>
+      <p className={ok ? "live-value" : "pt-1 text-[13px] text-muted-foreground"}>
         {ok ? <AnimatedNumber value={reading.value} format={fmtInt} /> : readingText(reading)}
         {ok && <span className="metric-unit">{unit}</span>}
       </p>
