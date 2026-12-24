@@ -46,6 +46,7 @@ const isEnglish = (word: string) => EN_SMALL.includes(word) || /ty$/.test(word);
 const UNITS: [Unit, number, string[]][] = [
   ["W/kg", 1, ["w / kg", "watt / kg", "watts / kg", "w per kg", "watt per kilo", "watts per kilo", "watts per kilogram", "watts a kilo", "watt par kilo", "watts par kilo", "watts par kilogramme", "watts le kilo", "watts au kilo"]],
   ["W", 1, ["w", "watt", "watts"]],
+  ["W", 1000, ["kw", "kilowatt", "kilowatts"]],
   ["%", 1, ["%", "percent", "per cent", "pour cent", "pourcent", "pourcents", "point", "points"]],
   ["s", 1, ["s", "sec", "secs", "second", "seconds", "seconde", "secondes"]],
   ["s", 60, ["min", "mins", "mn", "minute", "minutes"]],
@@ -69,15 +70,28 @@ const FRACTIONS: [RegExp, string][] = [
   [/\b(?:half an hour|(?<!and (?:a )?)(?:a )?\bhalf[ -]hour|(?:une )?demi[ -]heure)/g, "30 min"],
   [/\b(?:half a minute|(?<!and (?:a )?)(?:a )?\bhalf[ -]minute|(?:une )?demi[ -]minute)/g, "30 s"],
   [/\b(?:half a kilomet(?:er|re)|(?:un )?demi[ -]kilomètre)/g, "0.5 km"],
+  [/\b(?:half a kilowatt|(?:un )?demi[ -]kilowatt)/g, "500 w"],
 ];
+
+/**
+ * Digits in other forms (full width, bold, circled) become plain ones, and invisible characters go: the voice reads
+ * them all the same.
+ */
+export function plainText(text: string): string {
+  return text
+    .replace(/(\d)\s?½/g, "$1 and a half")
+    .replace(/½/g, "0.5")
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "");
+}
 
 const NUMBER = String.raw`\d{1,3}(?:[,\u00a0\u202f ]\d{3})+(?!\d)|\d+(?:[.,]\d+)?`;
 
 function tokenize(text: string): Token[] {
-  let t = text.toLowerCase().replace(/[’′]/g, "'");
+  let t = plainText(text).toLowerCase().replace(/[’′]/g, "'").replace(/(\p{L})(hundred|thousand)/gu, "$1 $2");
   for (const [pattern, value] of FRACTIONS) t = t.replace(pattern, value);
-  // "1:30" is a duration; "2nd" and "3e" are ranks, not quantities.
-  t = t.replace(/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/g, "$1 min $2 s").replace(/\d+(?:st|nd|rd|th|ers?|ère|e|ème|eme)(?!\p{L})/gu, " ");
+  // "1:30" is a duration; "2nd" and "3e" are ranks, not quantities, unless a power or a percentage follows.
+  t = t.replace(/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/g, "$1 min $2 s").replace(/\d+(?:st|nd|rd|th|ers?|ère|e|ème|eme)(?!\p{L})(?!\s*(?:%|(?:k?w|(?:kilo)?watts?|percent|pour ?cent)(?!\p{L})))/gu, " ");
   const out: Token[] = [];
   let end = 0;
   for (const m of t.matchAll(new RegExp(String.raw`${NUMBER}|\p{L}+|[^\s\p{L}\d]`, "gu"))) {
@@ -190,10 +204,12 @@ function readNumber(tokens: Token[], start: number): Read | undefined {
 function readDecimals(tokens: Token[], start: number): { digits: string; next: number } | undefined {
   let digits = "";
   let i = start;
+  // "Virgule quatre-vingt-cinq" does not start with a 4.
+  const eighty = /^quatre (?:- )?vingts?$/;
   for (; i < tokens.length; i++) {
     const text = tokens[i]?.text ?? "";
     const small = SMALL.get(text);
-    if (small === undefined || small > 9) break;
+    if (small === undefined || small > 9 || [2, 3].some((n) => eighty.test(tokens.slice(i, i + n).map((t) => t.text).join(" ")))) break;
     digits += small;
   }
   if (digits) return { digits, next: i };
@@ -232,7 +248,7 @@ function readUnit(tokens: Token[], start: number): { unit: Unit; factor: number;
 
 /** Idioms, not measures: "not one watt more", "give it a second". */
 const isIdiom = (read: Read, unit: { unit: Unit; factor: number }) =>
-  read.words && read.value === 1 && (unit.unit === "W" || unit.unit === "day" || (unit.unit === "s" && unit.factor === 1));
+  read.words && read.value === 1 && ((unit.unit === "W" && unit.factor === 1) || unit.unit === "day" || (unit.unit === "s" && unit.factor === 1));
 /** "1 point a minute", "two watts a minute": the minute is not a duration of its own. */
 const isRate = (before: Token | undefined) => /^(?:%|points?|percent|cent|watts?|w|per|par|every|chaque|pas|not)$/.test(before?.text ?? "");
 const CONNECTOR = /^(?:to|or|à|ou|-|–)$/;

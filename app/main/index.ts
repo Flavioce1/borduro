@@ -4,13 +4,15 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { BackupMessage, CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, RestoreMessage, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
+import { BACKUP_EXTENSION, BackupError, restoreBackup, writeBackup } from "./backup";
 import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
+import { eraseIfRequested, requestErase } from "./erase";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir, hiddenMenu } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
@@ -49,10 +51,11 @@ import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 // could otherwise act with the permissions the rider gave Borduro (microphone, screen).
 const devEnv: NodeJS.ProcessEnv = app.isPackaged ? {} : process.env;
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
+const legacyUserData = process.env.COACH_USER_DATA ? undefined : path.join(app.getPath("appData"), "coach-course");
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
 // The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
 // Tokens encrypted by the keychain under the old name can no longer be read: they must be entered again, once.
-else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
+if (legacyUserData) migrateLegacyUserData(legacyUserData, app.getPath("userData"));
 
 // One Borduro at a time per user data folder: two would each keep the settings in memory and overwrite the other's.
 const firstInstance = app.requestSingleInstanceLock();
@@ -378,11 +381,15 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
-  const store = getSettingsStore();
-  const before = store.get();
   // These two name programs the app runs: they are set in the settings file only, never by the page.
   const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);
-  const after = store.update(allowed);
+  return applySettings(allowed, BrowserWindow.fromWebContents(event.sender));
+});
+/** Saves the change and has the running app follow it; returns the settings as the interface sees them. */
+function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Settings {
+  const store = getSettingsStore();
+  const before = store.get();
+  const after = store.update(patch);
   setLanguage(after.language);
   if (
     before.safety !== after.safety ||
@@ -391,7 +398,6 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   ) {
     profileCache = undefined;
   }
-  const win = BrowserWindow.fromWebContents(event.sender);
   if (win && before.activitiesDir !== after.activitiesDir) startWatcher(win);
   if (win && (before.rivalsEnabled !== after.rivalsEnabled || before.sauceUrl !== after.sauceUrl)) {
     syncRivalsWatcher(win);
@@ -399,7 +405,7 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   if (before.screenTrial && !after.screenTrial) void screenTrial.end();
   if (before.readGameScreen !== after.readGameScreen || before.screenTrial !== after.screenTrial) void screenReader.tick();
   return withMaskedKeys(after);
-});
+}
 ipcMain.handle("game:live", () => ({
   ...(lastGameProgress && { game: lastGameProgress }),
   ...(lastRivalsSnapshot && { rivals: lastRivalsSnapshot }),
@@ -422,7 +428,8 @@ ipcMain.handle("fits:import", async (event) => {
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   if (r.canceled || r.filePaths.length === 0) return { imported: 0 };
   const imported = await importFitFiles(r.filePaths, importedFitsDir());
-  if (imported > 0) profileCache = undefined;
+  if (imported === 0) throw new Error("None of the chosen files could be imported"); // shown by the screen that asked
+  profileCache = undefined;
   return { imported };
 });
 ipcMain.handle("setup:status", (): SetupStatus => {
@@ -493,6 +500,70 @@ ipcMain.handle("journal:export", async (event, markdown: string) => {
   if (r.canceled || !r.filePath) return undefined;
   await fs.promises.writeFile(r.filePath, markdown, "utf8");
   return r.filePath;
+});
+
+// The rider's data: the page only asks. The files are chosen in the system's own windows, opened from here.
+const backupFolders = () => ({ raceDir: raceDir(), importDir: importedFitsDir() });
+const backupFilter = () => [{ name: t("Borduro backup"), extensions: [BACKUP_EXTENSION] }];
+ipcMain.handle("data:backup", async (event): Promise<BackupMessage | undefined> => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  const options = {
+    title: t("Save a backup"),
+    defaultPath: path.join(app.getPath("documents"), `borduro-${day}.${BACKUP_EXTENSION}`),
+    filters: backupFilter(),
+  };
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (r.canceled || !r.filePath) return undefined;
+  try {
+    return { ok: true, file: r.filePath, ...(await writeBackup(r.filePath, getSettingsStore().get(), backupFolders())) };
+  } catch (error) {
+    console.error("Backup not written:", error);
+    return {
+      ok: false,
+      message: error instanceof BackupError
+        ? t("There is too much data for one backup.")
+        : t("Could not write the backup. Check the free space and that this folder can be written to."),
+    };
+  }
+});
+ipcMain.handle("data:restore", async (event): Promise<RestoreMessage | undefined> => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const options = { title: t("Restore a backup"), properties: ["openFile" as const], filters: backupFilter() };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const file = r.filePaths[0];
+  if (r.canceled || !file) return undefined;
+  try {
+    const { settings, ...counts } = await restoreBackup(file, backupFolders());
+    return { ok: true, settings: applySettings(settings, win), ...counts };
+  } catch (error) {
+    console.error("Backup not restored:", error);
+    if (!(error instanceof BackupError)) return { ok: false, message: t("The backup could not be read, or the disk is full. Some races may be missing: restore it again.") };
+    return {
+      ok: false,
+      message: error.reason === "newer" ? t("This backup comes from a newer Borduro. Update Borduro, then restore it. Nothing was changed.")
+        : error.reason === "too-large" ? t("This backup is too large to be read. Nothing was changed.")
+          : t("This file is damaged or is not a Borduro backup. Nothing was changed."),
+    };
+  } finally {
+    profileCache = undefined;
+  }
+});
+ipcMain.handle("data:erase", async () => {
+  if (raceWindow) throw new Error("A race is running");
+  await requestErase(app.getPath("userData"));
+  const { revoked } = await disconnectStrava();
+  if (!revoked) {
+    await dialog.showMessageBox({
+      type: "warning",
+      title: "Borduro",
+      message: t("Strava could not be told that Borduro no longer has access. Remove Borduro in your Strava settings, under My Apps."),
+    });
+  }
+  // The data goes at the next launch, before anything reads it (see erase.ts).
+  app.relaunch();
+  app.quit();
 });
 
 ipcMain.handle("coach:check", () => checkCoach(getSettingsStore().get()));
@@ -577,7 +648,7 @@ ipcMain.handle("strava:sync", (event) => {
   stravaSyncRun = run;
   return run;
 });
-ipcMain.handle("strava:disconnect", async () => {
+async function disconnectStrava(): Promise<{ revoked: boolean }> {
   const store = getStravaStore();
   const account = store.get().account;
   // Cancel any running sync and clear local data before deauthorizing so late responses cannot write it back.
@@ -588,7 +659,10 @@ ipcMain.handle("strava:disconnect", async () => {
   // The rides read so far are deleted too: Strava data stays only while access is granted.
   store.update({ account: undefined, rides: [], lastSyncMs: undefined });
   profileCache = undefined;
-  const revoked = account === undefined || (await revokeAccess(account));
+  return { revoked: account === undefined || (await revokeAccess(account)) };
+}
+ipcMain.handle("strava:disconnect", async () => {
+  const { revoked } = await disconnectStrava();
   return { ...stravaStatus(), revoked };
 });
 
@@ -878,12 +952,16 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 
 void app.whenReady().then(async () => {
   if (!firstInstance) return;
+  setLanguage(languageFromLocale(app.getLocale()));
+  const notErased = await eraseIfRequested(app.getPath("userData"), legacyUserData);
+  if (notErased?.length) {
+    dialog.showErrorBox("Borduro", `${t("Some of your data could not be erased. Close the programs that use these files, then delete them yourself:")}\n\n${notErased.join("\n")}`);
+  }
   void removeLeftRecordings();
-  await removeUnfinishedWrites([app.getPath("userData"), raceDir()]);
+  await removeUnfinishedWrites([app.getPath("userData"), raceDir(), importedFitsDir()]);
   try {
     await loadStores();
   } catch (error) {
-    setLanguage(languageFromLocale(app.getLocale()));
     dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: error instanceof Error ? error.message : String(error) }));
     app.quit();
     return;

@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
+  back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
+  is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
+  a confirmation; the games' own files are never touched.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
@@ -134,11 +138,17 @@ All notable changes to this project are documented here. The format follows
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
 - Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
   saved to a file, three more situations, and checks for false alarms, jargon and symbols.
+- [docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md): each physiology model against published studies, with the sources read, what
+  was not read, and the limits. The comments and documents that said critical power is held "for a very long time",
+  or that the training load reads a little low, are corrected.
 
 ### Changed
 
 - The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
   nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
+- Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
+  few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
+  profile.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
@@ -180,6 +190,11 @@ All notable changes to this project are documented here. The format follows
   units in full, at most two numbers); every answer is rewritten for the ear before speech ("230 watts", not
   "230 W"); the most natural system voice is picked automatically, never a novelty one, and can be changed and
   tested in Settings and in the first-launch setup.
+- The W′ reserve recovers with the time constant of Skiba's differential model. The former one mixed two forms of the
+  model: the reserve fell far under zero in repeated efforts, and came back while riding at critical power. Checked
+  against published intervals to exhaustion, not on a real race yet.
+- More than an hour from the finish, the coach no longer promises critical power to the line: its answers follow the
+  same limit as the pace plan, about 7 % lower for two hours and 14 % for four on a typical profile.
 
 ### Fixed
 
@@ -202,6 +217,17 @@ All notable changes to this project are documented here. The format follows
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
   sent only when the facts hold one.
+- Spoken answers start with the first sentence as it arrives, one sentence earlier than before, and an answer with a line
+  break in it is no longer read again from the start. An answer more than a minute old stays silent when the voice is
+  turned back on.
+- Figures read aloud: "45–61 W" is a range, no longer two figures; "1:30" is a duration; "1 200 m" is one number; and
+  French says "une minute". With an empty reserve, the coach says so instead of "in 0 s".
+- Spoken alerts: a sensor that drops twice within two minutes is announced as back when it is, instead of leaving
+  "signal lost" as the last word; and a heart rate too high again less than five minutes after the first warning is
+  said once those five minutes are over, if it is still too high.
+- The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
+  riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
+  refused these requests, and only the computed text was given.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
@@ -241,12 +267,24 @@ All notable changes to this project are documented here. The format follows
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
 - Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
 - The server's Docker image builds again, and no longer runs as root.
+- Settings: a file that cannot be read (a typo in a setting edited by hand, a file held by another program) is kept as
+  `settings.json.damaged` instead of being written over with the defaults, keys and sensors included; and a file saved
+  by a Windows editor with a byte order mark is read. A server address copied with a query (`?...`) or a fragment
+  (`#...`) is refused at once, instead of making every question fail.
+- The rider's own model: the answers of Mistral's reasoning models are read ("[object Object]" was shown and spoken),
+  an answer cut at the token limit or by the provider's filter gives way to the computed one, and no word is lost when
+  the network cuts a line end in two (coach server included).
+- Strava: the latest rides are no longer missed when Strava sends a short page of the list, and the reason is given when
+  Strava cannot be reached. The Strava and imported rides stay in the profile when the system refuses the game's folder.
+- Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
 - Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
   chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
   the game stayed open overnight.
+- Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
+  hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
 
 ### Security
 
@@ -269,6 +307,12 @@ All notable changes to this project are documented here. The format follows
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
   again with `https://`.**
+- The check of the coach's answers reads figures in any characters and in kilowatts, no longer takes the figures of a
+  free question for facts, and recognizes a yes in either language or without the word.
+- The name of a rider nearby is also removed from a free question when it is said in part, without its team tag or with
+  other separators, and it is no longer saved in the race journal. Web addresses without `http` and phone numbers in
+  more layouts are removed too. [docs/LEGAL.md](docs/LEGAL.md) says what the journal keeps about the riders around,
+  that a full copy of each imported ride is kept, and what stays after disconnecting Strava.
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
 - The server also refuses to start with an access token under 16 characters when it is open to the network, which
@@ -277,6 +321,10 @@ All notable changes to this project are documented here. The format follows
   paths of the programs it runs can no longer be set from the page.
 - Disconnecting Strava renews an expired access first, so that Strava really revokes it, and says when it could not.
 - Names typed without their accents are removed from free questions too.
+- A damaged ride file can no longer freeze the app at every launch: one far too heavy to be a ride is refused when it is
+  imported or restored from a backup, and skipped when it is already among the rides.
+- An answer from a model or a coach server is limited in size: past it, the computed answer is given. The Anthropic key
+  no longer follows a redirect to another host.
 
 ### Removed
 
