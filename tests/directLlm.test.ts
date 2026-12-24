@@ -142,6 +142,56 @@ describe("own AI: OpenAI-compatible API and local model", () => {
   });
 });
 
+describe("own AI: limits on what comes back", () => {
+  const local = (url: string) => settings({ localBaseUrl: url, localModel: "some-model" });
+  const piece = (content: string) => ({ choices: [{ delta: { content } }] });
+
+  it("gives up on an answer far longer than asked", async () => {
+    const provider = await fakeProvider((_seen, res) => sse(res, [...Array.from({ length: 100 }, () => piece("Keep breathing, stay calm and seated. ")), "[DONE]"]));
+    const partials: string[] = [];
+    const res = await phraseDirect(request, "local", local(provider.url), (partial) => partials.push(partial));
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Answer too long");
+    expect(partials.length).toBeGreaterThan(0);
+    expect(Math.max(...partials.map((p) => p.length))).toBeLessThanOrEqual(2000);
+  });
+
+  it("lets a reasoning model think longer than it answers, but not without end", async () => {
+    const thinking = (pieces: number) => ["<think>", ...Array.from({ length: pieces }, () => "The rider asks for a status. ".repeat(10)), "</think>Hold on."].map(piece);
+    const provider = await fakeProvider((_seen, res) => sse(res, [...thinking(100), "[DONE]"]));
+    expect((await phraseDirect(request, "local", local(provider.url))).text).toBe("Hold on.");
+    const endless = await fakeProvider((_seen, res) => sse(res, [...thinking(1000), "[DONE]"]));
+    expect((await phraseDirect(request, "local", local(endless.url))).error).toBe("Answer too long");
+  });
+
+  it("stops reading a body that never ends", async () => {
+    const closed = new Promise<void>((resolve) => {
+      void fakeProvider((_seen, res) => {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.on("close", resolve);
+        const write = (): void => {
+          while (!res.destroyed && res.write("data: ".padEnd(256 * 1024, "x")));
+          if (!res.destroyed) res.once("drain", write);
+        };
+        write();
+      }).then(async (provider) => {
+        expect((await phraseDirect(request, "local", local(provider.url))).error).toBe("Answer too long");
+      });
+    });
+    await closed;
+  });
+
+  it("never sends the Anthropic key to the host of a redirect", async () => {
+    const other = await fakeProvider((_seen, res) => res.end("{}"));
+    const provider = await fakeProvider((_seen, res) => res.writeHead(307, { location: `${other.url}/messages` }).end());
+    const mine = settings({ anthropicKey: "sk-ant-secret" });
+    expect((await phraseDirect(request, "anthropic", mine, undefined, provider.url)).text).toBeUndefined();
+    expect((await listModels("anthropic", mine, provider.url)).models).toEqual([]);
+    expect(provider.seen).toHaveLength(2);
+    expect(other.seen).toHaveLength(0);
+  });
+});
+
 describe("own AI settings", () => {
   it("validates the mode, addresses and keys", () => {
     const s = normalizeSettings({

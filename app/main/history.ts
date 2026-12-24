@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/criticalPower";
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
-import { parseFit, parseFitDetailed } from "../../src/history/fit";
+import { checkFitWeight, parseFit, parseFitDetailed } from "../../src/history/fit";
 import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
 import { profileFromCurve } from "../../src/profile";
 import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
@@ -20,11 +20,18 @@ export interface RideInfo {
   mtimeMs: number;
 }
 
+/** What a folder holds; undefined when it is missing or cannot be read (macOS asks the rider to allow Documents). */
+function filesOf(dir: string): string[] | undefined {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Finished rides: skips the ride being recorded, the in-progress copy and empty files (under 10 KB). */
 export function listRides(dir: string): RideInfo[] {
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir)
+  return (filesOf(dir) ?? [])
     .filter((f) => f.toLowerCase().endsWith(".fit") && f !== "inProgressActivity.fit")
     .flatMap((file) => {
       try {
@@ -153,7 +160,8 @@ export async function computeProfile(
   );
   const allEntries = [...primaryRides, ...extraRides];
   if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0)) {
-    throw new Error(t("No rides found in {dir}.", { dir }));
+    const refused = fs.existsSync(dir) && !filesOf(dir);
+    throw new Error(refused ? t("Borduro is not allowed to read {dir}.", { dir }) : t("No rides found in {dir}.", { dir }));
   }
 
   const cache = readCache(opts.cacheFile);
@@ -272,10 +280,12 @@ export async function importFitFiles(filePaths: readonly string[], importDir: st
   for (const src of filePaths) {
     if (!src.toLowerCase().endsWith(".fit")) continue;
     try {
-      await fs.promises.copyFile(src, await importDestination(src, importDir, await fs.promises.readFile(src)));
+      const content = await fs.promises.readFile(src);
+      checkFitWeight(content);
+      await fs.promises.copyFile(src, await importDestination(src, importDir, content));
       count += 1;
     } catch {
-      // Skip inaccessible files.
+      // Skip inaccessible files, and those too heavy to be a ride.
     }
   }
   return count;
