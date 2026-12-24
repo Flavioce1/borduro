@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { MenuItemConstructorOptions } from "electron";
 
 /**
  * Cross-platform helpers (macOS & Windows):
@@ -26,4 +27,14 @@ export function defaultActivitiesDir(
 /** Recommended always-on-top level for each OS, to stay in front of Zwift. */
 export function alwaysOnTopLevel(): "floating" | "screen-saver" {
   return process.platform === "darwin" ? "floating" : "screen-saver";
+}
+
+/**
+ * On Windows and Linux, Electron's own menu (in English, in a bar above the page) also holds keys that would end a race:
+ * Ctrl+R loads the page again, Ctrl+W closes the app, Ctrl+Shift+I opens the developer tools. Only the zoom keys
+ * are kept, without a bar; copy and paste need no menu there. macOS keeps its menu, which its own keys go through.
+ */
+export function hiddenMenu(platform: NodeJS.Platform = process.platform): MenuItemConstructorOptions[] | undefined {
+  if (platform === "darwin") return undefined;
+  return [{ label: "Zoom", submenu: [{ role: "zoomIn" }, { role: "zoomOut" }, { role: "resetZoom" }] }];
 }

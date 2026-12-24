@@ -277,7 +277,7 @@ async function run() {
     await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "race ready");
     assert.ok(await button("Start the race"));
     await waitText("Demo ×60");
-    await until(() => win.getBounds().width === 352, "floating window");
+    await until(() => win.getContentBounds().width === 352, "floating window");
     assert.ok(globalShortcut.isRegistered("F19"), "remote key held during the race");
     assert.ok(win.isAlwaysOnTop());
     await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "remaining distance");
@@ -292,7 +292,7 @@ async function run() {
     assert.ok(await button("Analyze peloton"));
     await until(() => phraseRequests === 1, "peloton analysis sent");
     assert.ok(await evaluate(`(() => { const b = document.querySelector('button[aria-label*="Hide the Nearby riders"]'); b?.click(); return !!b; })()`));
-    await until(() => win.getBounds().width === 352, "window collapsed");
+    await until(() => win.getContentBounds().width === 352, "window collapsed");
 
     // Attack question + free question with a duration + rivals (Phase 4) + mic button (Phase 2)
     assert.ok(await evaluate('!!document.querySelector("button[aria-label*=voice]")'), "mic button present");
@@ -340,7 +340,7 @@ async function run() {
     await until(() => evaluate('!document.querySelector("main form button[type=submit]").disabled'), "ride ready");
     assert.ok(await button("Start the ride"));
     await waitText("Demo ×60");
-    await until(() => win.getBounds().width === 352, "floating window (ride)");
+    await until(() => win.getContentBounds().width === 352, "floating window (ride)");
     assert.ok(!(await evaluate('!!document.querySelector(".race-progress")')), "no progress bar in a ride");
     await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "distance ridden");
     assert.ok(await button("Keep going?"));
