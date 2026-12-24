@@ -78,4 +78,12 @@ describe("found by these races", () => {
     expect(after.elapsedS()).toBeCloseTo(130);
     after.stop();
   });
+
+  it("moves the distance to go on while Sauce is silent, without a jump once it is given up", () => {
+    const engine = start();
+    send.rivals({ source: "sauce", nearby: [], updatedAtMs: Date.now(), self: { speedKmh: 36, remainingM: 3000 } });
+    vi.advanceTimersByTime(10_000);
+    expect(engine.progress()?.remainingM).toBeCloseTo(2900);
+    engine.stop();
+  });
 });

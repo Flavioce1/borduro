@@ -429,8 +429,13 @@ export class RaceEngine {
     return this.mode === "ride" ? undefined : this.demo.progress(this.raceDistanceM);
   }
 
-  private selfFromSauce(now: number) {
-    return this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
+  private selfFromSauce(now: number): RivalsSnapshot["self"] {
+    if (!this.rivalsSnapshot || now - this.rivalsSnapshot.updatedAtMs >= 15_000) return undefined;
+    const { self, updatedAtMs } = this.rivalsSnapshot;
+    if (self?.remainingM === undefined) return self;
+    // While Sauce is silent, the distance to go moves on: it would stand still, then jump once Sauce is given up.
+    const riddenM = ((self.speedKmh ?? 0) / 3.6) * (Math.max(0, now - updatedAtMs) / 1000);
+    return { ...self, remainingM: Math.max(0, self.remainingM - riddenM) };
   }
 
   /** Recent in-game speed (km/h; last ~16 s live, 30 s in the demo), undefined when the source is too old. */
