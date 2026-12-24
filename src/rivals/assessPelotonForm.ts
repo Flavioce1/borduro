@@ -1,3 +1,4 @@
+import { boundedBalance } from "../coach/live";
 import type { NearbyRider, RiderCategory } from "./types";
 
 export interface PelotonFormFacts {
@@ -65,7 +66,8 @@ export function assessPelotonForm(input: {
       ...(strongest.powerW !== undefined && { strongestPowerW: Math.round(strongest.powerW) }),
       ...(strongest.wkg !== undefined && { strongestWkg: Math.round(strongest.wkg * 100) / 100 }),
       ...(strongest.category && { strongestCategory: strongest.category }),
-      ...(strongestEffortPct !== undefined && { strongestEffortPct }),
+      // Same rule as for one rival: past the allow-list bound the public FTP is wrong.
+      ...(strongestEffortPct !== undefined && strongestEffortPct <= 400 && { strongestEffortPct }),
     }),
     fatiguedCount,
     ...(powers.length > 0 && { avgGroupPowerW: Math.round(powers.reduce((a, b) => a + b, 0) / powers.length) }),
@@ -74,6 +76,6 @@ export function assessPelotonForm(input: {
     }),
     myCpW: Math.round(myCpW),
     ...(myCpWkg !== undefined && { myCpWkg }),
-    balancePercent: Math.round(balancePercent),
+    balancePercent: boundedBalance(balancePercent),
   };
 }

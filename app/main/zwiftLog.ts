@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gameLine, parseLogPositions, type PositionPoint } from "../../src/race/zwiftOdometer";
+import { LogDigest } from "./logDigest";
 
 export interface ZwiftLogRoute {
   /** Total route distance (route + lead-in), in meters. */
@@ -83,6 +84,7 @@ export function zwiftLogPath(activitiesDir: string): string {
 /**
  * Reads the current route distance from Zwift/Logs/Log.txt (read-only).
  * Ignores the file if it has not been modified recently (> 2 h).
+ * `onContent` gets the lines of the log that matter (see logDigest.ts).
  */
 export function watchZwiftLog(
   activitiesDir: string,
@@ -91,6 +93,7 @@ export function watchZwiftLog(
   onContent?: (content: string, mtimeMs: number) => void,
 ): () => void {
   const file = zwiftLogPath(activitiesDir);
+  const log = new LogDigest(file);
   let lastMtimeMs = 0;
   let stopped = false;
 
@@ -98,10 +101,8 @@ export function watchZwiftLog(
     if (stopped || mtimeMs === lastMtimeMs) return;
     lastMtimeMs = mtimeMs;
     try {
-      const text = await fs.promises.readFile(file, "utf8");
+      const content = await log.read();
       if (stopped) return;
-      // The game may be in the middle of a line: half a position or half a name is not one.
-      const content = text.slice(0, text.lastIndexOf("\n") + 1);
       onRoute(parseZwiftLogRoute(content, mtimeMs));
       onPositions?.(parseLogPositions(content, Date.now()));
       onContent?.(content, mtimeMs);

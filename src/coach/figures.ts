@@ -204,10 +204,12 @@ function readNumber(tokens: Token[], start: number): Read | undefined {
 function readDecimals(tokens: Token[], start: number): { digits: string; next: number } | undefined {
   let digits = "";
   let i = start;
+  // "Virgule quatre-vingt-cinq" does not start with a 4.
+  const eighty = /^quatre (?:- )?vingts?$/;
   for (; i < tokens.length; i++) {
     const text = tokens[i]?.text ?? "";
     const small = SMALL.get(text);
-    if (small === undefined || small > 9) break;
+    if (small === undefined || small > 9 || [2, 3].some((n) => eighty.test(tokens.slice(i, i + n).map((t) => t.text).join(" ")))) break;
     digits += small;
   }
   if (digits) return { digits, next: i };

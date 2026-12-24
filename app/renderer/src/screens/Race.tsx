@@ -19,10 +19,10 @@ import { Metric } from "../components/Shell";
 import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../format";
+import { AnswerReader, FRESH_MS } from "../race/answerReader";
 import type { RaceEngine, ResumeReport } from "../race/engine";
 import { VoiceRecorder } from "../race/recorder";
-import { completeSentences } from "../../../../src/coach/speechChunks";
-import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech, type SpokenStream } from "../race/speech";
+import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
 import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
 import { useConfirm } from "../lib/confirm";
@@ -31,7 +31,6 @@ import { useConfirm } from "../lib/confirm";
 export function verdictWord(verdict: Verdict): string {
   return verdict === "go" ? t("Yes") : verdict === "partial" ? t("Partly") : t("No");
 }
-const FRESH_MS = 60_000;
 /** The alert's cue plays first; the voice starts once it has rung (speech cuts any interface sound). */
 const ALERT_CUE_MS = 420;
 
@@ -110,8 +109,7 @@ export function Race({
   const input = useRef<HTMLInputElement>(null);
   const otherQuestion = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
-  /** The answer being read aloud: which exchange, what was already given to the voice, and whether it is all there. */
-  const spoken = useRef<{ atMs: number; stream: SpokenStream; said: string; ended: boolean } | undefined>(undefined);
+  const [reader] = useState(() => new AnswerReader(startSpeech));
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
 
   const stopAndTranscribe = useCallback(async () => {
@@ -179,8 +177,8 @@ export function Race({
       return prepareVoice();
     }
     stopSpeech();
-    if (spoken.current) spoken.current.ended = true;
-  }, [voiceEnabled]);
+    reader.silence();
+  }, [voiceEnabled, reader]);
   // The start button is gone: the keyboard and the screen reader start from the race window.
   useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -192,35 +190,9 @@ export function Race({
   }, [typing]);
 
   const last = engine.exchanges[0];
-  // The answer is read sentence by sentence while it streams in: the coach starts talking as soon as the first
-  // sentence is written, and the next ones are synthesized while it speaks.
   useEffect(() => {
-    // An answer restored with a resumed race was heard before the restart.
-    if (!voiceEnabled || !last || last.restored) return;
-    const done = last.ms !== undefined;
-    const text = done ? (last.text ?? last.quickText) : last.text;
-    if (!text) return;
-    let current = spoken.current?.atMs === last.atMs ? spoken.current : undefined;
-    if (current?.ended) return;
-    const ready = done ? text.trim() : completeSentences(text).complete;
-    if (current && !ready.startsWith(current.said)) {
-      // The final text differs from what streamed (a model that hid its reasoning late): read the final one.
-      if (!done) return;
-      current = undefined;
-    }
-    const rest = ready.slice(current?.said.length ?? 0);
-    if (!current) {
-      if (!rest.trim()) return;
-      current = { atMs: last.atMs, stream: startSpeech(), said: "", ended: false };
-      spoken.current = current;
-    }
-    current.stream.add(rest);
-    current.said = ready;
-    if (done) {
-      current.stream.end();
-      current.ended = true;
-    }
-  }, [voiceEnabled, last, last?.ms, last?.text]);
+    if (voiceEnabled && last) reader.follow(last);
+  }, [voiceEnabled, reader, last, last?.ms, last?.text]);
 
   // Each new answer is announced by the sound of its verdict: the only sound of a question, so the buttons
   // that ask stay silent (and so does the microphone button, whose sound would be recorded).
