@@ -59,8 +59,11 @@ export function waitForAuthorization(options: {
   return new Promise((resolve, reject) => {
     let redirectUri = "";
     const server = http.createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      if (url.pathname !== "/callback") {
+      const target = req.url ?? "/";
+      const base = "http://127.0.0.1";
+      // Any program of this computer can send a request here: one that is not an address must not stop the app.
+      const url = URL.canParse(target, base) ? new URL(target, base) : undefined;
+      if (url?.pathname !== "/callback") {
         res.writeHead(404).end();
         return;
       }
