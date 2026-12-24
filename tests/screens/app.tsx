@@ -99,6 +99,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
     resumeRace: async () => undefined,
     endPendingRace: vi.fn(async () => undefined),
     exportJournal: async () => undefined,
+    saveImage: async () => undefined,
     backupData: async () => undefined,
     restoreData: async () => undefined,
     eraseData: async () => undefined,
