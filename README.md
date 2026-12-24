@@ -259,6 +259,9 @@ confirmed. Limits, stated plainly:
 
 - Tried on public screenshots and on a simulated game window, not yet on a real ride
   ([field-test protocol](docs/FIELD-TESTS.md#rouvy-and-mywhoosh-on-screen-not-yet-run)).
+- **The game must run on the same computer as Borduro.** With Rouvy or MyWhoosh on a tablet, a phone or an Apple TV,
+  Borduro neither detects the game nor sees its numbers. The coach still works from the rider's own sensors, when they
+  accept a second Bluetooth connection, but without the game's distance or speed.
 - A game update that moves its numbers can stop the reading until Borduro is updated. The game's window must stay
   open, with its numbers visible.
 - On macOS, Borduro needs the **Screen Recording** permission.

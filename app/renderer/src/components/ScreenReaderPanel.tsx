@@ -42,7 +42,7 @@ export function readingText(r: ScreenReading): string {
 
 /** What the rider agrees to by turning it on. */
 export const screenNotice = () =>
-  t("Borduro reads the numbers in the Rouvy or MyWhoosh window, on this computer: no picture is sent. Their terms forbid robots and data extraction, and do not mention this use: it is your choice.");
+  t("Reads the game's window on this computer, no picture is sent. Rouvy and MyWhoosh forbid robots and data extraction, without mentioning this use: it is your choice.");
 
 /** One sentence on what is happening, and the one button that moves it forward. */
 export function ScreenReaderState({ status, reading, onDownload }: { status: ScreenStatus; reading?: ScreenReading; onDownload: () => void }) {
@@ -63,10 +63,10 @@ export function ScreenReaderState({ status, reading, onDownload }: { status: Scr
       <p className="text-sm text-muted-foreground" role="status" data-testid="screen-state">{text}</p>
       {status.state === "downloading" && <Progress className="h-1.5" value={status.percent ?? 0} aria-label={t("Downloading the number reader…")} />}
       {(status.state === "needs-model" || status.state === "download-failed") && (
-        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onDownload}>{t("Download the number reader ({mb} MB)", { mb: SCREEN_MODEL_MB })}</Button>
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 w-fit max-w-full whitespace-normal py-1.5 text-left" onClick={onDownload}>{t("Download the number reader ({mb} MB)", { mb: SCREEN_MODEL_MB })}</Button>
       )}
       {status.state === "needs-permission" && (
-        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void window.coach.allowScreenReading()}>{t("Allow in macOS")}</Button>
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 w-fit max-w-full whitespace-normal py-1.5 text-left" onClick={() => void window.coach.allowScreenReading()}>{t("Allow in macOS")}</Button>
       )}
     </div>
   );

@@ -209,19 +209,16 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
             </div>
           )}
           {otherGame && screen && (
-            <div className="rise grid gap-2 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5" data-testid="game-detected">
+            <div className="rise grid gap-1 rounded-[14px] border border-border bg-secondary px-3.5 py-1.5" data-testid="game-detected">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-[620]" role="status">{t("{game} detected", { game: otherGame })}</p>
-                {ready && riding && !zwiftActive && <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>}
+                {!readScreen
+                  ? <Button type="button" variant="outline" size="sm" onClick={onReadScreen}>{t("Show its numbers")}</Button>
+                  : ready && riding && <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>}
               </div>
               {readScreen
                 ? <ScreenReaderState status={screen} reading={reading} onDownload={downloadReader} />
-                : (
-                  <>
-                    <p className="text-sm text-muted-foreground">{screenNotice()}</p>
-                    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onReadScreen}>{t("Show the same numbers as {game}", { game: otherGame })}</Button>
-                  </>
-                )}
+                : <p className="text-xs text-muted-foreground">{screenNotice()}</p>}
             </div>
           )}
           <div className="panel px-4 py-1">

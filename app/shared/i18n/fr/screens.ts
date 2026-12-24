@@ -298,10 +298,10 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{game} detected": "{game} détecté",
   "{game} live": "Direct {game}",
   "{game} live · screen": "Direct {game} · écran",
-  "Show the same numbers as {game}": "Afficher les mêmes chiffres que {game}",
+  "Show its numbers": "Afficher ses chiffres",
   "Show the same numbers as the game": "Afficher les mêmes chiffres que le jeu",
-  "Borduro reads the numbers in the Rouvy or MyWhoosh window, on this computer: no picture is sent. Their terms forbid robots and data extraction, and do not mention this use: it is your choice.":
-    "Borduro lit les chiffres dans la fenêtre de Rouvy ou de MyWhoosh, sur cet ordinateur : aucune image n’est envoyée. Leurs conditions interdisent les robots et l’extraction de données, sans parler de cet usage : à toi de choisir.",
+  "Reads the game's window on this computer, no picture is sent. Rouvy and MyWhoosh forbid robots and data extraction, without mentioning this use: it is your choice.":
+    "Lit la fenêtre du jeu sur cet ordinateur, aucune image n’est envoyée. Rouvy et MyWhoosh interdisent les robots et l’extraction de données, sans parler de cet usage : à toi de choisir.",
   "Waiting for Rouvy or MyWhoosh.": "En attente de Rouvy ou de MyWhoosh.",
   "The number reader must be downloaded once.": "Le lecteur de chiffres doit être téléchargé une fois.",
   "Downloading the number reader…": "Téléchargement du lecteur de chiffres…",
