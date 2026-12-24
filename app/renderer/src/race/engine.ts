@@ -7,6 +7,7 @@ import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
+import { RideClock } from "../../../../src/race/rideClock";
 import { GAME_NAMES, type GameApp } from "../../../../src/game/running";
 import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
@@ -63,6 +64,8 @@ const SCREEN_FRESH_MS = 5000;
 const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
 const AUTOSAVE_TICK_MS = 1000;
+/** Saves failed in a row before the rider is told: one can fail for a passing reason. */
+const AUTOSAVE_FAILURES_SHOWN = 2;
 
 export class RaceEngine {
   readonly session: RaceSession;
@@ -96,6 +99,8 @@ export class RaceEngine {
   private lastFileRecordMs: number;
   private readonly monitor: AlertMonitor | undefined;
   private readonly autosaveThrottle = new AutosaveThrottle();
+  private autosaveFailures = 0;
+  private readonly clock = new RideClock();
   private stopped = false;
 
   constructor(
@@ -173,13 +178,18 @@ export class RaceEngine {
       return nothing();
     }
     const nowMs = Date.now();
-    const nowT = performance.now() / 1000;
+    const nowT = this.clock.now();
     const toT = (ms: number) => nowT - (nowMs - ms) / 1000;
     const fromMs = r.balanceAtMs ?? state.savedAtMs;
     this.session.restore(r.session, toT(fromMs));
     if ("samples" in gap && r.balanceAtMs !== undefined) return fillGap(this.session, fromMs, gap.samples, nowMs, toT);
     const spanS = Math.max(0, (nowMs - fromMs) / 1000);
     return { fromMs, toMs: nowMs, filledS: 0, missingS: spanS, unavailable: "samples" in gap ? "no-game-file" : gap.unavailable };
+  }
+
+  /** The race in progress can no longer be saved (disk full, folder gone): a crash would lose what follows. */
+  get unsaved(): boolean {
+    return this.autosaveFailures >= AUTOSAVE_FAILURES_SHOWN;
   }
 
   get hasFreshRivals(): boolean {
@@ -254,10 +264,10 @@ export class RaceEngine {
         if (!inRange(metric, value)) return;
         if (metric === "power") {
           this.lastBlePowerMs = Date.now();
-          this.session.addPower(value, t);
+          this.session.addPower(value, this.clock.at(t));
         } else if (metric === "hr") {
           this.lastBleHrMs = Date.now();
-          this.session.addHr(value, t);
+          this.session.addHr(value, this.clock.at(t));
         }
       }),
     );
@@ -302,10 +312,10 @@ export class RaceEngine {
       this.lastSaucePowerMs = now;
       this.readings.set("power", self.powerW, now);
       // Same clock as the Bluetooth sensors (liveSensors); otherwise the session discards their readings.
-      this.session.addPower(self.powerW, performance.now() / 1000);
+      this.session.addPower(self.powerW, this.clock.now());
       if (self.hr !== undefined && now - this.lastBleHrMs > 5000) {
         this.readings.set("hr", self.hr, now);
-        this.session.addHr(self.hr, performance.now() / 1000);
+        this.session.addHr(self.hr, this.clock.now());
       }
       if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
     }
@@ -334,7 +344,7 @@ export class RaceEngine {
         ...(r.rideStartMs !== undefined && { rideStartMs: r.rideStartMs }),
       }, Date.now());
     }
-    const t = performance.now() / 1000 - Math.max(0, Date.now() - r.atMs) / 1000;
+    const t = this.clock.now() - Math.max(0, Date.now() - r.atMs) / 1000;
     if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
       this.lastScreenPowerMs = r.atMs;
       this.readings.set("power", r.powerW, r.atMs);
@@ -358,7 +368,7 @@ export class RaceEngine {
     // A cached distance tick at startup may have only the last record.
     const file = fileReadings(p, now);
     const records = p.fileRecords ?? (file ? [{ atMs, power: file.powerW, hr: file.hr }] : []);
-    const nowT = performance.now() / 1000;
+    const nowT = this.clock.now();
     for (const s of recordedPower(records, after, now + 1000)) {
       // FIT timestamps have second precision. Keep the original time for deduplication even when clamped.
       if (s.atMs <= this.lastFileRecordMs) continue;
@@ -466,15 +476,23 @@ export class RaceEngine {
   /**
    * Saves the race in progress, so a crash, a quit or a restart does not lose it: every AUTOSAVE_INTERVAL_MS, and at
    * once on a question, an answer, an alert or a correction. Nothing once the race is over; a failed write is retried
-   * on the next one.
+   * on the next one, and the race window says so when it keeps failing.
    */
   private autosave(reason: AutosaveReason): void {
     if (this.stopped || !this.autosaveThrottle.due(Date.now(), reason)) return;
     try {
-      void window.coach.autosaveRace(this.inProgress()).catch(() => undefined);
+      void window.coach.autosaveRace(this.inProgress()).then(() => this.autosaved(true), () => this.autosaved(false));
     } catch {
       // The race goes on without its autosave rather than stop on it.
+      this.autosaved(false);
     }
+  }
+
+  private autosaved(ok: boolean): void {
+    if (this.stopped) return;
+    const before = this.unsaved;
+    this.autosaveFailures = ok ? 0 : this.autosaveFailures + 1;
+    if (this.unsaved !== before) this.onChange();
   }
 
   /** The race as saved while it goes on: its journal so far and what the engine needs to carry it on. */
@@ -498,7 +516,7 @@ export class RaceEngine {
         model: { cp: this.model.cp, wPrime: this.model.wPrime },
         session,
         // The session runs on the monotonic clock: its last sample, in wall-clock time, is where a gap would begin.
-        ...(!demo && session.lastT !== undefined && { balanceAtMs: Math.round(nowMs - (performance.now() / 1000 - session.lastT) * 1000) }),
+        ...(!demo && session.lastT !== undefined && { balanceAtMs: Math.round(nowMs - (this.clock.now() - session.lastT) * 1000) }),
         ...this.demo?.snapshot(),
         ...this.distance.anchorSnapshot(),
         finishLine,

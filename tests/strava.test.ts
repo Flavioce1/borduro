@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -180,6 +180,24 @@ describe("Strava sign-in", () => {
       await expect(connectStrava({ ...base, open: browser({ scope: "read" }).open })).rejects.toThrow(/activities/);
       await expect(connectStrava({ ...base, clientSecret: "wrong", open: browser().open })).rejects.toThrow(/client ID or secret/);
       await expect(connectStrava({ ...base, clientId: "abc", open: browser().open })).rejects.toThrow(/client ID/);
+    } finally {
+      strava.close();
+    }
+  });
+
+  it("answers a request that is not an address, and keeps waiting", async () => {
+    const strava = await fakeStrava();
+    try {
+      let answer = "";
+      const open = async (url: string) => {
+        const { port } = new URL(new URL(url).searchParams.get("redirect_uri")!);
+        const socket = net.connect(Number(port), "127.0.0.1");
+        socket.end("GET // HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n");
+        for await (const chunk of socket) answer += String(chunk);
+        await browser().open(url);
+      };
+      await expect(connectStrava({ clientId: "123", clientSecret: "s3cret", open, web: strava.web })).resolves.toMatchObject({ accessToken: "access-1" });
+      expect(answer).toMatch(/^HTTP\/1\.1 404/);
     } finally {
       strava.close();
     }

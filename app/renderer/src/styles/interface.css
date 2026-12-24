@@ -507,6 +507,17 @@
   .power-chart .hit:focus-visible { outline: none; }
   .power-chart .hit:focus-visible + .dot { stroke: var(--ring); }
 
+  .power-chart .curve[data-series="2"] { stroke: var(--series-2); }
+  .power-chart .dot[data-series="2"] { fill: var(--series-2); }
+  .power-chart .load-bar { fill: var(--line-strong); transition: fill var(--dur-2) var(--ease-out); }
+  .power-chart .load-bar[data-current="true"] { fill-opacity: 0.45; }
+  .power-chart .load-bar[data-active="true"] { fill: var(--ink-soft); }
+  .power-chart .load-bars { animation: fade-in 700ms var(--ease-out) 200ms both; }
+
+  .series-key { display: inline-flex; align-items: center; gap: 7px; vertical-align: top; }
+  .series-key::before { content: ""; width: 14px; height: 3px; border-radius: 999px; background: var(--series); }
+  .series-key[data-series="2"]::before { background: var(--series-2); }
+
   .chart-tooltip {
     position: absolute;
     z-index: 5;

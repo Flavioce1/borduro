@@ -105,27 +105,42 @@ function isHard(ride: RideStats, cp: number): boolean {
 }
 
 /**
+ * Why the training load says nothing honest about a day: less than 42 days of history, too much recent riding
+ * without power, or too few weeks with a ride.
+ */
+export type LoadGap = "short-history" | "no-power" | "few-weeks";
+
+/** What is missing at `atMs` to read fitness, fatigue and freshness; undefined when they can be trusted. */
+export function loadGap(rides: readonly RideStats[], cp: number, atMs: number): LoadGap | undefined {
+  const known = rides.filter((r) => r.startMs <= atMs);
+  const first = known.reduce((m, r) => Math.min(m, r.startMs), Infinity);
+  if (atMs - first < LOAD_HISTORY_DAYS * DAY_MS || known.length === 0) return "short-history";
+  const recent = known.filter((r) => atMs - r.startMs <= LOAD_HISTORY_DAYS * DAY_MS);
+  const recentS = recent.reduce((s, r) => s + r.durationS, 0);
+  if (recentS === 0) return "few-weeks";
+  const withPower = recent.filter((r) => rideLoad(r, cp) !== undefined);
+  const withPowerS = withPower.reduce((s, r) => s + r.durationS, 0);
+  if (withPowerS / recentS < FORM_MIN_POWER_SHARE) return "no-power";
+  // A history with long holes starts the averages from nothing: the band would describe the gap, not the rider.
+  const weeks = new Set(withPower.map((r) => Math.floor((atMs - r.startMs) / (7 * DAY_MS))));
+  return weeks.size < FORM_MIN_WEEKS ? "few-weeks" : undefined;
+}
+
+/** The rides that have a training load, with it. */
+export function rideLoads(rides: readonly RideStats[], cp: number): { startMs: number; load: number }[] {
+  return rides.flatMap((r) => {
+    const load = rideLoad(r, cp);
+    return load === undefined ? [] : [{ startMs: r.startMs, load }];
+  });
+}
+
+/**
  * Freshness going into today: the loads up to the end of yesterday, as on the Performance Manager Chart.
  * A ride earlier today shows in daysSinceHard and the weekly totals instead.
  */
 function freshness(rides: readonly RideStats[], cp: number, nowMs: number): Form | undefined {
-  const known = rides.filter((r) => r.startMs <= nowMs);
-  if (known.length === 0) return undefined;
-  const first = Math.min(...known.map((r) => r.startMs));
-  if (nowMs - first < LOAD_HISTORY_DAYS * DAY_MS) return undefined;
-  const recent = known.filter((r) => nowMs - r.startMs <= LOAD_HISTORY_DAYS * DAY_MS);
-  const recentS = recent.reduce((s, r) => s + r.durationS, 0);
-  const withPower = recent.filter((r) => rideLoad(r, cp) !== undefined);
-  const withPowerS = withPower.reduce((s, r) => s + r.durationS, 0);
-  if (recentS === 0 || withPowerS / recentS < FORM_MIN_POWER_SHARE) return undefined;
-  // A history with long holes starts the averages from nothing: the band would describe the gap, not the rider.
-  const weeks = new Set(withPower.map((r) => Math.floor((nowMs - r.startMs) / (7 * DAY_MS))));
-  if (weeks.size < FORM_MIN_WEEKS) return undefined;
-  const loads = known.flatMap((r) => {
-    const load = rideLoad(r, cp);
-    return load === undefined ? [] : [{ startMs: r.startMs, load }];
-  });
-  const result = trainingLoad(loads, nowMs - DAY_MS);
+  if (loadGap(rides, cp, nowMs)) return undefined;
+  const result = trainingLoad(rideLoads(rides.filter((r) => r.startMs <= nowMs), cp), nowMs - DAY_MS);
   return result ? formOf(result.freshness) : undefined;
 }
 
