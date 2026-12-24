@@ -210,12 +210,30 @@ export class LiveRace {
       vi.spyOn(io, name).mockImplementation(async (...args) => {
         this.pendingIo += 1;
         try {
-          return await real(...args);
+          const result = await real(...args);
+          return name === "open" ? this.trackHandle(result as fs.promises.FileHandle) : result;
         } finally {
           this.pendingIo -= 1;
         }
       });
     }
+  }
+
+  /** Writing, flushing and closing an open file count too: on a slow disk they outlast the opening by far. */
+  private trackHandle(handle: fs.promises.FileHandle): fs.promises.FileHandle {
+    const io = handle as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    for (const name of ["read", "stat", "readFile", "writeFile", "sync", "close"]) {
+      const real = (io[name] as (...args: unknown[]) => Promise<unknown>).bind(handle);
+      io[name] = async (...args) => {
+        this.pendingIo += 1;
+        try {
+          return await real(...args);
+        } finally {
+          this.pendingIo -= 1;
+        }
+      };
+    }
+    return handle;
   }
 
   /** What the preload script offers the race window. */
