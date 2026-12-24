@@ -18,7 +18,8 @@ import { DEFAULT_SETTINGS } from "../../app/shared/settings";
 import { prepareAnswer } from "../../src/coach/answer";
 import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
-import { checkAnswer, SCENARIOS, type AnswerCheck } from "./scenarios";
+import { checkAnswer, type AnswerCheck } from "./check";
+import { SCENARIOS } from "./scenarios";
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,

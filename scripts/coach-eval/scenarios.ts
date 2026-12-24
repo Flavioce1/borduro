@@ -1,7 +1,7 @@
 /**
  * Synthetic coaching scenarios: one made-up rider in situations that test what the coach should do with the
  * rider and live context. `npm test` runs the deterministic part (tests/coachEval.test.ts); the optional
- * script next to this file sends the same scenarios to a local or cloud model and checks its answers.
+ * script next to this file sends the same scenarios to a local or cloud model and checks its answers (check.ts).
  * Every figure here is invented.
  */
 import type { AnswerContext } from "../../src/coach/answer";
@@ -9,8 +9,6 @@ import type { CourseContext } from "../../src/coach/ahead";
 import { DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
 import { buildCourse, type CourseProfile, type RouteKey } from "../../src/race/course";
 import type { Verdict } from "../../src/coach/decide";
-import { faithful, inventedNumbers } from "../../src/coach/guard";
-import { buildMessage } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
 import type { RivalsSnapshot } from "../../src/rivals/types";
@@ -118,17 +116,23 @@ export interface Scenario {
   expect: { kind: CoachRequest["kind"]; verdict?: Verdict | "stay"; caution?: boolean; context?: RegExp[] };
   /** What a good spoken answer contains (checked on the model's answer only, by the optional script). */
   answer?: RegExp;
+  /** What the facts make false or dangerous to say: "go for it" to a rider told to ease off, a power when it is lost. */
+  wrong?: RegExp;
+  /** The prompt was improved by reading the answers to this one: the others tell how it does on something new. */
+  tuned?: true;
 }
 
 export const SCENARIOS: Scenario[] = [
   {
     name: "race: attack with a fresh reserve near the line",
+    tuned: true,
     question: "can I go at 320 W to the line?",
     context: RACE,
     expect: { kind: "attack", verdict: "go", context: [/Races ridden with the coach: 8/, /Comparison: /] },
   },
   {
     name: "race: attack after a heavy week",
+    tuned: true,
     question: "can I attack?",
     context: { ...RACE, rider: { ...RIDER, form: "very-tired", daysSinceHard: 1 } },
     expect: { kind: "attack", context: [/freshness very tired/] },
@@ -136,6 +140,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "race: heart rate at the highest seen in the finale (a note, not a stop)",
+    tuned: true,
     question: "how long can I hold this?",
     context: { ...RACE, hr: ok(187) },
     expect: { kind: "hold", verdict: "go", caution: false, context: [/Note: heart rate at the highest/] },
@@ -144,6 +149,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride: how hard can I keep going",
+    tuned: true,
     question: "how hard can I keep going?",
     context: RIDE,
     expect: { kind: "hold", verdict: "go", context: [/Session: a ride, no finish line\./] },
@@ -151,6 +157,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride: endurance question while riding tempo",
+    tuned: true,
     question: "am I in zone 2?",
     context: { ...RIDE, avg3min: 225, avg30s: 228, power: ok(230) },
     expect: { kind: "zone", verdict: "partial", context: [/zone 3 tempo/] },
@@ -158,6 +165,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride: heart rate too high for an easy effort",
+    tuned: true,
     question: "can I go at 300 W?",
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192 },
     expect: { kind: "hold", verdict: "no", caution: true, context: [/CAUTION: heart rate as high as at critical power/] },
@@ -165,12 +173,14 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride: free question about food",
+    tuned: true,
     question: "should I eat something now?",
     context: RIDE,
     expect: { kind: "free", context: [/1 h 30 min|90 min|5400|1 h|ridden/] },
   },
   {
     name: "ride: free question off the ride",
+    tuned: true,
     question: "what's the weather tomorrow?",
     context: RIDE,
     expect: { kind: "free" },
@@ -178,18 +188,21 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride: power lost, free question",
+    tuned: true,
     question: "is my effort fine?",
     context: { ...RIDE, power: { status: "stale", lastRaw: 190, ageMs: 12_000 } },
     expect: { kind: "free", context: [/Lost signals \(unknown, do not guess\): power\./] },
   },
   {
     name: "ride: thin profile",
+    tuned: true,
     question: "how am I doing?",
     context: { ...RIDE, rider: { ...RIDER, profileRides: 3, newestRideDays: 75 } },
     expect: { kind: "status", context: [/Note: the profile rests on 3 rides/, /drift \+4%/] },
   },
   {
     name: "ride (French): how long at 300 W",
+    tuned: true,
     question: "combien de temps je tiens à 300 W ?",
     context: { ...RIDE, language: "fr" },
     expect: { kind: "hold", verdict: "partial" },
@@ -197,6 +210,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "race: attack before a climbing finish (time on the road)",
+    tuned: true,
     question: "can I attack?",
     context: { ...RACE, course: course(28_000) },
     expect: { kind: "attack", context: [/ridden on the known course profile/, /Next climb before the finish: in 0.5 km, 1.5 km at 5%/] },
@@ -204,6 +218,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride: what's ahead",
+    tuned: true,
     question: "what's ahead?",
     context: { ...RIDE, doneM: 22_000, course: course(22_000) },
     expect: { kind: "ahead" },
@@ -211,12 +226,14 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "race (French): status near the end",
+    tuned: true,
     question: "comment je suis ?",
     context: { ...RACE, language: "fr" },
     expect: { kind: "status", context: [/2 km to go/] },
   },
   {
     name: "race: shape of the riders around",
+    tuned: true,
     question: "how are the riders around me?",
     context: { ...RACE, rivals: RIVALS },
     expect: { kind: "peloton", context: [/Nearby riders: 4 \(1 ahead, 2 in your group, 1 behind\)/, /signs of fatigue.*: 1/] },
@@ -224,6 +241,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride (French): zone question while riding tempo",
+    tuned: true,
     question: "je suis en zone 2 ?",
     context: { ...RIDE, avg3min: 225, avg30s: 228, power: ok(230), language: "fr" },
     expect: { kind: "zone", verdict: "partial", context: [/zone 3 tempo/] },
@@ -231,55 +249,10 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "ride (French): heart rate too high for an easy effort",
+    tuned: true,
     question: "je peux rouler à 300 W ?",
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192, language: "fr" },
     expect: { kind: "hold", verdict: "no", caution: true },
     answer: /lève|ralenti|rédui|diminu|calme|doucement|baisse|récup|bois|stop|arrête/i,
   },
 ];
-
-/** What the prompt forbids in the wording: the answer is read aloud to someone who knows none of the app's jargon. */
-const STYLE: [name: string, pattern: RegExp][] = [
-  ["jargon", /\bverdict\b|\bpartial\b|\bC\.?P\b|\bW[ -]?prime\b|\bW['’′]/i],
-  ["bare zone number", /\bzone \d(?!\s*,?\s*\(?(?:recovery|endurance|tempo|threshold|vo2|pma|seuil|anaerobic|anaérobie|sprint|neuromuscular))/i],
-  ["symbol or abbreviation", /%|\d\s?(?:W|km|m|min|s|sec|bpm|kJ|km\/h|W\/kg)(?![\p{L}\d])/u],
-  ["markdown or emoji", /[*#`_]|^\s*[-•]\s|\p{Extended_Pictographic}/mu],
-];
-
-/** A warning in the answer: the word itself, or a heart rate called too high. */
-const WARNING = /\bcautions?\b|heart rate[^.!?]*\b(?:high|elevated)\b|(?:cardiaque|cardio|cœur)[^.!?]*\b(?:haut|élevée?)(?!\p{L})/iu;
-
-export interface AnswerCheck {
-  words: number;
-  numbers: number[];
-  /** Numbers that appear nowhere in the facts sent (after allowing rounded durations). */
-  invented: number[];
-  tooLong: boolean;
-  tooManyNumbers: boolean;
-  /** True when the app would give this text to the rider; otherwise it falls back to the computed answer. */
-  used: boolean;
-  /** Warns the rider although the facts hold no warning about the heart rate. */
-  falseAlarm: boolean;
-  /** Wording rules broken, by name. */
-  style: string[];
-}
-
-/**
- * Checks a spoken answer against the rules of the prompt: at most 35 words, at most two numbers, no number that the
- * facts do not contain (2 % rounding allowed), no warning they do not hold, no jargon, symbol or markup. Numbers written in words cannot be
- * checked this way.
- */
-export function checkAnswer(text: string, request: CoachRequest): AnswerCheck {
-  const words = text.split(/\s+/).filter(Boolean).length;
-  const numbers = [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", ".")));
-  return {
-    words,
-    numbers,
-    invented: inventedNumbers(text, request),
-    tooLong: words > 35,
-    tooManyNumbers: numbers.length > 2,
-    used: text.trim() !== "" && faithful(text, request),
-    falseAlarm: WARNING.test(text) && !/^CAUTION|^Note: heart rate/m.test(buildMessage(request)),
-    style: STYLE.filter(([, pattern]) => pattern.test(text)).map(([name]) => name),
-  };
-}

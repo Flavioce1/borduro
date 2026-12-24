@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkAnswer, SCENARIOS } from "../scripts/coach-eval/scenarios";
+import { checkAnswer } from "../scripts/coach-eval/check";
+import { SCENARIOS } from "../scripts/coach-eval/scenarios";
 import { prepareAnswer } from "../src/coach/answer";
 import { inventedNumbers } from "../src/coach/guard";
 import { buildMessage, buildPrompt } from "../src/coach/prompt";
