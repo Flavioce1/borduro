@@ -29,6 +29,8 @@ export interface InProgressOffer {
 
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
+/** Zwift's log older than this: the game is closed. */
+const ZWIFT_LOG_FRESH_MS = 30_000;
 
 export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
   profile?: ProfileMessage;
@@ -92,6 +94,9 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   const freshFit = !otherGame && liveGame?.progress && !liveGame.progress.saved && now - liveGame.progress.lastSampleMs < 90_000 ? liveGame.progress : undefined;
   const freshLogRoute = !otherGame && zwiftRoute && now - zwiftRoute.logMtimeMs < 2 * 3_600_000 ? zwiftRoute : undefined;
   const zwiftActive = freshSauceSelf !== undefined || freshFit !== undefined;
+  // Zwift writes its log every few seconds: a ride open in it, not pedalled yet, has no ride file to show.
+  const zwiftOpen = freshLogRoute?.riding === true && now - freshLogRoute.logMtimeMs < ZWIFT_LOG_FRESH_MS;
+  const zwiftAtStart = zwiftOpen && !zwiftActive && freshLogRoute.atStart;
   // Read on screen, a ride is under way once the rider moves.
   const reading = otherGame && screen?.state === "reading" ? lastReading : undefined;
   const riding = zwiftActive || (reading !== undefined && ((reading.speedKmh ?? 0) > 0 || (reading.distanceM ?? 0) > 0));
@@ -131,8 +136,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   const ride = mode === "ride";
   const meters = ride || distance === undefined ? 0 : distance * 1000;
   const validDistance = ride || (meters > 0 && Number.isFinite(meters));
-  // A game whose numbers are read is a source too, even before the first pedal stroke.
-  const liveReady = power.state === "connected" || riding || reading !== undefined;
+  // A game whose numbers are read, or a ride open in Zwift, is a source too, even before the first pedal stroke.
+  const liveReady = power.state === "connected" || riding || reading !== undefined || zwiftOpen;
   const sourceReady = liveReady || demo !== undefined;
   const ready = profile?.ok === true && validDistance && sourceReady;
 
@@ -167,6 +172,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
       : t("Connect a power sensor or start a ride in your game.")
     : !validDistance ? t("Enter the target distance.") : "";
 
+  // The game's own figure counts from where it drops the rider, which its log does not give: only a finish measured
+  // on an earlier ride is known to the hundred metres.
+  const routeLength = freshLogRoute && (learnedFinishM !== undefined
+    ? `${fmtKm(learnedFinishM)} km`
+    : t("about {km} km", { km: fmtInt(freshLogRoute.totalDistanceM / 1000) }));
   const zwiftSummary = freshSauceSelf
     ? `${freshSauceSelf.eventName ? t("Zwift race detected ({event})", { event: freshSauceSelf.eventName }) : t("Zwift ride detected")}${
         freshSauceSelf.remainingM ? ` · ${t("{km} km to go", { km: fmtKm(freshSauceSelf.remainingM) })}`
@@ -177,7 +187,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
         ? t("Zwift ride in progress · {km} km ridden of {total} km", { km: fmtKm(freshFit.distanceM), total: fmtKm(routeTotalM ?? freshLogRoute.totalDistanceM) })
         : t("Zwift ride in progress · {km} km ridden", { km: fmtKm(freshFit.distanceM) })
       : freshLogRoute
-        ? `${t("Zwift route detected · {km} km", { km: fmtKm(routeTotalM ?? freshLogRoute.totalDistanceM) })}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
+        ? `${zwiftOpen && freshLogRoute.name ? freshLogRoute.name : t("Zwift route detected")} · ${routeLength}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
         : undefined;
 
   // Before the ride only: the course from its start to the finish (one lap in a ride), from the rider's earlier rides.
@@ -204,7 +214,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
                 <ZwiftMark size={15} />
                 <span>{zwiftSummary}</span>
               </p>
-              {ready && liveReady && (
+              {zwiftAtStart && (
+                <p className="w-full text-sm text-muted-foreground" data-testid="zwift-at-start">{`${fmtInt(0)} km · ${fmtInt(0)} km/h`}</p>
+              )}
+              {ready && liveReady && (zwiftActive || !zwiftOpen) && (
                 <Button type="button" size="sm" onClick={join}>{t("Join")}</Button>
               )}
               {briefText && (
