@@ -133,6 +133,8 @@ function askLocal(model: string, baseUrl: string): Ask {
         temperature,
         seed,
         max_tokens: MAX_TOKENS,
+        // As the app does: a model that can think would do so first.
+        reasoning_effort: "none",
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
     });
