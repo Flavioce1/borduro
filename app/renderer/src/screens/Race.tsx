@@ -13,10 +13,11 @@ import type { Verdict } from "../../../../src/coach/decide";
 import type { NearbyRider } from "../../../../src/rivals/types";
 import type { Reading } from "../../../../src/sensors/liveReadings";
 import { AnimatedNumber } from "../components/AnimatedNumber";
-import { Metric, ZwiftMark } from "../components/Shell";
+import { GameIcon } from "../components/GameIcon";
+import { Metric } from "../components/Shell";
 import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
-import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
+import { fmtClock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../format";
 import type { RaceEngine, ResumeReport } from "../race/engine";
 import { VoiceRecorder } from "../race/recorder";
 import { completeSentences } from "../../../../src/coach/speechChunks";
@@ -250,14 +251,23 @@ export function Race({
   const ride = engine.mode === "ride";
   const progress = engine.progress();
   const completed = progress && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
-  const doneM = ride ? engine.doneM() : undefined;
+  // The numbers on the game's screen, shown as the game shows them.
+  const screen = engine.onScreen(now);
+  const otherGame = engine.game !== undefined && engine.game !== "zwift";
+  const doneM = ride || otherGame ? engine.doneM() : undefined;
+  const doneText = doneM === undefined ? "—" : screen?.distanceM !== undefined ? fmtFixed(doneM / 1000, screen.distanceDecimals ?? 1) : `${otherGame ? "≈ " : ""}${fmtKm(doneM)}`;
   const finished = progress?.finished === true;
   // The game logged the finish: the end of the race is offered straight away.
   useEffect(() => {
     if (finished) end.arm();
   }, [finished]);
-  const { power, hr, cadence } = engine.readings.snapshot(now);
+  const readings = engine.readings.snapshot(now);
+  const { power } = readings;
+  const shown = (sensor: Reading, value: number | undefined): Reading => (value === undefined ? sensor : { status: "ok", value });
+  const hr = shown(readings.hr, screen?.hr);
+  const cadence = shown(readings.cadence, screen?.cadence);
   const speed = engine.liveSpeedKmh();
+  const powerNow = screen?.powerW ?? power.value;
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
   const reserve = engine.session.balancePercent;
@@ -314,7 +324,7 @@ export function Race({
         <header className="race-header">
           <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
             <p className="race-source">
-              {!demo && <ZwiftMark size={13} />}
+              {!demo && <GameIcon game={engine.game ?? "zwift"} size={13} />}
               <span className="truncate">{source}</span>
             </p>
             <div className="flex shrink-0 items-center gap-0.5">
@@ -353,8 +363,9 @@ export function Race({
           </div>
           <div className="flex items-end justify-between gap-2">
             {ride
-              ? <Metric label={t("Distance")} value={doneM !== undefined ? fmtKm(doneM) : "—"} unit="km" />
+              ? <Metric label={t("Distance")} value={doneText} unit="km" />
               : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
+            {!ride && doneM !== undefined && <Metric label={t("Distance")} value={doneText} unit="km" />}
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
         </header>
@@ -404,7 +415,7 @@ export function Race({
             {reserve < 0 && <p className="text-xs text-muted-foreground">{t("Beyond your profile")}</p>}
           </Metric>
           <Metric label={t("Power · 30 s")} value={<AnimatedNumber value={avg30} format={fmtInt} />} unit="W">
-            <p className="text-xs text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(power.value ?? 0) }) : readingText(power)}</p>
+            <p className="text-xs text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
           </Metric>
         </section>
         <section className="grid grid-cols-3 gap-2 border-t px-4 py-2" aria-label={t("Live measures")}>
@@ -413,7 +424,7 @@ export function Race({
           <div className="min-w-0">
             <p className="metric-label">{t("Speed")}</p>
             <p className="live-value">
-              <AnimatedNumber value={speed} format={fmtInt} /><span className="metric-unit">km/h</span>
+              {screen?.speedKmh !== undefined ? fmtFixed(screen.speedKmh, screen.speedDecimals ?? 0) : <AnimatedNumber value={speed} format={fmtInt} />}<span className="metric-unit">km/h</span>
             </p>
           </div>
         </section>

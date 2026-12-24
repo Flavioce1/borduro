@@ -7,6 +7,8 @@ import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
+import { GAME_NAMES, type GameApp } from "../../../../src/game/running";
+import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
@@ -56,6 +58,8 @@ export interface AlertEntry {
 }
 
 /** The alert rules look at the ride this often. */
+/** Numbers read on the game's screen are shown for this long; they come about once a second. */
+const SCREEN_FRESH_MS = 5000;
 const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
 const AUTOSAVE_TICK_MS = 1000;
@@ -85,6 +89,10 @@ export class RaceEngine {
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
+  private lastScreenPowerMs = 0;
+  private lastScreen: ScreenReading | undefined;
+  /** The app detected on this computer. */
+  game: GameApp | undefined;
   private lastFileRecordMs: number;
   private readonly monitor: AlertMonitor | undefined;
   private readonly autosaveThrottle = new AutosaveThrottle();
@@ -192,11 +200,20 @@ export class RaceEngine {
   sourceLabel(): string {
     if (this.source.kind === "demo") return t("Demo ×{speed}", { speed: this.source.speed });
     const now = Date.now();
+    if (this.game && this.game !== "zwift") {
+      const game = GAME_NAMES[this.game];
+      return this.onScreen(now) ? t("{game} live · screen", { game }) : t("{game} live", { game });
+    }
     if (now - this.lastBlePowerMs <= 5000) return t("Zwift live");
     if (now - this.lastSaucePowerMs <= 8000) return t("Zwift live · Sauce");
     const fileMs = this.distance.lastSampleMs;
     if (fileMs !== undefined && now - fileMs < 90_000) return t("Zwift live · file");
     return t("Zwift live");
+  }
+
+  /** The numbers on the game's screen, undefined when it is not read or no longer is. */
+  onScreen(now: number): ScreenReading | undefined {
+    return this.lastScreen && now - this.lastScreen.atMs <= SCREEN_FRESH_MS ? this.lastScreen : undefined;
   }
 
   groupAheadSummary(): string | undefined {
@@ -243,6 +260,15 @@ export class RaceEngine {
       }),
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
+    this.stops.push(window.coach.onScreenReading((r) => this.onScreenReading(r)));
+    this.stops.push(window.coach.onScreenStatus(({ game }) => (this.game = game)));
+    void window.coach.screenStatus().then(
+      ({ game, reading }) => {
+        this.game ??= game;
+        if (reading) this.onScreenReading(reading);
+      },
+      () => undefined,
+    );
     this.stops.push(window.coach.onRivals((snap) => this.onRivals(snap)));
     this.stops.push(window.coach.onCourse((c) => (this.distance.course = c)));
     void window.coach.getLiveGame().then(
@@ -288,9 +314,41 @@ export class RaceEngine {
     if (p && this.distance.onGame(p, now)) this.addFilePower(p, now);
   }
 
+  /**
+   * Numbers read on the game's screen: its distance and speed, and what no sensor sends. Bluetooth sensors stay the
+   * source of the reserve, since they send every change; the race window shows the game's numbers (see onScreen).
+   */
+  private onScreenReading(r: ScreenReading): void {
+    if (this.stopped) return;
+    this.lastScreen = r;
+    this.game = r.game;
+    if (r.distanceM !== undefined) {
+      this.distance.onGame({
+        distanceM: r.distanceM,
+        speedKmh: r.speedKmh ?? r.trendSpeedKmh ?? 0,
+        trendSpeedKmh: r.trendSpeedKmh ?? r.speedKmh ?? 0,
+        lastSampleMs: r.atMs,
+        screen: true,
+        ...(r.rideStartMs !== undefined && { rideStartMs: r.rideStartMs }),
+      }, Date.now());
+    }
+    const t = performance.now() / 1000 - Math.max(0, Date.now() - r.atMs) / 1000;
+    if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
+      this.lastScreenPowerMs = r.atMs;
+      this.readings.set("power", r.powerW, r.atMs);
+      this.session.addPower(r.powerW, t);
+      if (r.cadence !== undefined) this.readings.set("cadence", r.cadence, r.atMs);
+    }
+    // 0: the game has no heart rate sensor.
+    if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
+      this.readings.set("hr", r.hr, r.atMs);
+      this.session.addHr(r.hr, t);
+    }
+  }
+
   /** Power and heart rate from the game's file, when neither Bluetooth nor Sauce gives them. */
   private addFilePower(p: GameProgress, now: number): void {
-    if (now - this.lastBlePowerMs <= 5000 || now - this.lastSaucePowerMs <= 8000) return;
+    if (now - this.lastBlePowerMs <= 5000 || now - this.lastSaucePowerMs <= 8000 || now - this.lastScreenPowerMs <= 8000) return;
 
     const atMs = p.fileSampleMs ?? p.lastSampleMs;
     if (now - atMs >= MAX_FILE_LAG_S * 1000) return;
@@ -457,6 +515,7 @@ export class RaceEngine {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
+      ...(this.game && this.game !== "zwift" && { game: this.game }),
       ...(this.mode === "ride" && { mode: "ride" as const }),
       summary: roundSummary(this.session.summary()),
       ...(this.bonked !== undefined && { bonked: this.bonked }),

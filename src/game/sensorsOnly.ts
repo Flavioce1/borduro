@@ -6,8 +6,8 @@ import { DEFAULT_RIDE_PARAMS, VirtualRide, type RideParams } from "./virtualSpee
 
 /**
  * The game-independent layer: works with the rider's own trainer and sensors, with no game at all, or
- * next to a game that shares nothing live (Rouvy and MyWhoosh write no live ride file, and their terms
- * forbid packet capture and reverse engineering).
+ * next to a game that shares nothing live (Rouvy and MyWhoosh write no live ride file; their numbers can
+ * be read on screen when the rider turns it on, see app/main/screenReader.ts).
  *
  * Speed and distance are estimated from power with the road-cycling model (virtualSpeed.ts), on the grade
  * the trainer reports (Fitness Machine Status), or on a flat road when it reports none. Always an

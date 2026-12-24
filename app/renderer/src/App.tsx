@@ -8,6 +8,7 @@ import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settin
 import { Shell, type Page } from "./components/Shell";
 import { crossFade } from "./lib/motion";
 import { RaceEngine, type RaceSource } from "./race/engine";
+import { followScreenCapture } from "./race/screenCapture";
 import { setPreferredVoice } from "./race/speech";
 import { After, raceDate } from "./screens/After";
 import { Before } from "./screens/Before";
@@ -61,6 +62,8 @@ export function App() {
   // Interface sounds follow the settings too; nothing plays before they are loaded.
   configureSfx({ enabled: settings?.sfxEnabled ?? false, volume: settings?.sfxVolume ?? 0 });
   useEffect(() => installClickSounds(), []);
+  // Captures the game's window whenever the main process asks for it, whatever the screen shown.
+  useEffect(() => followScreenCapture(), []);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
@@ -370,6 +373,8 @@ export function App() {
           recentKm={settings.recentKm}
           // Never over a form being filled in or the report of the race just ended.
           autoStartRace={settings.autoStartRace && (screen === "before" || screen === "profile" || screen === "journal")}
+          readScreen={settings.readGameScreen}
+          onReadScreen={() => patchSettings({ readGameScreen: true })}
           lastRaceEndMs={lastRaceEndMs}
           mode={settings.startMode}
           onModeChange={(startMode) => patchSettings({ startMode })}

@@ -10,6 +10,11 @@ import type { CourseMessage, RaceResumeState, RideMode } from "../../../shared/a
  */
 const RIDE_JUST_STARTED_MS = 60_000;
 
+/** A number read on the game's screen this recently is shown as it is; an older one moves on at the recent speed. */
+const SCREEN_FRESH_MS = 5000;
+/** Read on screen, a ride this short when Start is pressed is raced from its start. */
+const RIDE_JUST_STARTED_M = 500;
+
 /** A gradient read from the game file is passed on for this long after its record. */
 const GRADE_MAX_AGE_MS = 60_000;
 
@@ -120,10 +125,22 @@ export class RaceDistance {
 
   /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
   onGame(p: GameProgress, now: number): boolean {
+    // The game being ridden is the one on screen: a file that another one left says nothing.
+    if (!p.screen && this.game?.screen && now - this.game.lastSampleMs < MAX_FILE_LAG_S * 1000) return false;
     // A ride already over when the race started is not the one being raced.
     if (p.saved && p.rideStartMs !== this.anchorRideStartMs) return false;
     const lagS = (now - p.lastSampleMs) / 1000;
     if (this.o.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
+    if (p.screen && this.game && !this.game.screen) {
+      // Anchored so far on the file of another game, whose distance has nothing to do with this one.
+      this.startDistanceM = this.o.fromRideStart ? 0 : undefined;
+      this.anchorRideStartMs = undefined;
+    }
+    if (p.screen && this.game?.screen && p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs) {
+      // The distance on screen started again from zero: the warm-up is over, the race counts from there.
+      this.startDistanceM = 0;
+      this.anchorRideStartMs = p.rideStartMs;
+    }
     if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
       this.anchorAgain(now);
     }
@@ -155,10 +172,11 @@ export class RaceDistance {
       this.manual = undefined;
     } else {
       // What was ridden before the file first showed up belongs to the race too.
-      const fromItsStart = p.rideStartMs !== undefined && p.rideStartMs >= this.o.startedAt - RIDE_JUST_STARTED_MS;
+      const fromItsStart = (p.rideStartMs !== undefined && p.rideStartMs >= this.o.startedAt - RIDE_JUST_STARTED_MS)
+        || (p.screen === true && p.distanceM <= RIDE_JUST_STARTED_M);
       this.startDistanceM = fromItsStart ? 0 : currentM;
     }
-    this.o.note("Start aligned with the Zwift odometer.");
+    this.o.note(p.screen ? "Start aligned with the distance on the game's screen." : "Start aligned with the Zwift odometer.");
   }
 
   /** Remaining distance and speed, or undefined when unknown (always in a ride, which has no finish). */
@@ -175,7 +193,7 @@ export class RaceDistance {
     if (manualM !== undefined) return { remainingM: manualM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0, estimated: true };
     if (this.game && this.startDistanceM !== undefined) {
       const finish = this.finishState(now);
-      const r = estimateRemaining(Math.max(1, this.o.raceDistanceM + finish.correctionM), this.startDistanceM, this.game, now);
+      const r = estimateRemaining(Math.max(1, this.o.raceDistanceM + finish.correctionM), this.startDistanceM, this.game, this.sampleNow(now));
       if (finish.finished) return { remainingM: 0, speedKmh: this.game.trendSpeedKmh, lagS: r?.lagS ?? 0, finished: true };
       if (r) {
         return { remainingM: r.remainingM, speedKmh: this.game.trendSpeedKmh, lagS: r.lagS, ...(this.game.estimated && { estimated: true }) };
@@ -214,6 +232,12 @@ export class RaceDistance {
     return this.finishLine.update(c.route, c.finish, this.startDistanceM + this.o.raceDistanceM, now);
   }
 
+  /** The time distances are computed for: that of the reading itself while a number read on screen is fresh. */
+  private sampleNow(now: number): number {
+    const g = this.game;
+    return g?.screen && now - g.lastSampleMs <= SCREEN_FRESH_MS ? g.lastSampleMs : now;
+  }
+
   /** Recent in-game speed (km/h, last ~16 s), undefined when the source is too old. */
   liveSpeedKmh(): number | undefined {
     if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
@@ -224,8 +248,10 @@ export class RaceDistance {
   doneM(): number | undefined {
     const now = Date.now();
     if (!this.game || this.startDistanceM === undefined) return undefined;
-    const lagS = Math.max(0, (now - this.game.lastSampleMs) / 1000);
+    const lagS = Math.max(0, (this.sampleNow(now) - this.game.lastSampleMs) / 1000);
     if (lagS > MAX_FILE_LAG_S) return undefined;
+    // On screen, the rider sees the distance of the whole ride: Borduro shows the same.
+    if (this.game.screen) return this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
     return Math.max(0, this.game.distanceM - this.startDistanceM + (this.game.speedKmh / 3.6) * lagS);
   }
 

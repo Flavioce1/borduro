@@ -15,6 +15,9 @@ const int = cached((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0 })
 
 /** 12400 m -> "12.4" (English) or "12,4" (French) */
 export const fmtKm = (m: number) => km1().format(m / 1000);
+/** A number with as many decimals as the game shows: 19.7 or 8.45. */
+export const fmtFixed = (n: number, decimals: number) =>
+  new Intl.NumberFormat(locale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
 /** 1245.6 -> "1,246" (English) or "1 246" (French) */
 export const fmtInt = (n: number) => int().format(n);
 /** 3.25 -> "3.3" (English) or "3,3" (French) */

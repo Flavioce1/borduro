@@ -217,3 +217,35 @@ replace the ride below.
 | Seconds left without power at the resume | Not yet run |
 | Manual correction kept across the restart | Not yet run |
 | Stale race saved as interrupted and rated in the review | Not yet run |
+
+## Rouvy and MyWhoosh on screen
+
+**Status: no ride yet.** On December 24, 2026, on a Mac with MyWhoosh in a window, standing still and without sensors,
+the game was detected and its window captured, but only the power (0 W) was read: the icon that touches each value was
+mistaken for a digit. The values are now located on the pixels, icon left out. On the picture of that window, all five
+zeros are read at four sizes; on 160 variants of it with other values and backgrounds, no number was wrong, and 88%
+of the distances, 92% of the speeds and nearly all the others were read. Tried again
+in the game the same day, still without riding: the five numbers shown were the game's (0 km, 0 km/h, 0 W, 0 bpm, 0 rpm)
+and the ride could be started.
+Rouvy was only tried on public screenshots and on a simulated window.
+
+1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
+2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
+   macOS allow Screen Recording (then restart Borduro). Turn on **Record a test**.
+3. Ride 10 minutes. The start screen, then the race window, should show the game's numbers. Include a sprint, a stop,
+   a menu opened and closed, and the game in full screen then in a window.
+4. Look at the two distances at the same moment five times, and note any difference and the delay.
+5. Afterwards, **Open the tests**: on each line, compare the picture with the numbers next to it. A "?" is a number
+   left out; a wrong number is the thing to report, with its picture.
+6. In a race or an event, note whether the distance starts again from zero at the start, and whether Rouvy's first
+   distance is the one ridden.
+7. For Zwift, which is read from its files, take a photo showing both screens five times during the ride.
+
+| Check | MyWhoosh | Rouvy |
+| --- | --- | --- |
+| Game detected | Yes (macOS) | Not yet run |
+| Window captured | Yes (macOS, in a window) | Not yet run |
+| Window captured in full screen | Not yet run | Not yet run |
+| Distance, speed, power, heart rate and cadence equal to the game's | Not yet run | Not yet run |
+| Delay | Not yet run | Not yet run |
+| Wrong numbers in the recorded test | Not yet run | Not yet run |
