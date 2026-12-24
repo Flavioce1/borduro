@@ -94,7 +94,7 @@ async function run() {
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
-  const { activitiesDir, newestRide } = writeDemoData(path.join(work, "Zwift"));
+  const { activitiesDir, newestRide } = writeDemoData(path.join(work, "Zwift"), { training: SET === "dark" });
   process.env.COACH_USER_DATA = userData;
   // The demo replays the newest ride: it enables the start button, and drives the race window.
   process.env.COACH_DEMO_RIDE = "latest";
@@ -115,6 +115,8 @@ async function run() {
   await until(() => BrowserWindow.getAllWindows()[0]?.webContents.getURL().endsWith("index.html"), "window");
   const win = BrowserWindow.getAllWindows()[0];
   win.webContents.setBackgroundThrottling(false);
+  // macOS hides its scroll bars by itself; Linux and Windows would draw one in the shots.
+  await win.webContents.insertCSS("html { scrollbar-width: none !important; }");
   const ev = (script) => win.webContents.executeJavaScript(script, true);
   const click = (label) => ev(`(() => { const b = [...document.querySelectorAll("button")].find((i) => i.offsetWidth && (i.textContent.trim().startsWith(${JSON.stringify(label)}) || (i.getAttribute("aria-label") || "").startsWith(${JSON.stringify(label)}))); if (!b || b.disabled) return false; b.click(); return true; })()`);
   const save = async (name, image) => {

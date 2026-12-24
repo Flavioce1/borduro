@@ -204,6 +204,36 @@ describe("a route ridden twice", () => {
   });
 });
 
+describe("the computer asleep during a race", () => {
+  it("counts the sleep as a gap, never as riding", async () => {
+    await ready(PLAIN_LOOP);
+    const engine = live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    let t = 0;
+    await live.ride(() => t === 120, () => t++);
+    const before = engine.session.summary();
+    expect(before.gapS).toBeLessThan(5);
+    expect(engine.session.average(30)).toBeGreaterThan(0);
+
+    // Lid closed for an hour: the wall clock moves on, performance.now() does not.
+    vi.setSystemTime(Date.now() + 3600_000);
+    await live.ride(() => t === 125, () => t++);
+    expect(engine.session.summary().gapS - before.gapS).toBeGreaterThan(3590);
+    // Five seconds of riding do not make a 30-second average, and the ones before the sleep are an hour old.
+    expect(engine.session.average(30)).toBeUndefined();
+    expect(engine.inProgress().resume.balanceAtMs).toBeGreaterThan(Date.now() - 3000);
+
+    // The curves stay on the clock of the advice: the last reading is now, with a hole for the hour asleep.
+    const trace = engine.journal().trace;
+    if (!trace) throw new Error("no curves");
+    const endS = trace.startS + trace.power.length * trace.stepS;
+    expect(Math.abs(endS - engine.elapsedS())).toBeLessThanOrEqual(2 * trace.stepS);
+    const asleep = trace.power.slice(Math.ceil(130 / trace.stepS), -2);
+    expect(asleep.length).toBeGreaterThan(300);
+    expect(asleep.every((w) => w === null)).toBe(true);
+  }, 30_000);
+});
+
 describe("Borduro killed during a race", () => {
   const power = (t: number) => (t % 120 < 40 ? 330 : 215);
 

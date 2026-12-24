@@ -5,6 +5,7 @@
  * The ride dates are relative to today, so the profile (rides of the last 90 days) never ages out.
  *
  *   writeDemoData(dir) → { activitiesDir, newestRide }   (writes dir/Activities/*.fit and dir/Logs/*.txt)
+ *   writeDemoData(dir, { training: true }) adds easy rides between the efforts, with the same power profile.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -119,6 +120,19 @@ const RIDES = [
   ]],
 ];
 
+/**
+ * Endurance rides between the efforts above, for the shot of the training load. All of them are too easy to change
+ * the power profile. Every fourth week is lighter.
+ */
+const TRAINING = [];
+for (let daysAgo = 125; daysAgo > 0; daysAgo--) {
+  const light = Math.floor(daysAgo / 7) % 4 === 1;
+  const minutes = { 2: 60, 4: 75, 6: 135 }[daysAgo % 7];
+  if (!minutes || RIDES.some(([[day]]) => day === daysAgo)) continue;
+  // The rider holds a little more each month.
+  TRAINING.push([[daysAgo, "07:30"], [...warm, [minutes * (light ? 30 : 60), 196 - Math.round(daysAgo / 5)], ...cool]]);
+}
+
 const two = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 const day = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -142,14 +156,14 @@ function rideDate(now, daysAgo, time) {
 }
 
 /** Writes the rides and the logs; the game log says the route is set now, before a ride. */
-function writeDemoData(dir, now = new Date()) {
+function writeDemoData(dir, { training = false } = {}, now = new Date()) {
   seed = SEED;
   const ACTIVITIES = path.join(dir, "Activities");
   const LOGS = path.join(dir, "Logs");
   fs.mkdirSync(ACTIVITIES, { recursive: true });
   fs.mkdirSync(LOGS, { recursive: true });
   let old = 0;
-  for (const [[daysAgo, time], blocks, route] of RIDES) {
+  for (const [[daysAgo, time], blocks, route] of training ? [...RIDES, ...TRAINING] : RIDES) {
     const date = rideDate(now, daysAgo, time);
     const file = path.join(ACTIVITIES, name(date));
     const points = ride(date, blocks, route ? routeAltitude : undefined);

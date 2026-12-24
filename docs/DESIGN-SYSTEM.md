@@ -60,6 +60,7 @@ Sentence case everywhere. No all-caps labels, no monospace for data.
 | `--reserve` | `#A8771C` | `#E2B35A` | W′ reserve, and nothing else |
 | `--go` / `--partial` / `--no` | `#176B37` / `#835600` / `#A8301F` | `#7FD68C` / `#F3C063` / `#F48A75` | The three verdicts, each with a soft background |
 | `--series` | `#3F7A45` | `#7FBF7A` | Chart marks |
+| `--series-2` | `#6A5FB0` | `#A59BE8` | The second series of a chart (fatigue), always named in a key |
 | `--stage-*` | `#1D4A33` → `#081A11`, ink `#EEF1D6`, gold `#E2B35A` | slightly deeper | The stage |
 
 Gold and the three verdict colors carry meaning and are never decoration. Every verdict is also spelled out in
@@ -81,6 +82,9 @@ words, and sensor states are written, so nothing depends on color alone. Text an
   scale and never two scales on one plot. Power wears `--series`, heart rate `--ink-soft`, the reserve `--reserve`.
   The advice sits in a lane above, one icon per verdict so that color is never alone; the pointer or the arrow keys
   read the values, a press opens the advice, and a table gives the same figures. A hole in a curve is a missing reading.
+- Progress is two plots on one time axis, each with its own scale: fitness and fatigue day by day, the load of each
+  week as bars. A day without enough history or power leaves a hole in the lines, and a sentence says why. The bar of
+  the current week is lighter, since the week is not over. The same numbers open in a table.
 - The reserve gauge is a bar cut in leaning segments; its value is always written next to it.
 - Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
 
@@ -148,7 +152,7 @@ configuration is in `components.json`.
 | --- | --- |
 | First-time setup | The stage with the nine steps on the left, one step at a time on the right, a summary at the end. |
 | Start | The stage with the power profile, then sensors, target distance and the start button. |
-| Profile | Critical power and W′ reserve, the power curve and best efforts, key terms. |
+| Profile | Critical power and W′ reserve, the last 12 weeks of training and recent records, the power curve and best efforts, key terms. |
 | In race | A floating window: the verdict up front, reserve and power below, shortcuts at the bottom. |
 | Review and journal | Advice with its verdict, usefulness ratings, measurements, Markdown export. |
 | Settings | Profile, sensors, coach AI, voice and sounds, with access to diagnostics. |
