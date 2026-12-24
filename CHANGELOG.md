@@ -212,6 +212,14 @@ All notable changes to this project are documented here. The format follows
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
   Borduro.
+- Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
+  Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
+  A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
+  the rider goes on in another game.
+- The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
+  change ignored the power until the clock caught up.
+- Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
+  clock counts, 64 s.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
