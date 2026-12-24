@@ -161,6 +161,19 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: dist/win-unpacked/resources/whisper/whisper-cli.exe -h 2>&1 | grep -i "usage:"
+      # The files a rider downloads, used as a rider does: install, save a key, update, uninstall, then the portable version.
+      - name: Install, update and uninstall Borduro (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 8
+        run: node scripts/check-windows-install.mjs
+      # Same check as the e2e job, on Windows. The runner's screen (1024 x 768) is smaller than the app's window.
+      - name: Drive the app from the setup to the review (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        timeout-minutes: 8
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          node scripts/run-e2e.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: borduro-${{ runner.os }}
