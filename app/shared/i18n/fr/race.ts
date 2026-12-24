@@ -90,6 +90,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Hide the Nearby riders and My data tables": "Masquer les tableaux Peloton et Mes données",
   "Show the Nearby riders and My data tables": "Afficher les tableaux Peloton et Mes données",
   "Peloton": "Peloton",
+  "Race in progress": "Course en cours",
+  "Ride in progress": "Sortie en cours",
   "Mute the coach": "Couper la voix du coach",
   "Unmute the coach": "Activer la voix du coach",
   "Switch to light theme": "Passer en thème clair",

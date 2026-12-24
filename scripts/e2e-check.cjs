@@ -305,6 +305,8 @@ async function run() {
     assert.ok(win.isAlwaysOnTop());
     await until(() => evaluate('document.querySelector(".race-shell header .metric-value").textContent !== "—km"'), "remaining distance");
 
+    assert.ok(await evaluate('document.activeElement?.matches("main[aria-label]")'), "the keyboard starts in the race window");
+
     // Dark theme toggle, Peloton + My data panel, and pause
     assert.ok(await button("Switch to dark theme"));
     await until(() => evaluate('document.querySelector("[data-theme=dark]") !== null'), "dark theme active");
@@ -322,6 +324,9 @@ async function run() {
     assert.ok(await button("Attack?"));
     await waitText("Simulated reply");
     assert.ok(await evaluate('["go", "partial", "no"].includes(document.querySelector(".coach-stage").dataset.verdict)'));
+    // A screen reader hears the verdict and the whole sentence once, not the words as they arrive.
+    await until(() => evaluate('/^(Yes|Partly|No)/.test(document.querySelector("[data-testid=advice-announcement]").textContent)'), "verdict announced");
+    assert.equal(await evaluate('document.querySelector(".coach-text").closest("[aria-live], [role=status]")'), null);
     await checkFit("race", true);
 
     assert.ok(await button("Other"));

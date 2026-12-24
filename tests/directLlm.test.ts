@@ -117,6 +117,30 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     expect(provider.seen[0]?.headers.authorization).toBeUndefined();
   });
 
+  it("asks a local model to answer without thinking first, and a cloud model nothing of the kind", async () => {
+    const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]));
+    await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "gemma4:e2b" }));
+    await phraseDirect(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "gpt-test" }));
+    expect(provider.seen.map((s) => s.body.reasoning_effort)).toEqual(["none", undefined]);
+  });
+
+  it("asks again without that setting when the local server refuses it", async () => {
+    const provider = await fakeProvider((seen, res) => {
+      if (seen.body.reasoning_effort) res.writeHead(400).end('{"error":{"message":"invalid think value"}}');
+      else sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]);
+    });
+    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
+    expect(result.text).toBe("Ça va.");
+    expect(provider.seen).toHaveLength(2);
+  });
+
+  it("asks only twice when the local server refuses the question itself", async () => {
+    const provider = await fakeProvider((_seen, res) => res.writeHead(400).end("{}"));
+    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
+    expect(result.error).toBe("Model error 400");
+    expect(provider.seen).toHaveLength(2);
+  });
+
   it("says when no local server answers, or when no model is chosen", async () => {
     const closed = settings({ localBaseUrl: "http://127.0.0.1:9/v1", localModel: "llama3.2" });
     expect((await phraseDirect(request, "local", closed)).error).toBe("Local model unreachable");

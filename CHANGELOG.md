@@ -53,6 +53,14 @@ All notable changes to this project are documented here. The format follows
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
 - Borduro interface: profile and race journal screens, floating race window, light and dark themes.
+- Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
+  when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
+  chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
+  setting and Windows contrast themes. Checked with an automatic audit and emulated settings, not yet with a real
+  screen reader or on Windows.
+- The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
+  speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
+  that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
 - Peloton mode: group clustering, bridge-or-stay and rival assessment.
 - Voice questions transcribed on device with whisper.cpp; spoken answers.
 - Server: access tokens, hourly quotas, streamed answers (SSE), Dockerfile.
@@ -151,6 +159,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
+  nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
   few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
   profile.
@@ -203,6 +213,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
+  llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
+  20 s. Borduro now asks it to answer at once.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
@@ -248,6 +261,14 @@ All notable changes to this project are documented here. The format follows
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
   Borduro.
+- Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
+  Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
+  A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
+  the rider goes on in another game.
+- The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
+  change ignored the power until the clock caught up.
+- Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
+  clock counts, 64 s.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
