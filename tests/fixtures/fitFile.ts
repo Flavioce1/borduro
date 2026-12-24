@@ -20,3 +20,11 @@ export function fitFile(points: { atS: number; distanceM: number; power: number 
   header.write(".FIT", 8, "ascii");
   return Buffer.concat([header, data, recording ? Buffer.alloc(0) : Buffer.alloc(2)]);
 }
+
+/** A ride followed by more messages than any device writes: the declared layout makes the file heavy, not its size. */
+export function tooHeavy(ride: Buffer): Buffer {
+  const layout = Buffer.from([0x41, 0, 0, 20, 0, 255, ...Array.from({ length: 255 }, () => [4, 0, 2]).flat()]);
+  const file = Buffer.concat([ride.subarray(0, -2), layout, Buffer.alloc(40_000, 0x01), Buffer.alloc(2)]);
+  file.writeUInt32LE(file.length - 16, 4);
+  return file;
+}

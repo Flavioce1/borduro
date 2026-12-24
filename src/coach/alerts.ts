@@ -193,9 +193,8 @@ export class AlertMonitor {
     if (last && Number.isFinite(last.atS) && Number.isFinite(last.priority) && typeof last.id === "string") {
       this.last = { atS: last.atS, priority: last.priority, id: last.id };
     }
-    for (const rule of this.rules) {
-      if (rule.key && rule.load && saved.rules && rule.key in saved.rules) rule.load(saved.rules[rule.key]);
-    }
+    if (typeof saved.rules !== "object" || saved.rules === null) return;
+    for (const rule of this.rules) if (rule.key && rule.load && Object.hasOwn(saved.rules, rule.key)) rule.load(saved.rules[rule.key]);
   }
 
   tick(input: AlertInput, gate: AlertGate): CoachAlert | undefined {
@@ -378,8 +377,9 @@ export function cautionRule(): AlertRule {
         text: sentence.charAt(0).toLocaleUpperCase(f.language) + sentence.slice(1),
       };
     },
-    handled() {
-      said = true;
+    handled(_candidate, _nowS, spoken) {
+      // Not said (the last warning is recent): it stays open, and is said after the cooldown if the sign is still there.
+      said = spoken;
     },
     key: "caution",
     save: () => said,
@@ -437,7 +437,8 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
       return {
         id: `${signal}-back`,
         priority: PRIORITY.signalBack,
-        cooldownS: SIGNAL_COOLDOWN_S,
+        // It only follows a "lost" that was said, and has its own cooldown: without its "back", that loss would seem to last.
+        cooldownS: 0,
         text: SIGNAL_TEXT[signal][file ? "fileBack" : "back"][f.language],
         closes: `${signal}-lost`,
       };
@@ -447,7 +448,8 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         // Not said (the last loss was announced moments ago): it stays open, and is said after the cooldown if the
         // signal is still lost. Otherwise "power is back" would be the last thing the rider heard.
         lostHandled = spoken;
-        lostSaid = spoken;
+        // A loss said before this one, and still without its "back", keeps waiting for it.
+        lostSaid ||= spoken;
       } else {
         lostSaid = false;
       }
