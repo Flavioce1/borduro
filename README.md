@@ -156,7 +156,9 @@ the installed models. Borduro asks a local model to answer at once, without thin
 (DeepSeek R1) is slower, and only its answer is read aloud, never its thinking.
 
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
-details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), with
+[what a rider sees on Windows](docs/DEPLOYMENT.md#installing-updating-and-removing-borduro-on-windows): the warning at
+the first start, updates, and what stays after an uninstall.
 
 ## Using the app
 

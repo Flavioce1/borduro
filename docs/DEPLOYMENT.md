@@ -66,6 +66,26 @@ All three first build `whisper-cli` (section 3); packaging stops if the binary f
 (`scripts/whisper/check-bundled.cjs`). CI builds installers without a certificate for every pull request and push to `main` (`package` job in
 `.github/workflows/ci.yml`, with `CSC_IDENTITY_AUTO_DISCOVERY=false`) and keeps them as artifacts for 7 days.
 
+### Installing, updating and removing Borduro on Windows
+
+- **Install:** `Borduro Setup <version>.exe` installs for the current Windows user, without administrator rights, in
+  `%LOCALAPPDATA%\Programs\borduro` (about 480 MB), adds shortcuts on the desktop and in the Start menu, then opens
+  Borduro.
+- **"Windows protected your PC":** the installer is not signed (no certificate yet), so SmartScreen stops a copy
+  downloaded with a browser. Click **More info**, then **Run anyway**.
+- **Update:** run the new installer. If Borduro is open, it offers to close it, which saves as its close button does: a
+  race under way can be resumed. Settings, races and keys stay. There is no automatic update.
+- **Without installing:** `Borduro <version>.exe` (portable) runs from any folder. It unpacks itself in `%TEMP%` at each
+  start, so its window takes about 10 seconds to show, and it uses the same settings and races as the installed app.
+- **Remove:** Windows Settings → Apps → Installed apps → Borduro → **Uninstall**. The rider's data stays in
+  `%APPDATA%\borduro`: settings, races, imported rides, and the voice and speech models (about 280 MB when both are
+  downloaded). Installing again finds it all; to remove everything, delete that folder.
+- **Keys:** API keys and the Strava connection are encrypted for this Windows account. On another computer or account,
+  a copied `%APPDATA%\borduro` keeps the settings and the races, but Borduro asks for the keys again.
+
+In CI, `scripts/check-windows-install.mjs` installs, updates and uninstalls with the real installer while Borduro runs,
+and starts the portable version. SmartScreen's message can only be seen on a PC, with a file downloaded by a browser.
+
 ## 3. Local speech recognition (`whisper.cpp`)
 
 Voice questions need nothing installed by the rider: the engine ships inside the app and the speech model

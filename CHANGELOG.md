@@ -168,6 +168,8 @@ All notable changes to this project are documented here. The format follows
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- CI installs, updates, uninstalls and drives the app on Windows as a rider would, with the real installer and portable
+  version. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) says what a rider sees and where the data is.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
@@ -226,6 +228,13 @@ All notable changes to this project are documented here. The format follows
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
+- Windows: an update or an uninstall closes Borduro as its close button does, instead of ending it by force, and works
+  in a user folder with an apostrophe (`C:\Users\O'Brien`), where it stopped halfway. The installer no longer leaves a
+  copy of itself behind (140 MB).
+- Windows, portable version: starting it a second time no longer empties the files of the one already open, which lost
+  its voices and its speech engine. Its window shows in half the time.
+- A saved API key or Strava connection that can no longer be read (settings copied from another computer, for example)
+  is said in Settings, instead of looking as if none had been saved.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
