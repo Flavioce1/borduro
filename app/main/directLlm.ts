@@ -193,6 +193,8 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         const finishReason = !anthropic ? event.choices?.[0]?.finish_reason : undefined;
         if (finishReason === "error") {
           streamError ??= "Model error";
+        } else if (finishReason === "length" || finishReason === "content_filter") {
+          streamError ??= "Incomplete response from the model";
         } else if (typeof finishReason === "string" && finishReason.length > 0) {
           finished = true;
         }
