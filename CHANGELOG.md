@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
   Mac with MyWhoosh standing still, not yet on a real ride. The icon of the game shown is the one of the app installed
   on the computer.
+- A ride open in Zwift can be started before the first pedal stroke, and the start screen names its route. Its length
+  is rounded to the kilometre until an earlier ride gave the exact finish: the figure Zwift shows is not in its files.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).

@@ -11,12 +11,35 @@ export interface ZwiftLogRoute {
   leadinM: number;
   /** Estimated elevation gain, in meters. */
   ascentM: number;
+  /** Name of the route, as the game writes it. */
+  name?: string;
+  /** The rider is in the game's world, on a ride. */
+  riding: boolean;
+  /** On that ride and not moved yet: every position logged since it opened is the same. */
+  atStart: boolean;
   /** Last modification time of Log.txt (ms). */
   logMtimeMs: number;
 }
 
 const ROUTE_STATS_RE =
   /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent/g;
+
+const ROUTE_NAME_RE = /\[Route\]\s+Setting Route:[ \t]*(.*?)[ \t]*$/gm;
+const GAME_STATE_RE = /\[GameState\]\s+ZSF_\w+\s+->\s+(ZSF_\w+)/g;
+const POSITION_RE = /^\[[\d:]+\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/gm;
+
+const lastMatch = (content: string, re: RegExp): RegExpMatchArray | undefined => [...content.matchAll(re)].pop();
+
+/**
+ * Whether a ride is open, from the last state the game logged ("[GameState] ZSF_DROPIN_SCREEN -> ZSF_RIDE" when it
+ * opens, "ZSF_RIDE -> ZSF_DROPIN_SCREEN" when it ends). The ride file holds nothing before the first pedal stroke.
+ */
+function rideState(content: string): { riding: boolean; atStart: boolean } {
+  const state = lastMatch(content, GAME_STATE_RE);
+  if (state?.[1] !== "ZSF_RIDE") return { riding: false, atStart: false };
+  const positions = [...content.slice(state.index).matchAll(POSITION_RE)].map((m) => `${m[1]},${m[2]},${m[3]}`);
+  return { riding: true, atStart: positions.length > 0 && positions.every((p) => p === positions[0]) };
+}
 
 /** Parses the last "Route stats" line of a Zwift Log.txt file. */
 export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLogRoute | undefined {
@@ -33,7 +56,10 @@ export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLo
   if (!Number.isFinite(routeM) || routeM <= 0) return undefined;
   const safeLeadin = Number.isFinite(leadinM) && leadinM > 0 ? leadinM : 0;
   const safeAscent = Number.isFinite(ascentM) && ascentM >= 0 ? ascentM : 0;
+  const name = lastMatch(content, ROUTE_NAME_RE)?.[1];
   return {
+    ...(name && { name }),
+    ...rideState(content),
     totalDistanceM: Math.round(routeM + safeLeadin),
     routeDistanceM: Math.round(routeM),
     leadinM: Math.round(safeLeadin),
