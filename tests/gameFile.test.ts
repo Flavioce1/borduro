@@ -254,6 +254,24 @@ describe("watchGameFile", () => {
     }
   });
 
+  it("reads the ride again when Windows refuses it for a moment", async () => {
+    const dir = makeTempDir();
+    fs.writeFileSync(path.join(dir, "2026-12-21-09-00-00.fit"), fitFile(points, true));
+    const held = Object.assign(new Error("held by the game"), { code: "EBUSY" });
+    const read = vi.spyOn(fs.promises, "readFile").mockRejectedValueOnce(held).mockRejectedValueOnce(held);
+    const messages: GameProgressMessage[] = [];
+    const stop = watchGameFile(dir, (m) => messages.push(m));
+    try {
+      await vi.waitFor(() => expect(messages).toHaveLength(1), 3000);
+      expect(messages[0]?.error).toBeUndefined();
+      expect(messages[0]?.progress?.distanceM).toBe(520);
+      expect(read).toHaveBeenCalledTimes(3);
+    } finally {
+      stop();
+      read.mockRestore();
+    }
+  });
+
   it("cancels pending retry timers when stopped", () => {
     const timers = createFakeTimers();
     const fake = createFakeWatch(() => "throw");

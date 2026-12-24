@@ -4,6 +4,7 @@ import { isRecordingFit, parseFitDetailed } from "../../src/history/fit";
 import { progressFromSamples } from "../../src/race/gameProgress";
 import type { Sample } from "../../src/types";
 import type { GameProgressMessage } from "../shared/api";
+import { GAME_FILE_WAITS_MS, retryWhileHeld } from "./heldFile";
 
 const WATCH_RETRY_MS = 5000;
 
@@ -171,7 +172,7 @@ function watchFitFile(
     const writeIntervalS = previousMtimeMs === undefined ? undefined : (mtimeMs - previousMtimeMs) / 1000;
     previousMtimeMs = mtimeMs;
     try {
-      const buffer = await fs.promises.readFile(file);
+      const buffer = await retryWhileHeld(() => fs.promises.readFile(file), GAME_FILE_WAITS_MS);
       const { startMs, samples } = await parseFitDetailed(buffer);
       if (stopped) return;
       const progress = startMs === undefined ? undefined : progressFromSamples(startMs, samples, lastRecordMs);

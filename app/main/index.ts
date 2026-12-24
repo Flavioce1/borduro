@@ -13,8 +13,8 @@ import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
-import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
-import { alwaysOnTopLevel, defaultActivitiesDir, hiddenMenu } from "./platform";
+import { computeProfile, importFitFiles, listGameRides, listRides, loadRide } from "./history";
+import { alwaysOnTopLevel, hiddenMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
 import { RaceWindow } from "./raceWindow";
@@ -29,7 +29,7 @@ import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
 import { VoiceInput } from "./voiceInput";
 import { removeLeftRecordings, whisperThreads } from "./whisper";
-import { watchZwift } from "./zwift";
+import { followZwift, watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { guardWindow } from "./windowGuard";
 import { reloadAfterCrash } from "./windowRecovery";
@@ -95,8 +95,24 @@ const getSettingsStore = () => {
   return settingsStore;
 };
 
-/** Rides folder: the user's setting, otherwise Zwift's own folder (Documents, or %LOCALAPPDATA% on recent Windows installs). */
-const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
+let knownDocumentsDir: string | undefined;
+/** Asked once: Windows refuses to give a Documents folder that is on a missing drive or was deleted. */
+function documentsDir(): string {
+  if (knownDocumentsDir === undefined) {
+    try {
+      knownDocumentsDir = app.getPath("documents");
+    } catch {
+      knownDocumentsDir = path.join(app.getPath("home"), "Documents");
+    }
+  }
+  return knownDocumentsDir;
+}
+/** Rides folders: the one chosen in the settings, alone, otherwise Zwift's own. */
+const rideFolders = (): ZwiftFolders => {
+  const chosen = getSettingsStore().get().activitiesDir;
+  return chosen ? { live: chosen, earlier: [] } : zwiftFolders(documentsDir());
+};
+const ridesDir = () => rideFolders().live;
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
 const courseIndexFile = () => path.join(app.getPath("userData"), "course-index.json");
@@ -136,25 +152,36 @@ let lastCourse: CourseMessage | undefined;
 let stopWatcher: (() => void) | undefined;
 function startWatcher(win: BrowserWindow) {
   stopWatcher?.();
-  lastCourse = undefined;
-  stopWatcher = watchZwift(ridesDir(), {
-    onProgress: (m) => {
-      lastGameProgress = m;
-      if (!win.isDestroyed()) win.webContents.send("game:progress", m);
-    },
-    onRoute: (route) => {
-      lastZwiftRoute = route;
-      if (!win.isDestroyed()) win.webContents.send("game:route", route);
-    },
-    onNewRide: () => {
+  const send = (channel: string, message?: unknown) => {
+    if (!win.isDestroyed()) win.webContents.send(channel, message);
+  };
+  let first = true;
+  stopWatcher = followZwift(rideFolders, ({ live, earlier }) => {
+    lastCourse = undefined;
+    if (!first) {
       profileCache = undefined;
-      if (!win.isDestroyed()) win.webContents.send("profile:stale");
-    },
-    onCourse: (course) => {
-      lastCourse = course;
-      if (!win.isDestroyed()) win.webContents.send("game:course", course);
-    },
-  }, { courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
+      send("profile:stale");
+    }
+    first = false;
+    return watchZwift(live, {
+      onProgress: (m) => {
+        lastGameProgress = m;
+        send("game:progress", m);
+      },
+      onRoute: (route) => {
+        lastZwiftRoute = route;
+        send("game:route", route);
+      },
+      onNewRide: () => {
+        profileCache = undefined;
+        send("profile:stale");
+      },
+      onCourse: (course) => {
+        lastCourse = course;
+        send("game:course", course);
+      },
+    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
+  });
 }
 
 let stopRivals: (() => void) | undefined;
@@ -328,8 +355,10 @@ const raceDir = () => path.join(app.getPath("userData"), "courses");
 ipcMain.handle("profile:get", () => {
   const current = getSettingsStore().get();
   profileCache ??= (async (): Promise<ProfileMessage> => {
+    const { live, earlier } = rideFolders();
     const [p, races] = await Promise.all([
-      computeProfile(ridesDir(), {
+      computeProfile(live, {
+        earlierDirs: earlier,
         safety: current.safety,
         windowDays: current.profileDays,
         extraDirs: [importedFitsDir()],
@@ -433,9 +462,9 @@ ipcMain.handle("fits:import", async (event) => {
   return { imported };
 });
 ipcMain.handle("setup:status", (): SetupStatus => {
-  const dir = ridesDir();
-  const total = listRides(dir).length + listRides(importedFitsDir()).length;
-  return { activitiesDir: dir, exists: fs.existsSync(dir), rides: total };
+  const { live, earlier } = rideFolders();
+  const total = listGameRides([live, ...earlier]).length + listRides(importedFitsDir()).length;
+  return { activitiesDir: live, exists: fs.existsSync(live), rides: total };
 });
 
 ipcMain.handle("race:save", (_event, journal: RaceJournal) => {
@@ -493,7 +522,7 @@ ipcMain.handle("journal:export", async (event, markdown: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
     title: t("Export race journal"),
-    defaultPath: path.join(app.getPath("documents"), "borduro-journal.md"),
+    defaultPath: path.join(documentsDir(), "borduro-journal.md"),
     filters: [{ name: "Markdown", extensions: ["md"] }],
   };
   const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
@@ -511,7 +540,7 @@ ipcMain.handle("data:backup", async (event): Promise<BackupMessage | undefined> 
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   const options = {
     title: t("Save a backup"),
-    defaultPath: path.join(app.getPath("documents"), `borduro-${day}.${BACKUP_EXTENSION}`),
+    defaultPath: path.join(documentsDir(), `borduro-${day}.${BACKUP_EXTENSION}`),
     filters: backupFilter(),
   };
   const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);

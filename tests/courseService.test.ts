@@ -341,6 +341,28 @@ describe("CourseService", () => {
     expect(onMissing.current()?.profile?.rides).toBe(1);
   });
 
+  it("still knows the routes ridden before the game changed folder, and keeps them while that folder cannot be read", async () => {
+    const { activities: former, logs: formerLogs, indexFile } = setup();
+    // Not there yet: the game creates it with its first ride.
+    const activities = path.join(path.dirname(indexFile), "..", "Local", "Zwift", "Activities");
+    const past = new Date(2026, 2, 10, 18, 0, 0);
+    fs.writeFileSync(path.join(former, fileName(past)), fitFile(past.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    fs.writeFileSync(path.join(formerLogs, "Log.txt"), logFor(past));
+
+    const now = new Date(2026, 2, 14, 21, 55, 30);
+    const options = { activitiesDir: activities, earlierDirs: [former], indexFile, weightKg: () => 72, send: () => undefined, nowMs: () => now.getTime() - 60_000 };
+    const service = new CourseService(options);
+    service.onLog(logFor(now), now.getTime() - 60_000);
+    await service.scan();
+    expect(service.current()?.profile?.rides).toBe(1);
+
+    fs.rmSync(former, { recursive: true, force: true });
+    const without = new CourseService(options);
+    without.onLog(logFor(now), now.getTime() - 60_000);
+    await without.scan();
+    expect(without.current()?.profile?.rides).toBe(1);
+  });
+
   it("drops indexed rides confirmed absent when the activities folder is read", async () => {
     const { activities, logs, indexFile } = setup();
     const firstRide = new Date(2026, 2, 10, 18, 0, 0);
