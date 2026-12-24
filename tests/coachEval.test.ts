@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { checkAnswer, SCENARIOS } from "../scripts/coach-eval/scenarios";
 import { prepareAnswer } from "../src/coach/answer";
+import { inventedNumbers } from "../src/coach/guard";
 import { buildMessage, buildPrompt } from "../src/coach/prompt";
+import { wordFacts } from "../src/coach/factWording";
 import { validateCoachRequest } from "../src/coach/request";
 
 /**
@@ -26,7 +28,10 @@ describe.each(SCENARIOS)("scenario: $name", ({ question, context, expect: wanted
 
   it("tells the model about warnings only when there is one", () => {
     const prompt = buildPrompt(request);
-    expect(prompt.user).toBe(message);
+    // Every fact reaches the model, in words; the decision may be followed by the main point.
+    for (const line of wordFacts(message, request.language).split("\n")) expect(prompt.user).toContain(line);
+    // What the model copies from the worded facts must pass the check of its answer.
+    expect(inventedNumbers(prompt.user.replace(/since minutes 5 to 10/, ""), request)).toEqual([]);
     expect(prompt.system.includes("CAUTION")).toBe(message.includes("CAUTION:"));
     expect(prompt.system).toContain("A lost signal is unknown");
   });
@@ -43,6 +48,43 @@ describe.each(SCENARIOS)("scenario: $name", ({ question, context, expect: wanted
 
   it("keeps the message short", () => {
     expect(message.length).toBeLessThan(1400);
+  });
+});
+
+describe("the main point", () => {
+  const promptFor = (name: string) => {
+    const s = SCENARIOS.find((x) => x.name === name)!;
+    const r = prepareAnswer(s.question, { ...s.context, nowMs: Date.now() });
+    if (r.kind !== "ready") throw new Error(r.text);
+    return buildPrompt(r.request).user;
+  };
+
+  it.each([
+    ["race: attack after a heavy week", "Decision: yes, but only for about 2 minutes, and you are very tired after heavy training"],
+    ["race: attack before a climbing finish (time on the road)", "about 2 minutes, and there is a climb before the finish"],
+    ["ride: heart rate too high for an easy effort", "too hard now, and your heart rate is too high, ease off now"],
+    ["ride: power lost, free question", "Main point: the power signal is lost"],
+    ["ride: what's ahead", "Main point: a climb of about 6 minutes starts in 6.5 kilometers"],
+    ["race: shape of the riders around", "Main point: 1 of the 4 riders around shows signs of fatigue"],
+  ])("is chosen by the code for %j", (name, line) => {
+    expect(promptFor(name)).toContain(line);
+  });
+
+  it("is left out when nothing changes the advice", () => {
+    expect(promptFor("race: attack with a fresh reserve near the line")).toContain("Decision: yes, it is sustainable\n");
+    // The heart rate is only a note there: never a warning.
+    expect(promptFor("race: heart rate at the highest seen in the finale (a note, not a stop)")).toContain("Decision: yes, for a long time\n");
+  });
+
+  it("leaves an ordinary heart rate out of a decision, never one that holds a warning", () => {
+    expect(promptFor("race: attack with a fresh reserve near the line")).not.toMatch(/heart rate/i);
+    expect(promptFor("race: shape of the riders around")).not.toMatch(/heart rate/i);
+    expect(promptFor("race: heart rate at the highest seen in the finale (a note, not a stop)")).toContain("Heart rate: 187 beats");
+    expect(promptFor("ride: thin profile")).toContain("Heart rate: 138 beats");
+  });
+
+  it("gives the decision in words, without the app's jargon", () => {
+    for (const s of SCENARIOS) expect(promptFor(s.name)).not.toMatch(/verdict|\bpartial\b/i);
   });
 });
 
@@ -84,6 +126,7 @@ describe("answer checker", () => {
     ["Hold 271 W.", ["symbol or abbreviation"]],
     ["You have 70% left.", ["symbol or abbreviation"]],
     ["**Go** now.", ["markdown or emoji"]],
+    ["Tomorrow's ride is another story.", []],
     ["Hold 271 watts, about twenty minutes to go.", []],
   ])("checks the wording of %j", (text, style) => {
     expect(checkAnswer(text, prepared.request).style).toEqual(style);

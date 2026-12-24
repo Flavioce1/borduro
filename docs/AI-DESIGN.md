@@ -236,6 +236,21 @@ is off by a median of 22.9 % (31.2 % before a rising finish, always too short); 
 Real rides add draft, changes of pace and rider weight; the script runs on a Zwift folder and prints aggregate
 figures only.
 
+### Pace plan before a race ([`src/race/pacePlan.ts`](../src/race/pacePlan.ts))
+
+On a route whose course is known from start to finish, the start screen shows the power to aim for on each stretch.
+The course is cut into climbs, descents and the road between them. One base power is chosen for the race, raised by
+2.5 % per percent of grade uphill (10 % at most) and lowered the same way downhill (25 % at most), because a watt
+gains more time where the bike is slow. The base is the highest one that keeps 25 % of W′ until the finale and 10 %
+on the line, with W′ tracked by the same model as in the race; what is left then goes into the finale (the last
+climb, or the last kilometre), up to 20 % over the base. Past an hour, critical power is no longer held: the average
+falls along the power law through the rider's own 5 and 20-minute efforts.
+
+The 25 %, 10 %, 2.5 % and 20 % are choices, not measurements. The time is that of the road-cycling model for a rider
+alone, without the calibration a ride under way gives: in a group, the game is faster. There is no plan, and the
+screen says why, when the course is unknown, in part or in full, when its passes disagree, when the power profile is
+missing or implausible, or when the rider's weight is not set. The plan is not sent to the coach.
+
 ### What's ahead ([`src/race/ahead.ts`](../src/race/ahead.ts), [`src/coach/ahead.ts`](../src/coach/ahead.ts))
 
 `featuresAhead(course, fromM, withinM, { untilM, powerW, road })` is a pure function that lists the climbs and
@@ -309,22 +324,21 @@ rejects a question that this cleaning would change.
 The model receives a short list of facts, for example (a made-up rider):
 
 ```text
-Question: can I attack at 320 W?
-Computed verdict: go (go = sustainable, partial = sustainable for a limited time, no = not sustainable)
-Recommended attack duration: 3 min 0 s
-Estimated time remaining: about 3 min 0 s (at the current speed)
-Energy reserve: 70%
-Maximum power sustainable to the finish: 330 W
-Heart rate: 158 bpm
+Question: can I attack at 320 watts?
+Decision: yes, it is sustainable
+Estimated time remaining: about 3 minutes (at the current speed)
+Energy reserve: 70 percent
+Maximum power sustainable to the finish: 330 watts
 
 Context:
 Session: a race.
-Rider: critical power 260 W (3.6 W/kg), reserve 18 kJ; best efforts 5 s 950 W, 1 min 480 W, 5 min 330 W, 20 min 280 W.
-Races ridden with the coach: 8, typically 50 min and 32 km; reserve emptied in 5, blew up in 2.
-Now: 262 W now; 30 s 262 W; 3 min 255 W; zone 4 threshold, 98% of critical power; reserve 70%, falling 1 point a minute.
-Heart rate: 158 bpm; 95% of the 166 bpm usual at critical power; highest ever seen 191 bpm; drift +2% since minutes 5 to 10.
-Ride: cadence 92 rpm, speed 40 km/h, 40 min 0 s ridden, 28 km done, 2 km to go, about 3 min 0 s (at the current speed) to go.
-Comparison: 320 W is above your 20 min best (280 W), below your 5 min best (330 W).
+Rider: threshold power 260 watts (3.6 watts per kilo), reserve 18 kilojoules; best efforts 5 seconds 950 watts, 1 minute 480 watts, 5 minutes 330 watts, 20 minutes 280 watts.
+Races ridden with the coach: 8, typically 50 minutes and 32 kilometers; reserve emptied in 5, blew up in 2.
+Now: 262 watts now; 30 seconds 262 watts; 3 minutes 255 watts; the threshold zone, 98 percent of threshold power; reserve 70 percent, falling 1 point a minute.
+Ride: cadence 92 revolutions per minute, speed 40 kilometers per hour, 40 minutes ridden, 28 kilometers done, 2 kilometers to go, about 3 minutes (at the current speed) to go.
+Comparison: 320 watts is above your 20-minute best (280 watts), below your 5-minute best (330 watts).
+
+Answer the rider now: one to three short sentences, two numbers at most, every unit in full words.
 ```
 
 and a system prompt that tells it to cite only those numbers, to compute nothing, and to use at most one item of
@@ -352,6 +366,21 @@ the rider only hears the answer. The test button asks a sample question, shows t
 lists the models the provider offers.
 
 ### Written for the ear
+
+Small models copy the wording of what they read, whatever the instructions say. So the code writes the facts the way
+the answer must say them ([`src/coach/factWording.ts`](../src/coach/factWording.ts)):
+
+- units in full ("70 percent", or "70 pour cent" for a French answer), zones by their name;
+- "threshold power" for critical power, which came back as "CP";
+- durations rounded as people say them: "about 7 minutes" for 7 min 5 s, "an hour and three quarters" for 105 min.
+  The computed values and the instant answer keep their seconds;
+- the decision in words ("yes, but only for about 2 minutes") instead of `partial` and a legend, from which a small
+  model picked another entry: it promised 20 minutes at a power that empties the reserve in 7;
+- the one reason worth giving, chosen by fixed rules (`mainPoint` in
+  [`src/coach/prompt.ts`](../src/coach/prompt.ts)): a warning, a lost power signal, the rider's fatigue, the climb
+  before the finish. It sits with the decision, because small models left it out when it came last;
+- no heart rate for a decision or a question about other riders, unless it holds a warning: small models called an
+  ordinary heart rate high, and gave the rider's own to the riders around.
 
 The answer is heard, not read, so the prompt asks for a coach on the team radio rather than a report: the decision
 first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units
@@ -598,7 +627,25 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
    The last two went down: the false alarms were short and held no number, and the real answers that replace them hold
    more figures and symbols. The app accepted all 51 answers in both cases: its own check does not catch a false
-   warning. No cloud model has been measured yet.
+   warning.
+
+   Reading the answers showed why: the model copied the wording of the facts, symbols and "partial" included, and
+   misread the legend of the decision ("up to 20 minutes" for a power that empties the reserve in 7). The facts are
+   now [worded for the ear](#written-for-the-ear). Same model and seeds before and after, both scored with the
+   current checks (the wording check no longer counts "tomorrow's" as W′, and two more scenarios expect a content):
+
+   | qwen2.5:3b | Before, 17 scenarios × 3 | After | Before, 10 new situations × 2 | After |
+   | --- | --- | --- | --- | --- |
+   | Expected content | 8/36 | 34/36 | 0/4 | 4/4 |
+   | Wording rules | 25/51 | 49/51 | 8/20 | 19/20 |
+   | ≤ 2 numbers | 36/51 | 45/51 | 19/20 | 19/20 |
+   | No false alarm | 47/51 | 51/51 | 18/20 | 20/20 |
+   | No invented number | 47/51 | 50/51 | 20/20 | 19/20 |
+   | ≤ 35 words | 49/51 | 51/51 | 20/20 | 20/20 |
+
+   The new situations have another rider and other questions. They were not used to write the scenarios, but their
+   answers were read once before the last changes. Free questions remain the weak point: the model answers them with
+   unrelated figures. No cloud model has been measured yet.
 
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.

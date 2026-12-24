@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { courseBrief, rideBriefEndM } from "../../../../src/race/brief";
+import { pacePlan } from "../../../../src/race/pacePlan";
 import { GAME_NAMES } from "../../../../src/game/running";
 import { ZWIFT_LOG_FRESH_MS } from "../../../../src/game/zwift";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
@@ -11,6 +12,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { GameIcon } from "../components/GameIcon";
+import { PacePlanLine, PacePlanPanel, type PlanStatus } from "../components/PacePlan";
 import { PageHeading, ZwiftMark } from "../components/Shell";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { TrainerHero } from "../components/TrainerHero";
@@ -198,6 +200,17 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
     brief.knownKm < brief.km && t("profile known for the first {km} km", { km: fmtKm(brief.knownKm * 1000) }),
   ].filter(Boolean).join(" · ");
 
+  // Before the start of a race only: once the ride is under way, the coach takes over from the plan.
+  const showPlan = !ride && meters > 0 && profile !== undefined && !riding && (otherGame !== undefined || freshLogRoute !== undefined);
+  const loaded = profile?.ok ? profile : undefined;
+  const courseProfile = course?.profile;
+  const plan = useMemo<PlanStatus | undefined>(() => {
+    if (!showPlan) return undefined;
+    if (otherGame) return { ok: false, reason: "other-game" };
+    if (!loaded) return { ok: false, reason: "no-profile" };
+    return pacePlan({ course: courseProfile, toM: meters, model: loaded.model, weightKg, bests: loaded.rider });
+  }, [showPlan, otherGame, loaded, courseProfile, meters, weightKg]);
+
   return (
     <>
       <PageHeading title={ride ? t("Prepare a ride") : t("Prepare a race")} />
@@ -205,10 +218,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
         <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile}>
           <TrainerHero />
         </ProfilePreview>
-        <form className="grid min-w-0 content-start gap-4" onSubmit={(event) => { event.preventDefault(); start(); }}>
+        <form className="grid min-w-0 content-start gap-3.5" onSubmit={(event) => { event.preventDefault(); start(); }}>
           {inProgress && <InProgressCard offer={inProgress} canResume={profile?.ok === true} now={now} />}
           {zwiftSummary && (
-            <div className="rise flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5">
+            <div className="rise flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5">
               <p className="flex min-w-0 items-center gap-2 text-sm font-[540]" role="status">
                 <ZwiftMark size={15} />
                 <span>{zwiftSummary}</span>
@@ -224,6 +237,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
                   {t("Course from your earlier rides: {brief}", { brief: briefText })}
                 </p>
               )}
+              {plan && <PacePlanLine status={plan} />}
             </div>
           )}
           {otherGame && screen && (
@@ -240,6 +254,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
               {readScreen
                 ? <ScreenReaderState status={screen} reading={reading} onDownload={downloadReader} />
                 : <p className="text-xs text-muted-foreground">{screenNotice()}</p>}
+              {plan && <PacePlanLine status={plan} />}
             </div>
           )}
           <div className="panel px-4 py-1">
@@ -289,6 +304,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
           </div>
         </form>
       </div>
+      {plan?.ok && <PacePlanPanel plan={plan.plan} />}
     </>
   );
 }
