@@ -229,6 +229,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- Server: a refused request is cut when it goes on sending, a request has 10 seconds to arrive, and `docker stop` lets
+  the answers under way finish instead of killing them after 10 seconds. An empty answer of the model is an error in
+  JSON too, as it was in streaming.
+- The server's Docker image installs exactly the files of the lockfile, checked against their hashes. CI no longer runs
+  the install scripts of the packages, nor keeps its GitHub token on disk. No known vulnerability in the packages used
+  to build the app (`semver` under electron-builder).
 - The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
   Node.js or with a debugger.
 - On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no

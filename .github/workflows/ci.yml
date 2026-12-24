@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+# npm ci --ignore-scripts: the packages' own install scripts do not run here. The app needs only Electron's, started by
+# name (it checks what it downloads against the hashes in the electron package).
+
 jobs:
   verify:
     strategy:
@@ -18,11 +21,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install install-electron
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -33,11 +39,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install install-electron
       - run: npm run build
       # The runner does not allow Chromium's own sandbox; the app keeps it everywhere else.
       - run: xvfb-run -a node scripts/run-e2e.mjs --no-sandbox
@@ -48,6 +57,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -f server/Dockerfile -t borduro-server .
       - name: Ask the server a question
         run: |
@@ -58,6 +69,8 @@ jobs:
             -d '{"kind":"status","facts":{"balancePercent":82,"cp":230,"profileLikelyLow":false}}' \
             http://127.0.0.1:8787/v1/phrase | grep "82 percent"
           test "$(docker exec server id -un)" = node
+          docker stop -t 9 server
+          test "$(docker inspect -f '{{.State.ExitCode}}' server)" = 0
       - name: Refuse to start open
         run: |
           if docker run --rm -e ANTHROPIC_API_KEY=x -e COACH_TOKENS=dev-token borduro-server; then
@@ -83,11 +96,14 @@ jobs:
       CSC_FOR_PULL_REQUEST: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install install-electron
       # whisper.cpp takes a few minutes to compile: reuse the binaries until the pinned version or the build
       # flags change (both live in scripts/whisper). The build script also checks its own fingerprint.
       - name: Cache whisper-cli

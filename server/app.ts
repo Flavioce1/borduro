@@ -19,16 +19,30 @@ export interface ServerOptions {
 
 const MAX_BODY_BYTES = 4096;
 
+/** What a refused request may still send, so that its client reads the answer instead of a cut connection. */
+const MAX_IGNORED_BYTES = 65_536;
+
+/** A question is under 2 KB: ten seconds is ample to receive one, and a connection left open costs memory. */
+const RECEIVE_TIMEOUT_MS = 10_000;
+
+/** Ignores the rest of a refused request, and cuts the connection when it goes on: anyone can send one, without a token. */
+function ignoreRest(req: http.IncomingMessage): void {
+  let ignored = 0;
+  req.on("data", (chunk: Buffer) => {
+    ignored += chunk.length;
+    if (ignored > MAX_IGNORED_BYTES) req.socket.destroy();
+  });
+  // Reading the start of the body may have paused it.
+  req.resume();
+}
+
 async function readBody(req: http.IncomingMessage, maxBytes: number): Promise<Buffer | undefined> {
   const chunks: Buffer[] = [];
   let total = 0;
-  for await (const chunk of req) {
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
     total += buf.length;
-    if (total > maxBytes) {
-      req.resume();
-      return undefined;
-    }
+    if (total > maxBytes) return undefined;
     chunks.push(buf);
   }
   return Buffer.concat(chunks);
@@ -50,8 +64,14 @@ export function createCoachServer({
     }
   };
 
-  return http.createServer(async (req, res) => {
+  const timeouts = {
+    headersTimeout: RECEIVE_TIMEOUT_MS,
+    requestTimeout: RECEIVE_TIMEOUT_MS,
+    connectionsCheckingInterval: RECEIVE_TIMEOUT_MS / 2,
+  };
+  return http.createServer(timeouts, async (req, res) => {
     const send = (status: number, body: object) => {
+      if (!req.complete) ignoreRest(req);
       res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(body));
     };
@@ -140,6 +160,7 @@ export function createCoachServer({
 
       try {
         const text = (await llm.complete(input)).trim();
+        if (!text) throw new Error("Empty model response");
         const ms = Date.now() - started;
         log(`${request.kind} ${ms} ms`);
         return send(200, { text, modelMs: ms });
