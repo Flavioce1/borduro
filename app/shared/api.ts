@@ -218,6 +218,11 @@ export interface ZwiftRouteInfo {
   routeDistanceM: number;
   leadinM: number;
   ascentM: number;
+  name?: string;
+  /** A ride is open in the game, even before the first pedal stroke. */
+  riding: boolean;
+  /** That ride has not moved yet. */
+  atStart: boolean;
   logMtimeMs: number;
 }
 
