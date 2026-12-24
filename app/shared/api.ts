@@ -12,6 +12,7 @@ import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { SessionSnapshot } from "../../src/live/session";
 import type { RaceTrace } from "../../src/live/trace";
+import type { RiddenRoad } from "../../src/race/ridden";
 import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
 import type { TimedPower } from "../../src/race/resume";
@@ -120,6 +121,8 @@ export interface RaceJournal {
   alerts?: JournalAlert[];
   /** Power, heart rate and reserve over the race (absent from journals saved before the review drew them). */
   trace?: RaceTrace;
+  /** Distance, route and relief ridden (absent when unknown, and from journals saved before the image to share). */
+  road?: RiddenRoad;
 }
 
 /** How a race in progress was started, as saved: the demo also keeps the recorded ride it plays back. */
@@ -348,6 +351,10 @@ export interface CoachApi {
   endPendingRace(action: "save" | "discard"): Promise<RaceJournal | undefined>;
   /** Exports the journal as Markdown to a file chosen by the user. */
   exportJournal(markdown: string): Promise<string | undefined>;
+  /** Saves the image of a race (PNG) where the rider chooses; undefined when they cancel. */
+  saveImage(png: Uint8Array, name: string): Promise<string | undefined>;
+  /** Puts the image of a race (PNG) on the clipboard. */
+  copyImage(png: Uint8Array): Promise<void>;
   /** Saves the races, the imported rides and the settings to a file the rider chooses; undefined if cancelled. */
   backupData(): Promise<BackupMessage | undefined>;
   /** Adds what a backup chosen by the rider holds and this computer lacks, and takes its settings. */
