@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
+  curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
+  until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
+  distance, the route's name and the relief ridden; races saved before show the distance aimed for, without relief.
 - **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
   back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
   is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after

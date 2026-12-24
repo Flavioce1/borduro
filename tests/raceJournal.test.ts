@@ -77,6 +77,15 @@ describe("local journal", () => {
     await expect(listRaces(dir)).resolves.toEqual([withAlerts, before]);
   });
 
+  it("keeps the road ridden and leaves a damaged one out", async () => {
+    const withRoad: RaceJournal = { ...race, road: { distanceM: 32_040, route: "Demo Hills", altM: [12, 40.5, null, 18] } };
+    const damaged = { ...race, date: "2026-11-28T11:00:00.000Z" };
+    await saveRace(dir, withRoad);
+    await fs.writeFile(path.join(dir, "damaged-road.json"), JSON.stringify({ ...damaged, road: { distanceM: "far" } }));
+
+    await expect(listRaces(dir)).resolves.toEqual([withRoad, damaged]);
+  });
+
   it("keeps the curves of the race, still reads journals without them, and leaves damaged curves out", async () => {
     const trace = { startS: 0, stepS: 5, cp: 250, power: [200, null, 310], hr: [140, 141, null], reserve: [100, null, 97] };
     const withCurves: RaceJournal = { ...race, trace };
