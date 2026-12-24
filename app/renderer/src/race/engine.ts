@@ -13,7 +13,7 @@ import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import { LiveReadings } from "../../../../src/sensors/liveReadings";
+import { inRange, LiveReadings } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
 import type { GapUnavailable, RaceInProgress, RaceJournal, ResumeMessage, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
@@ -254,6 +254,8 @@ export class RaceEngine {
   private followRide(): void {
     this.stops.push(
       onValue((metric, value, t) => {
+        // A sensor that only sends impossible values does not keep the other sources out.
+        if (!inRange(metric, value)) return;
         if (metric === "power") {
           this.lastBlePowerMs = Date.now();
           this.session.addPower(value, t);
