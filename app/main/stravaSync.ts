@@ -1,6 +1,6 @@
 import { parseActivity, summaryFromStreams, type StravaRide } from "../../src/strava/activities";
 import { t, tn } from "../shared/i18n";
-import { refreshIfNeeded, STRAVA_WEB, type StravaAccount } from "./stravaAuth";
+import { askStrava, refreshIfNeeded, STRAVA_WEB, stravaJson, type StravaAccount } from "./stravaAuth";
 
 export interface StravaSyncResult {
   ok: boolean;
@@ -59,7 +59,7 @@ export function nearRateLimit(usage: string | null, limit: string | null, margin
 
 async function getJson(url: string, token: string, signal?: AbortSignal): Promise<{ body: unknown; nearLimit: boolean }> {
   const timeout = AbortSignal.timeout(20_000);
-  const res = await fetch(url, {
+  const res = await askStrava(url, {
     headers: { authorization: `Bearer ${token}` },
     signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   });
@@ -69,7 +69,7 @@ async function getJson(url: string, token: string, signal?: AbortSignal): Promis
   const nearLimit =
     nearRateLimit(res.headers.get("x-readratelimit-usage"), res.headers.get("x-readratelimit-limit")) ||
     nearRateLimit(res.headers.get("x-ratelimit-usage"), res.headers.get("x-ratelimit-limit"));
-  return { body: await res.json(), nearLimit };
+  return { body: await stravaJson(res), nearLimit };
 }
 
 /**
