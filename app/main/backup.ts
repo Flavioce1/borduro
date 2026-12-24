@@ -28,8 +28,17 @@ export interface BackupLimits {
   /** The whole file once decompressed: a small file can hide a huge one. */
   totalBytes: number;
   entries: number;
+  /** One race, then all of them, by weight (see raceWeight). A real race weighs well under 200 kB. */
+  raceBytes: number;
+  allRacesBytes: number;
 }
-const LIMITS: BackupLimits = { lineBytes: 48 * 1024 * 1024, totalBytes: 2 * 1024 ** 3, entries: 20_000 };
+const LIMITS: BackupLimits = {
+  lineBytes: 48 * 1024 * 1024,
+  totalBytes: 2 * 1024 ** 3,
+  entries: 20_000,
+  raceBytes: 1024 ** 2,
+  allRacesBytes: 128 * 1024 ** 2,
+};
 
 /** `damaged` also stands for a file that is not a backup. */
 export class BackupError extends Error {
@@ -52,6 +61,30 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 /** Journals are dated by the app itself; the date also names the file, so nothing else is accepted. */
 const isIsoDate = (date: string) => Number.isFinite(Date.parse(date)) && new Date(date).toISOString() === date;
+
+/**
+ * What a race costs once read: its text, plus the objects and lists in it, which take far more memory than the two
+ * characters they are written with. The whole journal is read at every launch, so races too heavy to be read would
+ * keep the app from opening, and the rider from deleting them.
+ */
+function raceWeight(line: string): number {
+  let weight = Buffer.byteLength(line);
+  for (let i = 0; i < line.length; i++) {
+    const code = line.charCodeAt(i);
+    if (code === 0x7b || code === 0x5b) weight += 64;
+  }
+  return weight;
+}
+
+/** Counts the races of one backup, written or read. */
+function raceScale(limits: BackupLimits): (line: string) => void {
+  let all = 0;
+  return (line) => {
+    const weight = raceWeight(line);
+    all += weight;
+    if (weight > limits.raceBytes || all > limits.allRacesBytes) throw new BackupError("too-large");
+  };
+}
 
 const isFit = (content: Buffer) => content.length >= 12 && content.toString("latin1", 8, 12) === ".FIT";
 
@@ -83,11 +116,16 @@ export async function writeBackup(
     if (bytes > limits.lineBytes || total > limits.totalBytes) throw new BackupError("too-large");
     return text;
   };
+  const weighRace = raceScale(limits);
   async function* lines() {
     if (races.length + rideFiles.length > limits.entries) throw new BackupError("too-large");
     yield line({ format: FORMAT, version: VERSION, createdAt: new Date().toISOString() });
     yield line({ type: "settings", settings: backupSettings(settings) });
-    for (const race of races) yield line({ type: "race", race });
+    for (const race of races) {
+      const text = line({ type: "race", race });
+      weighRace(text);
+      yield text;
+    }
     for (const { name } of rideFiles) {
       const content = await fs.promises.readFile(path.join(importDir, name));
       if (!isFit(content)) continue;
@@ -166,8 +204,11 @@ async function* readBackup(file: string, limits: BackupLimits): AsyncGenerator<B
   const count = { settings: 0, race: 0, ride: 0 };
   let header = false;
   let ended = false;
+  const weighRace = raceScale(limits);
   try {
     for await (const line of readLines(file, limits)) {
+      // Only a ride may be long: anything else is refused before it is parsed.
+      if (line.length > limits.raceBytes && !line.startsWith('{"type":"ride",')) throw new BackupError("too-large");
       const value = parseLine(line);
       if (!header) {
         if (value.format !== FORMAT || typeof value.version !== "number") throw new BackupError("damaged");
@@ -179,6 +220,7 @@ async function* readBackup(file: string, limits: BackupLimits): AsyncGenerator<B
         if (value.races !== count.race || value.rides !== count.ride) throw new BackupError("damaged");
         ended = true;
       } else {
+        if (value.type === "race") weighRace(line);
         const record = readRecord(value);
         count[record.type]++;
         if (count.settings > 1) throw new BackupError("damaged");

@@ -1,0 +1,35 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** The documentation points at the code in many places: a file moved or renamed must not leave a dead link behind. */
+
+const DOCUMENTS = [...fs.readdirSync(".").filter((f) => f.endsWith(".md")), ...fs.readdirSync("docs").filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)]
+  // Working notes kept out of the repository (.gitignore) may lie here too.
+  .filter((f) => !["CLAUDE.md", "docs/PRD.md"].includes(f));
+
+/** Anchor of a heading, as GitHub makes it. */
+const anchor = (heading: string) =>
+  heading
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .trim()
+    .replace(/\s/g, "-");
+const anchors = (file: string) => [...fs.readFileSync(file, "utf8").matchAll(/^#{1,6} (.+)$/gm)].map((m) => anchor(m[1]!));
+
+describe("documentation", () => {
+  it.each(DOCUMENTS)("has no dead link in %s", (document) => {
+    const dead = [...fs.readFileSync(document, "utf8").matchAll(/\]\((?!https?:|mailto:)([^)\s#]*)(?:#([^)\s]+))?\)/g)].filter(([, file, hash]) => {
+      const target = file ? path.join(path.dirname(document), file) : document;
+      return !fs.existsSync(target) || (hash !== undefined && !anchors(target).includes(hash));
+    });
+    expect(dead.map(([link]) => link)).toEqual([]);
+  });
+
+  it("only names npm commands that exist", () => {
+    const { scripts } = JSON.parse(fs.readFileSync("package.json", "utf8")) as { scripts: Record<string, string> };
+    const unknown = DOCUMENTS.flatMap((document) => [...fs.readFileSync(document, "utf8").matchAll(/npm run ([a-z][\w:-]*)/g)].map((m) => m[1]!)).filter((name) => !(name in scripts));
+    expect(unknown).toEqual([]);
+  });
+});

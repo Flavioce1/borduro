@@ -206,7 +206,7 @@ export function App() {
       source,
       () => {
         refresh();
-        if (finished.current === race) saveRace(race);
+        if (finished.current === race) void saveRace(race);
       },
       settings.attackDeltaW,
       settings.weightKg,

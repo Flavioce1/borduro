@@ -7,7 +7,7 @@ import type { FreeFacts } from "./free";
 import { wordFacts } from "./factWording";
 import type { HoldFacts } from "./hold";
 import type { Language } from "./language";
-import { cautions, effortPower, stopCaution, zoneName, zoneOf, type LiveFacts, type ZoneFacts } from "./live";
+import { cautions, effortPower, stopCaution, zoneName, zoneOf, type ZoneFacts } from "./live";
 import type { CoachRequest, Mode } from "./request";
 import type { RiderFacts } from "./rider";
 import type { StatusFacts } from "./status";

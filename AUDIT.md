@@ -154,15 +154,15 @@ Les corrections listées ici sont fusionnées dans `main`.
 ```mermaid
 pie showData
     title Où en sont les 48 problèmes
-    "Corrigé" : 43
-    "Non traité" : 5
+    "Corrigé" : 44
+    "Non traité" : 4
 ```
 
 | Gravité | Corrigé | En partie | Non traité |
 |---|:---:|:---:|:---:|
 | Élevée | 8 | 0 | 0 |
 | Moyenne | 23 | 0 | 1 |
-| Faible | 12 | 0 | 4 |
+| Faible | 13 | 0 | 3 |
 
 ### Ce qui est corrigé
 
@@ -188,6 +188,7 @@ pie showData
 | S7 | Actions GitHub fixées par empreinte, en plus des droits en lecture seule et de l'utilisateur simple | `69d28e4` |
 | Q2 | La formule est partagée ; `prepareAnswer`, `validateFacts` et `RaceEngine` sont découpées, à comportement égal | `c46f7cb`, `14a2a3c`, `92bff94` |
 | R4 | Réglages, « Tes données » : sauvegarde sans clés ni jetons, restauration qui ajoute sans rien supprimer, effacement complet au redémarrage | `app/main/backup.ts`, `app/main/erase.ts` |
+| Q3 | `npm run lint` et `npm run test:coverage`, lancés aussi par la CI ; seuil de 95 % des lignes de `src/` et `server/` | `67966fa` |
 
 ### Ce qui reste
 
@@ -196,7 +197,6 @@ pie showData
 | D3 | Non traité | Publier, signer et protéger `main` demandent vos comptes et vos décisions |
 | R5 | Non traité | Réécrire un historique public est votre choix |
 | B17 | Non traité | Un test existant ignore volontairement les puissances négatives ; il faut un essai avec un vrai capteur |
-| Q3 | Non traité | Choix d'un linter et d'un seuil de couverture |
 
 ### Contrôles après correction
 

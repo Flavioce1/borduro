@@ -179,7 +179,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     void window.coach.setSettings({ sfxVolume: volume }).then(onSaved, () => undefined);
   };
 
-  const useStravaWeight = async (kg: number) => {
+  const applyStravaWeight = async (kg: number) => {
     setWeightText(String(kg));
     try {
       onSaved(await window.coach.setSettings({ weightKg: kg }));
@@ -494,7 +494,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           </section>
           <section className="panel panel-pad" aria-labelledby="strava-settings">
             <h2 className="section-title mb-4 flex items-center gap-1.5" id="strava-settings"><StravaMark />{t("Strava (optional)")}</h2>
-            <StravaPanel status={strava} onChange={onStravaChange} weightKg={settings.weightKg} onUseWeight={(kg) => void useStravaWeight(kg)} />
+            <StravaPanel status={strava} onChange={onStravaChange} weightKg={settings.weightKg} onUseWeight={(kg) => void applyStravaWeight(kg)} />
           </section>
           <section className="panel panel-pad" aria-labelledby="server-settings">
             <h2 className="section-title mb-4" id="server-settings">{t("Coach AI")}</h2>

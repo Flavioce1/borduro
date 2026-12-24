@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BackupError, restoreBackup, writeBackup } from "../app/main/backup";
 import { listRaces, saveRace } from "../app/main/raceJournal";
 import type { RaceJournal } from "../app/shared/api";
+import { TRACE_MAX_STEPS } from "../src/live/trace";
 import { DEFAULT_SETTINGS, type Settings } from "../app/shared/settings";
 
 const race: RaceJournal = {
@@ -149,16 +150,45 @@ describe("backup of the rider's data", () => {
   it("stops at its limits, compressed size aside", async () => {
     await craft([{ type: "race", race: { ...race, note: "a".repeat(500_000) } }]);
     expect((await fs.stat(file)).size).toBeLessThan(5000);
-    const wide = { lineBytes: 1e6, totalBytes: 1e6, entries: 10 };
+    const wide = { lineBytes: 1e6, totalBytes: 1e6, entries: 10, raceBytes: 1e6, allRacesBytes: 1e6 };
     expect(await refusal({ ...wide, lineBytes: 1000 })).toBe("too-large");
     expect(await refusal({ ...wide, totalBytes: 100_000 })).toBe("too-large");
     expect(await refusal({ ...wide, entries: 0 })).toBe("too-large");
   });
 
+  it("refuses races too heavy to be read again at every launch", async () => {
+    const heavy = (extra: object) => ({ type: "race", race: { ...race, ...extra } });
+    await craft([heavy({ note: "a".repeat(2_000_000) })]);
+    expect(await refusal()).toBe("too-large");
+    // Short once written, but each empty object takes far more memory than its text.
+    await craft([heavy({ extra: Array.from({ length: 50_000 }, () => ({})) })]);
+    expect(await refusal()).toBe("too-large");
+    // Each race is fine, not all of them together.
+    await craft(Array.from({ length: 5 }, () => heavy({ note: "a".repeat(1000) })));
+    expect(await refusal({ lineBytes: 1e6, totalBytes: 1e6, entries: 10, raceBytes: 2000, allRacesBytes: 5000 })).toBe("too-large");
+    // The order of the fields hides nothing.
+    await craft([{ race: { ...race, note: "a".repeat(2_000_000) }, type: "race" }]);
+    expect(await refusal()).toBe("too-large");
+  });
+
+  it("writes no race it would refuse to read, and takes the longest real one", async () => {
+    const from = folders("from");
+    const long = {
+      ...race,
+      exchanges: Array.from({ length: 200 }, () => ({ ...race.exchanges[0]!, text: "a".repeat(400) })),
+      trace: { ...race.trace!, power: Array(TRACE_MAX_STEPS).fill(200), hr: Array(TRACE_MAX_STEPS).fill(140), reserve: Array(TRACE_MAX_STEPS).fill(90) },
+    };
+    await saveRace(from.raceDir, long);
+    await writeBackup(file, settings, from);
+    expect(await restoreBackup(file, folders("to"))).toMatchObject({ races: 1 });
+    await saveRace(from.raceDir, { ...race, note: "a".repeat(2_000_000) });
+    await expect(writeBackup(file, settings, from)).rejects.toThrow("too-large");
+  });
+
   it("says so rather than writing a backup it could not read, and keeps the older one", async () => {
     await backUp();
     const before = await fs.readFile(file);
-    await expect(writeBackup(file, settings, folders("from"), { lineBytes: 50, totalBytes: 1e6, entries: 10 })).rejects.toThrow(BackupError);
+    await expect(writeBackup(file, settings, folders("from"), { lineBytes: 50, totalBytes: 1e6, entries: 10, raceBytes: 1e6, allRacesBytes: 1e6 })).rejects.toThrow(BackupError);
     expect(await fs.readFile(file)).toEqual(before);
     expect(await names(root)).toEqual(["from", "mine.borduro"]);
   });
