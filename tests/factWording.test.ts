@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { sayDuration, wordFacts } from "../src/coach/factWording";
+import { inventedNumbers } from "../src/coach/guard";
+import type { HoldFacts } from "../src/coach/hold";
+import type { CoachRequest } from "../src/coach/request";
 
 describe("sayDuration", () => {
   it.each([
@@ -24,6 +27,15 @@ describe("sayDuration", () => {
     [9000, "2 and a half hours"],
   ])("says %i s as %j", (seconds, text) => {
     expect(sayDuration(seconds)).toBe(text);
+  });
+});
+
+describe("rounded durations", () => {
+  it("always pass the check of the answer", () => {
+    for (let holdS = 1; holdS <= 4 * 3600; holdS += holdS < 600 ? 1 : 7) {
+      const request: CoachRequest = { kind: "hold", facts: { verdict: "partial", powerW: 300, current: false, holdS, cp: 260, balancePercent: 80 } as HoldFacts };
+      expect(inventedNumbers(`Hold it for ${sayDuration(holdS)}.`, request), `${holdS} s: ${sayDuration(holdS)}`).toEqual([]);
+    }
   });
 });
 

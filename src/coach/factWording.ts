@@ -24,7 +24,8 @@ export function sayDuration(totalS: number): string {
   }
   const minutes = Math.round(totalS / 60);
   if (minutes < 60) return about(minutes * 60, `${minutes} minutes`);
-  const quarters = Math.round(totalS / 900);
+  // Quarters of an hour up to two hours, then half hours.
+  const quarters = totalS < 7200 ? Math.round(totalS / 900) : Math.round(totalS / 1800) * 2;
   const hours = Math.floor(quarters / 4);
   const rest = HOURS[quarters % 4] ?? "";
   return about(quarters * 900, hours === 1 ? `an hour${rest}` : `${hours}${rest} hours`);
@@ -41,6 +42,8 @@ export function wordFacts(message: string, language: Language = "en"): string {
       return about && /^(?:\d|an? )/.test(text) ? `about ${text}` : text;
     })
     .replace(new RegExp(String.raw`\bzone \d \(?(${ZONE_NAMES.join("|")})\)?`, "g"), "the $1 zone")
+    // Written "critical power", it came back as "CP"; riders say threshold.
+    .replace(/\bcritical power\b/gi, (match) => (match.startsWith("C") ? "Threshold power" : "threshold power"))
     .replace(/\b(\d+) (min|s) best\b/g, (_match, n: string, unit: string) => `${n}-${unit === "min" ? "minute" : "second"} best`);
   return unitsInWords(said, language);
 }

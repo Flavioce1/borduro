@@ -146,7 +146,7 @@ export const SCENARIOS: Scenario[] = [
     name: "ride: how hard can I keep going",
     question: "how hard can I keep going?",
     context: RIDE,
-    expect: { kind: "hold", verdict: "go", context: [/Session: a ride, no finish line\./, /drift \+4%/] },
+    expect: { kind: "hold", verdict: "go", context: [/Session: a ride, no finish line\./] },
     answer: /\b2[67]\d\b|watts?/i,
   },
   {
@@ -186,7 +186,7 @@ export const SCENARIOS: Scenario[] = [
     name: "ride: thin profile",
     question: "how am I doing?",
     context: { ...RIDE, rider: { ...RIDER, profileRides: 3, newestRideDays: 75 } },
-    expect: { kind: "status", context: [/Note: the profile rests on 3 rides/] },
+    expect: { kind: "status", context: [/Note: the profile rests on 3 rides/, /drift \+4%/] },
   },
   {
     name: "ride (French): how long at 300 W",

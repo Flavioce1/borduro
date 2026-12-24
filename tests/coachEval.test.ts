@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAnswer, SCENARIOS } from "../scripts/coach-eval/scenarios";
 import { prepareAnswer } from "../src/coach/answer";
+import { inventedNumbers } from "../src/coach/guard";
 import { buildMessage, buildPrompt } from "../src/coach/prompt";
 import { wordFacts } from "../src/coach/factWording";
 import { validateCoachRequest } from "../src/coach/request";
@@ -29,6 +30,8 @@ describe.each(SCENARIOS)("scenario: $name", ({ question, context, expect: wanted
     const prompt = buildPrompt(request);
     // Every fact reaches the model, in words; the decision may be followed by the main point.
     for (const line of wordFacts(message, request.language).split("\n")) expect(prompt.user).toContain(line);
+    // What the model copies from the worded facts must pass the check of its answer.
+    expect(inventedNumbers(prompt.user.replace(/since minutes 5 to 10/, ""), request)).toEqual([]);
     expect(prompt.system.includes("CAUTION")).toBe(message.includes("CAUTION:"));
     expect(prompt.system).toContain("A lost signal is unknown");
   });
@@ -61,7 +64,7 @@ describe("the main point", () => {
     ["race: attack before a climbing finish (time on the road)", "about 2 minutes, and there is a climb before the finish"],
     ["ride: heart rate too high for an easy effort", "too hard now, and your heart rate is too high, ease off now"],
     ["ride: power lost, free question", "Main point: the power signal is lost"],
-    ["ride: what's ahead", "Main point: a climb of 1.5 kilometers starts in 6.5 kilometers"],
+    ["ride: what's ahead", "Main point: a climb of about 6 minutes starts in 6.5 kilometers"],
     ["race: shape of the riders around", "Main point: 1 of the 4 riders around shows signs of fatigue"],
   ])("is chosen by the code for %j", (name, line) => {
     expect(promptFor(name)).toContain(line);
@@ -71,6 +74,13 @@ describe("the main point", () => {
     expect(promptFor("race: attack with a fresh reserve near the line")).toContain("Decision: yes, it is sustainable\n");
     // The heart rate is only a note there: never a warning.
     expect(promptFor("race: heart rate at the highest seen in the finale (a note, not a stop)")).toContain("Decision: yes, for a long time\n");
+  });
+
+  it("leaves an ordinary heart rate out of a decision, never one that holds a warning", () => {
+    expect(promptFor("race: attack with a fresh reserve near the line")).not.toMatch(/heart rate/i);
+    expect(promptFor("race: shape of the riders around")).not.toMatch(/heart rate/i);
+    expect(promptFor("race: heart rate at the highest seen in the finale (a note, not a stop)")).toContain("Heart rate: 187 beats");
+    expect(promptFor("ride: thin profile")).toContain("Heart rate: 138 beats");
   });
 
   it("gives the decision in words, without the app's jargon", () => {

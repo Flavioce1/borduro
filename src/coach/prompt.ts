@@ -77,7 +77,7 @@ function mainPoint(r: CoachRequest): string | undefined {
   if (r.kind === "ahead") {
     const next = r.facts.features[0];
     if (!next) return undefined;
-    const what = `a ${next.kind} of ${next.lengthKm} km`;
+    const what = `a ${next.kind} of ${next.estS !== undefined ? `about ${fmtDuration(next.estS)}` : `${next.lengthKm} km`}`;
     return next.inKm === 0 ? `you are on ${what}` : `${what} starts in ${next.inKm} km`;
   }
   if (r.kind === "peloton") {
@@ -166,7 +166,6 @@ export function buildUserMessage(f: CoachFacts): string {
     `Energy reserve: ${Math.round(f.balancePercent)}%`,
     `Maximum power sustainable to the finish: ${f.maxPowerToFinish} W`,
   ];
-  if (f.hr !== undefined) lines.push(`Heart rate: ${Math.round(f.hr)} bpm`);
   if (f.profileLikelyLow) lines.push("Note: the reserve is negative, so the profile probably underestimates the rider.");
   return lines.join("\n");
 }
@@ -201,7 +200,6 @@ export function buildBridgeMessage(f: BridgeFacts): string {
   ];
   if (f.groupAheadPowerW !== undefined) lines.push(`Average power of the group ahead: ${f.groupAheadPowerW} W`);
   if (f.remainingS !== undefined) lines.push(`Estimated time remaining: ${fmtDuration(f.remainingS)}`);
-  if (f.hr !== undefined) lines.push(`Heart rate: ${Math.round(f.hr)} bpm`);
   if (f.profileLikelyLow) lines.push("Note: the reserve is negative, so the profile probably underestimates the rider.");
   return lines.join("\n");
 }
@@ -357,6 +355,16 @@ function questionPower(r: CoachRequest): number | undefined {
 }
 
 /**
+ * Small models called an ordinary heart rate high when asked for a decision, and took the rider's own for that of the
+ * riders around: for those questions it is only sent when it holds a warning.
+ */
+function heartRateMatters(r: CoachRequest): boolean {
+  if (r.kind === "peloton" || r.kind === "rival") return false;
+  const deciding = r.kind === "attack" || r.kind === "bridge" || r.kind === "hold";
+  return !deciding || cautions(r.live, r.rider).length > 0;
+}
+
+/**
  * The context block: the rider and the ride right now. Lines that rarely change the advice for a given question are
  * left out, to keep the message short (and the answer fast): races for a rival question, training for a bridge.
  */
@@ -416,12 +424,8 @@ export function buildContext(r: CoachRequest): string[] {
         : `, ${live.balanceTrend < 0 ? "falling" : "refilling"} ${Math.abs(live.balanceTrend)} point${Math.abs(live.balanceTrend) === 1 ? "" : "s"} a minute`;
     now.push(`reserve ${live.balancePercent}%${trend}`);
     lines.push(`Now: ${now.join("; ")}.`);
-    // Small models took the rider's own heart rate for that of the riders around.
-    const aboutOthers = r.kind === "peloton" || r.kind === "rival";
-    if (live.hr !== undefined && !aboutOthers) {
-      // Said by the code: small models called an ordinary heart rate high, from its share of the threshold one.
-      const usual = rider?.hrAtCp && effortPower(live) !== undefined && cautions(live, rider).length === 0;
-      const hr = [`${live.hr} bpm${usual ? ", normal for this effort" : ""}`];
+    if (live.hr !== undefined && heartRateMatters(r)) {
+      const hr = [`${live.hr} bpm`];
       if (rider?.hrAtCp) hr.push(`${pct(live.hr, rider.hrAtCp)}% of the ${rider.hrAtCp} bpm usual at critical power`);
       if (rider?.maxHrSeen) hr.push(`highest ever seen ${rider.maxHrSeen} bpm`);
       if (live.hrDriftPct !== undefined) hr.push(`drift ${live.hrDriftPct >= 0 ? "+" : ""}${live.hrDriftPct}% since minutes 5 to 10`);
