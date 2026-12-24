@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { getLanguage, t, type Language } from "../shared/i18n";
+import { MODEL_RENAME_RETRY_MS, renameWithRetry } from "./raceJournal";
 
 const execFileAsync = promisify(execFile);
 
@@ -384,7 +385,8 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
         : t("Speech recognition failed.");
     return { ok: false, error, ms: Date.now() - started };
   } finally {
-    await fsp.rm(tmpFile, { force: true }).catch(() => undefined);
+    // Windows: an antivirus reading the recording would leave it there without the retries (only done when recursive).
+    await fsp.rm(tmpFile, { force: true, recursive: true, maxRetries: 5 }).catch(() => undefined);
   }
 }
 
@@ -545,7 +547,7 @@ export async function downloadWhisperModel(
     const tmp = `${target}.${randomUUID()}.tmp`;
     try {
       await downloadOnce(spec, tmp, opts);
-      await fsp.rename(tmp, target);
+      await renameWithRetry(tmp, target, MODEL_RENAME_RETRY_MS);
       opts.onProgress?.({ phase: "verifying", percent: 100 });
       return { ok: true, modelPath: target };
     } catch (e) {

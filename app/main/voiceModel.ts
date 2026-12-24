@@ -4,6 +4,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import type { NeuralModelSpec } from "../shared/neuralVoice";
 import { t } from "../shared/i18n";
+import { MODEL_RENAME_RETRY_MS, renameWithRetry } from "./raceJournal";
 
 /**
  * Downloads the neural voice model into the user's data folder: file by file, resumed where a previous attempt
@@ -187,7 +188,7 @@ async function fetchFile(
     onBytes(-file.size);
     throw new RetryableError(t("{file} is damaged (checksum mismatch).", { file: file.name }));
   }
-  await fsp.rename(part, target);
+  await renameWithRetry(part, target, MODEL_RENAME_RETRY_MS);
 }
 
 /** Downloads every missing file of the model into `dir`, then writes the installed marker. */
