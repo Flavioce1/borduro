@@ -1,10 +1,14 @@
+import type { Language } from "./language";
+import { toSpokenText } from "./spoken";
+
 /**
  * Cuts spoken text into the pieces a voice reads one after the other.
  *
  * A neural voice synthesizes a whole piece before the first sound, so the first piece sets the delay before
  * the coach starts talking: it is kept short (the first sentence, or its first clause when the sentence is
- * long), and the next pieces are synthesized while the first one plays. The voice reads a short opening
- * ("Partly:", "Yes,") for longer than it takes to synthesize the next piece, so the cut leaves no gap.
+ * long), and each next piece is synthesized while the one before it plays. "Yes:" is heard in a quarter of a
+ * second, too short to synthesize a long clause: the piece after a short opening is kept short too, or the coach
+ * would fall silent after its first word.
  */
 
 /**
@@ -15,11 +19,14 @@ const SENTENCE_END = /(?<=[.!?…](?:\s?["»”)])?)\s+(?=[^\s»”)])/gu;
 /** A clause break inside a sentence: a comma, semicolon or colon followed by a space. */
 const CLAUSE_BREAK = /(?<=[,;:])\s+/gu;
 
-/** Words as the voice will say them: a figure ("340") is read as several words. */
+/** An opening of at most this many words plays for less time than a long clause takes to synthesize. */
+const SHORT_OPENING_WORDS = 3;
+
+/** Words as the voice will say them: a figure ("340") is read as several words, the " :" of French as none. */
 const words = (text: string) =>
   text
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((word) => /[\p{L}\d]/u.test(word))
     .reduce((sum, word) => sum + (/\d{3,}/.test(word) ? 3 : /\d{2}/.test(word) ? 2 : 1), 0);
 
 /** Sentences of the text, each with its final punctuation. */
@@ -33,7 +40,8 @@ export function splitSentences(text: string): string[] {
 export interface ChunkOptions {
   /**
    * A first sentence longer than this (in spoken words) is cut at its first clause break that leaves at least
-   * 3 words after it ("Partly: three hundred watts for two minutes." gives "Partly:" then the rest).
+   * 3 words after it ("Partly: three hundred watts for two minutes." gives "Partly:" then the rest). After a short
+   * opening, the rest is cut once more, at a clause break with at least 3 words on both sides.
    */
   firstMaxWords?: number;
 }
@@ -47,17 +55,26 @@ export function speechChunks(text: string, options: ChunkOptions = {}): string[]
   const sentences = splitSentences(text);
   const first = sentences[0];
   if (first === undefined || words(first) <= firstMaxWords) return sentences;
-  const head = firstClause(first);
-  return head ? [head, first.slice(head.length).trim(), ...sentences.slice(1)] : sentences;
+  const [head, rest] = cutClause(first, 1);
+  if (rest === undefined) return sentences;
+  const next = words(head) <= SHORT_OPENING_WORDS ? cutClause(rest, 3) : [rest];
+  return [head, ...next, ...sentences.slice(1)];
 }
 
-function firstClause(sentence: string): string | undefined {
-  for (const match of sentence.matchAll(CLAUSE_BREAK)) {
-    const head = sentence.slice(0, match.index).trim();
-    const tail = sentence.slice(match.index + match[0].length);
-    if (words(head) >= 1 && words(tail) >= 3) return head;
+/** The text cut at its first clause break with at least `minHead` words before it and 3 after, or left whole. */
+function cutClause(text: string, minHead: number): [string] | [head: string, rest: string] {
+  for (const match of text.matchAll(CLAUSE_BREAK)) {
+    const head = text.slice(0, match.index).trim();
+    const rest = text.slice(match.index + match[0].length).trim();
+    if (words(head) >= minHead && words(rest) >= 3) return [head, rest];
   }
-  return undefined;
+  return [text];
+}
+
+/** The text as the voice will read it, cut into pieces; only the first piece of an utterance is kept short. */
+export function spokenPieces(text: string, language: Language, first = true): string[] {
+  const clean = toSpokenText(text, language);
+  return first ? speechChunks(clean) : splitSentences(clean);
 }
 
 /**
