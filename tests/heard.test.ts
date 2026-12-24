@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { readable } from "../src/coach/heard";
+
+describe("readable", () => {
+  it("removes what a rider out of breath adds", () => {
+    expect(readable("Euh... je... je peux attaquer ?")).toBe("je peux attaquer ?");
+    expect(readable("um, how far, how far to the top?")).toBe("how far to the top?");
+    expect(readable("Can I, uh... can I go?")).toBe("can i go?");
+  });
+
+  it("keeps two numbers that follow each other", () => {
+    expect(readable("+80 W for 2 2 min")).toBe("+80 w for 2 2 min");
+  });
+
+  it("repairs words the speech recognizer takes for others", () => {
+    expect(readable("Je peux faire 300 ouates 2 minutes ?")).toBe("je peux faire 300 w 2 minutes ?");
+    expect(readable("Can I do 300 what's for 5 minutes?")).toBe("can i do 300 w for 5 minutes?");
+    expect(readable("Am I over fresh hold?")).toBe("am i over threshold?");
+    expect(readable("Là je suis au seul ou au-dessus ?")).toBe("la je suis au seuil ou au-dessus ?");
+    expect(readable("Je suis bien en zone de ?")).toBe("je suis bien en zone 2 ?");
+  });
+
+  it("leaves the same words alone where they make sense", () => {
+    expect(readable("je suis au seul endroit plat")).toContain("au seul endroit");
+    expect(readable("the old climb")).toBe("the old climb");
+    expect(readable("il va venir avec nous ?")).toContain("venir");
+    expect(readable("Jacques est fort ?")).toContain("jacques est fort");
+  });
+
+  it("joins a power cut in two numbers, and leaves a range alone", () => {
+    expect(readable("Can I do 300 20 watts?")).toBe("can i do 320 watts?".replace("watts", "w"));
+    expect(readable("je peux tenir 1 200 W ?")).toBe("je peux tenir 1200 w ?");
+    expect(readable("250-300 W")).toBe("250-300 w");
+  });
+
+  it("writes halves and quarters of an hour as minutes", () => {
+    expect(readable("pendant une demi-heure")).toBe("pendant 30 min");
+    expect(readable("for half an hour")).toBe("for 30 min");
+    expect(readable("un quart d'heure")).toBe("15 min");
+    expect(readable("three quarters of an hour")).toBe("45 min");
+    expect(readable("2 km et demi")).toBe("2.5 km");
+  });
+});
