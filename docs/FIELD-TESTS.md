@@ -230,7 +230,9 @@ and the ride could be started.
 Rouvy was only tried on public screenshots and on a simulated window.
 Zwift was tried the same day on that Mac, standing still and without sensors, on The Uber Pretzel: the route was found,
 but its length read 128.8 km against 129.0 km in the game, and the ride could not be started. The log gives 128.3 km
-and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets it start. Not tried again yet.
+and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets it start. Tried again
+the same day with that change, still at a standstill, on Four Horsemen: "about 90 km" (90.1 km in the game), 0 km and
+0 km/h as in the game, and the ride could be started. Not ridden yet.
 
 1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
 2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
