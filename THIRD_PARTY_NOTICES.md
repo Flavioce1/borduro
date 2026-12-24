@@ -1,9 +1,9 @@
 # Third-party notices
 
 Borduro is licensed under the [MIT License](LICENSE). It uses the third-party components below, under their own
-licenses, all permissive and compatible with MIT, with one exception noted below: the Supertonic 3 weights,
-which are downloaded at runtime and never stored in this repository. The full license texts ship with each package
-in `node_modules`, or at the linked repositories.
+licenses, all permissive and compatible with MIT, with two exceptions noted below, neither stored in this repository:
+the Supertonic 3 weights, downloaded at runtime, and Microsoft's C++ runtime, added to the Windows installers when they
+are built. The full license texts ship with each package in `node_modules`, or at the linked repositories.
 
 ## Code included in this repository
 
@@ -41,6 +41,12 @@ Node.js under their own licenses.
 These are copied into the installers by `scripts/fetch-tts-runtime.mjs` from the npm registry, at the version and
 integrity recorded in `package-lock.json`. Version 2 of sherpa-onnx no longer includes espeak-ng (GPL-3.0), and the
 voice Borduro uses does not need it.
+
+The Windows installers also carry four files of the Microsoft Visual C++ Runtime, unmodified, next to ONNX Runtime
+1.23.2, which needs them: `msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll` and `vcruntime140_1.dll`.
+Copyright (c) Microsoft Corporation. They are not under an open source license: they are "Distributable Code" of the
+[Microsoft Visual Studio license terms](https://visualstudio.microsoft.com/license-terms/), which allow an application
+to [ship them in its own folder](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files).
 
 ## Original assets
 

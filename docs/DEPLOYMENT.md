@@ -58,6 +58,10 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
   git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
   outside the asar archive. The voice model itself (~221 MB) is never packaged: the app downloads it into
   `userData/voices/` on first use. Without the runtime, the app falls back to the system voices.
+- **C++ runtime on Windows:** ONNX Runtime for Pocket and the screen reader needs four DLLs of Microsoft's C++ runtime,
+  which a new PC does not have. `scripts/fetch-tts-runtime.mjs` copies them from the Visual Studio of the computer that
+  builds, next to `onnxruntime_binding.node`: Windows looks there before any other copy, so an older one installed by
+  another program is never used. sherpa-onnx and `whisper-cli` contain their C++ runtime. Packaging stops without them.
 
 All three first build `whisper-cli` (section 3); packaging stops if the binary for an architecture is missing
 (`scripts/whisper/check-bundled.cjs`). CI builds installers without a certificate for every pull request and push to `main` (`package` job in

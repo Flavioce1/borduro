@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -116,6 +117,32 @@ for (const target of targets) {
   }
   fs.writeFileSync(stamp, integrity);
   console.log(`Pocket ${target} onnxruntime-node@${node.version}: ${native.join(", ")}`);
+}
+
+// Windows: the Pocket runtime needs Microsoft's C++ runtime, which a new PC does not have. Its files, copied from Visual
+// Studio (their license allows it), go next to the addon: Windows looks there first, before any older copy on the PC.
+const CRT_FILES = ["msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"];
+/** The version ONNX Runtime was linked with: an older runtime can crash it. */
+const CRT_MINIMUM = [14, 40];
+
+function visualStudioRuntime() {
+  if (process.platform !== "win32") throw new Error("The Windows runtime can only be prepared on Windows: it needs Visual Studio's C++ runtime.");
+  const vswhere = path.join(process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)", "Microsoft Visual Studio", "Installer", "vswhere.exe");
+  const { stdout } = spawnSync(vswhere, ["-products", "*", "-utf8", "-find", "VC\\Redist\\MSVC\\*\\x64\\Microsoft.VC*.CRT\\msvcp140.dll"], { encoding: "utf8" });
+  const found = (stdout ?? "")
+    .split(/\r?\n/)
+    .map((file) => ({ dir: path.dirname(file), version: (/\\MSVC\\(\d+)\.(\d+)/.exec(file) ?? []).slice(1).map(Number) }))
+    .filter(({ version: [major, minor] }) => major === CRT_MINIMUM[0] && minor >= CRT_MINIMUM[1])
+    .sort((a, b) => b.version[1] - a.version[1]);
+  if (!found[0]) throw new Error(`Visual Studio's C++ runtime ${CRT_MINIMUM.join(".")} or later was not found: install or update the C++ workload of Visual Studio.`);
+  return found[0].dir;
+}
+
+for (const target of targets.filter((name) => name.startsWith("win-"))) {
+  const crt = visualStudioRuntime();
+  const dest = path.join(root, "build", "tts-runtime", target, "pocket", "bin", "napi-v6", "win32", target.split("-")[1]);
+  for (const file of CRT_FILES) fs.copyFileSync(path.join(crt, file), path.join(dest, file));
+  console.log(`Pocket ${target}: ${CRT_FILES.join(", ")} from ${crt}`);
 }
 
 // The runtime tarballs omit Microsoft's license and third-party notices.
