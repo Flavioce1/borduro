@@ -121,6 +121,18 @@ describe("autosave of the race in progress", () => {
     expect(isRaceInProgress({ ...race(), journal: { date: "today" } })).toBe(false);
   });
 
+  it("leaves the next race's file alone when an earlier race is settled late", async () => {
+    const store = new RaceInProgressStore(file);
+    await store.write(race());
+    const next = race();
+    next.journal.date = new Date(startedAtMs + 3600_000).toISOString();
+    await store.write(next);
+    await store.clear(race().journal.date);
+    expect((await store.read())?.journal.date).toBe(next.journal.date);
+    await store.clear(next.journal.date);
+    expect(await store.read()).toBeUndefined();
+  });
+
   it("tracks and flushes an in-flight clear before quitting", async () => {
     const store = new RaceInProgressStore(file);
     await store.write(race());
