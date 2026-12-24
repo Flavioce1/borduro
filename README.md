@@ -174,7 +174,12 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
    - answers are read aloud (one click turns the voice off);
    - the coach also speaks first, after a short chime: reserve thresholds, heart rate, a lost sensor, the last
      kilometres (**Settings → The coach speaks first** turns it off);
-   - a handlebar remote can ask by voice and ask *Status?* (see below).
+   - a handlebar remote can ask by voice and ask *Status?* (see below);
+   - on a route you have ridden before, a strip shows the course from start to finish, where you are on it, and the
+     next climb: how far, how long, how steep. On a route Borduro does not know, it is simply not there.
+
+   <img src="docs/images/race-relief.jpg" alt="Race window on a known route: the course relief with the rider's position, and the next climb with its distance, length and grade" width="260">
+
 4. After the race, see power, heart rate and reserve on one time axis with each piece of advice at the moment it was
    given, and what you did in the two minutes that followed. Rate how useful each piece of advice was, and whether you blew up, in the race review or the
    journal (tracking over 5 races, Markdown export).
