@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace, saveRaceIfAbsent, writeFileAtomic } from "../app/main/raceJournal";
+import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace, saveRaceIfAbsent, writeFileAtomic } from "../app/main/raceJournal";
 import { isReplaySource, type RaceJournal } from "../app/shared/api";
 
 const race: RaceJournal = {
@@ -150,6 +150,44 @@ describe("isReplaySource", () => {
 });
 
 describe("writeFileAtomic", () => {
+  const held = () => Object.assign(new Error("held by another program"), { code: "EPERM" });
+
+  it("tries again when Windows holds the file for a moment", async () => {
+    const file = path.join(dir, "held.json");
+    const rename = vi.spyOn(fs, "rename").mockRejectedValueOnce(held()).mockRejectedValueOnce(held());
+    try {
+      await writeFileAtomic(file, "{}");
+      expect(rename).toHaveBeenCalledTimes(3);
+      expect(await fs.readdir(dir)).toEqual(["held.json"]);
+    } finally {
+      rename.mockRestore();
+    }
+  });
+
+  it("gives up in the end, and at once on a full disk, leaving the previous version and no temporary file", async () => {
+    const file = path.join(dir, "kept.json");
+    await writeFileAtomic(file, "before");
+    const rename = vi.spyOn(fs, "rename").mockRejectedValue(held());
+    try {
+      await expect(writeFileAtomic(file, "after")).rejects.toThrow("held by another program");
+      rename.mockClear();
+      rename.mockRejectedValue(Object.assign(new Error("no space"), { code: "ENOSPC" }));
+      await expect(writeFileAtomic(file, "after")).rejects.toThrow("no space");
+      expect(rename).toHaveBeenCalledTimes(1);
+    } finally {
+      rename.mockRestore();
+    }
+    expect(await fs.readFile(file, "utf8")).toBe("before");
+    expect(await fs.readdir(dir)).toEqual(["kept.json"]);
+  });
+
+  it("clears at launch what a crash left half written, and nothing else", async () => {
+    const names = ["race.json", "race.json.0b0e7a52-8d0c-4f0e-9a55-0123456789ab.tmp", "notes.tmp", "race.json.tmp"];
+    for (const name of names) await fs.writeFile(path.join(dir, name), "x");
+    await removeUnfinishedWrites([dir, path.join(dir, "missing")]);
+    expect((await fs.readdir(dir)).sort()).toEqual(["notes.tmp", "race.json", "race.json.tmp"]);
+  });
+
   it("fsyncs and closes the temp file before renaming it into place", async () => {
     const file = path.join(dir, "atomic.json");
     const events: string[] = [];

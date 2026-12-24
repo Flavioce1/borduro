@@ -7,6 +7,7 @@ import type { GameIconUrls, ScreenCaptureRequest, ScreenFrame, ScreenReading, Sc
 import type { AlertMonitorSnapshot } from "../../src/coach/alerts";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
+import type { RiderProgress } from "../../src/history/progress";
 import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { SessionSnapshot } from "../../src/live/session";
@@ -53,6 +54,8 @@ export type ProfileMessage =
       usedAllHistory: boolean;
       /** What the coach knows about the rider, computed from the whole history (weight is added at question time). */
       rider: RiderFacts;
+      /** The last weeks of training, for the profile screen only: never sent to the coach. */
+      progress: RiderProgress;
     }
   | { ok: false; error: string };
 

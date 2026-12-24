@@ -64,6 +64,12 @@ describe("whisper-cli lookup", () => {
     ]);
   });
 
+  it("leaves out the relative folders of the PATH", () => {
+    const found = whisperBinaryCandidates({}, "darwin", ".:bin:/usr/bin");
+    expect(found.every((file) => file.startsWith("/"))).toBe(true);
+    expect(whisperBinaryCandidates({}, "win32", ".;tools;C:\\tools")).toEqual(["C:\\tools\\whisper-cli.exe", "C:\\tools\\whisper-cpp.exe"]);
+  });
+
   it.skipIf(process.platform === "win32")("prefers the bundled binary to one on the PATH, and the settings path to both", async () => {
     const bundledDir = path.join(dir, "bundled");
     const bundled = await touch(path.join(bundledDir, "whisper-cli"));
@@ -217,6 +223,17 @@ describe("speech model download", () => {
       expect(await fs.readFile(res.modelPath!)).toEqual(payload);
       expect(progress.at(-1)).toBe(100);
       expect(await fs.readdir(path.join(dir, "models"))).toEqual(["ggml-base-q5_1.bin"]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("stops at once when the file is larger than expected", async () => {
+    const server = await serve((_n, res) => res.end(Buffer.concat([payload, Buffer.from("more")])));
+    try {
+      expect(await downloadWhisperModel(dir, spec(server.url), fast)).toEqual({ ok: false, error: "ggml-base-q5_1.bin is larger than expected." });
+      expect(server.requests()).toBe(1);
+      expect(await fs.readdir(path.join(dir, "models"))).toEqual([]);
     } finally {
       await server.close();
     }

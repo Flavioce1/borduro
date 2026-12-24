@@ -8,6 +8,12 @@ import { t } from "../../../shared/i18n";
 /** A repeat of the same question is ignored for this long while its answer is still pending. */
 const REPEAT_ASK_MS = 1500;
 
+/** A failure that took this long kept the rider waiting (a refusal or no network at all fails at once). */
+const SLOW_FAILURE_MS = 3000;
+/** After this many slow failures in a row, the model is left alone for a while: answers come at once, computed. */
+const SLOW_FAILURES = 2;
+const MODEL_PAUSE_MS = 60_000;
+
 export interface Exchange {
   /** When the question was asked, in race time (s). */
   at: number;
@@ -55,6 +61,8 @@ export class Questions {
   private readonly pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest }>();
   private reqCounter = 0;
   private lastTargetRiderId: string | undefined;
+  private slowFailures = 0;
+  private modelPausedAtMs: number | undefined;
 
   constructor(private readonly o: QuestionsOptions) {}
 
@@ -169,7 +177,12 @@ export class Questions {
 
   /** Has the model phrase the answer; the text computed by the code stays when it fails. */
   private async phrase(ex: Exchange, request: CoachRequest, note: string | undefined): Promise<void> {
+    if (this.modelPaused()) {
+      ex.error = "The model was too slow a moment ago";
+      return;
+    }
     const requestId = `req-${++this.reqCounter}`;
+    const startedAt = performance.now();
     this.pendingStreams.set(requestId, { exchange: ex, request });
     try {
       const r = await window.coach.phrase(request, requestId);
@@ -187,7 +200,22 @@ export class Questions {
       ex.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.pendingStreams.delete(requestId);
+      this.noteModel(ex.error === undefined, performance.now() - startedAt);
     }
+  }
+
+  /** The pause ends by itself: the next question tries the model again, once. */
+  private modelPaused(): boolean {
+    if (this.modelPausedAtMs === undefined) return false;
+    const sinceMs = Date.now() - this.modelPausedAtMs;
+    if (sinceMs >= 0 && sinceMs < MODEL_PAUSE_MS) return true;
+    this.modelPausedAtMs = undefined;
+    return false;
+  }
+
+  private noteModel(answered: boolean, tookMs: number): void {
+    if (answered) this.slowFailures = 0;
+    else if (tookMs >= SLOW_FAILURE_MS && ++this.slowFailures >= SLOW_FAILURES) this.modelPausedAtMs = Date.now();
   }
 }
 
