@@ -46,3 +46,9 @@ export function readAddress(typed: string): Address {
   if (parsed.protocol !== "http:") return { problem: "invalid" };
   return local ? { url: text } : { problem: "insecure" };
 }
+
+/** Whether two addresses lead to the same place (scheme, host and port); false when either cannot be used. */
+export function sameOrigin(a: string, b: string): boolean {
+  const [from, to] = [readAddress(a), readAddress(b)];
+  return "url" in from && "url" in to && new URL(from.url).origin === new URL(to.url).origin;
+}
