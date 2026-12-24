@@ -89,7 +89,8 @@ flowchart LR
    path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
    Reasoning models work too: their thinking is never shown or read aloud, only the answer.
 
-More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
+More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). The models against published studies, and their limits:
+[docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
 ## Features
 

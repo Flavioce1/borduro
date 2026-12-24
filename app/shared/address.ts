@@ -28,7 +28,8 @@ export type Address = { url: string } | { problem: "missing" | "invalid" | "inse
 export function readAddress(typed: string): Address {
   const text = typed.trim().replace(/\/+$/, "");
   if (!text) return { problem: "missing" };
-  if (/\s/.test(text)) return { problem: "invalid" };
+  // A path is added after the address: a query or a fragment, as copied from a browser, would swallow it.
+  if (/[\s?#]/.test(text)) return { problem: "invalid" };
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
   let parsed: URL;
   try {

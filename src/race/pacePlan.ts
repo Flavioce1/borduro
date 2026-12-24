@@ -1,5 +1,6 @@
 import { profileDoubt, type CriticalPowerModel } from "../engine/criticalPower";
 import { effortCap, type ShortBests } from "../engine/shortEfforts";
+import { longEffortCap } from "../engine/longEfforts";
 import { WBalanceTracker } from "../engine/wBalance";
 import { DEFAULT_RIDE_PARAMS, steadySpeedMs, type RideParams } from "../game/virtualSpeed";
 import { detectFeatures } from "./ahead";
@@ -82,21 +83,9 @@ const START_MARGIN_M = 200;
 /** The distance on screen is rounded to 100 m: it may end just past the known road. */
 const END_MARGIN_M = 100;
 const MIN_COURSE_M = 1000;
-/** Critical power fitted on 5 and 20 minutes is not held for hours: past an hour the plan's average power falls. */
-const HOUR_S = 3600;
 const MIN_SPEED_MS = 0.5;
 
 const factorOf = (gradePct: number) => Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, 1 + POWER_PER_GRADE * gradePct));
-
-/**
- * The highest average power for a race of `seconds`. Up to an hour the reserve alone decides. Beyond, the average
- * falls from the model's one-hour power along the power law through the rider's own 5 and 20-minute efforts.
- */
-function averageCap({ cp, wPrime }: CriticalPowerModel, seconds: number): number {
-  if (seconds <= HOUR_S) return Number.POSITIVE_INFINITY;
-  const exponent = Math.log((cp + wPrime / 1200) / (cp + wPrime / 300)) / Math.log(4);
-  return (cp + wPrime / HOUR_S) * (seconds / HOUR_S) ** exponent;
-}
 
 interface Stretch {
   kind: PaceSectionKind;
@@ -221,7 +210,7 @@ export function pacePlan({ course, toM, model, weightKg, bests }: PacePlanInput)
     if ((balanceAt[end] as number) < FINISH_FLOOR * model.wPrime) return false;
     const total = secondsAt[end] as number;
     const average = averagePower(stretches, powers, secondsAt);
-    return average <= averageCap(model, total) && average <= effortCap(total, bests);
+    return average <= longEffortCap(model, total) && average <= effortCap(total, bests);
   };
 
   // Whole watts, as shown: the figures of the plan are those of the powers on screen, not of finer ones.
