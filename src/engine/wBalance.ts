@@ -2,11 +2,14 @@ import type { CriticalPowerModel } from "./criticalPower";
 
 /**
  * Tracks the remaining W′ balance, in joules.
- * Above cp, W′ is depleted; below cp, it recovers.
- * Recovery follows Skiba's differential model (an estimate, not a measurement).
+ * Above cp, W′ is depleted by the energy spent above it. Below cp, what was spent comes back exponentially, with the
+ * time constant of Skiba's differential model: τ = W′ / (cp − power). Nothing comes back at cp, little just under it.
  *
- * The value can go negative: this means the model underestimates
- * your capacity (or your profile is out of date). The coach must then say so.
+ * Recovery is an estimate, not a measurement: close in repeated efforts, it refills too fast in the minutes after the
+ * reserve has been emptied (see docs/PHYSIOLOGY.md).
+ *
+ * The value can go negative: the profile is out of date, or this recovery is slower than the rider's.
+ * The coach must then say so.
  */
 export class WBalanceTracker {
   private balance: number;
@@ -22,9 +25,9 @@ export class WBalanceTracker {
     if (power > cp) {
       this.balance -= (power - cp) * dtS;
     } else {
-      const deficit = cp - power;
-      const tau = 546 * Math.exp(-0.01 * deficit) + 316;
-      this.balance += ((wPrime - this.balance) / tau) * dtS;
+      // The exact solution for a constant power over the step: the length of the step does not matter.
+      const spent = wPrime - this.balance;
+      this.balance = wPrime - spent * Math.exp((-(cp - power) * dtS) / wPrime);
     }
     if (this.balance > wPrime) this.balance = wPrime;
     return this.balance;
