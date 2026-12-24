@@ -223,7 +223,7 @@ replace the ride below.
 **Status: no ride yet.** On December 24, 2026, on a Mac with MyWhoosh in a window, standing still and without sensors,
 the game was detected and its window captured, but only the power (0 W) was read: the icon that touches each value was
 mistaken for a digit. The values are now located on the pixels, icon left out. On the picture of that window, all five
-zeros are read at eight sizes; on 160 variants of it with other values and backgrounds, no number was wrong, and 88%
+zeros are read at four sizes; on 160 variants of it with other values and backgrounds, no number was wrong, and 88%
 of the distances, 92% of the speeds and nearly all the others were read. This fix has not been tried in the game yet.
 Rouvy was only tried on public screenshots and on a simulated window.
 
