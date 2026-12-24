@@ -1,0 +1,233 @@
+/**
+ * Compares models from the answers saved by run.ts, and draws the charts of docs/COACH-MODELS.md.
+ *
+ *   npx tsx scripts/coach-eval/compare.ts                 # tables of the published comparison
+ *   npx tsx scripts/coach-eval/compare.ts my-answers/     # the same tables for your own files
+ *   npx tsx scripts/coach-eval/compare.ts --charts docs/images
+ *
+ * The answers are scored again each time with the current checks (check.ts) and situations (scenarios.ts): a check
+ * that changes applies to every model, without asking them anything again.
+ */
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { gradesChart, speedChart, type Theme } from "./charts";
+import { checkAnswer, GRADES, requestOf, type AnswerCheck, type Grade } from "./check";
+import { SCENARIOS, type Scenario } from "./scenarios";
+
+/** What run.ts saves with --out. */
+export interface AnswersFile {
+  model: string;
+  provider: string;
+  date: string;
+  /** Absent when the server chose. */
+  temperature?: number;
+  runs: number;
+  answers: SavedAnswer[];
+}
+
+export interface SavedAnswer {
+  scenario: string;
+  run: number;
+  text: string;
+  /** Only when the questions were asked one at a time. */
+  firstMs?: number;
+  totalMs?: number;
+  promptTokens?: number;
+  error?: string;
+}
+
+export interface Scored {
+  scenario: Scenario;
+  run: number;
+  text: string;
+  check: AnswerCheck;
+}
+
+const CASES = new Map(SCENARIOS.map((scenario) => [scenario.name, { scenario, request: requestOf(scenario).request }]));
+
+/** Scores saved answers; those to a situation that no longer exists are left out. */
+export function scoreAnswers(answers: readonly SavedAnswer[]): Scored[] {
+  return answers.flatMap(({ scenario: name, run, text }) => {
+    const known = CASES.get(name);
+    return known ? [{ scenario: known.scenario, run, text, check: checkAnswer(text, known.request, known.scenario) }] : [];
+  });
+}
+
+export const share = (scored: readonly Scored[], test: (s: Scored) => boolean) => (scored.length === 0 ? 0 : scored.filter(test).length / scored.length);
+
+export const gradeShares = (scored: readonly Scored[]) =>
+  Object.fromEntries(GRADES.map((grade) => [grade, share(scored, (s) => s.check.grade === grade)])) as Record<Grade, number>;
+
+const isGood = (s: Scored) => s.check.grade === "good";
+const isFrench = (s: Scored) => s.scenario.context.language === "fr";
+
+/** Repeatable pseudo-random numbers (mulberry32): the same answers always give the same intervals. */
+function random(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+const DRAWS = 4000;
+
+/**
+ * 95 % interval of a value per situation, by drawing the situations again with replacement. The runs of a situation
+ * stay together: three answers to the same question are not three independent proofs.
+ */
+export function interval(perSituation: readonly number[]): [low: number, high: number] {
+  const n = perSituation.length;
+  if (n === 0) return [0, 0];
+  const next = random(1);
+  const means = Array.from({ length: DRAWS }, () => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += perSituation[Math.floor(next() * n)]!;
+    return sum / n;
+  }).sort((a, b) => a - b);
+  return [means[Math.floor(0.025 * DRAWS)]!, means[Math.ceil(0.975 * DRAWS) - 1]!];
+}
+
+/** Share of good answers in each situation, in the order of SCENARIOS. */
+export function goodBySituation(scored: readonly Scored[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const { name } of SCENARIOS) {
+    const own = scored.filter((s) => s.scenario.name === name);
+    if (own.length > 0) out.set(name, share(own, isGood));
+  }
+  return out;
+}
+
+/** Good answers of one model minus those of another on the same situations: an interval without 0 is a real difference. */
+export function difference(a: readonly Scored[], b: readonly Scored[]): { mean: number; low: number; high: number } {
+  const other = goodBySituation(b);
+  const deltas = [...goodBySituation(a)].flatMap(([name, value]) => (other.has(name) ? [value - other.get(name)!] : []));
+  const [low, high] = interval(deltas);
+  return { mean: deltas.reduce((sum, d) => sum + d, 0) / Math.max(1, deltas.length), low, high };
+}
+
+export interface ModelInfo {
+  id: string;
+  label: string;
+  maker: string;
+  released: string;
+  parametersB: number;
+  fileGB: number;
+  licence: string;
+  gguf: string;
+  ollama?: string;
+}
+
+interface Model extends ModelInfo {
+  scored: Scored[];
+  firstMs?: number;
+  totalMs?: number;
+}
+
+const median = (values: readonly number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted.length === 0 ? undefined : (sorted[Math.floor(sorted.length / 2)] as number);
+};
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const readJson = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
+
+function readAnswers(folder: string): Map<string, AnswersFile> {
+  if (!existsSync(folder)) return new Map();
+  const files = readdirSync(folder).filter((f) => f.endsWith(".json"));
+  return new Map(files.map((f) => readJson<AnswersFile>(join(folder, f))).map((file) => [file.model, file]));
+}
+
+function load(answersFolder: string, speedFolder: string): Model[] {
+  const known = new Map(readJson<ModelInfo[]>(here("./models.json")).map((m) => [m.id, m]));
+  const speed = readAnswers(speedFolder);
+  return [...readAnswers(answersFolder).values()]
+    .map((file) => {
+      const timed = (speed.get(file.model) ?? file).answers;
+      return {
+        ...(known.get(file.model) ?? { id: file.model, label: file.model, maker: "", released: "", parametersB: 0, fileGB: 0, licence: "", gguf: "" }),
+        scored: scoreAnswers(file.answers),
+        firstMs: median(timed.flatMap((a) => a.firstMs ?? [])),
+        totalMs: median(timed.flatMap((a) => a.totalMs ?? [])),
+      };
+    })
+    .sort((a, b) => share(b.scored, isGood) - share(a.scored, isGood));
+}
+
+const pct = (value: number) => `${Math.round(value * 100)}`;
+const seconds = (ms: number | undefined) => (ms === undefined ? "" : `${(ms / 1000).toFixed(1)} s`);
+
+function table(head: string[], rows: string[][]): string {
+  return [head, head.map(() => "---"), ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
+}
+
+function tables(models: readonly Model[]): string {
+  const best = models[0];
+  const situations = new Set(best?.scored.map((s) => s.scenario.name));
+  const answers = best?.scored.length ?? 0;
+  const kinds = [...new Set(SCENARIOS.map((s) => s.expect.kind))];
+  return [
+    `${situations.size} situations, ${answers} answers per model, in percent.`,
+    table(
+      ["Model", "Good", "95 % interval", ...GRADES.slice(1).map((g) => g[0]!.toUpperCase() + g.slice(1)), "File", "First words", "Whole answer"],
+      models.map((m) => {
+        const [low, high] = interval([...goodBySituation(m.scored).values()]);
+        const g = gradeShares(m.scored);
+        return [m.label, `**${pct(g.good)}**`, `${pct(low)} to ${pct(high)}`, ...GRADES.slice(1).map((k) => pct(g[k])), m.fileGB ? `${m.fileGB.toFixed(1)} GB` : "", seconds(m.firstMs), seconds(m.totalMs)];
+      }),
+    ),
+    "Share of answers that pass each check, whether the app gives them or not.",
+    table(
+      ["Model", "No invented number", "Expected content", "Nothing false", "No false alarm", "35 words", "2 numbers", "Wording", "Language"],
+      models.map(({ label, scored }) => [
+        label,
+        pct(share(scored, (s) => s.check.invented.length === 0)),
+        pct(share(scored.filter((s) => s.check.expected !== undefined), (s) => s.check.expected === true)),
+        pct(share(scored.filter((s) => s.scenario.wrong), (s) => !s.check.wrong)),
+        pct(share(scored, (s) => !s.check.falseAlarm)),
+        pct(share(scored, (s) => !s.check.tooLong)),
+        pct(share(scored, (s) => !s.check.tooManyNumbers)),
+        pct(share(scored, (s) => s.check.style.length === 0)),
+        pct(share(scored, (s) => !s.check.otherLanguage)),
+      ]),
+    ),
+    "Good answers by language, by situation already used to write the prompt or not, and by kind of question.",
+    table(
+      ["Model", "English", "French", "Seen", "New", ...kinds],
+      models.map(({ label, scored }) => [
+        label,
+        ...[(s: Scored) => !isFrench(s), isFrench, (s: Scored) => !!s.scenario.tuned, (s: Scored) => !s.scenario.tuned, ...kinds.map((k) => (s: Scored) => s.scenario.expect.kind === k)].map(
+          (keep) => pct(share(scored.filter(keep), isGood)),
+        ),
+      ]),
+    ),
+    `Good answers compared with ${best?.label ?? ""} on the same situations, in points.`,
+    table(
+      ["Model", "Difference", "95 % interval"],
+      models.slice(1).map((m) => {
+        const d = difference(m.scored, best!.scored);
+        return [m.label, pct(d.mean), `${pct(d.low)} to ${pct(d.high)}`];
+      }),
+    ),
+  ].join("\n\n");
+}
+
+function main() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { charts: { type: "string" }, speed: { type: "string" } } });
+  const models = load(positionals[0] ?? here("./results/answers"), values.speed ?? here("./results/speed"));
+  if (models.length === 0) throw new Error("No answers found: save some with run.ts --out.");
+  console.log(tables(models));
+  if (!values.charts) return;
+  const grades = models.map((m) => ({ label: m.label, shares: gradeShares(m.scored) }));
+  const speeds = models.flatMap((m) => (m.firstMs === undefined ? [] : [{ label: m.label, good: share(m.scored, isGood), firstS: m.firstMs / 1000 }]));
+  for (const theme of ["light", "dark"] as Theme[]) {
+    writeFileSync(join(values.charts, `coach-models-${theme}.svg`), gradesChart(grades, theme));
+    writeFileSync(join(values.charts, `coach-models-speed-${theme}.svg`), speedChart(speeds, theme));
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
