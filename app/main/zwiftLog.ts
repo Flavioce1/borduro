@@ -62,7 +62,9 @@ export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLo
   if (!Number.isFinite(routeM) || routeM <= 0) return undefined;
   const safeLeadin = Number.isFinite(leadinM) && leadinM > 0 ? leadinM : 0;
   const safeAscent = Number.isFinite(ascentM) && ascentM >= 0 ? ascentM : 0;
-  const name = lastMatch(content, ROUTE_NAME_RE)?.[1]?.trim();
+  // The name comes before the stats. A route just set has no stats yet: until they come, the route before it stands,
+  // rather than a new name with the length of the old one.
+  const name = lastMatch(content.slice(0, last.index), ROUTE_NAME_RE)?.[1]?.trim();
   return {
     ...(name && { name }),
     ...rideState(content),
@@ -97,8 +99,10 @@ export function watchZwiftLog(
     if (stopped || mtimeMs === lastMtimeMs) return;
     lastMtimeMs = mtimeMs;
     try {
-      const content = await retryWhileHeld(() => fs.promises.readFile(file, "utf8"), GAME_FILE_WAITS_MS);
+      const text = await retryWhileHeld(() => fs.promises.readFile(file, "utf8"), GAME_FILE_WAITS_MS);
       if (stopped) return;
+      // The game may be in the middle of a line: half a position or half a name is not one.
+      const content = text.slice(0, text.lastIndexOf("\n") + 1);
       onRoute(parseZwiftLogRoute(content, mtimeMs));
       onPositions?.(parseLogPositions(content, Date.now()));
       onContent?.(content, mtimeMs);
