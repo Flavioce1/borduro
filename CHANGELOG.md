@@ -213,6 +213,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The natural voice says French words it misread: "watts" without its t, "soixante" with an x, "vingt pour cent" with a
+  k, "Partiel" with a t. The gap to another rider is said "12 seconds ahead" instead of "plus 12 seconds", durations
+  "2 minutes 30", and "90 tr/min", "1h05" and "5 min 0 s" are read as a person would.
 - Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
   llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
   20 s. Borduro now asks it to answer at once.

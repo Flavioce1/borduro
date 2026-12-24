@@ -73,7 +73,7 @@ describe("figures read aloud", () => {
     const aloud = (text: string, language: Language) => spellNumbers(toSpokenText(text, language), language);
     expect(aloud("Zone 2 is 45–61 W.", "en")).toBe("Zone two is forty-five to sixty-one watts.");
     expect(aloud("La zone 2, c'est 45–61 W.", "fr")).toBe("La zone deux, c'est quarante-cinq à soixante et un watts.");
-    expect(aloud("Hold it for 1:30, then 0:45.", "en")).toBe("Hold it for one minute thirty seconds, then forty-five seconds.");
+    expect(aloud("Hold it for 1:30, then 0:45.", "en")).toBe("Hold it for one minute thirty, then forty-five seconds.");
     expect(aloud("Encore 21 min 1 s, dans 1 200 m.", "fr")).toBe("Encore vingt et une minutes une seconde, dans mille deux cents mètres.");
     expect(aloud("Rien sur les 10 prochains km.", "fr")).toBe("Rien sur les dix prochains kilomètres.");
   });

@@ -392,8 +392,9 @@ facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is 
 the evaluation below, a small local model repeated it word for word, figures included.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
-read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
-template answer, spoken when the model does not answer.
+read a letter), "W′" becomes "reserve", brackets and separators become pauses, "+12 s" becomes "12 seconds ahead" and
+"2 min 30 s" becomes "2 minutes 30". This also covers the instant template answer, spoken when the model does not
+answer.
 
 The voice is Borduro's own natural voice when it is downloaded, a system voice otherwise. The system voices are
 ranked from the system list: downloaded premium or neural voices first, then the natural voices of the main region,
@@ -479,6 +480,14 @@ garbled a quarter of the French words; more than two threads or the CoreML provi
 The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
 with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
 evaluation below.
+
+It also reads French letter by letter in places: "watts" lost its t at the end of a sentence, "soixante" was said with
+an x, "vingt pour cent" with a k, "Partiel" with a t, and "320 W vident ta réserve" as "vidant". Whisper hides most of
+these, because it writes the word it expects, so the audio was read by a
+[phoneme recognizer](https://huggingface.co/Cnam-LMSSC/wav2vec2-french-phonemizer) and compared with the reference
+pronunciation. [`frenchVoice.ts`](../src/coach/frenchVoice.ts) respells those words the way they sound ("watte",
+"soissante", "vint"), for this voice only: the screen, the system voices and Pocket keep the real spelling. On twelve
+sentences made of the difficult words, read once by each of the ten voices, wrong sounds fell from 12.6 % to 4.5 %.
 
 The Supertonic defaults were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
 twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
