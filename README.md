@@ -252,7 +252,7 @@ what it offers (progress, grade, course profile, event, riders nearby, ride hist
 | Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it (**untested**) |
 | Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None | None |
 | Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance | None: the rider types the distance |
-| Riders nearby | Sauce for Zwift (optional), in memory only | None | None |
+| Riders nearby | Sauce for Zwift (optional), names never saved | None | None |
 | Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) | None (import FIT files or connect Strava) |
 
 **Zwift** is read from the files it writes on the rider's computer ([`src/game/zwift.ts`](src/game/zwift.ts)).
@@ -341,6 +341,8 @@ locally and the audio file is deleted right away; the coach's voice is synthesiz
 race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
 leaves the computer. API keys and the access token are encrypted with the system keychain, never sent back to the interface, and
 forgotten when you change the address they were saved for.
+**Settings → Your data** saves your races, imported rides and preferences to a file (never a key or a token), restores
+it, or erases everything Borduro keeps about you.
 See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap

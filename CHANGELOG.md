@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
+  back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
+  is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
+  a confirmation; the games' own files are never touched.
 - A pace plan on the start screen, for a race on a Zwift route ridden before: the power to aim for on each climb,
   descent and flat stretch, an estimated time and the reserve left all along. It is computed from the course and the
   power profile, without a language model, for a rider alone. When the course, the profile or the weight is missing,
@@ -137,6 +141,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
+  vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
+  made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
+  moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
@@ -177,12 +185,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
-  When saving or discarding it fails, the message says so instead of "Could not resume the race".
-- "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
+- Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
+  "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
+  When saving or discarding it fails, the message says so instead of "Could not resume the race".
+- "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
@@ -264,6 +274,12 @@ All notable changes to this project are documented here. The format follows
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered
   again with `https://`.**
+- The check of the coach's answers reads figures in any characters and in kilowatts, no longer takes the figures of a
+  free question for facts, and recognizes a yes in either language or without the word.
+- The name of a rider nearby is also removed from a free question when it is said in part, without its team tag or with
+  other separators, and it is no longer saved in the race journal. Web addresses without `http` and phone numbers in
+  more layouts are removed too. [docs/LEGAL.md](docs/LEGAL.md) says what the journal keeps about the riders around,
+  that a full copy of each imported ride is kept, and what stays after disconnecting Strava.
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
 - The server also refuses to start with an access token under 16 characters when it is open to the network, which

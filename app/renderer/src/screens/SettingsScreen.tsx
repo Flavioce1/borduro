@@ -8,9 +8,10 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLab
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { StravaStatusMessage } from "../../../shared/api";
+import type { RestoreMessage, StravaStatusMessage } from "../../../shared/api";
 import { AddressField, validAddress } from "../components/AddressField";
 import { aiAddressValid, aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
+import { DataPanel } from "../components/DataPanel";
 import { GameIcon } from "../components/GameIcon";
 import { RemoteKeys } from "../components/RemoteKeys";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
@@ -23,7 +24,7 @@ import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
 import { configureSfx, playSfx } from "../sfx/sfx";
 
-export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange, onDirtyChange, leaving, onLeave }: {
+export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange, onDirtyChange, leaving, onLeave, restored, onRestored }: {
   settings: Settings;
   onSaved: (settings: Settings) => void;
   onProfileReload?: () => void;
@@ -37,6 +38,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   /** The rider asked to leave with unsaved changes: the form asks what to do with them. */
   leaving: boolean;
   onLeave: (leave: boolean) => void;
+  /** The backup just restored: the form was opened again with its settings. */
+  restored?: RestoreMessage;
+  onRestored: (result: RestoreMessage & { ok: true }) => void;
 }) {
   const [devices, setDevices] = useState(settings.devices);
   const [dir, setDir] = useState(settings.activitiesDir);
@@ -311,6 +315,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
             </FieldGroup>
             <Button type="button" variant="outline" className="mt-5" onClick={onDiagnostic}>{t("Sensor diagnostics")}</Button>
           </section>
+          <DataPanel unsaved={dirty} restored={restored} onRestored={onRestored} />
         </div>
 
         <div className="grid min-w-0 gap-5">
@@ -457,7 +462,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="rivals-enabled">{t("Read nearby riders")}</FieldLabel>
-                  <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (kept in memory only).")}</FieldDescription>
+                  <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (names are not saved).")}</FieldDescription>
                 </FieldContent>
                 <Switch id="rivals-enabled" checked={rivalsEnabled} onCheckedChange={setRivalsEnabled} />
               </Field>
