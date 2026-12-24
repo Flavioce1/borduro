@@ -9,6 +9,8 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   main: {
     build: {
+      // Like the window's packages, the ride file reader goes into the built files: installers leave node_modules out.
+      externalizeDeps: { exclude: ["fit-file-parser"] },
       rolldownOptions: {
         input: {
           index: resolve("app/main/index.ts"),
