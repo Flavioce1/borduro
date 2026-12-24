@@ -181,6 +181,27 @@ describe("a route ridden twice", () => {
     expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
   }, 30_000);
 
+  it("keeps the road of the race in its journal, without the cool-down", async () => {
+    await second();
+    live.start(10_500);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > EARLY_LOOP.firstFinishM);
+    await live.ride(() => live.zwift.distanceM > EARLY_LOOP.firstFinishM + 800);
+    // The ride is saved in the game and another route is chosen: the road stays that of the race.
+    live.zwift.saveRide(live.nowMs);
+    await live.wait(10);
+    live.zwift.chooseRoute(PLAIN_LOOP, live.nowMs);
+    await live.wait(5);
+    const engine = live.engine as RaceEngine;
+    engine.stop();
+    const { road } = engine.journal();
+    expect(road?.route).toBe(EARLY_LOOP.name);
+    expect(Math.abs((road?.distanceM ?? 0) - EARLY_LOOP.firstFinishM)).toBeLessThan(HUD_TOLERANCE_M);
+    const alt = (road?.altM ?? []).filter((v) => v !== null);
+    // 1.5 km at 5 %.
+    expect(Math.max(...alt) - Math.min(...alt)).toBeGreaterThan(65);
+  }, 30_000);
+
   it("announces the climb ahead", async () => {
     await second();
     live.start(10_500);

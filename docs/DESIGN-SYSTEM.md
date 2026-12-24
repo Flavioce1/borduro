@@ -100,6 +100,9 @@ colors of that theme: a new mark of this kind must be added to that list in `int
 - The relief strip of the race window draws the course from start to finish: one line with a wash under it, the next
   climb filled, the road already ridden faded, a dot for the rider. Distance, length and grade of the climb are written
   above it. It takes the place of the progress bar, only when the road ahead is known; road nobody rode is left blank.
+- The image to share is a poster of the race, 4:5, drawn on a canvas with the stage's tokens, the same in both themes: the
+  route as its title, three figures, the relief over distance, the power over time. Its light falls along the lean. Personal figures
+  (heart rate, W/kg, weight) are switches, off each time; the canvas carries what it says as its `aria-label`.
 - Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
 
 ## Screen readers
@@ -175,7 +178,7 @@ configuration is in `components.json`.
 | Start | The stage with the power profile, then sensors, target distance and the start button; underneath, the pace plan of a race on a known route. |
 | Profile | Critical power and W′ reserve, the last 12 weeks of training and recent records, the power curve and best efforts, key terms. |
 | In race | A floating window: the relief strip when the course is known, the verdict up front, reserve and power below, shortcuts at the bottom. |
-| Review and journal | Advice with its verdict, usefulness ratings, measurements, Markdown export. |
+| Review and journal | Advice with its verdict, usefulness ratings, measurements, image to share, Markdown export. |
 | Settings | Profile, sensors, the rider's data (backup, restore, erase), coach AI, voice and sounds, with access to diagnostics. |
 
 Below 860 px, the start screen stacks; below 720 px, every section does. Below 520 px, the navigation moves under the application name. The floating window
