@@ -1,5 +1,4 @@
-import { figuresIn, type Figure } from "./figures";
-import type { Language } from "./language";
+import { figuresIn, plainText, type Figure } from "./figures";
 import { buildMessage } from "./prompt";
 import type { CoachRequest } from "./request";
 import { splitSentences } from "./speechChunks";
@@ -18,13 +17,16 @@ import { splitSentences } from "./speechChunks";
  */
 const EXPLANATIONS = /\((?:go|bridge|stronger) = [^)]*\)|\(heart rate > [^)]*\)|since minutes 5 to 10/g;
 
+/** A question the rules do not recognize comes in the rider's own words, whose figures nobody computed. */
+const OWN_WORDS = /^Question \(the rider's own words\): .*$/m;
+
 /** Figures of the facts, kept while the answer to this request streams in. */
 const factsOf = new WeakMap<CoachRequest, Figure[]>();
 
 function factFigures(request: CoachRequest): Figure[] {
   let facts = factsOf.get(request);
   if (!facts) {
-    facts = figuresIn(buildMessage(request).replace(EXPLANATIONS, ""));
+    facts = figuresIn(buildMessage(request).replace(OWN_WORDS, "").replace(EXPLANATIONS, ""));
     factsOf.set(request, facts);
   }
   return facts;
@@ -58,40 +60,47 @@ function sameNumber(said: Figure, fact: Figure): boolean {
 /** A small number in words without a unit is rarely a measure: "one more push", "the two of you". */
 const isWording = (f: Figure) => f.words && f.unit === undefined && f.value < 20;
 
+const YES = /^(?:yes|yeah|yep|yup|sure|of course|certainly|absolutely|definitely|do it|let's go|go for it|oui|ouais|bien sûr|carrément|absolument|certainement|vas-y|allez-y|fonce)(?!\p{L}| not| pas)/iu;
+/** "Attack now", "go, 450 watts", "tu peux y aller": a yes without the word. Not "go easy", nor "attacking is too hard". */
+const PUSH = /^(?:(?:go|attack|bridge|push|attaque|lance-toi)(?=\s*(?:[,.!:;]|$|(?:now|hard|ahead|at|maintenant|à)(?!\p{L})))|you can (?:go|attack|bridge|do it|push)(?!\p{L})|tu peux (?:y aller|attaquer|foncer|le faire)(?!\p{L}))/iu;
+const NO = /^(?:(?:no|nope)(?!\p{L}| (?:problem|worries|stress|doubt))|non(?!\p{L})|(?:absolutely|certainly|definitely|of course) not(?!\p{L})|(?:absolument|certainement|bien sûr) pas(?!\p{L}))/iu;
+
+/**
+ * How the answer starts, where the decision is, without quotes nor a first "okay". Both languages are read: a small
+ * model sometimes answers in the wrong one.
+ */
+const opening = (text: string) => plainText(text).replace(/’/g, "'").replace(/^[«"“\s]+/u, "").replace(/^(?:ok(?:ay)?|alright|well|alors|bon|allez)[\s,.!:]+/iu, "");
+
 /**
  * Figures of the answer that the facts do not contain, as said. A figure with a unit must come from a fact in the
- * same unit: a reserve at 45 % does not allow "hold 45 watts".
+ * same unit: a reserve at 45 % does not allow "hold 45 watts". The figures of a free question may only be repeated to
+ * say no: "is 600 watts easy?" does not make 600 watts a power to hold.
  */
 export function inventedNumbers(text: string, request: CoachRequest): number[] {
   const facts = factFigures(request);
+  const known = request.kind === "free" && NO.test(opening(text)) ? [...facts, ...figuresIn(request.facts.question)] : facts;
   return figuresIn(text)
-    .filter((f) => !isWording(f) && !facts.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
+    .filter((f) => !isWording(f) && !known.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
     .map((f) => f.said);
 }
 
-const YES: Record<Language, RegExp> = {
-  en: /^(?:yes|yeah|yep|absolutely|definitely|go for it)(?!\p{L})/iu,
-  fr: /^(?:oui|ouais|vas-y|fonce|carrément)(?!\p{L})/iu,
-};
-const NO: Record<Language, RegExp> = {
-  en: /^(?:no|nope)(?!\p{L}| (?:problem|worries|stress|doubt))/iu,
-  fr: /^non(?!\p{L})/iu,
-};
+/** Digits of another script: the voice may say them, and nothing here can check them. */
+const UNREADABLE = /(?![0-9])\p{N}/u;
 
 /** The decision comes first in an answer: a "yes" on a computed no, or the reverse, is a misread verdict. */
-function contradictsVerdict(text: string, request: CoachRequest, language: Language): boolean {
+function contradictsVerdict(text: string, request: CoachRequest): boolean {
   if (request.kind !== "attack" && request.kind !== "hold" && request.kind !== "bridge") return false;
   const { verdict } = request.facts;
-  const start = text.trim().replace(/^[«"“\s]+/u, "");
-  if (verdict === "no" || verdict === "stay") return YES[language].test(start);
+  const start = opening(text);
+  if (verdict === "no" || verdict === "stay") return YES.test(start) || PUSH.test(start);
   // On a warning sign the coach may well start with a no, whatever the reserve allows.
-  if (verdict === "go" || verdict === "bridge") return NO[language].test(start) && !/^CAUTION/m.test(buildMessage(request));
+  if (verdict === "go" || verdict === "bridge") return NO.test(start) && !/^CAUTION/m.test(buildMessage(request));
   return false;
 }
 
 /** True when the model's text can be given to the rider. */
-export function faithful(text: string, request: CoachRequest, language: Language = request.language ?? "en"): boolean {
-  return inventedNumbers(text, request).length === 0 && !contradictsVerdict(text, request, language);
+export function faithful(text: string, request: CoachRequest): boolean {
+  return !UNREADABLE.test(plainText(text)) && inventedNumbers(text, request).length === 0 && !contradictsVerdict(text, request);
 }
 
 /**
