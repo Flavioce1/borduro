@@ -104,6 +104,8 @@ export class RaceEngine {
   private readonly autosaveThrottle = new AutosaveThrottle();
   private autosaveFailures = 0;
   private readonly clock = new RideClock();
+  /** Start of the race on the wall clock, and on the ride clock: the computer's clock can be set back, the race cannot. */
+  private raceStart: { ms: number; t: number };
   private stopped = false;
   /** Curves of the finished race: the clocks they are placed with are only compared while it goes on. */
   private finalTrace: RaceTrace | undefined;
@@ -154,6 +156,13 @@ export class RaceEngine {
     this.exchanges = this.questions.exchanges;
     this.resumed = resume && this.restore(resume);
     this.lastFileRecordMs = this.resumed?.lastSampleMs ?? resume?.state.resume.balanceAtMs ?? this.startedAt - 1;
+    // A clock set back after the save counts as just saved, like in resumeDecision.
+    this.raceStart = this.raceStartAt(Math.max(Date.now(), resume?.state.savedAtMs ?? 0));
+  }
+
+  private raceStartAt(nowMs: number): { ms: number; t: number } {
+    const ms = this.distance.clockStartMs;
+    return { ms, t: this.clock.now() - (nowMs - ms) / 1000 };
   }
 
   /**
@@ -193,7 +202,8 @@ export class RaceEngine {
     const nowMs = Date.now();
     const nowT = this.clock.now();
     const toT = (ms: number) => nowT - (nowMs - ms) / 1000;
-    const fromMs = r.balanceAtMs ?? state.savedAtMs;
+    // Later than now after the clock was set back: the session would discard every sample until it catches up.
+    const fromMs = Math.min(nowMs, r.balanceAtMs ?? state.savedAtMs);
     this.session.restore(r.session, toT(fromMs));
     if ("samples" in gap && r.balanceAtMs !== undefined) return fillGap(this.session, fromMs, gap.samples, nowMs, toT);
     const spanS = Math.max(0, (nowMs - fromMs) / 1000);
@@ -434,8 +444,13 @@ export class RaceEngine {
     return this.mode === "ride" ? undefined : this.demo.progress(this.raceDistanceM);
   }
 
-  private selfFromSauce(now: number) {
-    return this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
+  private selfFromSauce(now: number): RivalsSnapshot["self"] {
+    if (!this.rivalsSnapshot || now - this.rivalsSnapshot.updatedAtMs >= 15_000) return undefined;
+    const { self, updatedAtMs } = this.rivalsSnapshot;
+    if (self?.remainingM === undefined) return self;
+    // While Sauce is silent, the distance to go moves on: it would stand still, then jump once Sauce is given up.
+    const riddenM = ((self.speedKmh ?? 0) / 3.6) * (Math.max(0, now - updatedAtMs) / 1000);
+    return { ...self, remainingM: Math.max(0, self.remainingM - riddenM) };
   }
 
   /** Recent in-game speed (km/h; last ~16 s live, 30 s in the demo), undefined when the source is too old. */
@@ -467,7 +482,9 @@ export class RaceEngine {
   /** Elapsed race time, in seconds (file time in the demo). */
   elapsedS(): number {
     if (this.demo) return this.demo.t ?? 0;
-    return (Date.now() - this.distance.clockStartMs) / 1000;
+    // Joining a ride under way, its start is only known once the game's file is read.
+    if (this.raceStart.ms !== this.distance.clockStartMs) this.raceStart = this.raceStartAt(Date.now());
+    return this.clock.now() - this.raceStart.t;
   }
 
   /**

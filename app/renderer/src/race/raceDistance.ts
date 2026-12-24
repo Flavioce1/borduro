@@ -118,7 +118,9 @@ export class RaceDistance {
     const fileLagS = this.game ? Math.max(0, (now - this.game.lastSampleMs) / 1000) : Infinity;
     // Zwift file too old: anchoring to it would leave the distance unknown. The typed value moves on by itself.
     if (this.o.live && this.game && fileLagS <= MAX_FILE_LAG_S) {
-      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * fileLagS;
+      // Placed like progress() places it, or the figure shown would not be the one typed.
+      const lagS = Math.max(0, (this.sampleNow(now) - this.game.lastSampleMs) / 1000);
+      const currentM = this.game.distanceM + (this.game.speedKmh / 3.6) * lagS;
       this.startDistanceM = currentM - (this.o.raceDistanceM + correctionM - remainingM);
       this.manual = undefined;
     } else {
@@ -140,13 +142,17 @@ export class RaceDistance {
       // Anchored so far on the file of another game, whose distance has nothing to do with this one.
       this.startDistanceM = this.o.fromRideStart ? 0 : undefined;
       this.anchorRideStartMs = undefined;
+      // Nor has the finish of the route ridden there.
+      this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
     }
     // The rider went on in Zwift: its odometer has nothing to do with the distance that was on screen.
     if (fromScreen && this.startDistanceM !== undefined) {
       this.anchorRideStartMs = undefined;
       this.anchorAgain(now, Math.max(0, this.o.raceDistanceM - (fromScreen.distanceM - this.startDistanceM)));
     }
-    if (p.screen && this.game?.screen && p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs) {
+    // A game closed and opened again is read afresh: nothing says its ride is a new one, except its distance.
+    const reopened = p.distanceM <= RIDE_JUST_STARTED_M && p.distanceM < (this.game?.distanceM ?? 0);
+    if (p.screen && this.game?.screen && (reopened || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
       // The distance on screen started again from zero: the warm-up is over, the race counts from there.
       this.startDistanceM = 0;
       this.anchorRideStartMs = p.rideStartMs;
