@@ -251,6 +251,16 @@ All notable changes to this project are documented here. The format follows
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
 - Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
 - The server's Docker image builds again, and no longer runs as root.
+- Settings: a file that cannot be read (a typo in a setting edited by hand, a file held by another program) is kept as
+  `settings.json.damaged` instead of being written over with the defaults, keys and sensors included; and a file saved
+  by a Windows editor with a byte order mark is read. A server address copied with a query (`?...`) or a fragment
+  (`#...`) is refused at once, instead of making every question fail.
+- The rider's own model: the answers of Mistral's reasoning models are read ("[object Object]" was shown and spoken),
+  an answer cut at the token limit or by the provider's filter gives way to the computed one, and no word is lost when
+  the network cuts a line end in two (coach server included).
+- Strava: the latest rides are no longer missed when Strava sends a short page of the list, and the reason is given when
+  Strava cannot be reached. The Strava and imported rides stay in the profile when the system refuses the game's folder.
+- Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
