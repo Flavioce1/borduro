@@ -3,7 +3,7 @@
  * every time, and a failure names the seed that replays it.
  *
  *   FUZZ_SEED=1234 npx vitest run tests/fuzzFit.test.ts     replays one case
- *   FUZZ_RUNS=100 npx vitest run tests/fuzz                 a hundred times more cases
+ *   FUZZ_RUNS=10 npx vitest run tests/fuzz --testTimeout 0   ten times more cases
  */
 export class Random {
   private state: number;
