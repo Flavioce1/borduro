@@ -257,10 +257,10 @@ On an unknown route the app answers itself that the road ahead is unknown. Befor
 the course in one line, from the profile only ("21 km · 2 climbs · the finish rises 2 km at 4%"). In a ride, which
 has no finish, only "what's ahead?" and the next-climb line apply.
 
-**Cost in tokens.** The prompt gains one sentence ("Times ahead are estimates: say about. Mention the road ahead
-only if it changes the advice.") and the context one line when a climb is known. Over the twelve earlier
-scenarios (qwen2.5-coder:3b tokenizer), each prompt grows by 19 to 31 tokens; the largest goes from 885 to 910.
-"What's ahead?" in a ride takes 739 tokens.
+**Cost in tokens.** The prompt says that times ahead are estimates, and that the road ahead is described when the
+rider asks for it, otherwise only if it changes the advice; the context gains one line when a climb is known. Over
+the twelve earlier scenarios (qwen2.5-coder:3b tokenizer, measured with a slightly shorter first wording), each
+prompt grows by 19 to 31 tokens; the largest goes from 885 to 910. "What's ahead?" in a ride takes 739 tokens.
 
 ### Why rules for intent detection
 

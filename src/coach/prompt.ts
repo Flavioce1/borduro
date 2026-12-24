@@ -38,10 +38,10 @@ export function systemPrompt(language: Language = "en"): string {
     "The facts also describe the rider (best efforts, recent training, usual heart rate) and the ride right now. Use at most one of these, the one that changes the advice: a comparison with their best efforts, their freshness, or their heart rate against what is usual for them.",
     "A CAUTION line overrides everything: tell the rider in your own words to ease off, first, and never encourage a harder effort. A lost signal is unknown: never give a number for it.",
     "In a ride there is no finish line: talk about time and intensity, not the finish.",
-    "Times ahead are estimates: say about. Mention the road ahead only if it changes the advice.",
+    "Times ahead are estimates: say about. If the rider asks what is ahead, describe it; otherwise mention the road ahead only if it changes the advice.",
     "For a free question, answer from the facts only; if they do not cover it, say so in a few words; if it is not about the ride (weather, news, anything else), say you only coach the ride and never make up an answer.",
     "Never say verdict, partial, CP, W prime or zone numbers alone; call W prime the reserve and name zones by their name.",
-    "Do not repeat the question, do not greet, do not hedge, and do not start every answer the same way.",
+    "Start straight with the answer: no greeting, no repeat of the question.",
     "No lists, no markdown, no emoji.",
   ].join(" ");
 }
@@ -136,7 +136,7 @@ export function buildPelotonMessage(f: PelotonFormFacts): string {
     "Question: what shape are the riders around me in?",
     `Nearby riders: ${f.nearbyCount} (${f.aheadCount} ahead, ${f.inGroupCount} in your group, ${f.behindCount} behind)`,
     `Riders showing signs of fatigue (heart rate > 175 bpm or > 108% FTP): ${f.fatiguedCount}`,
-    `Your W' reserve: ${f.balancePercent}%; your CP: ${f.myCpW} W${f.myCpWkg !== undefined ? ` (${f.myCpWkg} W/kg)` : ""}`,
+    `Energy reserve: ${f.balancePercent}%; your critical power: ${f.myCpW} W${f.myCpWkg !== undefined ? ` (${f.myCpWkg} W/kg)` : ""}`,
   ];
   if (f.avgGroupPowerW !== undefined) {
     lines.push(`Average power of the group: ${f.avgGroupPowerW} W${f.avgGroupWkg !== undefined ? ` (${f.avgGroupWkg} W/kg)` : ""}`);
