@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GameIcons, type GameIconsDeps } from "../app/main/gameIcons";
+import { macAppIcon } from "../app/main/macAppIcon";
 import type { GameIconUrls } from "../app/shared/screen";
 
 let root: string;
@@ -62,4 +63,16 @@ describe("icons of the installed games", () => {
     expect(asks).toBe(1);
     expect(icons.urls).toEqual({});
   });
+});
+
+describe.runIf(process.platform === "darwin")("icons given by macOS", () => {
+  it("gives each app its own icon, not the blank one every app shares", async () => {
+    const blank = path.join(root, "Blank.app");
+    fs.mkdirSync(blank);
+    const [chess, calculator, none] = await Promise.all(["/System/Applications/Chess.app", "/System/Applications/Calculator.app", blank].map(macAppIcon));
+    expect(chess!.readUInt32BE(16)).toBe(64);
+    expect(calculator!.length).toBeGreaterThan(500);
+    expect(chess!.equals(calculator!)).toBe(false);
+    expect(chess!.equals(none!)).toBe(false);
+  }, 30_000);
 });

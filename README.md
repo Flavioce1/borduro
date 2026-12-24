@@ -264,7 +264,8 @@ confirmed. Limits, stated plainly:
   accept a second Bluetooth connection, but without the game's distance or speed.
 - A game update that moves its numbers can stop the reading until Borduro is updated. The game's window must stay
   open, with its numbers visible.
-- On macOS, Borduro needs the **Screen Recording** permission.
+- On macOS, Borduro needs the **Screen Recording** permission, to be given again after each update as long as the app has
+  no Apple certificate ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 - The terms of both games forbid robots and data extraction, and do not mention reading one's own numbers on
   screen. It is a grey area, so it is off by default and the app says so before it is turned on
   ([docs/LEGAL.md](docs/LEGAL.md)). Zwift is never read on screen.
