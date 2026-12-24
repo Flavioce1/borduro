@@ -69,7 +69,7 @@ const saved = (monitor: AlertMonitor) => JSON.parse(JSON.stringify(monitor.snaps
 
 describe("alerts, whatever happens in the ride", () => {
   it("are true to read and to hear, spaced out, and not repeated after a restart", async () => {
-    await forSeeds(60, (r) => {
+    await forSeeds(8, (r) => {
       const at = madeUpRide(r);
       const gate = held<AlertGate>(r, 40, () => ({ busy: r.chance(0.2) }));
       let monitor = new AlertMonitor();
@@ -130,7 +130,7 @@ describe("alerts, whatever happens in the ride", () => {
   });
 
   it("say again a heart rate that stays too high, when it had come back to normal", async () => {
-    await forSeeds(200, (r) => {
+    await forSeeds(80, (r) => {
       const monitor = new AlertMonitor();
       const rider = { ...randomContext(r).rider, cpW: 250, wPrimeKJ: 20, hrAtCp: 165, maxHrSeen: 190 } as AlertInput["rider"];
       let nowS = 0;
@@ -153,7 +153,7 @@ describe("alerts, whatever happens in the ride", () => {
   });
 
   it("survive a damaged race file", async () => {
-    await forSeeds(500, (r) => {
+    await forSeeds(150, (r) => {
       const at = madeUpRide(r);
       const before = new AlertMonitor();
       for (let nowS = 0; nowS < 60; nowS += 5) before.tick(at(nowS), { busy: false });

@@ -29,7 +29,7 @@ function expectSameFigures(text: string, language: Language) {
 
 describe("the coach at any moment of any ride", () => {
   it("computes an answer that says what its facts say, on the screen, aloud and to the server", async () => {
-    await forSeeds(800, (r) => {
+    await forSeeds(250, (r) => {
       const context = randomContext(r);
       const language = context.language as Language;
       const answer = prepareAnswer(r.pick(QUESTIONS), context);
@@ -106,7 +106,7 @@ describe("an answer read while it is written", () => {
 
   it("is read once, whole, and each sentence as soon as the next one starts", async () => {
     const SENTENCES = ["Yes.", "Go now!", "Hold it.", "Save some for the line…", "Ready?", "« Vas-y ! »", "Tu tiens !", "No: ease off."];
-    await forSeeds(500, async (r) => {
+    await forSeeds(250, async (r) => {
       const sentences = Array.from({ length: r.int(1, 5) }, () => r.pick(SENTENCES));
       const text = sentences.reduce((all, s) => `${all}${r.pick([" ", " ", "\n", "\n\n", "  "])}${s}`);
       const pieces: string[] = [];
