@@ -72,6 +72,13 @@ const NO = /^(?:(?:no|nope)(?!\p{L}| (?:problem|worries|stress|doubt))|non(?!\p{
 const opening = (text: string) => plainText(text).replace(/’/g, "'").replace(/^[«"“\s]+/u, "").replace(/^(?:ok(?:ay)?|alright|well|alors|bon|allez)[\s,.!:]+/iu, "");
 
 /**
+ * "Your heart rate now is 207" names what it measures without its unit: without this, any fact could give the 207, a
+ * power included. A figure with a unit of its own ("your heart rate is fine, hold 320 watts") is left alone.
+ */
+const HEART_RATE = /((?:heart rate|(?:fréquence|rythme) cardiaque|cardio|cœur|coeur|pouls)(?:[’']s|\s+(?:now|right now|currently|still|is|was|at|around|about|est|bat|monte|à|de|autour|environ|toujours|maintenant|actuellement))*\s+\d{2,3})(?=\s*(?:[.,;:!?](?!\d)|$|\s(?:right|now|and|but|which|at the|et|mais|là|maintenant|en ce moment)(?!\p{L})))/giu;
+const withHeartRateUnit = (text: string) => plainText(text).replace(HEART_RATE, "$1 bpm");
+
+/**
  * Figures of the answer that the facts do not contain, as said. A figure with a unit must come from a fact in the
  * same unit: a reserve at 45 % does not allow "hold 45 watts". The figures of a free question may only be repeated to
  * say no: "is 600 watts easy?" does not make 600 watts a power to hold.
@@ -79,7 +86,7 @@ const opening = (text: string) => plainText(text).replace(/’/g, "'").replace(/
 export function inventedNumbers(text: string, request: CoachRequest): number[] {
   const facts = factFigures(request);
   const known = request.kind === "free" && NO.test(opening(text)) ? [...facts, ...figuresIn(request.facts.question)] : facts;
-  return figuresIn(text)
+  return figuresIn(withHeartRateUnit(text))
     .filter((f) => !isWording(f) && !known.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
     .map((f) => f.said);
 }

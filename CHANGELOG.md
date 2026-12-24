@@ -296,6 +296,8 @@ All notable changes to this project are documented here. The format follows
   given instead. Figures written in words count too ("three hundred and ninety watts"), a figure must be in the unit of
   its fact (a reserve at 45 % does not allow "hold 45 watts"), and the computed answer comes as soon as a sentence is
   wrong, without waiting for the model to finish.
+- A heart rate given by the language model without its unit ("your heart rate now is 207", from a power of 207 watts,
+  with the sensor lost) is checked against the heart rate of the facts, and the computed answer is read instead.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
 - A question about the rider behind ("is the rider behind me strong?", "celui qui me suit il est cuit ?") is answered
   about that rider: it was answered about the closest one ahead.
