@@ -121,6 +121,10 @@ All notable changes to this project are documented here. The format follows
   long numbers and nearby riders' names, instead of being refused.
 - Heart-rate cautions: a heart rate as high as at CP while riding easy (or at the highest seen, in a ride) turns
   a "yes" into "ease off"; a large drift is noted.
+- Coach evaluation, wider: forty-nine situations instead of seventeen, half in French, with four riders, bridges,
+  rivals, zones, the road ahead and questions that are not about the ride. Each answer gets one grade (good, clumsy,
+  beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
+  charts.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 
