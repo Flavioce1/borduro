@@ -64,6 +64,7 @@ export function alertTitle(rule: string): string {
   if (rule.endsWith("-lost")) return t("Signal lost");
   if (rule.endsWith("-back")) return t("Signal back");
   if (rule === "over-cp") return t("Pace");
+  if (rule === "climb-ahead") return t("Climb ahead");
   return t("Coach");
 }
 
@@ -404,6 +405,7 @@ export function Race({
                   : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
               </p>
             )}
+            {engine.unsaved && <p className="text-xs text-muted-foreground" role="alert" data-testid="unsaved-notice">{t("This race is not being saved: check the free space on the disk. The coach carries on.")}</p>}
             {remoteNotice && <p className="text-xs text-muted-foreground" role="status">{remoteNotice}</p>}
             {resumeNotice && <p className="text-xs text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
           </div>

@@ -14,9 +14,10 @@ import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
-import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, saveRace } from "./raceJournal";
+import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
+import { buildProgress } from "../../src/history/progress";
 import { checkSauceServer, watchSauceRivals } from "./rivalsClient";
 import { SettingsStore, type SecretCodec } from "./settingsStore";
 import { connectStrava, revokeAccess } from "./stravaAuth";
@@ -28,6 +29,7 @@ import { whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { guardWindow } from "./windowGuard";
+import { reloadAfterCrash } from "./windowRecovery";
 import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply } from "./neuralVoiceProtocol";
@@ -41,6 +43,9 @@ import { modelDir } from "./voiceModel";
 import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
+// Development variables that replace the page or run a script in it. An installed app ignores them: whoever starts it
+// could otherwise act with the permissions the rider gave Borduro (microphone, screen).
+const devEnv: NodeJS.ProcessEnv = app.isPackaged ? {} : process.env;
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
 // The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
@@ -210,7 +215,7 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
-  const appUrl = process.env.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
+  const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
   guardWindow(win.webContents, win.webContents.session, appUrl);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -233,19 +238,29 @@ function createWindow(): BrowserWindow {
   void win.loadURL(appUrl);
 
   // Dev tool: COACH_SCREENSHOT=/path/image.png saves a screenshot, then quits.
-  const shot = process.env.COACH_SCREENSHOT;
+  const shot = devEnv.COACH_SCREENSHOT;
   if (shot) {
     win.webContents.once("did-finish-load", () => {
-      const script = process.env.COACH_DEV_SCRIPT;
+      const script = devEnv.COACH_DEV_SCRIPT;
       if (script) void import("node:fs").then((nodeFs) => win.webContents.executeJavaScript(nodeFs.readFileSync(script, "utf8"), true));
       setTimeout(async () => {
         const image = await win.webContents.capturePage();
         await import("node:fs").then((nodeFs) => nodeFs.promises.writeFile(shot, image.toPNG()));
         app.quit();
-      }, Number(process.env.COACH_SCREENSHOT_DELAY ?? 1500));
+      }, Number(devEnv.COACH_SCREENSHOT_DELAY ?? 1500));
     });
   }
 
+  reloadAfterCrash(win.webContents, {
+    onGiveUp: () => {
+      const message = t("Borduro's window keeps stopping. Quit Borduro and open it again: a race in progress is saved and can be resumed.");
+      void dialog.showMessageBox({ type: "error", title: "Borduro", message });
+    },
+  });
+  // A page loaded again in the middle of a race (crash, reload) shows the start screen, not the race window.
+  win.webContents.on("did-finish-load", () => {
+    if (raceWindow) setWindowMode(win, "normal");
+  });
   // Wait for the UI to load so it receives the first read of the file and of Sauce.
   win.webContents.once("did-finish-load", () => {
     startWatcher(win);
@@ -259,6 +274,9 @@ function createWindow(): BrowserWindow {
     stopWatcher?.();
     stopRivals?.();
     racePowerBlocker.stop();
+    // The race keys would otherwise still be held, and act on a window that no longer exists.
+    globalShortcut.unregisterAll();
+    raceWindow = false;
   });
   return win;
 }
@@ -314,15 +332,17 @@ ipcMain.handle("profile:get", () => {
       listRaces(raceDir()).catch(() => []),
     ]);
     const { rideStats, ...profile } = p;
+    const nowMs = Date.now();
     const rider = buildRiderFacts({
       model: p.model,
       curve: p.curve,
       profileRides: p.rides,
       rides: rideStats,
       races: raceRecords(races),
-      nowMs: Date.now(),
+      nowMs,
     });
-    return { ok: true as const, ...profile, rider };
+    const progress = buildProgress(rideStats, p.model.cp, nowMs);
+    return { ok: true as const, ...profile, rider, progress };
   })().catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
   return profileCache;
 });
@@ -350,7 +370,7 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
   return settings.aiMode === "server" ? phrase(valid, settings, onDelta) : phraseDirect(valid, settings.aiMode, settings, onDelta);
 });
 
-// API keys never go back to the interface: it sees a mask, and sends it back unchanged to keep the key.
+// API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   const store = getSettingsStore();
@@ -423,32 +443,33 @@ const getRaceInProgress = () =>
     // A new race started while the one left by the last session was never settled: it goes to the journal first.
     if (await saveInterrupted(previous, raceDir())) profileCache = undefined;
   }));
-/** Decided once per launch: a reload of the window gets the same answer (an interrupted race is saved only once). */
-let pendingAtLaunch: Promise<PendingRace | undefined> | undefined;
-const settled = () => {
-  pendingAtLaunch = Promise.resolve(undefined);
+/**
+ * Decided once, so a reload of the window gets the same answer (an interrupted race is saved only once), until a race
+ * is ridden: the page then no longer holds it after a crash, a reload or a closed window, and must be offered it again.
+ */
+let pendingDecision: Promise<PendingRace | undefined> | undefined;
+const decidePending = async () => {
+  // The last save of a page that just died may still be on its way to the disk.
+  await getRaceInProgress().flush();
+  const pending = await pendingRace({ store: getRaceInProgress(), journalDir: raceDir(), activitiesDir: ridesDir(), nowMs: Date.now() });
+  if (pending?.kind === "interrupted") profileCache = undefined;
+  return pending;
 };
 ipcMain.handle("race:autosave", (_event, state: unknown) => {
   if (!isRaceInProgress(state)) throw new Error("Invalid race in progress");
-  settled();
+  pendingDecision = undefined;
   return getRaceInProgress().write(state);
 });
 ipcMain.handle("race:clear-progress", (_event, date: unknown) => getRaceInProgress().clear(typeof date === "string" ? date : undefined));
-ipcMain.handle("race:pending", () =>
-  (pendingAtLaunch ??= pendingRace({ store: getRaceInProgress(), journalDir: raceDir(), activitiesDir: ridesDir(), nowMs: Date.now() }).then(
-    (pending) => {
-      if (pending?.kind === "interrupted") profileCache = undefined;
-      return pending;
-    },
-  )));
+ipcMain.handle("race:pending", () => (pendingDecision ??= decidePending()));
 ipcMain.handle("race:resume", async () => {
   const resumed = await resumeRace(getRaceInProgress(), ridesDir());
-  settled();
+  pendingDecision = undefined;
   return resumed;
 });
 ipcMain.handle("race:end-pending", async (_event, action: unknown) => {
   const journal = await endPendingRace(getRaceInProgress(), raceDir(), action === "save" ? "save" : "discard");
-  settled();
+  pendingDecision = undefined;
   if (journal) profileCache = undefined;
   return journal;
 });
@@ -773,7 +794,10 @@ ipcMain.handle("voice:synthesize", async ({ sender }, request: NeuralSynthesisRe
 
 ipcMain.on("window:mode", (event, mode: WindowMode) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win) return;
+  if (win) setWindowMode(win, mode);
+});
+
+function setWindowMode(win: BrowserWindow, mode: WindowMode): void {
   const race = mode === "race";
   if (race) {
     racePowerBlocker.start();
@@ -800,7 +824,7 @@ ipcMain.on("window:mode", (event, mode: WindowMode) => {
     if (bounds) win.setBounds(bounds, true);
     normalBounds.delete(win);
   }
-});
+}
 
 /**
  * Can this key be held during the race? Tried for real outside a race (registered, then released at once); during a
@@ -848,6 +872,7 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 
 void app.whenReady().then(async () => {
   if (!firstInstance) return;
+  await removeUnfinishedWrites([app.getPath("userData"), raceDir()]);
   try {
     await loadStores();
   } catch (error) {

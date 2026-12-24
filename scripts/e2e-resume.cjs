@@ -6,7 +6,8 @@ const { pathToFileURL } = require("node:url");
 const { app, BrowserWindow } = require("electron");
 
 /**
- * A race that survives the app being killed. Run three times by scripts/run-e2e.mjs on the same data folder:
+ * A race that survives the app being killed. Run four times by scripts/run-e2e.mjs on the same data folder:
+ * - window-crash: only the window's process dies in a race; the window comes back and offers the race, which goes on;
  * - crash: start a demo race, ask a question, wait for the autosave, then kill the app (SIGKILL, no clean exit);
  * - resume: the start screen offers the race, which resumes with its question and finishes into the review;
  * - interrupted: a race left hours ago is saved to the history as interrupted, its alert ready to rate.
@@ -111,7 +112,15 @@ async function run() {
   const text = () => evaluate("document.body.innerText");
   const waitText = (content) => until(async () => (await text()).includes(content), content);
 
-  if (phase === "crash") {
+  const finishRace = async () => {
+    assert.ok(await button("Finish"));
+    await waitText("Confirm");
+    await pause(600); // The app ignores a second click that comes too soon after the first.
+    assert.ok(await button("Confirm"));
+    await waitText("Race review");
+  };
+
+  if (phase === "crash" || phase === "window-crash") {
     await until(() => evaluate('!!document.querySelector("main form button[type=submit]") && !document.querySelector("main form button[type=submit]").disabled'), "race ready");
     assert.ok(await button("Start the race"));
     await waitText("Demo ×60");
@@ -123,6 +132,26 @@ async function run() {
       const saved = await readProgress();
       return saved?.journal.exchanges[0]?.text === "Simulated reply before the crash." && saved.resume.remainingM > 0 && saved.resume.session.lastT > 0;
     }, "autosave with the answer");
+    if (phase === "window-crash") {
+      assert.ok(win.isAlwaysOnTop(), "race window above the game");
+      win.webContents.forcefullyCrashRenderer();
+      await until(() => evaluate('!!document.querySelector("[data-testid=race-in-progress]")').catch(() => false), "race offered after the window crashed", 400);
+      assert.ok(!win.isAlwaysOnTop(), "the start screen is a normal window again");
+      await until(() => button("Resume"), "resume enabled");
+      await waitText("Race resumed.");
+      await waitText("Simulated reply before the crash.");
+      // The race can no longer be written (a folder stands in its place): the race window says so, then takes it back.
+      await fs.rm(progressFile);
+      await fs.mkdir(progressFile);
+      assert.ok(await button("Attack?"));
+      await waitText("This race is not being saved");
+      await fs.rmdir(progressFile);
+      await until(async () => !(await text()).includes("This race is not being saved"), "saving again", 400);
+      await finishRace();
+      await until(async () => (await readProgress()) === undefined, "race in progress removed at the finish");
+      console.log("Electron E2E (window crash) passed: the window came back, the race was offered, resumed and finished.");
+      return;
+    }
     // No clean exit: the app is killed as a crash would.
     await fs.writeFile(path.join(userData, "e2e-killed"), "");
     process.kill(process.pid, "SIGKILL");
@@ -143,11 +172,7 @@ async function run() {
     await waitText("Simulated reply before the crash.");
     const clock = await evaluate('[...document.querySelectorAll(".race-shell header .metric-value")].at(-1).textContent');
     assert.notEqual(clock, "0:00", "the race clock carries on");
-    assert.ok(await button("Finish"));
-    await waitText("Confirm");
-    await pause(600); // The app ignores a second click that comes too soon after the first.
-    assert.ok(await button("Confirm"));
-    await waitText("Race review");
+    await finishRace();
     await waitText("“can I attack?”");
     assert.ok(await button("Useful"));
     await waitText("rated useful");

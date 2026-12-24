@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
+  records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
+  little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
+- When the window's process dies during a race, the window comes back by itself and offers to resume the race. The same
+  offer now shows after a reload or a closed window, not only after a restart of the app.
+- The race window says when the race can no longer be saved (disk full), and a race report that could not be saved can
+  be tried again. Time the computer spends asleep in a race is a gap, not riding. After two slow failures in a row,
+  the model is left alone for a minute and the computed answers come at once.
 - Zwift, Rouvy and MyWhoosh are detected by themselves. For Rouvy and MyWhoosh, an option (off by default) reads the
   game's own numbers on its window, on the computer, so that Borduro shows the same distance, speed, power, heart
   rate and cadence. A test recording keeps pictures next to the numbers read, to compare them after a ride. Tried on a
@@ -29,6 +37,8 @@ All notable changes to this project are documented here. The format follows
   in the review; older journals stay readable.
 - In a race on a known route, the reserve and milestone alerts give the power to hold to the finish ridden on the
   course profile, like the answers, instead of distance ÷ speed.
+- On a route ridden before, the coach announces a climb about 800 m before its foot: its length, its grade and the
+  power to hold to the top with a quarter of the reserve left, or to the line when the climb is the finish.
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.
@@ -149,6 +159,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
+  leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
+  10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
+- Cadence: no false value after a stop of more than a minute or when the sensor restarts its counters, and the
+  trainer's own cadence is used when its crank counter never moves. Power falls back on the Fitness Machine profile
+  while the Cycling Power profile is silent.
+- A heart rate repeated without skin contact is no longer taken for a measurement. A sensor that only sends impossible
+  values no longer keeps the game's numbers out, and one impossible value no longer hides the good one before it.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
@@ -170,7 +188,9 @@ All notable changes to this project are documented here. The format follows
   the question says so.
 - What the model writes is checked before it is shown or read aloud, sentence by sentence while it streams in: a
   figure the facts do not contain, or a decision opposite to the computed one, and the text computed by the code is
-  given instead.
+  given instead. Figures written in words count too ("three hundred and ninety watts"), a figure must be in the unit of
+  its fact (a reserve at 45 % does not allow "hold 45 watts"), and the computed answer comes as soon as a sentence is
+  wrong, without waiting for the model to finish.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
@@ -193,6 +213,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
+  Node.js or with a debugger.
+- On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
+  longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
+- A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
+  access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
   another host: a key can no longer reach a provider the rider did not choose. Plain `http://` is only accepted on
   this computer and on the home network. **An `http://` address on the internet, accepted until now, must be entered

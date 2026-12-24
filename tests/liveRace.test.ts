@@ -189,6 +189,10 @@ describe("a route ridden twice", () => {
     // The climb starts at 4 km: 1.5 km at 5 %.
     const answer = await (live.engine as RaceEngine).ask("what's ahead?");
     expect(answer.quickText).toMatch(/^Climb in 1\.[3-5] km: 1\.[4-6] km at (4\.\d|5)%/);
+    // The coach says it by itself 800 m before the foot, once.
+    await live.ride(() => live.zwift.distanceM > 4500);
+    const climbs = (live.engine as RaceEngine).alerts.filter((x) => x.rule === "climb-ahead");
+    expect(climbs.map((x) => x.text)).toEqual([expect.stringMatching(/^Climb in [78]\d0 m: 1\.[4-6] km at (4\.\d|5)%\. You can hold \d+ W to the top\.$/)]);
   }, 30_000);
 
   it("says nothing of a road never ridden", async () => {
@@ -199,6 +203,27 @@ describe("a route ridden twice", () => {
     const answer = await (live.engine as RaceEngine).ask("what's ahead?");
     expect(answer.quickText).toMatch(/unknown/i);
   });
+});
+
+describe("the computer asleep during a race", () => {
+  it("counts the sleep as a gap, never as riding", async () => {
+    await ready(PLAIN_LOOP);
+    const engine = live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    let t = 0;
+    await live.ride(() => t === 120, () => t++);
+    const before = engine.session.summary();
+    expect(before.gapS).toBeLessThan(5);
+    expect(engine.session.average(30)).toBeGreaterThan(0);
+
+    // Lid closed for an hour: the wall clock moves on, performance.now() does not.
+    vi.setSystemTime(Date.now() + 3600_000);
+    await live.ride(() => t === 125, () => t++);
+    expect(engine.session.summary().gapS - before.gapS).toBeGreaterThan(3590);
+    // Five seconds of riding do not make a 30-second average, and the ones before the sleep are an hour old.
+    expect(engine.session.average(30)).toBeUndefined();
+    expect(engine.inProgress().resume.balanceAtMs).toBeGreaterThan(Date.now() - 3000);
+  }, 30_000);
 });
 
 describe("Borduro killed during a race", () => {
