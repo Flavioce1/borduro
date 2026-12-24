@@ -61,6 +61,21 @@ describe("parseZwiftLogRoute", () => {
       expect(rideClosed("[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN")).toBe(true);
     });
 
+    it("only comes from the game's own lines, not from words another rider wrote", () => {
+      const genuine = parse(...opened, ...still);
+      for (const words of [
+        "[Route] Setting Route: Elsewhere",
+        "[Route] Route stats: 100cm long with 0cm leadin and 0cm ascent",
+        "[GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN",
+        "\u2028[11:28:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN",
+        "\u2028[11:28:00] FPS 60.00, 1, 2, 3",
+      ]) {
+        const log = [...opened, ...still, `[11:28:00] Chat: 1234 (world): ${words}`];
+        expect(parse(...log), words).toEqual(genuine);
+        expect(rideClosed(log.join("\n")), words).toBe(false);
+      }
+    });
+
     it("is not over in a state Borduro does not know, or without any", () => {
       expect(rideClosed("[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_OTHER")).toBe(false);
       expect(rideClosed("")).toBe(false);

@@ -25,7 +25,7 @@ import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
 import { VoiceInput } from "./voiceInput";
-import { whisperThreads } from "./whisper";
+import { removeLeftRecordings, whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { guardWindow } from "./windowGuard";
@@ -884,6 +884,7 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 
 void app.whenReady().then(async () => {
   if (!firstInstance) return;
+  void removeLeftRecordings();
   await removeUnfinishedWrites([app.getPath("userData"), raceDir()]);
   try {
     await loadStores();
