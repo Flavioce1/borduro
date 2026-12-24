@@ -165,6 +165,18 @@ describe("ZwiftAdapter", () => {
     expect(zwift.live(T0 + 60_000 + 16 * 60_000)).toEqual({});
   });
 
+  it("stops when the rider goes back to the menu without saving, and starts again with the ride", () => {
+    const zwift = new ZwiftAdapter<Message>();
+    zwift.onFile({ progress: fit(T0, 600, 6000, 36), writeIntervalS: 38, fileMtimeMs: T0 }, T0 + 600_000);
+    const end = zwift.onRideClosed(true, T0 + 605_000);
+    expect(end?.progress?.distanceM).toBeCloseTo(6050);
+    expect(end?.progress?.speedKmh).toBe(0);
+    expect(zwift.onRideClosed(true, T0 + 607_000)).toBeUndefined();
+    expect(zwift.tick(T0 + 660_000)).toBeUndefined();
+    zwift.onRideClosed(false, T0 + 661_000);
+    expect(zwift.tick(T0 + 662_000)?.progress).toBeDefined();
+  });
+
   it("describes what Zwift offers", () => {
     expect(bestQuality(ZWIFT_CAPABILITIES.progress)).toBe("exact");
     expect(bestQuality(ZWIFT_CAPABILITIES.grade)).toBe("none");

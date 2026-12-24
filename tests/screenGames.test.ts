@@ -2,20 +2,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parsePrograms } from "../app/main/gameProcess";
+import { parsePrograms, windowsProgram } from "../app/main/gameProcess";
 import { ScreenReader, type ScreenReaderDeps, type ScreenWorkerReply } from "../app/main/screenReader";
 import { ScreenTrial } from "../app/main/screenTrial";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import type { ScreenCaptureRequest, ScreenStatus } from "../app/shared/screen";
 import { normalizeSettings } from "../app/shared/settings";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
-import { gameWindow, runningGame } from "../src/game/running";
+import { chooseGame, gameWindows, runningGames, type GameApp } from "../src/game/running";
 import type { GameProgress } from "../src/race/gameProgress";
 import { HUD_REGION } from "../src/screen/display";
 import type { Token } from "../src/screen/ocr";
 import type { ScreenReading } from "../src/screen/tracker";
 
 describe("which game is running", () => {
+  const runningGame = (programs: string[]) => chooseGame(runningGames(programs));
+
   it("knows each app from its program, on macOS and Windows", () => {
     expect(runningGame(["/sbin/launchd", "/Applications/Zwift.app/Contents/MacOS/ZwiftAppSilicon"])).toBe("zwift");
     expect(runningGame(["/Applications/ROUVY.app/Contents/MacOS/ROUVY"])).toBe("rouvy");
@@ -27,9 +29,37 @@ describe("which game is running", () => {
     expect(runningGame(["ZwiftLauncher.exe", "ROUVY Helper (Renderer)", "/usr/bin/less"])).toBeUndefined();
   });
 
-  it("keeps the game followed while another one is open", () => {
-    expect(runningGame(["ZwiftApp.exe", "MyWhoosh.exe"], "mywhoosh")).toBe("mywhoosh");
-    expect(runningGame(["ZwiftApp.exe"], "mywhoosh")).toBe("zwift");
+  it("knows a Mac app whose program bears another name, not the helpers inside it", () => {
+    expect(runningGame(["/Applications/ROUVY.app/Contents/MacOS/Player"])).toBe("rouvy");
+    expect(runningGame(["/Applications/ROUVY.app/Contents/Frameworks/ROUVY Helper.app/Contents/MacOS/ROUVY Helper", "/Applications/MyWhoosh.app/Contents/MacOS/CrashReportClient"])).toBeUndefined();
+    expect(runningGame(["/Applications/Zwift.app/Contents/MacOS/Zwift"])).toBeUndefined();
+  });
+
+  describe("with two games open", () => {
+    const both: GameApp[] = ["zwift", "mywhoosh"];
+    const moves = (...games: GameApp[]) => (game: GameApp) => games.includes(game);
+
+    it("keeps the one followed, until it is closed", () => {
+      expect(chooseGame(both, { current: "mywhoosh", before: both })).toBe("mywhoosh");
+      expect(chooseGame(both, { current: "zwift", before: both })).toBe("zwift");
+      expect(chooseGame(["zwift"], { current: "mywhoosh", before: both })).toBe("zwift");
+    });
+
+    it("goes to the one just opened, unless the rider is moving in the other", () => {
+      expect(chooseGame(both, { current: "zwift", before: ["zwift"] })).toBe("mywhoosh");
+      expect(chooseGame(both, { current: "zwift", before: ["zwift"], moving: moves("zwift") })).toBe("zwift");
+    });
+
+    it("goes to the one where the rider moves", () => {
+      expect(chooseGame(both, { current: "mywhoosh", before: both, moving: moves("zwift") })).toBe("zwift");
+      expect(chooseGame(both, { current: "mywhoosh", before: both, moving: moves("zwift", "mywhoosh") })).toBe("mywhoosh");
+    });
+
+    it("starts with Zwift only when a ride is open in it", () => {
+      expect(chooseGame(both)).toBe("mywhoosh");
+      expect(chooseGame(both, { zwiftOpen: true })).toBe("zwift");
+      expect(chooseGame(["zwift"])).toBe("zwift");
+    });
   });
 
   it("reads the system's list of programs", () => {
@@ -37,10 +67,18 @@ describe("which game is running", () => {
     expect(parsePrograms("/sbin/launchd\n  MyWhoosh\n\n", "darwin")).toEqual(["/sbin/launchd", "MyWhoosh"]);
   });
 
+  it("starts the programs of Windows by their full path", () => {
+    vi.stubEnv("SystemRoot", "D:\\Win");
+    expect(windowsProgram("tasklist.exe")).toBe("D:\\Win\\System32\\tasklist.exe");
+    vi.stubEnv("SystemRoot", "");
+    expect(windowsProgram("tasklist.exe")).toBe("C:\\Windows\\System32\\tasklist.exe");
+    vi.unstubAllEnvs();
+  });
+
   it("picks the game's window, not a web page about it", () => {
     const windows = [{ name: "MyWhoosh terms of service - Browser" }, { name: "MyWhoosh" }, { name: "Rouvy | Indoor cycling" }];
-    expect(gameWindow(windows, "mywhoosh")?.name).toBe("MyWhoosh");
-    expect(gameWindow(windows, "rouvy")).toBeUndefined();
+    expect(gameWindows(windows, "mywhoosh")[0]?.name).toBe("MyWhoosh");
+    expect(gameWindows(windows, "rouvy")).toEqual([]);
   });
 });
 
@@ -154,8 +192,105 @@ describe("reading the screen of the running game", () => {
     expect(s.reader.status()).toEqual({ state: "idle" });
   });
 
-  it("gives up after the reader crashed three times", async () => {
+  it("keeps the game when the system cannot list the programs for a moment", async () => {
+    let programs: string[] | undefined = ["MyWhoosh"];
+    const s = setup({ programs: async () => programs });
+    await s.reader.tick();
+    programs = undefined;
+    await s.reader.tick();
+    expect(s.reader.status().game).toBe("mywhoosh");
+    expect(s.captures).toHaveLength(1);
+  });
+
+  it("leaves the screen for Zwift once its rider moves there, not while they ride in MyWhoosh", async () => {
+    let moving = false;
+    const s = setup({ programs: async () => ["ZwiftApp.exe", "MyWhoosh.exe"], zwift: () => ({ moving, open: false }) });
+    await s.reader.tick();
+    s.workers[0]!.reply({ type: "ready" });
+    s.show("24.8");
+    s.show("24.8");
+    moving = true;
+    await s.reader.tick();
+    expect(s.reader.status().game).toBe("mywhoosh");
+    vi.advanceTimersByTime(10_000);
+    await s.reader.tick();
+    expect(s.reader.status()).toEqual({ game: "zwift", state: "idle" });
+    expect(s.captures.at(-1)).toBeUndefined();
+  });
+
+  /** Sends pictures for some seconds, looking for the game as often as the app does. */
+  async function run(s: ReturnType<typeof setup>, seconds: number, picture: (second: number) => number, km = "24.8") {
+    for (let i = 0; i < seconds; i++) {
+      vi.advanceTimersByTime(1000);
+      const { asked } = s.workers.at(-1)!;
+      s.reader.frame({ ...frame(Date.now()), data: new Uint8Array(64 * 32 * 4).fill(picture(i)) });
+      if (s.workers.at(-1)!.asked > asked) s.workers.at(-1)!.reply({ type: "tokens", tokens: hud(km) });
+      if (i % 4 === 0) await s.reader.tick();
+    }
+  }
+
+  it("does not pass a window that is no longer drawn for the game", async () => {
     const s = setup();
+    await s.reader.tick();
+    s.workers[0]!.reply({ type: "ready" });
+    await run(s, 10, (i) => i);
+    expect(s.reader.status().state).toBe("reading");
+    // The very same picture, still saying 34 km/h.
+    await run(s, 60, () => 200);
+    expect(s.reader.status().state).toBe("searching");
+    expect(s.reader.last).toBeUndefined();
+    const read = s.readings.length;
+    await run(s, 60, () => 200);
+    expect(s.readings).toHaveLength(read);
+    // Captured again meanwhile, in case the window only needs that.
+    expect(s.captures.length).toBeGreaterThan(1);
+    await run(s, 10, (i) => i);
+    expect(s.reader.status().state).toBe("reading");
+  });
+
+  it("follows the game into another window, and keeps the distance", async () => {
+    let windows = [{ id: "window:7", name: "MyWhoosh" }];
+    const s = setup({ windows: async () => windows });
+    await s.reader.tick();
+    s.workers[0]!.reply({ type: "ready" });
+    await run(s, 10, (i) => i);
+    windows = [{ id: "window:9", name: "MyWhoosh" }];
+    vi.advanceTimersByTime(8000);
+    await s.reader.tick();
+    expect(s.captures.at(-1)?.sourceId).toBe("window:9");
+    // The tracker still knows 24.8 km: a first misread picture in the new window is not believed.
+    await run(s, 1, () => 1, "248");
+    expect(s.readings.at(-1)?.distanceM).not.toBe(248_000);
+    await run(s, 2, (i) => i, "24.9");
+    expect(s.readings.at(-1)?.distanceM).toBe(24_900);
+  });
+
+  it("tries the game's other window when the first holds no number", async () => {
+    const s = setup({ windows: async () => [{ id: "window:1", name: "MyWhoosh" }, { id: "window:2", name: "MyWhoosh" }] });
+    await s.reader.tick();
+    vi.advanceTimersByTime(4000);
+    await s.reader.tick();
+    expect(s.captures).toHaveLength(1);
+    vi.advanceTimersByTime(20_000);
+    await s.reader.tick();
+    expect(s.captures.at(-1)?.sourceId).toBe("window:2");
+  });
+
+  it("starts the reader again when it no longer answers", async () => {
+    const s = setup();
+    await s.reader.tick();
+    s.workers[0]!.reply({ type: "ready" });
+    s.reader.frame(frame(Date.now()));
+    vi.advanceTimersByTime(21_000);
+    await s.reader.tick();
+    expect(s.workers[0]!.killed).toBe(true);
+    await s.reader.tick();
+    expect(s.workers).toHaveLength(2);
+  });
+
+  it("gives up after the reader crashed three times", async () => {
+    let enabled = true;
+    const s = setup({ enabled: () => enabled });
     for (let i = 0; i < 3; i++) {
       await s.reader.tick();
       s.workers.at(-1)!.exit();
@@ -163,6 +298,12 @@ describe("reading the screen of the running game", () => {
     await s.reader.tick();
     expect(s.reader.status().state).toBe("unavailable");
     expect(s.workers).toHaveLength(3);
+    // Turned off and on again, it gets another chance.
+    enabled = false;
+    await s.reader.tick();
+    enabled = true;
+    await s.reader.tick();
+    expect(s.workers).toHaveLength(4);
   });
 });
 
@@ -186,6 +327,7 @@ describe("test recording", () => {
 describe("a race followed on the game's screen", () => {
   const model: CriticalPowerModel = { cp: 250, wPrime: 20_000 };
   let onScreen: (r: ScreenReading) => void;
+  let onStatus: (s: ScreenStatus) => void;
   let onGame: (m: { progress: GameProgress }) => void;
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_800_000_000_000 });
@@ -195,7 +337,7 @@ describe("a race followed on the game's screen", () => {
         onCoachDelta: () => () => undefined,
         onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
         onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
-        onScreenStatus: () => () => undefined,
+        onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
         screenStatus: async () => ({ state: "idle" }),
         onRivals: () => () => undefined,
         onCourse: () => () => undefined,
@@ -255,6 +397,45 @@ describe("a race followed on the game's screen", () => {
     zwift(12_010);
     expect(engine.doneM()).toBe(24_800);
     expect(engine.progress()?.remainingM).toBeCloseTo(40_000);
+    engine.stop();
+  });
+
+  it("keeps the game of the race when it is closed or another one opens", () => {
+    const engine = race();
+    onScreen(reading());
+    onStatus({ state: "idle" });
+    onStatus({ state: "idle", game: "zwift" });
+    expect(engine.journal().game).toBe("mywhoosh");
+    engine.stop();
+  });
+
+  it("goes on in Zwift from the distance to go, once the rider moves there", () => {
+    const engine = race();
+    onScreen(reading());
+    onScreen(reading({ distanceM: 34_800 }));
+    vi.advanceTimersByTime(100_000);
+    const zwift = (over: Partial<GameProgress>) => onGame({ progress: { distanceM: 1200, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: 1, ...over } });
+    // Zwift left open in the background: nobody rides there.
+    zwift({ speedKmh: 0 });
+    zwift({ estimated: true });
+    expect(engine.sourceLabel()).toContain("MyWhoosh");
+    zwift({});
+    expect(engine.progress()?.remainingM).toBeCloseTo(30_000);
+    expect(engine.sourceLabel()).toContain("Zwift");
+    zwift({ distanceM: 2200 });
+    expect(engine.progress()?.remainingM).toBeCloseTo(29_000);
+    engine.stop();
+  });
+
+  it("leaves the distance where the ride ended once Zwift saved it", () => {
+    const engine = race();
+    const zwift = (over: Partial<GameProgress>) => onGame({ progress: { distanceM: 200, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: Date.now(), ...over } });
+    const rideStartMs = Date.now();
+    zwift({ rideStartMs });
+    zwift({ rideStartMs, distanceM: 10_200, saved: true });
+    vi.advanceTimersByTime(300_000);
+    expect(engine.doneM()).toBeCloseTo(10_200);
+    expect(engine.progress()?.remainingM).toBeCloseTo(29_800);
     engine.stop();
   });
 

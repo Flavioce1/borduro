@@ -8,6 +8,15 @@ import { t } from "../../../shared/i18n";
 /** A repeat of the same question is ignored for this long while its answer is still pending. */
 const REPEAT_ASK_MS = 1500;
 
+/** The model got a figure or the decision wrong: the text computed by the code is the answer. */
+const UNFAITHFUL = "The model's sentence did not match the facts";
+
+/** A failure that took this long kept the rider waiting (a refusal or no network at all fails at once). */
+const SLOW_FAILURE_MS = 3000;
+/** After this many slow failures in a row, the model is left alone for a while: answers come at once, computed. */
+const SLOW_FAILURES = 2;
+const MODEL_PAUSE_MS = 60_000;
+
 export interface Exchange {
   /** When the question was asked, in race time (s). */
   at: number;
@@ -52,9 +61,11 @@ export class Questions {
   readonly exchanges: Exchange[] = [];
   /** When the last answer to a question arrived (ms): alerts let it sink in. */
   lastAnswerMs: number | undefined;
-  private readonly pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest }>();
+  private readonly pendingStreams = new Map<string, { exchange: Exchange; request: CoachRequest; refuse: () => void }>();
   private reqCounter = 0;
   private lastTargetRiderId: string | undefined;
+  private slowFailures = 0;
+  private modelPausedAtMs: number | undefined;
 
   constructor(private readonly o: QuestionsOptions) {}
 
@@ -109,7 +120,10 @@ export class Questions {
     if (!stream) return;
     // Shown and read sentence by sentence, each one checked against the facts first (see src/coach/guard.ts).
     const checked = faithfulSoFar(text, stream.request);
-    if (checked === undefined) this.pendingStreams.delete(requestId);
+    if (checked === undefined) {
+      this.pendingStreams.delete(requestId);
+      stream.refuse();
+    }
     if (!checked || checked === stream.exchange.text) return;
     stream.exchange.text = checked;
     this.o.onChange();
@@ -169,15 +183,22 @@ export class Questions {
 
   /** Has the model phrase the answer; the text computed by the code stays when it fails. */
   private async phrase(ex: Exchange, request: CoachRequest, note: string | undefined): Promise<void> {
+    if (this.modelPaused()) {
+      ex.error = "The model was too slow a moment ago";
+      return;
+    }
     const requestId = `req-${++this.reqCounter}`;
-    this.pendingStreams.set(requestId, { exchange: ex, request });
+    // One wrong sentence is enough: the computed answer is given at once, without waiting for the rest.
+    const refused = new Promise<{ text?: string; error: string }>((resolve) => {
+      this.pendingStreams.set(requestId, { exchange: ex, request, refuse: () => resolve({ error: UNFAITHFUL }) });
+    });
+    const startedAt = performance.now();
     try {
-      const r = await window.coach.phrase(request, requestId);
+      const r = await Promise.race([window.coach.phrase(request, requestId), refused]);
       if (r.text && faithful(r.text, request)) ex.text = note ? `${r.text} ${note}` : r.text;
       else if (r.text) {
-        // The model got a figure or the decision wrong: the text computed by the code is the answer.
         delete ex.text;
-        ex.error = "The model's sentence did not match the facts";
+        ex.error = UNFAITHFUL;
       } else {
         delete ex.text;
         ex.error = r.error ?? "No response from the server";
@@ -187,7 +208,22 @@ export class Questions {
       ex.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.pendingStreams.delete(requestId);
+      this.noteModel(ex.error === undefined, performance.now() - startedAt);
     }
+  }
+
+  /** The pause ends by itself: the next question tries the model again, once. */
+  private modelPaused(): boolean {
+    if (this.modelPausedAtMs === undefined) return false;
+    const sinceMs = Date.now() - this.modelPausedAtMs;
+    if (sinceMs >= 0 && sinceMs < MODEL_PAUSE_MS) return true;
+    this.modelPausedAtMs = undefined;
+    return false;
+  }
+
+  private noteModel(answered: boolean, tookMs: number): void {
+    if (answered) this.slowFailures = 0;
+    else if (tookMs >= SLOW_FAILURE_MS && ++this.slowFailures >= SLOW_FAILURES) this.modelPausedAtMs = Date.now();
   }
 }
 

@@ -14,6 +14,7 @@ import type { NearbyRider } from "../../../../src/rivals/types";
 import type { Reading } from "../../../../src/sensors/liveReadings";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { GameIcon } from "../components/GameIcon";
+import { reliefNow, ReliefStrip, type Relief } from "../components/ReliefStrip";
 import { Metric } from "../components/Shell";
 import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
@@ -64,6 +65,7 @@ export function alertTitle(rule: string): string {
   if (rule.endsWith("-lost")) return t("Signal lost");
   if (rule.endsWith("-back")) return t("Signal back");
   if (rule === "over-cp") return t("Pace");
+  if (rule === "climb-ahead") return t("Climb ahead");
   return t("Coach");
 }
 
@@ -257,6 +259,13 @@ export function Race({
   const doneM = ride || otherGame ? engine.doneM() : undefined;
   const doneText = doneM === undefined ? "—" : screen?.distanceM !== undefined ? fmtFixed(doneM / 1000, screen.distanceDecimals ?? 1) : `${otherGame ? "≈ " : ""}${fmtKm(doneM)}`;
   const finished = progress?.finished === true;
+  // Past the finish line, the strip stays as it was: the road beyond is not part of the race.
+  const lastRelief = useRef<Relief | undefined>(undefined);
+  if (!finished) {
+    const course = ride || progress ? engine.courseContext() : undefined;
+    lastRelief.current = reliefNow(course, progress && { distanceM: engine.raceDistanceM, remainingM: progress.remainingM });
+  }
+  const relief = lastRelief.current;
   // The game logged the finish: the end of the race is offered straight away.
   useEffect(() => {
     if (finished) end.arm();
@@ -369,7 +378,7 @@ export function Race({
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
         </header>
-        {!ride && <div className="race-progress" aria-hidden><i style={{ "--value": clampPercent(completed * 100) / 100 } as CSSProperties} /></div>}
+        {relief ? <ReliefStrip relief={relief} ride={ride} /> : !ride && <div className="race-progress" aria-hidden><i style={{ "--value": clampPercent(completed * 100) / 100 } as CSSProperties} /></div>}
 
         <section
           role="region"
@@ -404,6 +413,7 @@ export function Race({
                   : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
               </p>
             )}
+            {engine.unsaved && <p className="text-xs text-muted-foreground" role="alert" data-testid="unsaved-notice">{t("This race is not being saved: check the free space on the disk. The coach carries on.")}</p>}
             {remoteNotice && <p className="text-xs text-muted-foreground" role="status">{remoteNotice}</p>}
             {resumeNotice && <p className="text-xs text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
           </div>

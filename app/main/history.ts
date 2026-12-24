@@ -163,6 +163,13 @@ export async function computeProfile(
   type Source = "local" | "imported" | "strava";
   const parsed: { startMs: number; source: Source; curve: PowerCurvePoint[] }[] = [];
   const rideStats: RideStats[] = [];
+  // A ride of the game exported and imported again is the same training: its load must not count twice.
+  const localStarts: number[] = [];
+  const addStats = (stats: RideStats, imported: boolean) => {
+    if (!imported) localStarts.push(stats.startMs);
+    else if (localStarts.some((start) => Math.abs(start - stats.startMs) <= SAME_RIDE_MS)) return;
+    rideStats.push(stats);
+  };
   let skipped = 0;
 
   for (const entry of allEntries) {
@@ -174,7 +181,7 @@ export async function computeProfile(
     if (cached?.stats && cached.statsV === STATS_VERSION) {
       nextCache[key] = cached;
       parsed.push({ startMs: rideStartMs(ride, imported, cached.stats.startMs), source, curve: cached.curve });
-      rideStats.push(cached.stats);
+      addStats(cached.stats, imported);
       continue;
     }
     try {
@@ -185,13 +192,13 @@ export async function computeProfile(
       nextCache[key] = { sizeBytes: ride.sizeBytes, mtimeMs: ride.mtimeMs, curve, ...(stats && { stats, statsV: STATS_VERSION }) };
       cacheDirty = true;
       parsed.push({ startMs: rideStartMs(ride, imported, startMs), source, curve });
-      if (stats) rideStats.push(stats);
+      if (stats) addStats(stats, imported);
     } catch {
       if (cached) {
         nextCache[key] = cached;
         parsed.push({ startMs: rideStartMs(ride, imported, cached.stats?.startMs), source, curve: cached.curve });
         // Computed the former way, but the file can no longer be read: better than losing the ride.
-        if (cached.stats) rideStats.push(cached.stats);
+        if (cached.stats) addStats(cached.stats, imported);
       } else {
         skipped += 1;
       }

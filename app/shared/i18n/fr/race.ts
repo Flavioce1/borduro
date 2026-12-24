@@ -6,6 +6,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Zwift live · file": "Direct Zwift · fichier",
   "+{gap} s ({n} rider{watts})": "+{gap} s ({n} cour.{watts})",
   "+{gap} s ({n} riders{watts})": "+{gap} s ({n} cour.{watts})",
+  "This race is not being saved: check the free space on the disk. The coach carries on.":
+    "Cette course n’est plus enregistrée : vérifie l’espace libre sur le disque. Le coach continue.",
   "Could not compute an answer.": "Impossible de calculer une réponse.",
 
   // Live sensors
@@ -35,6 +37,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Reserve back": "Réserve remontée",
   "Signal back": "Signal revenu",
   "Pace": "Allure",
+  "Climb ahead": "Montée",
   "Coach": "Coach",
 
   // Before the race
@@ -143,6 +146,13 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "A global shortcut is already taken by another app.": "Un raccourci global est déjà utilisé par une autre app.",
   "Confirm": "Confirmer",
   "Finish": "Terminer",
+  "Course relief": "Relief du parcours",
+  "Climb in {distance}": "Montée dans {distance}",
+  "On the climb": "Dans la montée",
+  "{distance} at {pct}%": "{distance} à {pct} %",
+  "{distance} left at {pct}%": "encore {distance} à {pct} %",
+  "No climb left before the finish": "Plus de montée avant l’arrivée",
+  "No climb left on this lap": "Plus de montée sur ce tour",
   "Race tables": "Tableaux de course",
   "My data": "Mes données",
   "My live data": "Mes données en direct",

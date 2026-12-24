@@ -125,8 +125,10 @@ export class RaceDistance {
 
   /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
   onGame(p: GameProgress, now: number): boolean {
-    // The game being ridden is the one on screen: a file that another one left says nothing.
-    if (!p.screen && this.game?.screen && now - this.game.lastSampleMs < MAX_FILE_LAG_S * 1000) return false;
+    // The game being ridden is the one on screen: a file that another one left says nothing. Only a rider who moves
+    // in Zwift, once the screen has been silent for a while, has changed games.
+    const fromScreen = !p.screen && this.game?.screen ? this.game : undefined;
+    if (fromScreen && (now - fromScreen.lastSampleMs < MAX_FILE_LAG_S * 1000 || p.estimated || !(p.speedKmh > 0))) return false;
     // A ride already over when the race started is not the one being raced.
     if (p.saved && p.rideStartMs !== this.anchorRideStartMs) return false;
     const lagS = (now - p.lastSampleMs) / 1000;
@@ -136,6 +138,11 @@ export class RaceDistance {
       this.startDistanceM = this.o.fromRideStart ? 0 : undefined;
       this.anchorRideStartMs = undefined;
     }
+    // The rider went on in Zwift: its odometer has nothing to do with the distance that was on screen.
+    if (fromScreen && this.startDistanceM !== undefined) {
+      this.anchorRideStartMs = undefined;
+      this.anchorAgain(now, Math.max(0, this.o.raceDistanceM - (fromScreen.distanceM - this.startDistanceM)));
+    }
     if (p.screen && this.game?.screen && p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs) {
       // The distance on screen started again from zero: the warm-up is over, the race counts from there.
       this.startDistanceM = 0;
@@ -144,7 +151,8 @@ export class RaceDistance {
     if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
       this.anchorAgain(now);
     }
-    this.game = p;
+    // Saved, the ride is over: its distance stays where it ended.
+    this.game = p.saved ? { ...p, speedKmh: 0, trendSpeedKmh: 0 } : p;
     if ((this.startDistanceM === undefined || this.manual) && lagS < 90) this.align(p, lagS, now);
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     return true;
@@ -154,8 +162,8 @@ export class RaceDistance {
    * The game started another ride (it restarted while the race was saved): the start distance belongs to the old
    * file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
    */
-  private anchorAgain(now: number): void {
-    const remainingM = this.progress()?.remainingM ?? this.resumedRemainingM;
+  private anchorAgain(now: number, lastKnownM = this.resumedRemainingM): void {
+    const remainingM = this.progress()?.remainingM ?? lastKnownM;
     this.startDistanceM = undefined;
     if (this.o.mode === "race" && remainingM !== undefined) this.manual = { remainingM, atMs: now };
     // That distance already includes the correction learned on the old file: it must not be added a second time.
@@ -232,9 +240,10 @@ export class RaceDistance {
     return this.finishLine.update(c.route, c.finish, this.startDistanceM + this.o.raceDistanceM, now);
   }
 
-  /** The time distances are computed for: that of the reading itself while a number read on screen is fresh. */
+  /** The time distances are computed for: that of the reading itself while a number read on screen is fresh, or once the ride is over. */
   private sampleNow(now: number): number {
     const g = this.game;
+    if (g?.saved) return g.lastSampleMs;
     return g?.screen && now - g.lastSampleMs <= SCREEN_FRESH_MS ? g.lastSampleMs : now;
   }
 
@@ -265,7 +274,7 @@ export class RaceDistance {
     if (!c?.profile || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return undefined;
     const lagS = Math.max(0, (Date.now() - g.lastSampleMs) / 1000);
     if (lagS > MAX_FILE_LAG_S) return undefined;
-    return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS };
+    return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS, ...(g.estimated && { estimated: true }) };
   }
 
   /**
