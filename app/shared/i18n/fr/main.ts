@@ -32,6 +32,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
 
   // Ride history (app/main/history.ts)
   "No rides found in {dir}.": "Aucune sortie trouvée dans {dir}.",
+  "Borduro is not allowed to read {dir}.": "Borduro n’a pas l’autorisation de lire {dir}.",
   "No usable rides in {dir} ({n} unreadable file).": "Aucune sortie exploitable dans {dir} ({n} fichier illisible).",
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
 
