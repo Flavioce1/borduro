@@ -263,6 +263,8 @@ All notable changes to this project are documented here. The format follows
   paths of the programs it runs can no longer be set from the page.
 - Disconnecting Strava renews an expired access first, so that Strava really revokes it, and says when it could not.
 - Names typed without their accents are removed from free questions too.
+- A damaged ride file can no longer freeze the app at every launch: one far too heavy to be a ride is refused when it is
+  imported, and skipped when it is already among the rides.
 
 ### Removed
 
