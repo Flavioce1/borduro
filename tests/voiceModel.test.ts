@@ -86,6 +86,18 @@ describe("neural voice download", () => {
     expect(await isModelInstalled(dir, SPEC)).toBe(true);
   });
 
+  it("waits for a file an antivirus holds instead of failing", async () => {
+    const server = fakeServer();
+    const rename = vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(Object.assign(new Error("held"), { code: "EBUSY" }));
+    try {
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch })).toEqual({ ok: true });
+      expect(rename).toHaveBeenCalledTimes(3);
+      expect(server.calls).toHaveLength(2);
+    } finally {
+      rename.mockRestore();
+    }
+  });
+
   it("retries on a network error", async () => {
     let failures = 0;
     const server = fakeServer();

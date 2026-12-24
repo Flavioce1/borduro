@@ -289,6 +289,28 @@ describe("speech model download", () => {
   });
 });
 
+describe("a model file held by an antivirus", () => {
+  it("is moved into place as soon as it is free, without a second download", async () => {
+    const payload = Buffer.from("fake ggml model");
+    const fetchImpl = vi.fn(async () => new Response(new Uint8Array(payload)));
+    const rename = vi.spyOn(fs, "rename").mockRejectedValueOnce(Object.assign(new Error("held"), { code: "EPERM" }));
+    try {
+      const spec: WhisperModelSpec = {
+        id: "base",
+        file: "ggml-base-q5_1.bin",
+        url: "https://example.invalid/model",
+        sha256: createHash("sha256").update(payload).digest("hex"),
+        bytes: payload.length,
+      };
+      expect((await downloadWhisperModel(dir, spec, { fetchImpl })).ok).toBe(true);
+      expect(rename).toHaveBeenCalledTimes(2);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      rename.mockRestore();
+    }
+  });
+});
+
 describe("voice input in the main process", () => {
   it("never downloads the model unasked: a voice question gives its size; asked twice, it downloads once and publishes the progress", async () => {
     const bundledDir = path.join(dir, "bundled");
