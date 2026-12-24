@@ -1,6 +1,9 @@
 /** The token of `npm run server:fake` and of the documentation: anyone can read it, so it protects nothing. */
 export const DEV_TOKEN = "dev-token";
 
+/** Shortest token accepted on a server open to the network. `openssl rand -hex 24` gives 48 characters. */
+export const MIN_TOKEN_LENGTH = 16;
+
 export interface ServerConfig {
   apiKey: string | undefined;
   tokens: ReadonlySet<string>;
@@ -25,7 +28,9 @@ function wholeNumber(name: string, raw: string | undefined, fallback: number, mi
 
 /**
  * Reads the server's configuration and refuses to start on a value that would open the server or lift its limits:
- * an unreadable quota compares as "never reached", and the public token lets anyone spend the model key.
+ * an unreadable quota compares as "never reached", and a public or guessable token lets anyone spend the model key.
+ * Wrong tokens are not counted: a long random one cannot be found by trying, and a limit per address would see only
+ * the reverse proxy, so a stranger's attempts could lock the rider out in a race.
  */
 export function readConfig(env: NodeJS.ProcessEnv, fake: boolean): ServerConfig {
   const apiKey = env.ANTHROPIC_API_KEY?.trim() || undefined;
@@ -40,6 +45,13 @@ export function readConfig(env: NodeJS.ProcessEnv, fake: boolean): ServerConfig 
     throw new Error(
       `COACH_TOKENS holds "${DEV_TOKEN}", which is public, and the server is open to the network (HOST=${host}): ` +
         "replace it with a long random value (openssl rand -hex 24).",
+    );
+  }
+  const short = [...tokens].filter((t) => t.length < MIN_TOKEN_LENGTH).length;
+  if (short > 0 && !fake && !isLoopback(host)) {
+    throw new Error(
+      `COACH_TOKENS holds ${short} token(s) under ${MIN_TOKEN_LENGTH} characters, which can be guessed, and the server is ` +
+        `open to the network (HOST=${host}): use long random values (openssl rand -hex 24).`,
     );
   }
 
