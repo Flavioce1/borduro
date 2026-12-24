@@ -1,7 +1,7 @@
 import { figuresIn, plainText, type Figure } from "./figures";
 import { buildMessage } from "./prompt";
 import type { CoachRequest } from "./request";
-import { splitSentences } from "./speechChunks";
+import { completeSentences } from "./speechChunks";
 
 /**
  * Checks what the model wrote before the rider sees or hears it. The code computes and the model phrases: a sentence
@@ -108,7 +108,8 @@ export function faithful(text: string, request: CoachRequest): boolean {
  * text means there is nothing to show yet.
  */
 export function faithfulSoFar(streamed: string, request: CoachRequest): string | undefined {
-  // The last sentence may still be growing ("at 3" before "at 320 watts").
-  const complete = splitSentences(streamed).slice(0, -1).join(" ");
+  // The last sentence may still be growing ("at 3" before "at 320 watts"). The others are given as written: the voice
+  // reads the final text from where this one stops.
+  const { complete } = completeSentences(streamed);
   return faithful(complete, request) ? complete : undefined;
 }
