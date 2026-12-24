@@ -64,7 +64,7 @@ jobs:
             echo "The server started with the public token." && exit 1
           fi
 
-  # Unsigned installers with the whisper-cli binary inside, so voice questions work without installing anything.
+  # Installers without a certificate (ad hoc signature on macOS), with the whisper-cli binary inside, so voice questions work without installing anything.
   package:
     needs: verify
     strategy:
@@ -78,6 +78,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # electron-builder skips signing in pull requests by default. The ad hoc signature uses no secret, and it must be
+      # checked before merging.
+      CSC_FOR_PULL_REQUEST: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -108,6 +111,11 @@ jobs:
         run: node scripts/fetch-tts-runtime.mjs win-x64
       - run: npm run build
       - run: npx electron-builder ${{ matrix.target }} --publish never
+      # macOS calls a downloaded app "damaged" when its signature does not match its content. Checked on the app inside
+      # the installer, as a rider gets it, then started once.
+      - name: Check the app's signature and that it starts (macOS)
+        if: runner.os == 'macOS'
+        run: bash scripts/check-mac-app.sh
       - name: Check the bundled whisper-cli starts (macOS)
         if: runner.os == 'macOS'
         run: |
