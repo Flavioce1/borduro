@@ -140,6 +140,55 @@ export const DEFAULT_SETTINGS: Settings = {
   recentKm: [],
 };
 
+/**
+ * What a backup of the rider's data carries (see app/main/backup.ts); each new setting must choose. Left out: keys and
+ * tokens, and everything a file made by someone else must not decide on this computer: the programs it runs, the
+ * folders it reads, the addresses the coach's facts go to and the reading of the screen.
+ */
+const IN_BACKUP: Readonly<Record<keyof Settings, boolean>> = {
+  language: true,
+  activitiesDir: false,
+  safety: true,
+  profileDays: true,
+  weightKg: true,
+  attackDeltaW: true,
+  theme: true,
+  voiceEnabled: true,
+  voiceName: true,
+  alertsEnabled: true,
+  remoteVoiceKey: true,
+  remoteStatusKey: true,
+  raceDark: true,
+  sfxEnabled: true,
+  sfxVolume: true,
+  whisperBinaryPath: false,
+  whisperModelPath: false,
+  rivalsEnabled: true,
+  sauceUrl: false,
+  autoStartRace: true,
+  readGameScreen: false,
+  screenTrial: false,
+  startMode: true,
+  aiMode: false,
+  serverUrl: false,
+  token: false,
+  anthropicKey: false,
+  anthropicModel: false,
+  openaiBaseUrl: false,
+  openaiKey: false,
+  openaiModel: false,
+  localBaseUrl: false,
+  localModel: false,
+  setupDone: false,
+  devices: true,
+  recentKm: true,
+};
+
+/** The settings a backup may carry, out of a settings object or a file; the values are not checked here. */
+export function backupSettings(raw: object): Partial<Settings> {
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => Object.hasOwn(IN_BACKUP, key) && IN_BACKUP[key as keyof Settings]));
+}
+
 const MAX_RECENT = 4;
 
 /** Puts a distance at the top of the list, without duplicates, 4 at most. */

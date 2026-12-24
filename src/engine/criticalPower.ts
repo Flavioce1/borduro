@@ -2,9 +2,10 @@ import type { AthleteProfile } from "../types";
 
 /**
  * Two-parameter critical power model.
- * - cp: critical power in watts (what you can sustain for a very long time)
+ * - cp: critical power in watts, the border between a steady effort and one that drains W′. It is held for 20 to 40
+ *   minutes in most studies, sometimes over an hour, not for ever
  * - wPrime: W′, the finite work capacity above cp, in joules
- * Relation: power = cp + wPrime / duration
+ * Relation: power = cp + wPrime / duration, for efforts of about 2 to 20 minutes (see docs/PHYSIOLOGY.md).
  */
 export interface CriticalPowerModel {
   cp: number;
@@ -47,7 +48,10 @@ export function profileDoubt({ wPrime }: CriticalPowerModel): ProfileDoubt | und
   return undefined;
 }
 
-/** Time to exhaustion (seconds) at a given power, starting with a full W′. */
+/**
+ * Time (seconds) until W′ is empty at a given power, starting full. Infinity at or below cp, where W′ is not what ends
+ * the effort: it does not mean that the power can be held for ever.
+ */
 export function timeToExhaustion(model: CriticalPowerModel, power: number): number {
   if (power <= model.cp) return Number.POSITIVE_INFINITY;
   return model.wPrime / (power - model.cp);

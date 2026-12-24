@@ -8,7 +8,7 @@ import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
-import { buildFreeFacts, cleanQuestion, mentionsName, withoutNames, type FreeFacts } from "./free";
+import { buildFreeFacts, cleanQuestion, mentionsName, withoutRiders, type FreeFacts } from "./free";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
@@ -240,8 +240,7 @@ function push(s: Situation, request: Extract<CoachRequest, { kind: "attack" | "b
 /** A question the rules do not recognize goes to the model with every fact: it may be about anything in the ride. */
 function answerFree(s: Situation): Prepared {
   const { ctx, language } = s;
-  const names = (ctx.rivals?.nearby ?? []).flatMap((r) => [r.name, r.firstName, r.lastName]).filter((n): n is string => !!n);
-  const text = cleanQuestion(withoutNames(s.question, names, s.fr ? "le coureur" : "the rider"));
+  const text = cleanQuestion(withoutRiders(s.question, ctx.rivals, language));
   if (!text) return refuse(helpText(language));
   const facts = buildFreeFacts(ctx.model, {
     question: text,

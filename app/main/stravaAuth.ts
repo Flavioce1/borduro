@@ -112,9 +112,21 @@ export function waitForAuthorization(options: {
 /** True if the accepted scope lets Borduro read the rider's activities. */
 export const canReadActivities = (scope: string) => scope.split(",").some((s) => s === "activity:read" || s === "activity:read_all");
 
+/** The rider reads why Strava did not answer: the program's own words ("fetch failed") would not help them. */
+export const askStrava = (url: string, init: RequestInit): Promise<Response> =>
+  fetch(url, init).catch(() => {
+    throw new Error(t("Strava could not be reached: check your Internet connection."));
+  });
+
+/** What Strava answered; the sign-in page of a public Wi-Fi, for one, answers in its place with a page. */
+export const stravaJson = (res: Response): Promise<unknown> =>
+  res.json().catch(() => {
+    throw new Error(t("Unexpected answer from Strava."));
+  });
+
 async function tokenRequest(web: string, form: Record<string, string>, signal?: AbortSignal): Promise<{ tokens: StravaTokens; body: Record<string, unknown> }> {
   const timeout = AbortSignal.timeout(10_000);
-  const res = await fetch(`${web}/oauth/token`, {
+  const res = await askStrava(`${web}/oauth/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(form),
@@ -122,7 +134,7 @@ async function tokenRequest(web: string, form: Record<string, string>, signal?: 
   });
   if (res.status === 400 || res.status === 401) throw new Error(t("Strava rejected the client ID or secret."));
   if (!res.ok) throw new Error(t("Strava returned error {status}.", { status: res.status }));
-  const body = (await res.json()) as Record<string, unknown>;
+  const body = ((await stravaJson(res)) ?? {}) as Record<string, unknown>;
   const { access_token, refresh_token, expires_at } = body;
   if (typeof access_token !== "string" || typeof refresh_token !== "string" || typeof expires_at !== "number") {
     throw new Error(t("Unexpected answer from Strava."));

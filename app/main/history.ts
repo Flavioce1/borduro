@@ -23,11 +23,18 @@ export interface RideInfo {
  */
 const RECORDING_FRESH_MS = 24 * 3_600_000;
 
+/** What a folder holds; undefined when it is missing or cannot be read (macOS asks the rider to allow Documents). */
+function filesOf(dir: string): string[] | undefined {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Finished rides: skips the ride being recorded, the in-progress copy and empty files (under 10 KB). */
 export function listRides(dir: string): RideInfo[] {
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir)
+  return (filesOf(dir) ?? [])
     .filter((f) => f.toLowerCase().endsWith(".fit") && f !== "inProgressActivity.fit")
     .flatMap((file) => {
       try {
@@ -172,7 +179,8 @@ export async function computeProfile(
   );
   const allEntries = [...primaryRides, ...extraRides];
   if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0)) {
-    throw new Error(t("No rides found in {dir}.", { dir }));
+    const refused = fs.existsSync(dir) && !filesOf(dir);
+    throw new Error(refused ? t("Borduro is not allowed to read {dir}.", { dir }) : t("No rides found in {dir}.", { dir }));
   }
 
   const cache = readCache(opts.cacheFile);
@@ -278,9 +286,8 @@ export async function computeProfile(
  * Where to copy an imported file. Exports often share one name ("activity.fit"): a different ride gets a number
  * instead of replacing the first one; the same file imported again keeps its place.
  */
-async function importDestination(src: string, importDir: string): Promise<string> {
+export async function importDestination(src: string, importDir: string, content: Buffer): Promise<string> {
   const { name, ext } = path.parse(src);
-  const content = await fs.promises.readFile(src);
   for (let n = 1; ; n++) {
     const dest = path.join(importDir, n === 1 ? `${name}${ext}` : `${name} (${n})${ext}`);
     const existing = await fs.promises.readFile(dest).catch(() => undefined);
@@ -295,7 +302,7 @@ export async function importFitFiles(filePaths: readonly string[], importDir: st
   for (const src of filePaths) {
     if (!src.toLowerCase().endsWith(".fit")) continue;
     try {
-      await fs.promises.copyFile(src, await importDestination(src, importDir));
+      await fs.promises.copyFile(src, await importDestination(src, importDir, await fs.promises.readFile(src)));
       count += 1;
     } catch {
       // Skip inaccessible files.

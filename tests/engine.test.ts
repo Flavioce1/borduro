@@ -89,6 +89,24 @@ describe("WBalanceTracker", () => {
     expect(tracker.remaining).toBeLessThanOrEqual(model.wPrime);
   });
 
+  it("gives nothing back at cp once the reserve is started", () => {
+    const tracker = new WBalanceTracker(model);
+    for (let i = 0; i < 100; i++) tracker.update(model.cp + 100, 1);
+    for (let i = 0; i < 1200; i++) tracker.update(model.cp, 1);
+    expect(tracker.percent).toBeCloseTo(50, 3);
+  });
+
+  it("recovers with τ = W′ / (cp − power), whatever the length of the step", () => {
+    const inOneStep = new WBalanceTracker(model);
+    const bySecond = new WBalanceTracker(model);
+    for (const t of [inOneStep, bySecond]) t.restore(0);
+    const tau = model.wPrime / 100;
+    inOneStep.update(model.cp - 100, tau);
+    for (let i = 0; i < tau; i++) bySecond.update(model.cp - 100, 1);
+    expect(inOneStep.percent).toBeCloseTo(100 * (1 - Math.exp(-1)), 6);
+    expect(bySecond.percent).toBeCloseTo(inOneStep.percent, 6);
+  });
+
   it("ignores a zero or negative time step", () => {
     const tracker = new WBalanceTracker(model);
     tracker.update(model.cp + 200, 0);

@@ -43,6 +43,29 @@ describe("RaceSession: heart rate and reserve trend", () => {
     expect(s.hrDriftPercent()).toBeCloseTo(10);
   });
 
+  it("does not take an easier or harder effort for a drift", () => {
+    // Published heart rate at a given power, without any drift: Dunst et al. 2024, table 2 (60, 90 and 120 rpm).
+    for (const [slope, atRest] of [[0.39, 69.1], [0.37, 79.91], [0.32, 101.59]] as const) {
+      for (const [before, now] of [[240, 201], [220, 200], [200, 220], [200, 239]] as const) {
+        const s = new RaceSession(model);
+        ride(s, 0, 900, before, atRest + slope * before);
+        ride(s, 900, 300, now, atRest + slope * now);
+        expect(Math.abs(s.hrDriftPercent() as number)).toBeLessThan(2.5);
+      }
+    }
+  });
+
+  it("still sees a real drift when the power has changed", () => {
+    const hrAt = (power: number) => 79.91 + 0.37 * power;
+    for (const now of [201, 239]) {
+      const s = new RaceSession(model);
+      ride(s, 0, 900, 220, hrAt(220));
+      ride(s, 900, 300, now, 1.12 * hrAt(now));
+      expect(s.hrDriftPercent()).toBeGreaterThan(10);
+      expect(s.hrDriftPercent()).toBeLessThan(14);
+    }
+  });
+
   it("gives no drift when the effort changed a lot, or without the baseline", () => {
     const s = new RaceSession(model);
     ride(s, 0, 900, 200, 140);

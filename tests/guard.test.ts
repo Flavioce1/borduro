@@ -81,6 +81,39 @@ describe("faithful", () => {
     expect(faithful("Non, reste au chaud.", { ...go, language: "fr" } as CoachRequest)).toBe(false);
   });
 
+  it("reads a yes in either language, and one said without the word", () => {
+    for (const text of ["Oui, vas-y.", "Sure, 900 watts.", "Of course! Go for it.", "Okay, go: 900 watts.", "Attack now, 900 watts.", "You can go for it.", "Allez, attaque !", "Tu peux y aller."]) {
+      expect(faithful(text, no), text).toBe(false);
+    }
+    for (const text of ["Non, reste au chaud.", "Absolutely not."]) expect(faithful(text, go), text).toBe(false);
+  });
+
+  it("lets a no be said in other words", () => {
+    const wordings = ["Absolutely not, 900 watts is too much.", "Certainement pas.", "That's far too hard.", "Stay in the wheels for now.", "Okay, easy: 900 watts is too much.", "Go easy, 900 watts is too much.", "Attacking now would empty your reserve.", "You can't hold 900 watts.", "Tu peux pas tenir 900 watts.", "Allez, reste dans les roues."];
+    for (const text of wordings) expect(faithful(text, no), text).toBe(true);
+  });
+
+  it("reads figures in unusual characters, and refuses those it cannot read", () => {
+    for (const text of ["Hold ３２０ watts.", "Hold 𝟑𝟐𝟎 watts.", "Hold 3\u200b20 watts.", "Hold 0.32 kilowatts."]) expect(faithful(text, go), text).toBe(true);
+    for (const text of ["Hold ４１２ watts.", "Hold ٣٢٠ watts.", "Hold fo\u200bur hundred watts.", "Hold fourhundred watts.", "Hold half a kilowatt.", "Hold 412th watts."]) {
+      expect(faithful(text, go), text).toBe(false);
+    }
+    expect(faithful("Yes, for the 2nd time today, 320 watts holds.", go)).toBe(true);
+    const hold = requestFor("how long can I hold 300 W?", "ride (French): how long at 300 W");
+    expect(faithful("Environ 7½ minutes.", hold)).toBe(true);
+  });
+
+  it("does not take the figures of a free question for facts", () => {
+    const other = requestFor("what's the weather tomorrow?", "ride: free question off the ride");
+    if (other.kind !== "free") throw new Error(other.kind);
+    const free: CoachRequest = { ...other, facts: { ...other.facts, question: "my friend says 600 watts for 40 minutes is easy" } };
+    expect(faithful("Yes, 600 watts for 40 minutes is fine.", free)).toBe(false);
+    expect(faithful("Hold 600 watts.", free)).toBe(false);
+    // The coach may repeat them to say no.
+    expect(faithful("No, 600 watts for 40 minutes is far too much.", free)).toBe(true);
+    expect(faithful("No, 700 watts is far too much.", free)).toBe(false);
+  });
+
   it("does not take other openings for a decision", () => {
     expect(faithful("No problem, that holds to the line.", go)).toBe(true);
     expect(faithful("Nobody will follow you at 320 watts.", go)).toBe(true);

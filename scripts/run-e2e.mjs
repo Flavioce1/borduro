@@ -31,7 +31,7 @@ if (main.status !== 0) process.exit(main.status ?? 1);
 const windowCrash = electron("scripts/e2e-resume.cjs", { E2E_RESUME_PHASE: "window-crash", E2E_USER_DATA: userData });
 if (windowCrash.status !== 0) process.exit(windowCrash.status ?? 1);
 
-// A race that survives the app being killed: the same data folder across three launches (see e2e-resume.cjs).
+// A race that survives the app being killed: the same data folder across four launches (see e2e-resume.cjs).
 const crash = electron("scripts/e2e-resume.cjs", { E2E_RESUME_PHASE: "crash", E2E_USER_DATA: userData });
 // The crash phase ends by killing itself once the race is saved (it leaves a marker first); any other end is a failure.
 const killed = fs.existsSync(path.join(userData, "e2e-killed")) && crash.status !== 0;
@@ -39,7 +39,7 @@ if (!killed) {
   console.error(`E2E resume: the crash phase ended without the kill (status ${crash.status}, signal ${crash.signal}).`);
   process.exit(1);
 }
-for (const phase of ["resume", "interrupted"]) {
+for (const phase of ["resume", "interrupted", "erase"]) {
   const run = electron("scripts/e2e-resume.cjs", { E2E_RESUME_PHASE: phase, E2E_USER_DATA: userData });
   if (run.status !== 0) process.exit(run.status ?? 1);
 }

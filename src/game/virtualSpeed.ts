@@ -4,7 +4,8 @@ import type { Sample } from "../types";
  * Estimated speed and distance from power, for games that do not share their own (sensors-only layer).
  *
  * The standard road-cycling model (Martin et al., 1998, "Validation of a mathematical model for road
- * cycling power", J. Appl. Biomech.), without wind and wheel inertia:
+ * cycling power", J. Appl. Biomech.), without wind, wheel inertia, bearing friction and spoke drag (the last two are
+ * about 2 % of the power):
  *
  *   P × η = v × ( m g (Crr cos θ + sin θ) + ½ ρ CdA v² ) + m v dv/dt
  *
