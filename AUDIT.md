@@ -154,8 +154,7 @@ Corrections faites sur la branche `claude/exciting-faraday-b58e0w` (18 commits),
 ```mermaid
 pie showData
     title Où en sont les 48 problèmes
-    "Corrigé" : 41
-    "En partie" : 1
+    "Corrigé" : 42
     "Non traité" : 6
 ```
 
@@ -163,7 +162,7 @@ pie showData
 |---|:---:|:---:|:---:|
 | Élevée | 8 | 0 | 0 |
 | Moyenne | 23 | 0 | 1 |
-| Faible | 10 | 1 | 5 |
+| Faible | 11 | 0 | 5 |
 
 ### Ce qui est corrigé
 
@@ -186,6 +185,7 @@ pie showData
 | B10 | Avertissement quand il manque un vrai effort de 5 ou 20 minutes | `37a66c8`, `2a9c17b` |
 | S6 | Jeton de moins de 16 caractères refusé quand le serveur est ouvert au réseau ; les essais ne sont pas comptés, car ils n'aboutissent pas contre un jeton long et aléatoire | `dc2b8d8` |
 | S7 | Actions GitHub fixées par empreinte, en plus des droits en lecture seule et de l'utilisateur simple | `69d28e4` |
+| Q2 | La formule est partagée ; `prepareAnswer`, `validateFacts` et `RaceEngine` sont découpées, à comportement égal | `c46f7cb`, `14a2a3c`, `92bff94` |
 
 ### Ce qui reste
 
@@ -197,7 +197,6 @@ pie showData
 | R4 | Non traité | Effacement global et sauvegarde : une nouvelle fonction à concevoir |
 | C2 | Non traité | Annoncer les 280 Mo avant le téléchargement |
 | Q3 | Non traité | Choix d'un linter et d'un seuil de couverture |
-| Q2 | En partie | La formule est partagée ; les fonctions longues ne sont pas découpées |
 
 ### Contrôles après correction
 
