@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { phrase } from "../app/main/coachClient";
 import { SettingsStore, type SecretCodec } from "../app/main/settingsStore";
-import { withMaskedKeys, withoutKeyMasks } from "../app/shared/settings";
+import { SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks } from "../app/shared/settings";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -171,6 +171,21 @@ describe("SettingsStore (token encryption)", () => {
 
     const afterReplace = (await SettingsStore.load(file, codec)).get();
     expect(afterReplace).toMatchObject({ token: "new-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+  });
+
+  it("tells the interface which saved keys cannot be read, until they are replaced", async () => {
+    const file = await tempFile();
+    const initial = await SettingsStore.load(file, codec);
+    initial.update({ anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+    expect(initial.shown()).not.toHaveProperty("unreadableKeys");
+    await initial.flush();
+
+    const locked = await SettingsStore.load(file, { ...codec, decrypt: async () => { throw new Error("denied"); } });
+    expect(locked.shown()).toMatchObject({ anthropicKey: "", openaiKey: "", unreadableKeys: ["anthropicKey", "openaiKey"] });
+    locked.update({ ...locked.shown(), anthropicKey: "sk-ant-3" });
+    expect(locked.shown()).toMatchObject({ anthropicKey: SAVED_KEY_MASK, unreadableKeys: ["openaiKey"] });
+    await locked.flush();
+    expect(await fs.readFile(file, "utf8")).not.toContain("unreadableKeys");
   });
 });
 

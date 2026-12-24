@@ -95,7 +95,13 @@ export interface Settings {
   devices: Partial<Record<"power" | "hr", RememberedDevice>>;
   /** Latest race distances entered (km), most recent first. */
   recentKm: number[];
+  /** Saved keys that this computer cannot decrypt. Only told to the interface, never saved. */
+  unreadableKeys?: SecretField[];
 }
+
+/** Settings fields encrypted at rest. */
+export const SECRET_FIELDS = ["token", "anthropicKey", "openaiKey"] as const;
+export type SecretField = (typeof SECRET_FIELDS)[number];
 
 export interface RememberedDevice {
   id: string;
@@ -182,6 +188,7 @@ const IN_BACKUP: Readonly<Record<keyof Settings, boolean>> = {
   setupDone: false,
   devices: true,
   recentKm: true,
+  unreadableKeys: false,
 };
 
 /** The settings a backup may carry, out of a settings object or a file; the values are not checked here. */
