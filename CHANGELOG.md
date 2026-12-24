@@ -141,6 +141,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
+  server leaves room for models that think before answering, such as Claude Haiku 5.5.
+- Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
+  no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
   so macOS would likely call a copy downloaded with a browser "damaged".
 - A race started before the ride, or before Zwift first writes its file (about 40 s in), counts from the start of the
