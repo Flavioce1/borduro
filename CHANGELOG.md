@@ -196,6 +196,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
+  when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
+  answer is fixed: no figure and no language model has a part in it.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
