@@ -141,6 +141,8 @@ All notable changes to this project are documented here. The format follows
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
+  the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
   the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
   numbers and wording rules more often, and no longer mixes up the limits it was given.
@@ -181,6 +183,11 @@ All notable changes to this project are documented here. The format follows
 
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
+- Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
+  page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
+  afterwards, and the side panel opens inside the screen.
+- Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
+  Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
@@ -241,6 +248,9 @@ All notable changes to this project are documented here. The format follows
 - The server's Docker image installs exactly the files of the lockfile, checked against their hashes. CI no longer runs
   the install scripts of the packages, nor keeps its GitHub token on disk. No known vulnerability in the packages used
   to build the app (`semver` under electron-builder).
+- The route, its finish, the rider's position and the end of a ride are read only from the lines the game itself writes
+  in its log. Words of other riders that the game logs too are left out.
+- A voice recording left behind when the app stopped in the middle of a transcription is deleted at the next launch.
 - The installed app ignores the development variables that replaced its page, and can no longer be started as a plain
   Node.js or with a debugger.
 - On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no

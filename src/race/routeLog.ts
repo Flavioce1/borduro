@@ -1,5 +1,5 @@
 import type { RouteKey } from "./course";
-import { localClockMs } from "./zwiftOdometer";
+import { gameLine, localClockMs } from "./zwiftOdometer";
 
 /**
  * The routes named in a Zwift Log.txt, with the time each was set, so that each saved ride can be told which route
@@ -59,6 +59,7 @@ export interface RouteLog {
 
 const HEADER = /Log Time:\s*(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})-(\d{2})-(\d{2})/;
 const TIME = /^\[(\d{1,2}):(\d{2}):(\d{2})\]/;
+const ROUTE_LINE = new RegExp(gameLine("Route"));
 const SET = /\[Route\]\s+Setting Route:\s*(.*?)\s*$/;
 const COMPUTER = /\[Route\]\s+RouteComputer route-set routeHash=(\d+)\s+worldId=(\d+)\s+route=\s*(.*?)\s*$/;
 const STATS = /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent/;
@@ -93,7 +94,7 @@ export function parseRouteLog(content: string): RouteLog | undefined {
     const atMs = localClockMs(y as number, (mo as number) - 1, (d as number) + dayOffset, h, mi, s);
     startMs ??= atMs;
     endMs = atMs;
-    if (!line.includes("[Route]")) continue;
+    if (!ROUTE_LINE.test(line)) continue;
     const p = routeProgressOf(line, atMs);
     if (p) {
       progress.push(p);

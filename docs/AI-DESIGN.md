@@ -578,7 +578,7 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    | **300 never read, with the final version** | **34 / 54 / 12 %** | **75 / 13 / 11 %** |
 
    *Free* is a coaching question sent to the model for want of a rule, *wrong* another intent or a wrong number. The
-   questions are made up by a language model, not recorded: they say how the rules do on wordings they have not seen,
+   questions are synthetic, not recorded from riders: they say how the rules do on wordings they have not seen,
    not how often a real rider is understood. Twice as many questions get a computed answer, and the share taken for
    another question has not moved: it is the next thing to improve.
 4. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:

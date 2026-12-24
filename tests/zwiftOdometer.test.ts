@@ -33,6 +33,11 @@ describe("parseLogPositions", () => {
     ]);
   });
 
+  it("starts lines at line breaks only", () => {
+    const log = "[10:26:10] Chat: 1234 (world): \u2028[10:26:11] FPS 60, 1, 2, 3\n[10:26:18] FPS 60, 4, 5, 6";
+    expect(parseLogPositions(log, NOW)).toEqual([{ atMs: at(10, 26, 18), x: 4, y: 5, z: 6 }]);
+  });
+
   it("dates a future time to the previous day (ride started before midnight)", () => {
     const [point] = parseLogPositions("[23:59:50] FPS 60.0, 0, 0, 0", new Date(2026, 11, 7, 0, 0, 10).getTime());
     expect(point?.atMs).toBe(new Date(2026, 11, 6, 23, 59, 50).getTime());

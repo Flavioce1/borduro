@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, nativeTheme, powerSaveBlocker, safeStorage, shell, systemPreferences, utilityProcess, type Rectangle } from "electron";
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,9 +12,10 @@ import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
-import { alwaysOnTopLevel, defaultActivitiesDir } from "./platform";
+import { alwaysOnTopLevel, defaultActivitiesDir, hiddenMenu } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
+import { RaceWindow } from "./raceWindow";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
 import { buildProgress } from "../../src/history/progress";
@@ -25,7 +26,7 @@ import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
 import { VoiceInput } from "./voiceInput";
-import { whisperThreads } from "./whisper";
+import { removeLeftRecordings, whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { guardWindow } from "./windowGuard";
@@ -193,9 +194,7 @@ const shortcutHost: ShortcutHost = {
 };
 
 const NORMAL_SIZE = { width: 1060, height: 790 };
-const RACE_SIZE = { width: 352, height: 640 };
-const RACE_EXPANDED_SIZE = { width: 840, height: 640 };
-const normalBounds = new WeakMap<BrowserWindow, Rectangle>();
+const raceWindows = new WeakMap<BrowserWindow, RaceWindow>();
 const racePowerBlocker = createRacePowerBlocker(powerSaveBlocker);
 /** The canvas color of each theme (--canvas in tokens.css), shown while the page loads or the window resizes. */
 const WINDOW_BACKGROUND = { light: "#f1f4ee", dark: "#07130d" };
@@ -216,6 +215,10 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
+  const race = new RaceWindow(win, (bounds) => screen.getDisplayMatching(bounds).workArea);
+  raceWindows.set(win, race);
+  // Windows and Linux would give the menu a bar of its own, even in the small race window.
+  if (!devEnv.ELECTRON_RENDERER_URL) win.setMenuBarVisibility(false);
   const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
   guardWindow(win.webContents, win.webContents.session, appUrl);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
@@ -275,6 +278,7 @@ function createWindow(): BrowserWindow {
     stopWatcher?.();
     stopRivals?.();
     racePowerBlocker.stop();
+    race.stop();
     // The race keys would otherwise still be held, and act on a window that no longer exists.
     globalShortcut.unregisterAll();
     raceWindow = false;
@@ -827,15 +831,8 @@ function setWindowMode(win: BrowserWindow, mode: WindowMode): void {
   if (process.platform === "darwin") {
     win.setVisibleOnAllWorkspaces(race, { visibleOnFullScreen: true });
   }
-  if (race && !normalBounds.has(win)) {
-    const bounds = win.getBounds();
-    normalBounds.set(win, bounds);
-    win.setBounds({ ...bounds, ...RACE_SIZE }, true);
-  } else if (!race) {
-    const bounds = normalBounds.get(win);
-    if (bounds) win.setBounds(bounds, true);
-    normalBounds.delete(win);
-  }
+  if (race) raceWindows.get(win)?.enter();
+  else raceWindows.get(win)?.leave();
 }
 
 /**
@@ -859,10 +856,7 @@ ipcMain.handle("shortcut:allow-media-keys", () => process.platform !== "darwin" 
 
 ipcMain.on("window:race-expanded", (event, expanded: boolean) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win || !normalBounds.has(win)) return;
-  const bounds = win.getBounds();
-  const target = expanded ? RACE_EXPANDED_SIZE : RACE_SIZE;
-  win.setBounds({ ...bounds, ...target }, true);
+  if (win) raceWindows.get(win)?.widen(expanded);
 });
 
 ipcMain.on("window:theme", (event, theme: "system" | "light" | "dark") => {
@@ -884,6 +878,7 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 
 void app.whenReady().then(async () => {
   if (!firstInstance) return;
+  void removeLeftRecordings();
   await removeUnfinishedWrites([app.getPath("userData"), raceDir()]);
   try {
     await loadStores();
@@ -892,6 +887,10 @@ void app.whenReady().then(async () => {
     dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: error instanceof Error ? error.message : String(error) }));
     app.quit();
     return;
+  }
+  if (!devEnv.ELECTRON_RENDERER_URL) {
+    const menu = hiddenMenu();
+    if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
   }
   createWindow();
   // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
