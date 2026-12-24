@@ -6,6 +6,8 @@
     "paths": { "@/*": ["./app/renderer/src/*"] },
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
     "noEmit": true,
     "skipLibCheck": true,
     "lib": [
@@ -25,6 +27,7 @@
     "app",
     "server",
     "scripts",
-    "electron.vite.config.ts"
+    "electron.vite.config.ts",
+    "vitest.config.ts"
   ]
 }

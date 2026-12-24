@@ -13,6 +13,7 @@ Thanks for your interest. Bug reports, field-test results, documentation fixes a
 ```bash
 npm install
 npm run typecheck
+npm run lint
 npm test
 npm run server:fake   # coach server with a simulated model
 npm run dev           # desktop app
@@ -47,13 +48,15 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 2. **Facts only leave the computer.** Raw power series, FIT files, audio and names of other riders stay local.
    If you add a fact sent to the server, add it to the allow-list with bounds in `src/coach/request.ts` and test it.
 3. **Do not guess missing data.** A stale, missing or out-of-range sensor value is reported as such, never interpolated.
-4. **Test what you change.** Engine, coach and parsing code needs unit tests in `tests/`.
+4. **Test what you change.** Engine, coach and parsing code needs unit tests in `tests/`. `npm run test:coverage` shows the
+   lines they miss, and fails when `src/` and `server/` fall under the thresholds of [vitest.config.ts](vitest.config.ts).
 5. **Real-world claims need a field test.** Anything about sensors or the game should say on which hardware it was
    checked (see [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md)).
 
 ## Code style
 
 - TypeScript in strict mode; `npm run typecheck` must pass.
+- `npm run lint` must pass. Its rules are few, each with its reason in [eslint.config.mjs](eslint.config.mjs).
 - Small, focused modules. Comments explain *why*, not *what*.
 - The user interface, the coach (questions and answers) and the documentation are in English. Follow
   [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
@@ -62,7 +65,8 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 
 1. Fork the repository and create a branch from `main`.
 2. Keep each pull request to one topic.
-3. Run `npm run typecheck && npm test` before pushing; CI runs the same checks plus a build on macOS and Windows.
+3. Run `npm run typecheck && npm run lint && npm test` before pushing; CI runs the same checks, the end-to-end test and
+   a build on macOS and Windows.
 4. Describe what changed, why, and how you tested it. Fill in the pull request template.
 
 ## License of contributions

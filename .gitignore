@@ -1,6 +1,7 @@
 node_modules
 dist/
 out/
+coverage/
 # Native voice runtime, fetched at packaging time (scripts/fetch-tts-runtime.mjs)
 build/tts-runtime/
 release/

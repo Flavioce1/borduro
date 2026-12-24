@@ -1,4 +1,4 @@
-import type { Token, ValueField } from "./ocr";
+import type { Token } from "./ocr";
 
 /**
  * Finds the rider's own values among the words read on a game's display. Each game has its own layout, known from

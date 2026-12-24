@@ -27,6 +27,20 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Rules the type checker does not cover, and how much of the deterministic code the tests run.
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:coverage
+
   # The real app, driven from the setup to the review, then killed in a race and resumed. Made-up rides, no network.
   e2e:
     runs-on: ubuntu-latest
