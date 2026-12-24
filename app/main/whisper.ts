@@ -343,6 +343,15 @@ export function whisperArgs(modelPath: string, wavFile: string, language: Langua
   return ["-m", modelPath, "-l", language, "-t", String(threads), "-nt", "-np", "-f", wavFile];
 }
 
+const RECORDING_PREFIX = "coach-voice-";
+
+/** Removes the recordings left behind when the app was stopped during a transcription. */
+export async function removeLeftRecordings(dir = os.tmpdir()): Promise<void> {
+  const names = await fsp.readdir(dir).catch(() => []);
+  const left = names.filter((name) => name.startsWith(RECORDING_PREFIX) && name.endsWith(".wav"));
+  await Promise.all(left.map((name) => fsp.rm(path.join(dir, name), { force: true }).catch(() => undefined)));
+}
+
 export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Promise<TranscribeResult> {
   const started = Date.now();
   if (wav.byteLength < 100) {
@@ -353,7 +362,7 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
     return { ok: false, error: status.message, ms: Date.now() - started };
   }
 
-  const tmpFile = path.join(os.tmpdir(), `coach-voice-${randomUUID()}.wav`);
+  const tmpFile = path.join(os.tmpdir(), `${RECORDING_PREFIX}${randomUUID()}.wav`);
   try {
     // The rider's voice: readable by this user only, for the second it exists.
     await fsp.writeFile(tmpFile, wav, { mode: 0o600 });

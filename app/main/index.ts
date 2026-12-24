@@ -27,7 +27,7 @@ import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
 import { VoiceInput } from "./voiceInput";
-import { whisperThreads } from "./whisper";
+import { removeLeftRecordings, whisperThreads } from "./whisper";
 import { watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { guardWindow } from "./windowGuard";
@@ -962,6 +962,7 @@ void app.whenReady().then(async () => {
   if (notErased?.length) {
     dialog.showErrorBox("Borduro", `${t("Some of your data could not be erased. Close the programs that use these files, then delete them yourself:")}\n\n${notErased.join("\n")}`);
   }
+  void removeLeftRecordings();
   await removeUnfinishedWrites([app.getPath("userData"), raceDir(), importedFitsDir()]);
   try {
     await loadStores();
