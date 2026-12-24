@@ -386,6 +386,10 @@ async function run() {
     await confirm("Confirm");
     await waitText("Race review");
     await until(() => evaluate(`!!document.querySelector(${JSON.stringify(`.advice-item[data-alert-rule="${alertRule}"]`)})`), "alert in the review");
+    // The curves of the race, with the alert on them: its mark leads to the alert in the list.
+    await until(() => evaluate('document.querySelectorAll("[data-testid=race-curves] .curve").length >= 2'), "race curves");
+    await evaluate('document.querySelector(".advice-mark").click()');
+    assert.ok(await evaluate('document.activeElement?.classList.contains("advice-item") && document.activeElement.hasAttribute("data-alert-rule")'), "mark opens the alert");
     assert.ok(await button("Useful"));
     await waitText("1 of");
     await waitText("rated useful");

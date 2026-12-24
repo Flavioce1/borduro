@@ -5,6 +5,7 @@ import { buildLiveFacts } from "../../../../src/coach/live";
 import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
+import { isRaceTrace, type RaceTrace } from "../../../../src/live/trace";
 import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
 import { GAME_NAMES, type GameApp } from "../../../../src/game/running";
@@ -97,6 +98,8 @@ export class RaceEngine {
   private readonly monitor: AlertMonitor | undefined;
   private readonly autosaveThrottle = new AutosaveThrottle();
   private stopped = false;
+  /** Curves of the finished race: the clocks they are placed with are only compared while it goes on. */
+  private finalTrace: RaceTrace | undefined;
 
   constructor(
     readonly model: CriticalPowerModel,
@@ -150,6 +153,7 @@ export class RaceEngine {
     this.distance.restore(r, state.savedAtMs);
     this.notes = [...r.notes, "Resumed after a restart."];
     const { journal } = state;
+    if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
     this.questions.restore(journal.exchanges, this.startedAt);
@@ -282,6 +286,7 @@ export class RaceEngine {
   }
 
   stop(): void {
+    if (!this.stopped) this.finalTrace = this.trace();
     this.stopped = true;
     this.stops.forEach((s) => s());
     this.stops = [];
@@ -509,8 +514,19 @@ export class RaceEngine {
     };
   }
 
-  /** Journal saved on the computer (summary and questions, no time series of readings). */
+  /** The curves of the race, on the race clock like the advice. */
+  private trace(): RaceTrace | undefined {
+    if (this.stopped) return this.finalTrace;
+    const { startT } = this.session;
+    if (startT === undefined) return undefined;
+    // The demo's session and race clocks are both the file's time; live, the session runs on the monotonic clock.
+    const startS = this.demo ? startT : this.elapsedS() - (performance.now() / 1000 - startT);
+    return this.session.trace.snapshot(startS, this.model.cp);
+  }
+
+  /** Journal saved on the computer: summary, advice and curves. */
   journal(): RaceJournal {
+    const trace = this.trace();
     return {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
@@ -529,6 +545,7 @@ export class RaceEngine {
           ...(a.useful !== undefined && { useful: a.useful }),
         })),
       }),
+      ...(trace && { trace }),
     };
   }
 
