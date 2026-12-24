@@ -22,6 +22,8 @@ export type LinkEvent =
   | { kind: "connect-failed"; error: string }
   /** gattserverdisconnected while the sensor was wanted. */
   | { kind: "disconnected" }
+  /** Connected, but nothing has arrived for a while: the app connects again. */
+  | { kind: "silent" }
   | { kind: "reconnect-attempt"; attempt: number }
   | { kind: "reconnected"; attempt: number }
   | { kind: "reconnect-failed"; attempt: number; error: string }
@@ -78,6 +80,7 @@ const LINK_TYPES: readonly LinkEventType[] = [
   "connected",
   "connect-failed",
   "disconnected",
+  "silent",
   "reconnect-attempt",
   "reconnected",
   "reconnect-failed",
@@ -152,6 +155,10 @@ export class SensorEventShaper {
       case "disconnected":
         this.lostAtMs.set(sensor, nowMs);
         this.emit({ type: "disconnected", ...base, ...this.devices.get(sensor) });
+        return;
+      case "silent":
+        this.lostAtMs.set(sensor, nowMs);
+        this.emit({ type: "silent", ...base });
         return;
       case "reconnect-attempt":
         this.emit({ type: "reconnect-attempt", ...base, attempt: event.attempt, ...this.since(sensor, nowMs) });

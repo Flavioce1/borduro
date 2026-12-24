@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CadenceFromCrank, parseCyclingPower } from "../src/sensors/cyclingPower";
-import { parseHeartRate } from "../src/sensors/heartRate";
+import { FrozenHeartRate, parseHeartRate } from "../src/sensors/heartRate";
 import { parseIndoorBikeData } from "../src/sensors/indoorBike";
 import { LiveReadings } from "../src/sensors/liveReadings";
+import { PowerSources } from "../src/sensors/powerSources";
 
 /** Builds a Bluetooth frame from bytes, like those received from the sensor. */
 const frame = (...bytes: number[]) => new DataView(new Uint8Array(bytes).buffer);
@@ -46,6 +47,85 @@ describe("CadenceFromCrank", () => {
     c.update({ revolutions: 1, eventTime1024: 683 }, 700);
     expect(c.update({ revolutions: 1, eventTime1024: 683 }, 1500)).toBeCloseTo(89.96, 1);
     expect(c.update({ revolutions: 1, eventTime1024: 683 }, 4000)).toBe(0);
+  });
+
+  it("gives no false cadence after a stop longer than the sensor's 64 s clock", () => {
+    const c = new CadenceFromCrank();
+    c.update({ revolutions: 0, eventTime1024: 0 }, 0);
+    c.update({ revolutions: 1, eventTime1024: 700 }, 700);
+    // 64.1 s later the clock has wrapped to almost the same time: one revolution would read as about 580 rpm.
+    expect(c.update({ revolutions: 2, eventTime1024: 806 }, 64_800)).toBeUndefined();
+    expect(c.update({ revolutions: 3, eventTime1024: 806 + 683 }, 65_467)).toBeCloseTo(89.96, 1);
+  });
+
+  it("stays at 0 on the first revolution after a stop, then follows the pedals", () => {
+    const c = new CadenceFromCrank();
+    c.update({ revolutions: 0, eventTime1024: 0 }, 0);
+    c.update({ revolutions: 1, eventTime1024: 700 }, 700);
+    expect(c.update({ revolutions: 2, eventTime1024: 700 + 10_240 }, 10_700)).toBe(0);
+    expect(c.update({ revolutions: 3, eventTime1024: 700 + 10_240 + 1024 }, 11_700)).toBeCloseTo(60);
+  });
+
+  it("gives no cadence when the sensor restarts its counters", () => {
+    const c = new CadenceFromCrank();
+    c.update({ revolutions: 500, eventTime1024: 5000 }, 0);
+    c.update({ revolutions: 501, eventTime1024: 5683 }, 667);
+    expect(c.update({ revolutions: 1, eventTime1024: 683 }, 1334)).toBeUndefined();
+    expect(c.update({ revolutions: 2, eventTime1024: 1366 }, 2001)).toBeCloseTo(89.96, 1);
+  });
+});
+
+describe("PowerSources", () => {
+  const turning = (n: number) => ({ revolutions: n, eventTime1024: (n * 683) % 65_536 });
+
+  it("reads cadence from Fitness Machine when the announced crank counter never moves", () => {
+    const s = new PowerSources();
+    const stuck = { power: 200, crank: { revolutions: 0, eventTime1024: 0 } };
+    s.cyclingPower(stuck, 0);
+    expect(s.indoorBike({ power: 201, cadence: 88 }, 100)).toEqual({ cadence: 88 });
+    expect(s.cyclingPower(stuck, 5000)).toEqual({ power: 200 });
+    expect(s.indoorBike({ power: 201, cadence: 89 }, 5100)).toEqual({ cadence: 89 });
+  });
+
+  it("prefers the crank counter once it turns", () => {
+    const s = new PowerSources();
+    s.cyclingPower({ power: 200, crank: turning(0) }, 0);
+    expect(s.cyclingPower({ power: 200, crank: turning(1) }, 667).cadence).toBeCloseTo(89.96, 1);
+    expect(s.indoorBike({ power: 201, cadence: 70 }, 700)).toEqual({});
+  });
+
+  it("falls back on Fitness Machine while Cycling Power is silent, and only then", () => {
+    const s = new PowerSources();
+    s.cyclingPower({ power: 200, crank: turning(0) }, 0);
+    s.cyclingPower({ power: 200, crank: turning(1) }, 667);
+    expect(s.indoorBike({ power: 210, cadence: 91 }, 3000)).toEqual({});
+    expect(s.indoorBike({ power: 210, cadence: 91 }, 4000)).toEqual({ power: 210, cadence: 91 });
+    s.cyclingPower({ power: 205 }, 4500);
+    expect(s.indoorBike({ power: 210 }, 4600)).toEqual({});
+  });
+
+  it("reports a crank counter at rest as 0 when there is no other cadence", () => {
+    const s = new PowerSources();
+    s.cyclingPower({ power: 0, crank: turning(0) }, 0);
+    expect(s.cyclingPower({ power: 0, crank: turning(0) }, 4000)).toEqual({ power: 0, cadence: 0 });
+  });
+});
+
+describe("FrozenHeartRate", () => {
+  it("spots the same value repeated without skin contact", () => {
+    const f = new FrozenHeartRate();
+    expect(f.update({ bpm: 142, contact: false }, 0)).toBe(false);
+    expect(f.update({ bpm: 142, contact: false }, 10_000)).toBe(false);
+    expect(f.update({ bpm: 142, contact: false }, 11_000)).toBe(true);
+    expect(f.update({ bpm: 143, contact: false }, 12_000)).toBe(false);
+  });
+
+  it("never doubts a steady heart rate with contact, or from a strap that does not report it", () => {
+    for (const m of [{ bpm: 142, contact: true }, { bpm: 142 }]) {
+      const f = new FrozenHeartRate();
+      f.update(m, 0);
+      expect(f.update(m, 60_000)).toBe(false);
+    }
   });
 });
 
