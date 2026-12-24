@@ -89,8 +89,9 @@ function mainPoint(r: CoachRequest): string | undefined {
   if ((r.kind === "free" || r.kind === "status") && live?.lost?.includes("power")) return "the power signal is lost, so the effort cannot be judged";
   if (r.kind !== "attack" && r.kind !== "bridge" && r.kind !== "hold") return undefined;
   if (rider?.form === "tired" || rider?.form === "very-tired") return TIRED[rider.form];
-  if (r.kind !== "hold" && live?.climbInKm !== undefined) return live.climbInKm === 0 ? "you are on a climb" : "there is a climb before the finish";
-  return undefined;
+  if (r.kind === "hold" || live?.climbInKm === undefined) return undefined;
+  if (live.climbInKm === 0) return "you are on a climb";
+  return `there is a climb ${r.mode === "ride" ? "ahead" : "before the finish"}`;
 }
 
 /**
