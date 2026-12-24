@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Race review: the whole race as curves (power, heart rate, W′ reserve), with the coach's answers and alerts at the
+  moment they were given, and what the rider did in the two minutes after each one. The curves are recorded in steps
+  of 5 s or more, saved with the race on the computer and never sent. Races saved before this have no curves and
+  read as before.
 - Progress in the profile: the load of each of the last 12 weeks, fitness, fatigue and freshness, and the recent power
   records. It uses the same calculation as the freshness told to the coach, and shows no curve when there is too
   little history or measured power. A Zwift ride whose file is also imported now counts once in the training load.
