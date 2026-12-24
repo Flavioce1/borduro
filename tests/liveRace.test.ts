@@ -1,0 +1,316 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SensorEvents } from "../app/renderer/src/ble/sensors";
+import type { RaceEngine } from "../app/renderer/src/race/engine";
+import { listRaces } from "../app/main/raceJournal";
+import { RaceSession } from "../src/live/session";
+import { LiveRace, MODEL, sensorLinks } from "./fixtures/liveRace";
+import { EARLY_LOOP, PLAIN_LOOP, type SimRoute } from "./fixtures/liveZwift";
+
+/**
+ * Whole races replayed second by second against a simulated Zwift that writes its files as the game does
+ * (tests/fixtures/liveZwift.ts). They follow the steps of docs/FIELD-TESTS.md, but do not replace them: the
+ * simulation only knows what was observed of the game so far.
+ */
+
+vi.mock("../app/renderer/src/ble/sensors", () => ({
+  connectSensor: async (kind: "power" | "hr", events: SensorEvents) => {
+    sensorLinks[kind] = events;
+    return { name: kind, disconnect: () => delete sensorLinks[kind] };
+  },
+}));
+
+/** Agreement with the game's display asked for by the field test. */
+const HUD_TOLERANCE_M = 50;
+/** One second of riding (11 m) and the fastest correction of the finish (25 m). */
+const MAX_STEP_M = 40;
+
+let live: LiveRace;
+beforeEach(() => {
+  live = new LiveRace(new Date(2026, 2, 14, 18, 0, 0).getTime());
+});
+afterEach(() => live.close());
+
+const remainingM = () => live.engine?.progress()?.remainingM ?? Number.NaN;
+const errorM = (laps = 1) => Math.abs(remainingM() - live.zwift.toGoM(laps));
+
+/** Game open, route chosen, Borduro launched with its sensors. */
+async function ready(route: SimRoute): Promise<void> {
+  live.zwift.open(live.nowMs);
+  await live.launch();
+  await live.connectSensors();
+  live.zwift.chooseRoute(route, live.nowMs);
+  await live.wait(10);
+}
+
+/** A first ride on the route, up to 300 m past its finish, then saved in the game. */
+async function rideOnce(route: SimRoute): Promise<void> {
+  live.zwift.startRide(live.nowMs);
+  await live.ride(() => live.zwift.distanceM > route.firstFinishM + 300);
+  live.zwift.saveRide(live.nowMs);
+  await live.wait(10);
+}
+
+/** Watches the distance to go each second: the largest jump, and when the game and the app put the finish. */
+function follow(laps = 1) {
+  const seen = { maxStepM: 0, crossedMs: undefined as number | undefined, finishedMs: undefined as number | undefined };
+  let previousM: number | undefined;
+  const each = () => {
+    const p = live.engine?.progress();
+    if (live.zwift.toGoM(laps) === 0) seen.crossedMs ??= live.nowMs;
+    if (p?.finished) seen.finishedMs ??= live.nowMs;
+    // At the finish line, the distance drops to zero on purpose.
+    if (p && !p.finished && previousM !== undefined) seen.maxStepM = Math.max(seen.maxStepM, Math.abs(p.remainingM - previousM));
+    previousM = p?.remainingM;
+  };
+  return { seen, each };
+}
+
+const untilToGo = (m: number, laps = 1) => () => live.zwift.toGoM(laps) <= m;
+
+function expectFinishAtTheLine(seen: ReturnType<typeof follow>["seen"]): void {
+  expect(seen.crossedMs).toBeDefined();
+  expect(seen.finishedMs).toBeDefined();
+  const delayS = ((seen.finishedMs as number) - (seen.crossedMs as number)) / 1000;
+  expect(delayS).toBeGreaterThanOrEqual(0);
+  expect(delayS).toBeLessThanOrEqual(3);
+}
+
+describe("a race followed live", () => {
+  it("agrees with the game's display when Start is pressed before the ride", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    await live.wait(30);
+    live.zwift.startRide(live.nowMs);
+    const { seen, each } = follow();
+    for (const m of [5000, 2000, 1000]) {
+      await live.ride(untilToGo(m), each);
+      expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+    }
+    await live.ride(() => live.zwift.distanceM > 11_200, each);
+    expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
+    expectFinishAtTheLine(seen);
+    expect(live.engine?.alerts.map((a) => a.rule)).toEqual(["to-go-5km", "to-go-2km", "to-go-1km"]);
+  });
+
+  it("agrees with it when Start is pressed before the game has written its ride file", async () => {
+    await ready(PLAIN_LOOP);
+    live.zwift.startRide(live.nowMs);
+    let s = 0;
+    await live.ride(() => ++s === 25);
+    live.start(11_000);
+    await live.ride(untilToGo(5000));
+    expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+  });
+
+  it("counts the target from the press of Start in a ride already well under way", async () => {
+    await ready(PLAIN_LOOP);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 3000);
+    const fromM = live.zwift.distanceM;
+    live.start(5000);
+    await live.ride(() => live.zwift.distanceM > fromM + 2000);
+    expect(Math.abs(remainingM() - 3000)).toBeLessThan(HUD_TOLERANCE_M);
+  });
+
+  it("ends a race of three laps at the third one", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(31_000);
+    live.zwift.startRide(live.nowMs);
+    const { seen, each } = follow(3);
+    await live.ride(() => live.zwift.distanceM > 11_100, each);
+    expect(seen.finishedMs).toBeUndefined();
+    expect(errorM(3)).toBeLessThan(HUD_TOLERANCE_M);
+    await live.ride(() => live.zwift.distanceM > 31_100, each);
+    expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
+    expectFinishAtTheLine(seen);
+  }, 30_000);
+
+  it("keeps the finish line crossed once the ride is saved in the game", async () => {
+    await ready(EARLY_LOOP);
+    live.start(11_000);
+    await rideOnce(EARLY_LOOP);
+    expect(live.engine?.progress()).toMatchObject({ finished: true, remainingM: 0 });
+    // Back in the menus, another route is set.
+    await live.wait(120);
+    live.zwift.chooseRoute(PLAIN_LOOP, live.nowMs);
+    await live.wait(5);
+    expect(live.engine?.progress()).toMatchObject({ finished: true, remainingM: 0 });
+  });
+});
+
+describe("a route ridden twice", () => {
+  /** The first ride teaches the finish (520 m early) and the road; the same route is chosen again. */
+  async function second(pauseS = 300): Promise<void> {
+    await ready(EARLY_LOOP);
+    await rideOnce(EARLY_LOOP);
+    await live.wait(pauseS);
+    live.zwift.chooseRoute(EARLY_LOOP, live.nowMs);
+    await live.wait(10);
+  }
+
+  it("places the finish where the game ended the first ride, without restarting the app", async () => {
+    await second();
+    // What the start screen reads.
+    expect(live.course?.rideStartMs).toBeUndefined();
+    expect(live.course?.finish?.basis).toBe("learned");
+    expect(Math.abs((live.course?.finish?.finishM ?? 0) - EARLY_LOOP.firstFinishM)).toBeLessThan(HUD_TOLERANCE_M);
+    expect(live.course?.profile?.rides).toBe(1);
+
+    live.start(10_500); // 10.5 km, as the start screen rounds it.
+    live.zwift.startRide(live.nowMs);
+    const { seen, each } = follow();
+    for (const m of [5000, 2000, 1000]) {
+      await live.ride(untilToGo(m), each);
+      expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+    }
+    await live.ride(() => live.zwift.distanceM > 10_700, each);
+    expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
+    expectFinishAtTheLine(seen);
+  }, 30_000);
+
+  it("moves a finish typed as lead-in + length to the game's, a little at a time, right after another ride", async () => {
+    await second(5);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    const { seen, each } = follow();
+    await live.ride(untilToGo(5000), each);
+    expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+    expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
+  }, 30_000);
+
+  it("announces the climb ahead", async () => {
+    await second();
+    live.start(10_500);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 2500);
+    const course = (live.engine as RaceEngine).courseContext();
+    expect(course?.profile.confidence).not.toBe("low");
+    expect(Math.abs((course?.positionM ?? 0) - live.zwift.distanceM)).toBeLessThan(HUD_TOLERANCE_M);
+    // The climb starts at 4 km: 1.5 km at 5 %.
+    const answer = await (live.engine as RaceEngine).ask("what's ahead?");
+    expect(answer.quickText).toMatch(/^Climb in 1\.[3-5] km: 1\.[4-6] km at (4\.\d|5)%/);
+  }, 30_000);
+
+  it("says nothing of a road never ridden", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 500);
+    const answer = await (live.engine as RaceEngine).ask("what's ahead?");
+    expect(answer.quickText).toMatch(/unknown/i);
+  });
+});
+
+describe("Borduro killed during a race", () => {
+  const power = (t: number) => (t % 120 < 40 ? 330 : 215);
+
+  it("comes back with the game's distance, the reserve ridden meanwhile and the earlier question", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    const reference = new RaceSession(MODEL);
+    let t = 0;
+    const ride = (until: () => boolean, each?: () => void) =>
+      live.ride(until, () => {
+        reference.addPower(live.zwift.lastSample?.power ?? 0, t++);
+        each?.();
+      }, () => power(t));
+
+    await ride(() => t === 400);
+    await live.engine?.ask("how am I doing?");
+    await ride(() => t === 405);
+    await live.kill();
+    await ride(() => t === 565);
+
+    await live.launch();
+    await live.connectSensors();
+    const pending = await live.pending();
+    expect(pending).toMatchObject({ kind: "resumable", mode: "race" });
+    // The offer reads the game's last write: up to 40 s of riding behind.
+    const offeredM = pending?.kind === "resumable" ? (pending.remainingM ?? 0) : 0;
+    expect(offeredM - live.zwift.toGoM()).toBeGreaterThanOrEqual(0);
+    expect(offeredM - live.zwift.toGoM()).toBeLessThan(450);
+
+    await ride(() => t === 570);
+    const engine = await live.resume();
+    expect(engine.resumed?.missingS).toBeLessThanOrEqual(45);
+    expect((engine.resumed?.filledS ?? 0) + (engine.resumed?.missingS ?? 0)).toBeGreaterThan(160);
+    expect(engine.exchanges.map((e) => e.question)).toEqual(["how am I doing?"]);
+    expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+    // Only the seconds the game had not written yet are missing from the reserve.
+    expect(Math.abs(engine.session.balanceJ - reference.balanceJ) / MODEL.wPrime).toBeLessThan(0.17);
+
+    const { seen, each } = follow();
+    await ride(() => live.zwift.distanceM > 11_200, each);
+    expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
+    expectFinishAtTheLine(seen);
+  }, 30_000);
+
+  it("keeps the learned finish and the distance to go steady across the restart", async () => {
+    await ready(EARLY_LOOP);
+    await rideOnce(EARLY_LOOP);
+    await live.wait(300);
+    live.zwift.chooseRoute(EARLY_LOOP, live.nowMs);
+    await live.wait(10);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(6000));
+    expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+    await live.kill();
+    await live.ride(untilToGo(5000));
+    await live.launch();
+    // Resumed at once, before the log and the ride file are read again.
+    await live.resume();
+    const { seen, each } = follow();
+    let worstM = 0;
+    await live.ride(untilToGo(3000), () => {
+      each();
+      worstM = Math.max(worstM, errorM());
+    });
+    expect(worstM).toBeLessThan(HUD_TOLERANCE_M);
+    expect(seen.maxStepM).toBeLessThan(MAX_STEP_M);
+    await live.ride(() => live.zwift.distanceM > 10_700, each);
+    expectFinishAtTheLine(seen);
+  }, 30_000);
+
+  it("keeps the distance corrected by hand, and never ends that race by itself", async () => {
+    await ready(EARLY_LOOP);
+    await rideOnce(EARLY_LOOP);
+    await live.wait(300);
+    live.zwift.chooseRoute(EARLY_LOOP, live.nowMs);
+    await live.wait(10);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(6000));
+    live.engine?.calibrateRemainingKm(7);
+    const lineM = live.zwift.distanceM + 7000;
+    const offM = () => Math.abs(remainingM() - (lineM - live.zwift.distanceM));
+    let worstM = 0;
+    const each = () => (worstM = Math.max(worstM, offM()));
+    await live.ride(untilToGo(5000), each);
+    await live.kill();
+    await live.ride(untilToGo(4000));
+    await live.launch();
+    await live.resume();
+    await live.ride(() => live.zwift.distanceM > 10_700, each);
+    expect(worstM).toBeLessThan(HUD_TOLERANCE_M);
+    expect(live.engine?.progress()?.finished).toBeUndefined();
+  }, 30_000);
+
+  it("saves the race as interrupted when the game's ride ended long ago", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 4000);
+    await live.engine?.ask("how am I doing?");
+    await live.kill();
+    await live.ride(() => live.zwift.distanceM > 5000);
+    live.zwift.saveRide(live.nowMs);
+    vi.setSystemTime(live.nowMs + 3_600_000);
+    await live.launch();
+    expect(await live.pending()).toMatchObject({ kind: "interrupted" });
+    const [race] = await listRaces(live.journalDir);
+    expect(race).toMatchObject({ interrupted: true, exchanges: [{ question: "how am I doing?" }] });
+    expect(await live.saved()).toBeUndefined();
+  });
+});

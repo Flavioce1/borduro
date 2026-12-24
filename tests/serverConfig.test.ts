@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { parseEnv } from "node:util";
 import { describe, expect, it } from "vitest";
-import { DEV_TOKEN, readConfig } from "../server/config";
+import { DEV_TOKEN, MIN_TOKEN_LENGTH, readConfig } from "../server/config";
 
 const env = { ANTHROPIC_API_KEY: "key", COACH_TOKENS: "a-long-random-value" };
 
@@ -27,6 +27,16 @@ describe("server configuration", () => {
     // The simulated model costs nothing, and 127.0.0.1 answers this computer only.
     expect(readConfig(open, true).tokens.has(DEV_TOKEN)).toBe(true);
     expect(readConfig({ ...open, HOST: "127.0.0.1" }, false).tokens.has(DEV_TOKEN)).toBe(true);
+  });
+
+  it("refuses a token short enough to guess on a server open to the network, without printing it", () => {
+    const short = "s".repeat(MIN_TOKEN_LENGTH - 1);
+    const open = { ...env, COACH_TOKENS: `a-long-random-value,${short}`, HOST: "0.0.0.0" };
+    expect(() => readConfig(open, false)).toThrow("1 token(s) under 16 characters");
+    expect(() => readConfig(open, false)).not.toThrow(short);
+    expect(readConfig({ ...open, COACH_TOKENS: `${short}s` }, false).tokens.size).toBe(1);
+    expect(readConfig(open, true).tokens.has(short)).toBe(true);
+    expect(readConfig({ ...open, HOST: "127.0.0.1" }, false).tokens.has(short)).toBe(true);
   });
 
   it("needs a key and a token, except with the simulated model", () => {
