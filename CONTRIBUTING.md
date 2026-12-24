@@ -48,6 +48,8 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
    If you add a fact sent to the server, add it to the allow-list with bounds in `src/coach/request.ts` and test it.
 3. **Do not guess missing data.** A stale, missing or out-of-range sensor value is reported as such, never interpolated.
 4. **Test what you change.** Engine, coach and parsing code needs unit tests in `tests/`.
+   The `tests/fuzz*.test.ts` files throw made-up and damaged inputs at them, the same ones every run: a failure gives
+   the seed that replays it, and `FUZZ_RUNS=100 npx vitest run tests/fuzz` tries a hundred times more.
 5. **Real-world claims need a field test.** Anything about sensors or the game should say on which hardware it was
    checked (see [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md)).
 
