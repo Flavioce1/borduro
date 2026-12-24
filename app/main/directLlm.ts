@@ -76,6 +76,13 @@ export function visibleAnswer(raw: string): string {
   return (open === -1 ? text : text.slice(0, open)).trimStart();
 }
 
+/** The text of a streamed piece. Mistral's reasoning models send a list of parts: their thinking, then the answer. */
+function answerText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.map((part: { type?: string; text?: string } | null) => (part?.type === "text" ? (part.text ?? "") : "")).join("");
+}
+
 /** Reads a server-sent event stream and hands over each event's JSON (and name) or `[DONE]`. */
 async function readSse(
   body: ReadableStream<Uint8Array>,
@@ -167,7 +174,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         const event = data as {
           type?: string;
           delta?: { type?: string; text?: string; stop_reason?: string | null };
-          choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
+          choices?: { delta?: { content?: unknown }; finish_reason?: string | null }[];
           error?: { message?: string } | string;
         };
         if (event.error || eventName === "error" || (anthropic && event.type === "error")) {
@@ -193,7 +200,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
           ? event.type === "content_block_delta" && event.delta?.type === "text_delta"
             ? event.delta.text
             : undefined
-          : event.choices?.[0]?.delta?.content;
+          : answerText(event.choices?.[0]?.delta?.content);
         if (!piece) return;
         raw += piece;
         const visible = visibleAnswer(raw);
