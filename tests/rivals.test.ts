@@ -98,6 +98,41 @@ describe("rivals and groups (phase 4)", () => {
     expect(rival.quickText).toBe("Stronger than your threshold (+4 s · 300 W, 4.5 W/kg, cat. A).");
   });
 
+  it.each([
+    ["is the rider behind me strong?", "-6 s"],
+    ["he's on my wheel, is he tired?", "-6 s"],
+    ["le mec derrière il est fort ?", "-6 s"],
+    ["celui qui me suit il est cuit ?", "-6 s"],
+    ["is the rider ahead strong?", "+4 s"],
+    ["is he strong?", "+4 s"],
+    ["how strong is Emma?", "-6 s"],
+    ["is Alice stronger than the one behind?", "+4 s"],
+  ])("answers %j about the rider on that side", (question, gap) => {
+    const now = Date.now();
+    const answerWith = (riders: NearbyRider[]) =>
+      prepareAnswer(question, {
+        model: { cp: 260, wPrime: 22000 },
+        power: { status: "ok" as const, value: 245 },
+        balanceJ: 19000,
+        weightKg: 70,
+        rivals: { updatedAtMs: now, source: "sauce" as const, nearby: riders },
+        nowMs: now,
+      });
+    const answer = answerWith(nearby);
+    if (answer.kind !== "ready") throw new Error(answer.text);
+    expect(answer.quickText).toContain(`(${gap} `);
+    expect(buildMessage(answer.request)).toContain(gap.startsWith("-") ? "Rider behind" : "Rider ahead");
+    // Never the rider of the other side when there is nobody on the one asked about.
+    const named = nearby.some((r) => question.includes(r.name));
+    if (!named) expect(answerWith(nearby.filter((r) => r.gapS > 0 !== gap.startsWith("+"))).kind).toBe("refuse");
+  });
+
+  it("finds the closest rider behind, wheel included", () => {
+    expect(clusterRivals(nearby).closestBehind?.id).toBe("5");
+    expect(clusterRivals([...nearby, { id: "6", name: "Fay", gapS: -0.3 }]).closestBehind?.id).toBe("6");
+    expect(clusterRivals(nearby.filter((r) => r.gapS > 0)).closestBehind).toBeUndefined();
+  });
+
   it("refuses when rival data is missing or stale", () => {
     const ctx = {
       model: { cp: 260, wPrime: 22000 },

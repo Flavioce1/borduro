@@ -297,6 +297,8 @@ All notable changes to this project are documented here. The format follows
   its fact (a reserve at 45 % does not allow "hold 45 watts"), and the computed answer comes as soon as a sentence is
   wrong, without waiting for the model to finish.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
+- A question about the rider behind ("is the rider behind me strong?", "celui qui me suit il est cuit ?") is answered
+  about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
 - Short efforts are capped by the rider's best 5 s and 1 min: no more "4264 W at most" near the line.
