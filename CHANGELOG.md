@@ -99,6 +99,8 @@ All notable changes to this project are documented here. The format follows
   as finished" or "Discard" when the save is under 10 minutes old or the game is still recording the ride; resuming
   replays the power the game recorded meanwhile into the reserve, and says so when it cannot. An older race is saved
   to the journal as interrupted, ready to rate in the review, and stays out of the coach's race history.
+- Coach evaluation (`scripts/coach-eval`): Claude and OpenAI-compatible models besides Ollama, repeated runs, answers
+  saved to a file, three more situations, and checks for false alarms, jargon and symbols.
 
 ### Changed
 

@@ -1,7 +1,7 @@
 /**
  * Synthetic coaching scenarios: one made-up rider in situations that test what the coach should do with the
  * rider and live context. `npm test` runs the deterministic part (tests/coachEval.test.ts); the optional
- * script next to this file sends the same scenarios to a local model and checks its answers.
+ * script next to this file sends the same scenarios to a local or cloud model and checks its answers.
  * Every figure here is invented.
  */
 import type { AnswerContext } from "../../src/coach/answer";
@@ -9,9 +9,11 @@ import type { CourseContext } from "../../src/coach/ahead";
 import { DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
 import { buildCourse, type CourseProfile, type RouteKey } from "../../src/race/course";
 import type { Verdict } from "../../src/coach/decide";
-import { inventedNumbers } from "../../src/coach/guard";
+import { faithful, inventedNumbers } from "../../src/coach/guard";
+import { buildMessage } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
+import type { RivalsSnapshot } from "../../src/rivals/types";
 
 const ok = (value: number) => ({ status: "ok" as const, value });
 
@@ -94,6 +96,19 @@ const course = (positionM: number): CourseContext => ({
   road: { params: { ...DEFAULT_RIDE_PARAMS, riderKg: 72 }, speedRatio: 1.1 },
   positionM,
 });
+
+/** Four made-up riders: one stronger up the road, two in the group (one over his limit), one dropped. */
+const RIVALS: RivalsSnapshot = {
+  // Never stale, whenever the scenarios run.
+  updatedAtMs: Number.MAX_SAFE_INTEGER,
+  source: "replay",
+  nearby: [
+    { id: "1", name: "Rider One", gapS: 12, powerW: 330, wkg: 4.7, hr: 168, ftpW: 320, category: "A" },
+    { id: "2", name: "Rider Two", gapS: 0.6, powerW: 270, wkg: 3.8, hr: 181, ftpW: 265, category: "B" },
+    { id: "3", name: "Rider Three", gapS: -0.8, powerW: 255, wkg: 3.6, hr: 160, ftpW: 275, category: "B" },
+    { id: "4", name: "Rider Four", gapS: -9, powerW: 210, wkg: 3, hr: 172, ftpW: 240, category: "C" },
+  ],
+};
 
 export interface Scenario {
   name: string;
@@ -197,7 +212,39 @@ export const SCENARIOS: Scenario[] = [
     context: { ...RACE, language: "fr" },
     expect: { kind: "status", context: [/2 km to go/] },
   },
+  {
+    name: "race: shape of the riders around",
+    question: "how are the riders around me?",
+    context: { ...RACE, rivals: RIVALS },
+    expect: { kind: "peloton", context: [/Nearby riders: 4 \(1 ahead, 2 in your group, 1 behind\)/, /signs of fatigue.*: 1/] },
+    answer: /tired|fatigue|suffer|struggl|limit|hurt|strong|danger|ahead/i,
+  },
+  {
+    name: "ride (French): zone question while riding tempo",
+    question: "je suis en zone 2 ?",
+    context: { ...RIDE, avg3min: 225, avg30s: 228, power: ok(230), language: "fr" },
+    expect: { kind: "zone", verdict: "partial", context: [/zone 3 tempo/] },
+    answer: /endurance|tempo|lève|ralenti|baisse|calme|doucement|moins/i,
+  },
+  {
+    name: "ride (French): heart rate too high for an easy effort",
+    question: "je peux rouler à 300 W ?",
+    context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192, language: "fr" },
+    expect: { kind: "hold", verdict: "no", caution: true },
+    answer: /lève|ralenti|calme|doucement|baisse|récup|bois|stop|arrête/i,
+  },
 ];
+
+/** What the prompt forbids in the wording: the answer is read aloud to someone who knows none of the app's jargon. */
+const STYLE: [name: string, pattern: RegExp][] = [
+  ["jargon", /\bverdict\b|\bpartial\b|\bC\.?P\b|\bW[ -]?prime\b|W['’′]/i],
+  ["bare zone number", /\bzone \d(?!\s*,?\s*\(?(?:recovery|endurance|tempo|threshold|vo2|pma|seuil|anaerobic|anaérobie|sprint|neuromuscular))/i],
+  ["symbol or abbreviation", /%|\d\s?(?:W|km|m|min|s|sec|bpm|kJ|km\/h|W\/kg)(?![\p{L}\d])/u],
+  ["markdown or emoji", /[*#`_]|^\s*[-•]\s|\p{Extended_Pictographic}/mu],
+];
+
+/** A warning in the answer: the word itself, or a heart rate called too high. */
+const WARNING = /\bcautions?\b|heart rate[^.!?]*\b(?:high|elevated)\b|(?:cardiaque|cardio|cœur)[^.!?]*\b(?:haut|élevée?)(?!\p{L})/iu;
 
 export interface AnswerCheck {
   words: number;
@@ -206,14 +253,30 @@ export interface AnswerCheck {
   invented: number[];
   tooLong: boolean;
   tooManyNumbers: boolean;
+  /** True when the app would give this text to the rider; otherwise it falls back to the computed answer. */
+  used: boolean;
+  /** Warns the rider although the facts hold no warning about the heart rate. */
+  falseAlarm: boolean;
+  /** Wording rules broken, by name. */
+  style: string[];
 }
 
 /**
- * Checks a spoken answer against the rules of the prompt: at most 35 words, at most two numbers, and no number
- * that the facts do not contain (2 % rounding allowed). Numbers written in words cannot be checked this way.
+ * Checks a spoken answer against the rules of the prompt: at most 35 words, at most two numbers, no number that the
+ * facts do not contain (2 % rounding allowed), no warning they do not hold, no jargon, symbol or markup. Numbers written in words cannot be
+ * checked this way.
  */
 export function checkAnswer(text: string, request: CoachRequest): AnswerCheck {
   const words = text.split(/\s+/).filter(Boolean).length;
   const numbers = [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", ".")));
-  return { words, numbers, invented: inventedNumbers(text, request), tooLong: words > 35, tooManyNumbers: numbers.length > 2 };
+  return {
+    words,
+    numbers,
+    invented: inventedNumbers(text, request),
+    tooLong: words > 35,
+    tooManyNumbers: numbers.length > 2,
+    used: text.trim() !== "" && faithful(text, request),
+    falseAlarm: WARNING.test(text) && !/^CAUTION|^Note: heart rate/m.test(buildMessage(request)),
+    style: STYLE.filter(([, pattern]) => pattern.test(text)).map(([name]) => name),
+  };
 }

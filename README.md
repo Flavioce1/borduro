@@ -315,7 +315,7 @@ See [docs/LEGAL.md](docs/LEGAL.md).
 ## Roadmap
 
 - Evaluation set: more situations, and live ratings from the race journal next to the offline scores
-  (synthetic scenarios and a local-model script are in [`scripts/coach-eval`](scripts/coach-eval)).
+  (synthetic scenarios and a script for local and cloud models are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
 - An alert before a climb, from the course profile.
 - Rouvy and MyWhoosh adapters, built on the sensors-only base.

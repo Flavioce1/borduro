@@ -53,4 +53,32 @@ describe("answer checker", () => {
     expect(c.tooManyNumbers).toBe(true);
     expect(c.tooLong).toBe(true);
   });
+
+  it("says whether the app would give the answer to the rider", () => {
+    expect(checkAnswer("Yes, keep it under 271 watts.", prepared.request).used).toBe(true);
+    expect(checkAnswer("Yes, hold 312 watts.", prepared.request).used).toBe(false);
+    expect(checkAnswer("", prepared.request).used).toBe(false);
+  });
+
+  it("flags a warning that the facts do not hold, not one that they do", () => {
+    const answer = "Caution, your heart rate is too high, ease off.";
+    expect(checkAnswer(answer, prepared.request).falseAlarm).toBe(true);
+    expect(checkAnswer("Your heart rate is steady, keep going.", prepared.request).falseAlarm).toBe(false);
+    const warned = SCENARIOS.find((s) => s.name === "ride: heart rate too high for an easy effort")!;
+    const high = prepareAnswer(warned.question, warned.context);
+    if (high.kind !== "ready") throw new Error();
+    expect(checkAnswer(answer, high.request).falseAlarm).toBe(false);
+  });
+
+  it.each([
+    ["Your W' is low.", ["jargon"]],
+    ["You're in zone 3, ease off.", ["bare zone number"]],
+    ["You're in zone 3 tempo, ease off.", []],
+    ["Hold 271 W.", ["symbol or abbreviation"]],
+    ["You have 70% left.", ["symbol or abbreviation"]],
+    ["**Go** now.", ["markdown or emoji"]],
+    ["Hold 271 watts, about twenty minutes to go.", []],
+  ])("checks the wording of %j", (text, style) => {
+    expect(checkAnswer(text, prepared.request).style).toEqual(style);
+  });
 });
