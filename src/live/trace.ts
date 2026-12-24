@@ -111,7 +111,12 @@ export class TraceRecorder {
   }
 }
 
-const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+/**
+ * No reading, nor any time in seconds, comes near this. Far past it, adding a few seconds to a number no longer changes
+ * it: a review drawing such curves would never end.
+ */
+const MAX_VALUE = 1e7;
+const isNumber = (value: unknown): value is number => typeof value === "number" && Math.abs(value) <= MAX_VALUE;
 
 /** Checks curves read from disk: the review leaves damaged ones out and shows the rest of the race. */
 export function isRaceTrace(value: unknown): value is RaceTrace {
