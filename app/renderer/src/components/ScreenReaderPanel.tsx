@@ -58,7 +58,7 @@ export function ScreenReaderState({ status, reading, onDownload }: { status: Scr
       ? t("Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.")
       : t("macOS must allow Borduro to see the game's window."),
     "no-window": t("{game} is running, its window is not found.", { game }),
-    searching: t("Looking for the numbers of {game}: they show once you ride.", { game }),
+    searching: t("Looking for the numbers of {game}: open a route in the game.", { game }),
     reading: reading ? readingText(reading) : "",
   }[status.state];
   return (
