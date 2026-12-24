@@ -1,0 +1,167 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { CoachApi } from "../../app/shared/api";
+import { SAVED_KEY_MASK, type Settings } from "../../app/shared/settings";
+import { connectPower, openApp } from "./app";
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const page = (name: string) => within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name });
+const field = (name: string) => screen.getByRole("textbox", { name });
+
+async function inSettings(saved: Partial<Settings> = {}, answers: Partial<CoachApi> = {}) {
+  const app = await openApp(saved, answers);
+  await app.rider.click(page("Settings"));
+  await screen.findByRole("heading", { level: 1, name: "Settings" });
+  return app;
+}
+
+async function retype(rider: Awaited<ReturnType<typeof inSettings>>["rider"], name: string, text: string) {
+  await rider.clear(field(name));
+  await rider.type(field(name), text);
+}
+
+describe("settings", () => {
+  it("saves the form, and says so until something changes again", async () => {
+    const app = await inSettings({ weightKg: 70 });
+    await retype(app.rider, "Weight (optional)", "68,5");
+    expect(screen.getByText("Changes not saved yet.")).toBeVisible();
+    await app.rider.click(button("Save"));
+    expect(await screen.findByText("Settings saved.")).toBeVisible();
+    expect(app.settings.weightKg).toBe(68.5);
+
+    await retype(app.rider, "Default attack", "80");
+    expect(screen.queryByText("Settings saved.")).toBeNull();
+    expect(app.settings.attackDeltaW).not.toBe(80);
+  });
+
+  it.each([
+    ["Weight (optional)", "20", "Enter a weight between 30 and 200 kg."],
+    ["Safety margin", "25", "Enter a margin between 0 and 20%."],
+    ["Default attack", "5", "Enter an attack between 10 and 500 W."],
+  ])("refuses a wrong value: %s", async (name, typed, problem) => {
+    const { rider } = await inSettings();
+    await retype(rider, name, typed);
+    expect(screen.getByText(problem)).toBeVisible();
+    expect(field(name)).toBeInvalid();
+    expect(button("Save")).toBeDisabled();
+  });
+
+  it("keeps what was typed when the save fails", async () => {
+    const { rider } = await inSettings({}, { setSettings: async () => { throw new Error("disk full"); } });
+    await retype(rider, "Weight (optional)", "68");
+    await rider.click(button("Save"));
+    expect(await screen.findByText("Could not save settings.")).toBeVisible();
+    expect(field("Weight (optional)")).toHaveValue("68");
+    expect(button("Save")).toBeEnabled();
+  });
+
+  it("computes the profile again when the period changes, not when the weight does", async () => {
+    const { rider, coach } = await inSettings();
+    vi.mocked(coach.getProfile).mockClear();
+    await retype(rider, "Weight (optional)", "68");
+    await rider.click(button("Save"));
+    await screen.findByText("Settings saved.");
+    expect(coach.getProfile).not.toHaveBeenCalled();
+    await rider.click(screen.getByRole("radio", { name: "All time" }));
+    await rider.click(button("Save"));
+    await waitFor(() => expect(coach.getProfile).toHaveBeenCalledOnce());
+  });
+
+  it("applies the language and the theme at once", async () => {
+    const app = await inSettings();
+    await app.rider.click(screen.getByRole("radio", { name: "Dark" }));
+    await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
+    await app.rider.click(screen.getByRole("radio", { name: "Français" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
+    expect(app.settings).toMatchObject({ theme: "dark", language: "fr" });
+  });
+});
+
+describe("leaving the settings", () => {
+  async function leaveWithChanges() {
+    const app = await inSettings({ weightKg: 70 });
+    await retype(app.rider, "Weight (optional)", "68");
+    await app.rider.click(page("Profile"));
+    expect(screen.getByText("Some changes are not saved.")).toBeVisible();
+    return app;
+  }
+  const settingsShown = () => screen.queryByRole("heading", { level: 1, name: "Settings" });
+
+  it("leaves at once when nothing changed", async () => {
+    const { rider } = await inSettings();
+    await rider.click(page("Profile"));
+    await waitFor(() => expect(settingsShown()).toBeNull());
+  });
+
+  it("can save the changes first", async () => {
+    const app = await leaveWithChanges();
+    await app.rider.click(button("Save and leave"));
+    await waitFor(() => expect(settingsShown()).toBeNull());
+    expect(app.settings.weightKg).toBe(68);
+  });
+
+  it("can drop the changes", async () => {
+    const app = await leaveWithChanges();
+    await app.rider.click(button("Leave without saving"));
+    await waitFor(() => expect(settingsShown()).toBeNull());
+    expect(app.settings.weightKg).toBe(70);
+  });
+
+  it("can stay, with the changes still there", async () => {
+    const { rider } = await leaveWithChanges();
+    await rider.click(button("Stay"));
+    expect(settingsShown()).toBeVisible();
+    expect(screen.queryByText("Some changes are not saved.")).toBeNull();
+    expect(field("Weight (optional)")).toHaveValue("68");
+  });
+});
+
+describe("saved sensors", () => {
+  const sensors = () => screen.getByRole("region", { name: "Saved sensors" });
+
+  it("shows a sensor connected since the app opened", async () => {
+    const { rider } = await openApp();
+    await connectPower(rider);
+    await rider.click(page("Settings"));
+    expect(await within(sensors()).findByText("KICKR")).toBeVisible();
+  });
+
+  it("does not bring a forgotten sensor back", async () => {
+    const app = await inSettings({ devices: { power: { id: "power-1", name: "KICKR" } } });
+    await app.rider.click(within(sensors()).getByRole("button", { name: "Forget" }));
+    expect(within(sensors()).queryByText("KICKR")).toBeNull();
+    expect(app.settings.devices.power).toBeUndefined();
+
+    await app.rider.click(page("Profile"));
+    await app.rider.click(page("Settings"));
+    await screen.findByRole("region", { name: "Saved sensors" });
+    expect(within(sensors()).queryByText("KICKR")).toBeNull();
+  });
+});
+
+describe("coach AI", () => {
+  it("never shows the saved key, and warns when the address changes", async () => {
+    const { rider } = await inSettings({ aiMode: "openai", openaiBaseUrl: "https://api.mistral.ai/v1", openaiKey: "secret-key" });
+    const key = screen.getByLabelText("API key");
+    expect(key).toHaveValue(SAVED_KEY_MASK);
+    expect(screen.getByText("Key saved. Paste a new one to replace it.")).toBeVisible();
+    await retype(rider, "API address", "https://example.org/v1");
+    expect(screen.getByText(/The saved key was for the previous address/)).toBeVisible();
+  });
+
+  it("refuses an address that would travel in clear", async () => {
+    const { rider } = await inSettings({ aiMode: "openai" });
+    await retype(rider, "API address", "http://example.org/v1");
+    await rider.tab();
+    expect(screen.getByText(/Start the address with https/)).toBeVisible();
+    expect(button("Save")).toBeDisabled();
+  });
+
+  it("saves the choice, then shows the answer of the test", async () => {
+    const app = await inSettings({ aiMode: "server" }, { checkCoach: async () => ({ ok: false, message: "The model did not answer." }) });
+    await app.rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "local");
+    await app.rider.click(button("Save and ask a test question"));
+    expect(await screen.findByText("The model did not answer.")).toBeVisible();
+    expect(app.settings.aiMode).toBe("local");
+  });
+});

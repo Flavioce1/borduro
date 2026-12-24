@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { SetupStatus, StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
-import { SensorPanel } from "../components/Sensors";
+import { SensorPanel, useSavedDevices } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
 import { AddressField, validAddress } from "../components/AddressField";
@@ -45,6 +45,8 @@ type Saver = () => Promise<boolean>;
 interface StepProps {
   settings: Settings;
   save: (patch: Partial<Settings>) => Promise<Settings>;
+  /** Saves a choice that applies at once. A failure is shown under the step. */
+  change: (patch: Partial<Settings>) => void;
   onSaver: (saver: Saver | undefined) => void;
 }
 
@@ -100,17 +102,21 @@ export function SetupWizard({
     }
   };
 
+  const change = (patch: Partial<Settings>) => void save(patch).catch(() => undefined);
+
   const go = async (next: number) => {
     const target = Math.max(0, Math.min(STEPS.length - 1, next));
     if (target === index) return;
     setError("");
-    if (next > index && saver.current) {
+    if (saver.current) {
+      const back = target < index;
       setBusy(true);
       try {
-        if (!(await saver.current())) return;
+        // Going back keeps what was typed too, but a wrong value or a failed save does not hold the rider there.
+        if (!(await saver.current()) && !back) return;
       } catch {
         setError(t("Could not save settings."));
-        return;
+        if (!back) return;
       } finally {
         setBusy(false);
       }
@@ -139,7 +145,7 @@ export function SetupWizard({
   const voice = useWhisperStatus();
   const whisper = voice.status;
 
-  const props: StepProps = { settings, save, onSaver: (fn) => (saver.current = fn) };
+  const props: StepProps = { settings, save, change, onSaver: (fn) => (saver.current = fn) };
   return (
     <div className="page-enter">
       <PageHeading title={t("First-time setup")}>
@@ -184,7 +190,7 @@ export function SetupWizard({
             {step === "zwift" && <ZwiftStep status={status} onRefresh={refreshStatus} />}
             {step === "profile" && <ProfileStep {...props} />}
             {step === "strava" && (
-              <StravaStep status={strava} onChange={setStrava} weightKg={settings.weightKg} onUseWeight={(kg) => void save({ weightKg: kg })} />
+              <StravaStep status={strava} onChange={setStrava} weightKg={settings.weightKg} onUseWeight={(kg) => change({ weightKg: kg })} />
             )}
             {step === "sensors" && <SensorsStep />}
             {step === "coach" && <CoachStep {...props} onTested={setServerOk} />}
@@ -225,7 +231,7 @@ function Hint({ children }: { children: ReactNode }) {
   return <p className="max-w-[64ch] text-sm text-muted-foreground">{children}</p>;
 }
 
-function LanguageStep({ settings, save }: StepProps) {
+function LanguageStep({ settings, change }: StepProps) {
   return (
     <FieldGroup className="gap-3">
       <Hint>{t("The language of the screens, of the coach's answers and of voice questions.")}</Hint>
@@ -233,7 +239,7 @@ function LanguageStep({ settings, save }: StepProps) {
         variant="outline"
         type="single"
         value={settings.language}
-        onValueChange={(value) => { if (isLanguage(value)) void save({ language: value }); }}
+        onValueChange={(value) => { if (isLanguage(value)) change({ language: value }); }}
         aria-label={t("Language")}
         className="w-fit"
       >
@@ -386,7 +392,7 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
   return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
 }
 
-function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
+function VoiceStep({ settings, change, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
   const setting = voiceForLanguage(settings.voiceName, settings.language);
   // A chosen system voice needs no download.
   const natural = neuralVoice(setting || DEFAULT_NEURAL_VOICE[settings.language]);
@@ -422,17 +428,17 @@ function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<ty
           <FieldLabel htmlFor="setup-voice">{t("Coach voice")}</FieldLabel>
           <FieldDescription>{t("Reads advice aloud in your headphones.")}</FieldDescription>
         </FieldContent>
-        <Switch id="setup-voice" checked={settings.voiceEnabled} onCheckedChange={(on) => void save({ voiceEnabled: on })} />
+        <Switch id="setup-voice" checked={settings.voiceEnabled} onCheckedChange={(on) => change({ voiceEnabled: on })} />
       </Field>
       {settings.voiceEnabled && (
-        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => void save({ voiceName: name })} />
+        <VoicePicker id="setup-voice-name" language={settings.language} value={settings.voiceName} onChange={(name) => change({ voiceName: name })} />
       )}
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-sfx">{t("Interface sounds")}</FieldLabel>
           <FieldDescription>{t("Quiet sounds for buttons, the start of a race and each verdict. They stop when the coach speaks.")}</FieldDescription>
         </FieldContent>
-        <Switch id="setup-sfx" checked={settings.sfxEnabled} onCheckedChange={(on) => void save({ sfxEnabled: on })} />
+        <Switch id="setup-sfx" checked={settings.sfxEnabled} onCheckedChange={(on) => change({ sfxEnabled: on })} />
       </Field>
       <div className="grid gap-2">
         <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
@@ -443,7 +449,7 @@ function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<ty
   );
 }
 
-function RaceStep({ settings, save, onSaver }: StepProps) {
+function RaceStep({ settings, save, change, onSaver }: StepProps) {
   const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
   const [sauceMessage, setSauceMessage] = useState("");
 
@@ -473,21 +479,21 @@ function RaceStep({ settings, save, onSaver }: StepProps) {
           <FieldLabel htmlFor="setup-alerts">{t("The coach speaks first")}</FieldLabel>
           <FieldDescription>{t("Short alerts without a question: reserve thresholds, heart rate, a lost sensor, a climb ahead, the last kilometres. At most one every 90 seconds unless it matters more.")}</FieldDescription>
         </FieldContent>
-        <Switch id="setup-alerts" checked={settings.alertsEnabled} onCheckedChange={(on) => void save({ alertsEnabled: on })} />
+        <Switch id="setup-alerts" checked={settings.alertsEnabled} onCheckedChange={(on) => change({ alertsEnabled: on })} />
       </Field>
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5">{t("Auto-start when you ride")}</FieldLabel>
           <FieldDescription>{t("Opens the race window as soon as a ride is detected.")}</FieldDescription>
         </FieldContent>
-        <Switch id="setup-auto-start" checked={settings.autoStartRace} onCheckedChange={(on) => void save({ autoStartRace: on })} />
+        <Switch id="setup-auto-start" checked={settings.autoStartRace} onCheckedChange={(on) => change({ autoStartRace: on })} />
       </Field>
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-rivals">{t("Read nearby riders")}</FieldLabel>
           <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (names are not saved).")}</FieldDescription>
         </FieldContent>
-        <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => void save({ rivalsEnabled: on })} />
+        <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => change({ rivalsEnabled: on })} />
       </Field>
       {settings.rivalsEnabled && (
         <AddressField
@@ -531,7 +537,8 @@ function SummaryStep({
     neural?.model === "ready" && neural.engine !== "unavailable" && neural.engine !== "failed" ? t("natural voice")
     : neural?.model === "downloading" ? t("natural voice downloading ({percent}%)", { percent: neural.percent ?? 0 })
     : t("system voice");
-  const sensors = [settings.devices.power?.name, settings.devices.hr?.name].filter(Boolean).join(", ");
+  const devices = useSavedDevices(settings);
+  const sensors = [devices.power?.name, devices.hr?.name].filter(Boolean).join(", ");
   const rows: { step: StepId; value: string; ok: boolean }[] = [
     { step: "language", value: language, ok: true },
     {

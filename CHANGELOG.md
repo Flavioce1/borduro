@@ -201,6 +201,9 @@ All notable changes to this project are documented here. The format follows
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
+  is listed at once. The summary of the first-time setup shows it too.
+- First-time setup: going back keeps the values typed in the step.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
