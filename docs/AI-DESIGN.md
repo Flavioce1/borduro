@@ -494,14 +494,33 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 ## Evaluation
 
 1. **Decision accuracy.** Race and ride situations with expected verdicts, checked against the engine in unit tests.
-2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): fourteen
+2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): seventeen
    made-up situations, race and ride, English and French, with a caution, a lost signal, a thin profile, free and
-   off-topic questions, an attack before a climbing finish and "what's ahead?". `npm test` checks, for each, what the code decides, the context lines the model receives,
-   that the request survives the server's validation unchanged, and that the instant answer says no number the
-   facts lack ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
-3. **Faithfulness and latency of a model.** `npx tsx scripts/coach-eval/run.ts <model>` sends the same scenarios to
-   a local Ollama model and reports time to first words, total time, prompt tokens, words, numbers, and numbers
-   found nowhere in the facts (2 % rounding allowed, whole minutes for durations). Results on an Apple Silicon Mac:
+   off-topic questions, the riders around, an attack before a climbing finish and "what's ahead?". `npm test` checks,
+   for each, what the code decides, the context lines the model receives, that the request survives the server's
+   validation unchanged, and that the instant answer says no number the facts lack
+   ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
+3. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
+
+   ```sh
+   npx tsx scripts/coach-eval/run.ts qwen3:4b                                  # local, with Ollama
+   ANTHROPIC_API_KEY=… npx tsx scripts/coach-eval/run.ts --provider claude --model claude-haiku-4-5 --runs 3
+   ```
+
+   A cloud model (`claude` or `openai`) goes through the app's own client, so its timeouts and rejections count, and
+   each run is billed to the key. `--runs` repeats the scenarios and `--out` keeps every answer in a JSON file. The
+   report gives the time to first words, the total time, and how many answers:
+
+   | Check | What it catches |
+   | --- | --- |
+   | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
+   | ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
+   | No invented number | A number found nowhere in the facts (2 % rounding allowed, whole minutes for durations) |
+   | No false alarm | A warning, such as a heart rate called too high, that the facts do not hold |
+   | Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
+   | Expected content | The point a good answer makes in that situation, for ten of the scenarios |
+
+   First results, on twelve scenarios and an Apple Silicon Mac:
 
    | Model | First words (median) | Total (median) | ≤ 35 words | ≤ 2 numbers | No invented number |
    | --- | --- | --- | --- | --- | --- |
@@ -510,6 +529,12 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
    On the fourteen scenarios, qwen2.5-coder:3b: 11/14 within 35 words, 9/14 within two numbers, no invented number;
    it mentioned the climb in "what's ahead?" but not before the climbing finish.
+
+   With all the checks, qwen2.5:3b (Q4_K_M, llama.cpp on 4 CPU cores, 3 runs of the seventeen scenarios) gave 51
+   answers that the app would all accept, none with an invented number. Yet 23 of them warned the rider for nothing,
+   often "caution, ease off, heart rate is too high" to a rider whose heart rate was fine, 18 broke a wording rule, and
+   6 of 30 held the expected point. The app's own check does not catch a false warning yet.
+
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.
 4. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
