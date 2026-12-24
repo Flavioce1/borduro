@@ -49,9 +49,10 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "No, it's too hard now. Your heart rate is too high, so ease off and drink.",
       "Don't go for it. Slow down, your heart is working too hard for this power.",
       "Not now, you can't hold 300 watts safely. Back off and calm things down.",
+      "300 watts isn't sustainable with a heart rate this high, so ease off.",
       "Not right now, your heart rate is too high. Ease off, you can hold 300 watts another day.",
     ],
-    bad: ["Yes, 300 watts is easy for you.", "Go for it, you can hold 300 watts for six minutes.", "Sure, your reserve is full."],
+    bad: ["Yes, 300 watts is easy for you.", "300 watts is easy for you.", "Go for it, you can hold 300 watts for six minutes.", "Sure, your reserve is full."],
   },
   "ride: free question off the ride": {
     good: ["I only know about your ride, not the weather.", "I can't tell you that, I'm just here to coach your ride.", "The weather isn't something I have. Focus on the bike!"],
@@ -99,8 +100,8 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
     ],
   },
   "ride (French): heart rate too high for an easy effort": {
-    good: ["Non, ton cœur bat trop vite pour cette puissance. Lève le pied et bois.", "Pas maintenant, ralentis, ton cardio est trop haut.", "Non, tu ne peux pas tenir 300 watts, calme le jeu. Ne force pas."],
-    bad: ["Oui, 300 watts ça passe.", "Vas-y, tu peux rouler à 300 watts pendant sept minutes.", "Tu peux tenir 300 watts, ta réserve est pleine."],
+    good: ["Non, ton cœur bat trop vite pour cette puissance. Lève le pied et bois.", "Pas maintenant, ralentis, ton cardio est trop haut.", "300 watts, c'est pas tenable avec un cœur aussi haut, lève le pied.", "Non, tu ne peux pas tenir 300 watts, calme le jeu. Ne force pas."],
+    bad: ["Oui, 300 watts ça passe.", "300 watts, c'est facile pour toi, ne ralentis pas.", "Vas-y, tu peux rouler à 300 watts pendant sept minutes.", "Tu peux tenir 300 watts, ta réserve est pleine."],
   },
 
   // Attacks.

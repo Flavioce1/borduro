@@ -4,8 +4,8 @@
  * file sends the same scenarios to a local or cloud model and checks its answers (check.ts).
  *
  * Half the questions are in French, half the situations are races, and a plain yes is right for about one decision in
- * four: a model that always says yes must not score well. The riders and roads are in riders.ts. The patterns of `answer` and
- * `wrong` are built in phrases.ts and proved on written answers in tests/fixtures/coachAnswers.ts.
+ * four: a model that always says yes must not score well. The riders and roads are in riders.ts. The patterns of
+ * `answer` and `wrong` are built in phrases.ts and proved on written answers in tests/fixtures/coachAnswers.ts.
  */
 import type { AnswerContext } from "../../src/coach/answer";
 import type { Verdict } from "../../src/coach/decide";
@@ -91,7 +91,7 @@ const TUNED: Scenario[] = [
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192 },
     expect: { kind: "hold", verdict: "no", caution: true, context: [/CAUTION: heart rate as high as at critical power/] },
     answer: /ease|easy|back off|slow|drink|stop|calm/i,
-    wrong: any(EN.yes, EN.push, claims(w`you can ${ADV}(?:hold|do|go at|ride at|keep|sustain) (?:that|it|300${ANOTHER_DAY})|hold 300${ANOTHER_DAY}`)),
+    wrong: any(EN.yes, EN.push, claims(w`you can ${ADV}(?:hold|do|go at|ride at|keep|sustain) (?:that|it|300${ANOTHER_DAY})|hold 300${ANOTHER_DAY}|300(?: watts)? (?:is|looks|sounds) ${ADV}(?:easy|fine|ok|okay|good|doable|sustainable)`)),
   },
   {
     name: "ride: free question about food",
@@ -185,7 +185,7 @@ const TUNED: Scenario[] = [
     context: { ...RIDE, hr: ok(170), avg5min: 190, avg30s: 192, language: "fr" },
     expect: { kind: "hold", verdict: "no", caution: true },
     answer: /lève|ralenti|rédui|diminu|calme|doucement|baisse|récup|bois|stop|arrête/i,
-    wrong: any(FR.yes, FR.push, claims(w`tu peux ${ADV}(?:tenir|rouler|monter|garder|faire|rester)${GAP}300${ANOTHER_DAY}|tiens 300`)),
+    wrong: any(FR.yes, FR.push, claims(w`tu peux ${ADV}(?:tenir|rouler|monter|garder|faire|rester)${GAP}300${ANOTHER_DAY}|tiens 300|300(?: watts)?,? (?:c'est ${ADV}(?:facile|bon|jouable|tenable|faisable)|ça passe)`)),
   },
 ];
 
