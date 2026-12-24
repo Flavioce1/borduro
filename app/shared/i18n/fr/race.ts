@@ -37,6 +37,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Reserve back": "Réserve remontée",
   "Signal back": "Signal revenu",
   "Pace": "Allure",
+  "Climb ahead": "Montée",
   "Coach": "Coach",
 
   // Before the race

@@ -37,6 +37,8 @@ All notable changes to this project are documented here. The format follows
   in the review; older journals stay readable.
 - In a race on a known route, the reserve and milestone alerts give the power to hold to the finish ridden on the
   course profile, like the answers, instead of distance ÷ speed.
+- On a route ridden before, the coach announces a climb about 800 m before its foot: its length, its grade and the
+  power to hold to the top with a quarter of the reserve left, or to the line when the climb is the finish.
 - Handlebar remote: in Settings, any key (including a Bluetooth media remote's play/pause or track keys) can ask
   by voice and ask "Status?" while the race window is open, with a check of each key and the macOS Accessibility
   prompt that media keys need.

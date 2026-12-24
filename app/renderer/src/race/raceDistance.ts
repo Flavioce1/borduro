@@ -265,7 +265,7 @@ export class RaceDistance {
     if (!c?.profile || !g || c.rideStartMs === undefined || c.rideStartMs !== g.rideStartMs) return undefined;
     const lagS = Math.max(0, (Date.now() - g.lastSampleMs) / 1000);
     if (lagS > MAX_FILE_LAG_S) return undefined;
-    return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS };
+    return { profile: c.profile, ...(c.road && { road: c.road }), positionM: g.distanceM + (g.speedKmh / 3.6) * lagS, ...(g.estimated && { estimated: true }) };
   }
 
   /**
