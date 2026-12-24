@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RaceEngine } from "../app/renderer/src/race/engine";
+import * as sensors from "../app/renderer/src/race/liveSensors";
+import type { CourseMessage, GameProgressMessage, ResumeMessage } from "../app/shared/api";
+import type { RivalsSnapshot } from "../src/rivals/types";
+import { type ScreenReading } from "../src/screen/tracker";
+
+const model = { cp: 250, wPrime: 20_000 };
+const T0 = Date.UTC(2026, 11, 21, 18);
+
+let send: {
+  ble: Parameters<typeof sensors.onValue>[0];
+  game: (m: GameProgressMessage) => void;
+  screen: (r: ScreenReading) => void;
+  rivals: (s: RivalsSnapshot) => void;
+  course: (c: CourseMessage) => void;
+};
+
+beforeEach(() => {
+  send = {} as typeof send;
+  const none = () => () => undefined;
+  vi.stubGlobal("window", {
+    coach: {
+      onCoachDelta: none,
+      onScreenStatus: none,
+      onGameProgress: (cb: typeof send.game) => ((send.game = cb), () => undefined),
+      onScreenReading: (cb: typeof send.screen) => ((send.screen = cb), () => undefined),
+      onRivals: (cb: typeof send.rivals) => ((send.rivals = cb), () => undefined),
+      onCourse: (cb: typeof send.course) => ((send.course = cb), () => undefined),
+      screenStatus: async () => ({ state: "idle" }),
+      getLiveGame: async () => ({}),
+      autosaveRace: async () => undefined,
+      phrase: async () => ({ error: "offline", ms: 1 }),
+    },
+  });
+  vi.spyOn(sensors, "onValue").mockImplementation((cb) => ((send.ble = cb), () => undefined));
+});
+
+afterEach(() => {
+  for (const key of ["power", "hr", "cadence"] as const) sensors.liveReadings.clear(key);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("found by these races", () => {
+  const start = (resume?: ResumeMessage, nowMs = T0) => {
+    vi.useFakeTimers({ now: nowMs });
+    const engine = new RaceEngine(model, 40_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, resume);
+    engine.start();
+    return engine;
+  };
+  const pedal = (engine: RaceEngine, seconds: number) => {
+    for (let s = 0; s < seconds; s++) {
+      vi.advanceTimersByTime(1000);
+      send.ble("power", 300, performance.now() / 1000);
+    }
+    return engine;
+  };
+  const onScreen = (distanceM: number) => send.screen({ game: "mywhoosh", atMs: Date.now(), distanceM, distanceDecimals: 1, speedKmh: 36 });
+
+  it("keeps the race clock and the curves in place when the computer's clock is set back", () => {
+    const engine = pedal(start(), 60);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    pedal(engine, 60);
+    expect(engine.elapsedS()).toBeCloseTo(120);
+    expect(engine.journal().trace?.startS).toBe(1);
+    engine.stop();
+  });
+
+  it("counts the power at once in a race resumed after the clock was set back", () => {
+    const before = pedal(start(), 120);
+    const state = before.inProgress();
+    before.stop();
+    const after = start({ state, gap: { unavailable: "no-game-file" } }, T0 - 3_600_000);
+    pedal(after, 10);
+    expect(after.session.balanceJ).toBeCloseTo(before.session.balanceJ - 10 * 50);
+    expect(after.elapsedS()).toBeCloseTo(130);
+    after.stop();
+  });
+});
