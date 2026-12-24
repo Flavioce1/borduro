@@ -359,8 +359,8 @@ Apple Silicon (real-time factor 0.10 both ways). If the model is missing, the en
 reads it without a word to the rider, and Settings say why.
 
 Settings also offers Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning).
-Picking Estelle in French or Alba in English downloads only that language's seven files. Automatic selection and
-startup downloads stay with Supertonic. Both engines use the same verified downloader and number spelling.
+Picking Estelle in French or Alba in English downloads only that language's seven files. Automatic selection stays
+with Supertonic. No voice downloads until the rider accepts it, with its size shown first. Both engines use the same verified downloader and number spelling.
 [The Pocket worker](../app/main/pocketVoiceWorker.ts) runs Vincweb's int8 graphs directly through ONNX Runtime
 on the CPU. It loads the fixed voice state and switches sessions when the language changes. The two engines
 have separate utility processes and native libraries.

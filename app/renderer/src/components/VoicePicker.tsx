@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
@@ -96,21 +96,18 @@ function NeuralVoiceState({ status, voice, usingNeural }: { status: NeuralVoiceS
  * then the system voices of the language. Automatic picks the natural voice when it is ready, the most natural
  * system voice otherwise. The sample sentence lets the rider hear the choice.
  */
-export function VoicePicker({ id, language, value, onChange, autoDownload = false }: {
+export function VoicePicker({ id, language, value, onChange }: {
   id: string;
   language: Language;
   /** Chosen voice: a natural voice id, a system voice name, or empty for automatic. */
   value: string;
   onChange: (name: string) => void;
-  /** Starts the natural voice's download as soon as it shows (first-time setup). */
-  autoDownload?: boolean;
 }) {
   const [voices, setVoices] = useState(() => voicesFor(language));
   const all = useNeuralVoiceStatus();
   const setting = voiceForLanguage(value, language);
   const selected = neuralVoice(setting) ?? neuralVoice(DEFAULT_NEURAL_VOICE[language])!;
   const status = statusFor(all, selected.id);
-  const autoStarted = useRef(false);
 
   useEffect(() => {
     setVoices(voicesFor(language));
@@ -119,16 +116,11 @@ export function VoicePicker({ id, language, value, onChange, autoDownload = fals
 
   const available = neuralVoicesFor(language).filter(voice => all && all.engines[voice.engine].engine !== "unavailable");
 
-  useEffect(() => {
-    if (!autoDownload || selected.engine !== "supertonic" || autoStarted.current || status?.model !== "missing" || status.engine === "unavailable") return;
-    autoStarted.current = true;
-    void window.coach.downloadNeuralVoice();
-  }, [autoDownload, selected.engine, status?.model, status?.engine]);
-
   const choose = (next: string) => {
     onChange(next);
     const target = statusFor(all, next);
-    if (isNeuralVoiceId(next) && (target?.model === "missing" || target?.model === "failed")) {
+    // Only the Pocket voices give their size in the list; the others wait for the button below, which gives it.
+    if (neuralVoice(next)?.engine === "pocket" && (target?.model === "missing" || target?.model === "failed")) {
       void window.coach.downloadNeuralVoice(next);
     }
   };
@@ -153,7 +145,7 @@ export function VoicePicker({ id, language, value, onChange, autoDownload = fals
               <NativeSelectOptGroup key={engine} label={engine === "supertonic" ? t("Supertonic 3") : t("Pocket TTS")}>
                 {group.map(voice => {
                   const label = neuralVoiceLabel(voice, language);
-                  const missing = voice.engine === "pocket" && all?.models[voice.model].model === "missing";
+                  const missing = voice.engine === "pocket" && ["missing", "failed"].includes(all?.models[voice.model].model ?? "");
                   return (
                     <NativeSelectOption key={voice.id} value={voice.id}>
                       {missing ? t("{voice} (download {mb} MB)", { voice: label, mb: modelMB(voice.model) }) : label}

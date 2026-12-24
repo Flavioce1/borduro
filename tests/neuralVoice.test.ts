@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NeuralVoiceService, type WorkerHandle } from "../app/main/neuralVoice";
 import type { WorkerReply, WorkerRequest } from "../app/main/neuralVoiceProtocol";
-import { shouldAutoDownloadNeuralVoice, type NeuralVoiceStatus } from "../app/shared/neuralVoice";
+import type { NeuralVoiceStatus } from "../app/shared/neuralVoice";
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -253,37 +253,6 @@ describe("neural voice service", () => {
     await Promise.all([voice.download(), voice.download()]);
     expect(downloads).toBe(1);
   });
-});
-
-describe("shouldAutoDownloadNeuralVoice", () => {
-  const missing: NeuralVoiceStatus = { model: "missing", engine: "idle" };
-
-  it("downloads when voice is on, voice choice is automatic or neural, model is missing, and engine is available", () => {
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "" }, missing)).toBe(true);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:M2" }, missing)).toBe(true);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:F1" }, { model: "missing", engine: "ready" })).toBe(true);
-  });
-
-  it("does not download when voice is off or a system voice is selected", () => {
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: false, voiceName: "" }, missing)).toBe(false);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: false, voiceName: "neural:M2" }, missing)).toBe(false);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "Thomas" }, missing)).toBe(false);
-  });
-
-  it("does not download when the model is not missing", () => {
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "" }, { model: "ready", engine: "idle" })).toBe(false);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "" }, { model: "downloading", engine: "idle" })).toBe(false);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "" }, { model: "failed", engine: "idle" })).toBe(false);
-  });
-
-  it("does not download when the engine is unavailable", () => {
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "" }, { model: "missing", engine: "unavailable" })).toBe(false);
-    expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:M2" }, { model: "missing", engine: "unavailable" })).toBe(false);
-  });
-});
-
-it("never auto-downloads for an explicit Pocket choice", () => {
-  expect(shouldAutoDownloadNeuralVoice({ voiceEnabled: true, voiceName: "neural:pocket-alba" }, { model: "missing", engine: "idle" })).toBe(false);
 });
 
 describe("Pocket worker", () => {
