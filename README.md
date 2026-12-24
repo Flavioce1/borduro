@@ -160,6 +160,13 @@ details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Using the app
 
+**No home trainer?** Press **Try a demo** on the first screen. A made-up rider rides a made-up race of about 8 minutes, in
+real time: ask **Attack?** before and after the climb, and see the coach change its mind. It needs no sensor, no game
+and no AI key (without one, you get the answers computed by the code; with one, the model phrases them). Nothing of it
+is saved, neither in the history nor in your profile.
+
+<img src="docs/images/demo.jpg" alt="The demo in the race window: a made-up race on its climb, and the coach warning that the reserve is under 50 %" width="260">
+
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
    automatically), weight and safety margin, Strava (optional), sensors, coach AI (server, own key or local model) with a test question, voice (spoken answers,
    on-device speech model) and race options, then a summary. **Settings → Run setup again** reopens it.
