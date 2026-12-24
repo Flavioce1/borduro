@@ -224,7 +224,9 @@ replace the ride below.
 the game was detected and its window captured, but only the power (0 W) was read: the icon that touches each value was
 mistaken for a digit. The values are now located on the pixels, icon left out. On the picture of that window, all five
 zeros are read at four sizes; on 160 variants of it with other values and backgrounds, no number was wrong, and 88%
-of the distances, 92% of the speeds and nearly all the others were read. This fix has not been tried in the game yet.
+of the distances, 92% of the speeds and nearly all the others were read. Tried again
+in the game the same day, still without riding: the five numbers shown were the game's (0 km, 0 km/h, 0 W, 0 bpm, 0 rpm)
+and the ride could be started.
 Rouvy was only tried on public screenshots and on a simulated window.
 
 1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
