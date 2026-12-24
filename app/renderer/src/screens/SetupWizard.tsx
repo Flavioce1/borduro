@@ -383,7 +383,7 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
     }
   };
 
-  return <CoachAiPanel idPrefix="setup-ai" value={ai} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
+  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
 }
 
 function VoiceStep({ settings, save, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
