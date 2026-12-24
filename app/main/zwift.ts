@@ -41,8 +41,11 @@ export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, opti
     : undefined;
   const stopFile = watchGameFile(
     activitiesDir,
-    (m) => events.onProgress(zwift.onFile(m, Date.now())),
-    course && ((file, startMs, samples) => course.onRide(file, startMs, samples)),
+    (m) => {
+      const update = zwift.onFile(m, Date.now());
+      if (update) events.onProgress(update);
+    },
+    (file, startMs, samples, recording) => course?.onRide(file, startMs, samples, recording),
   );
   const timer = setInterval(() => {
     const m = zwift.tick(Date.now());

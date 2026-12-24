@@ -13,7 +13,9 @@ Copy `server/.env.example` to `server/.env` and fill in:
 - `COACH_PER_HOUR`: maximum number of questions per hour and per token, a whole number (120 by default).
 
 The server refuses to start rather than run open: without a key or a token, with a quota or a port it cannot read, or
-with the public `dev-token` on an address other than this computer (`server/config.ts`).
+with the public `dev-token` or a token under 16 characters on an address other than this computer
+(`server/config.ts`). The Docker image is always in that last case. Wrong tokens are answered 401 and not counted:
+the length of the token is what protects the server.
 
 `server/.env` is ignored by Git and by Docker (`.dockerignore`): the key ends up neither in the repository nor in the image.
 

@@ -31,6 +31,8 @@ export interface GameProgress {
    * so they can be that old, while a live estimate is stamped with the current time.
    */
   fileSampleMs?: number;
+  /** The game has saved this ride: it is over, and says nothing of the next one. */
+  saved?: boolean;
   /** New FIT records on a file write only. Distance ticks carry just the latest readings. */
   fileRecords?: TimedPower[];
 }

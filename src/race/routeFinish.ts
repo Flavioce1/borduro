@@ -305,6 +305,8 @@ export interface FinishLineSnapshot {
   targetM: number;
   appliedM: number;
   manual: boolean;
+  /** The finish was reached (absent in races saved before it was kept). */
+  finished?: boolean;
 }
 
 export class FinishLine {
@@ -314,9 +316,20 @@ export class FinishLine {
   private appliedM = 0;
   private lastMs: number | undefined;
   private manual = false;
+  private reached = false;
 
   snapshot(): FinishLineSnapshot {
-    return { laps: this.laps, targetM: this.targetM, appliedM: this.appliedM, manual: this.manual };
+    return { laps: this.laps, targetM: this.targetM, appliedM: this.appliedM, manual: this.manual, ...(this.finished && { finished: true }) };
+  }
+
+  /** The game logged the finish of the race, and the rider has not corrected the distance since. */
+  get finished(): boolean {
+    return this.reached && !this.manual;
+  }
+
+  /** What is known so far, without a new estimate. */
+  state(): FinishLineState {
+    return { correctionM: this.appliedM, finished: this.finished };
   }
 
   /** Starts from a saved state: the correction already applied stays, without moving on the first update. */
@@ -325,6 +338,7 @@ export class FinishLine {
     this.targetM = saved.targetM;
     this.appliedM = saved.appliedM;
     this.manual = saved.manual;
+    this.reached = saved.finished === true;
     this.lastMs = undefined;
   }
 
@@ -334,7 +348,7 @@ export class FinishLine {
   }
 
   update(route: RouteKey, estimate: FinishEstimate, raceEndM: number, nowMs: number): FinishLineState {
-    if (this.manual) return { correctionM: this.appliedM, finished: false };
+    if (this.manual) return this.state();
     if (this.laps === undefined) {
       const known = estimate.basis === "learned" || estimate.basis === "complete";
       this.laps = lapsOf(route, raceEndM, known ? estimate.finishM : undefined) ?? null;
@@ -347,6 +361,7 @@ export class FinishLine {
     const step = CORRECTION_RATE_M_PER_S * dtS;
     const gap = this.targetM - this.appliedM;
     this.appliedM += Math.abs(gap) <= step ? gap : Math.sign(gap) * step;
-    return { correctionM: this.appliedM, finished: estimate.completions >= this.laps };
+    if (estimate.completions >= this.laps) this.reached = true;
+    return this.state();
   }
 }

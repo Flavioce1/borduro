@@ -44,6 +44,8 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
   readonly capabilities = ZWIFT_CAPABILITIES;
   private distance = new LiveDistance();
   private lastFit: M | undefined;
+  /** Start of the last ride the game saved: it is over. */
+  private savedRideMs = -Infinity;
   private profile: CourseProfile | undefined;
 
   /** The profile of the route ridden, built from the rider's earlier rides on it (see app/main/course.ts). */
@@ -55,12 +57,23 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
     return this.profile;
   }
 
-  /** A new read of the activity file. Returns the message to send: the live estimate when there is one. */
-  onFile(m: M, nowMs: number): M {
-    // A new Zwift ride starts from scratch.
-    if (m.progress?.rideStartMs !== undefined && m.progress.rideStartMs !== this.lastFit?.progress?.rideStartMs) {
+  /**
+   * A new read of the activity file. Returns the message to send: the live estimate when there is one, or undefined
+   * for the file of an earlier ride (the recovery copy can stay on disk after its ride).
+   */
+  onFile(m: M, nowMs: number): M | undefined {
+    const startMs = m.progress?.rideStartMs;
+    const currentMs = this.lastFit?.progress?.rideStartMs;
+    if (startMs !== undefined && (startMs <= this.savedRideMs || (currentMs !== undefined && startMs < currentMs))) return undefined;
+    if (m.progress?.saved) {
+      // The ride is over: its distance must not keep moving at the recent speed, nor pass for the next ride's.
+      this.savedRideMs = startMs ?? this.savedRideMs;
+      this.lastFit = undefined;
       this.distance = new LiveDistance();
+      return m;
     }
+    // A new Zwift ride starts from scratch.
+    if (startMs !== undefined && startMs !== currentMs) this.distance = new LiveDistance();
     this.lastFit = m;
     if (m.progress) this.distance.onFit(m.progress);
     const update = this.withEstimate(m, nowMs) ?? m;

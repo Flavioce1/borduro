@@ -137,6 +137,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A race started before the ride, or before Zwift first writes its file (about 40 s in), counts from the start of the
+  ride: the distance to go was several hundred metres too long all race, and the finish was not detected.
+- The finish learned from the game's log is kept across a restart of Borduro and once Zwift saves the ride: the
+  distance to go no longer jumps, and a race already finished stays finished.
+- A ride Zwift has saved is over at once: its distance no longer keeps moving for up to 15 minutes, nor passes for the
+  start of the next race.
+- A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
+  Borduro.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
@@ -171,6 +179,8 @@ All notable changes to this project are documented here. The format follows
   again with `https://`.**
 - The server refuses to start with a quota it cannot read, or with the public `dev-token` when it is open to the
   network. It stops the model when the rider leaves instead of paying for the rest of the answer.
+- The server also refuses to start with an access token under 16 characters when it is open to the network, which
+  includes the Docker image. **A shorter token must be replaced, on the server and in Settings.**
 - The app's window cannot be sent to another page, only its own page gets the microphone and the sensors, and the
   paths of the programs it runs can no longer be set from the page.
 - Disconnecting Strava renews an expired access first, so that Strava really revokes it, and says when it could not.
