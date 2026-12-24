@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { longEffortCap } from "../engine/longEfforts";
 import { effortCap, type ShortBests } from "../engine/shortEfforts";
 import { steadySpeedMs, type CalibrationPoint, type RideParams } from "../game/virtualSpeed";
 import { altitudesBetween, covers, type CourseProfile } from "./course";
@@ -126,22 +127,33 @@ export function finishClock(course: CourseProfile | undefined, fromM: number, to
   };
 }
 
+/** Bounds of the search for a power, in watts and as a share of critical power. */
+const MAX_SEARCH_W = 3000;
+const MIN_SEARCH_CP = 0.2;
+
 /**
- * The highest power that can be held to the finish on this road: P such that P = CP + W′bal / time(P).
- * The time falls as the power rises, so the answer is found by bisection between CP and 3000 W.
+ * The highest power that can be held to the finish on this road: P such that P = CP + W′bal / time(P), and under the
+ * limit of long efforts when time(P) is over an hour. The time falls as the power rises, so the answer is found by
+ * bisection, above CP or below it.
  */
 export function maxPowerOnCourse(model: CriticalPowerModel, balanceJ: number, clock: FinishClock, bests?: ShortBests): number {
   const usable = Math.max(balanceJ, 0);
-  const gap = (p: number) => p - (model.cp + usable / clock(p));
-  let lo = model.cp;
-  let hi = 3000;
-  if (gap(lo) >= 0) return lo;
+  const gap = (p: number) => {
+    const seconds = clock(p);
+    return p - Math.min(model.cp + usable / seconds, longEffortCap(model, seconds));
+  };
+  const atCp = gap(model.cp);
+  if (atCp === 0) return model.cp;
+  let lo = atCp < 0 ? model.cp : MIN_SEARCH_CP * model.cp;
+  let hi = atCp < 0 ? MAX_SEARCH_W : model.cp;
   if (gap(hi) <= 0) return Math.min(hi, effortCap(clock(hi), bests));
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
     if (gap(mid) < 0) lo = mid;
     else hi = mid;
   }
+  // Under CP, only the limit of long efforts is at work.
+  if (atCp > 0) return lo;
   // Close to the line, the rider's best short efforts limit the model (see src/engine/shortEfforts.ts).
   return Math.max(model.cp, Math.min(lo, effortCap(clock(lo), bests)));
 }

@@ -105,8 +105,23 @@ describe("free question", () => {
     expect(cleanQuestion("x".repeat(400))).toHaveLength(MAX_QUESTION_LENGTH);
   });
 
+  it("drops addresses written without http, and phone numbers in any layout", () => {
+    expect(cleanQuestion("see example.org/me/12 for my file")).toBe("see for my file");
+    expect(cleanQuestion("is www.example.net or shop.example.com good")).toBe("is or good");
+    expect(cleanQuestion("write me at rider at example.org now")).toBe("write me at now");
+    for (const phone of ["06/12/34/56/78", "06 - 12 - 34 - 56 - 78", "+33 (0)6 12 34 56 78", "٠٦١٢٣٤٥٦٧٨"]) {
+      expect(cleanQuestion(`call ${phone} now`), phone).toMatch(/^call [+ ]*now$/);
+    }
+  });
+
+  it("keeps the figures and the points of an ordinary question", () => {
+    for (const q of ["am I at 4.2 W/kg or 3.9 W/kg?", "is 250 W ok for 1:30:00 at 90 rpm?", "je tiens 300 W pendant 5 min. Et après ?", "5 km at 7.5 % and 250/300 W?"]) {
+      expect(cleanQuestion(q)).toBe(q);
+    }
+  });
+
   it("cleans once and for all (the server rejects a question that cleaning would change)", () => {
-    for (const q of ["1234#5678 9", "a  @ b", "12-34-56-78#9", "é".repeat(170) + " 12345678", "www#.x"]) {
+    for (const q of ["1234#5678 9", "a  @ b", "12-34-56-78#9", "é".repeat(170) + " 12345678", "www#.x", "a#.example.org#/b", "a at at example.org", "12<34<56<78", "x:/#/y"]) {
       const once = cleanQuestion(q);
       expect(cleanQuestion(once)).toBe(once);
     }
@@ -120,6 +135,18 @@ describe("free question", () => {
     // Typed without the accents, or heard with them.
     expect(withoutNames("is Jose Muller tired?", ["José Müller"], "the rider")).toBe("is the rider tired?");
     expect(withoutNames("est-ce que Élodie est fatiguée ?", ["Elodie"], "le coureur")).toBe("est-ce que le coureur est fatiguée ?");
+  });
+
+  it("replaces a name said without its team tag, in part, or with other separators", () => {
+    const names = ["Jean-Pierre Dupont (ABC)", "Jean-Pierre", "Dupont [TBR]"];
+    for (const said of ["Dupont", "Jean Pierre", "jean-pierre dupont", "Jean Pierre Dupont", "J.P. Dupont"]) {
+      const text = withoutNames(`will ${said} blow up soon?`, names, "the rider");
+      expect(text, said).toMatch(/^will (?:J\.P\. )?the rider blow up soon\?$/);
+    }
+    // The small words of a name, and numbers, stay in the question.
+    expect(withoutNames("can I hold the 300 W of van der Berg?", ["M van der Berg 300", "v.d.Berg-TBR"], "the rider")).toBe(
+      "can I hold the 300 W of van der the rider?",
+    );
   });
 
   it("computes the numbers any answer may need", () => {

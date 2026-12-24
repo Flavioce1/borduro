@@ -1,6 +1,7 @@
 import type { CourseContext } from "../../../../src/coach/ahead";
 import { AlertMonitor } from "../../../../src/coach/alerts";
 import { prepareAnswer, type AnswerContext, type Prepared } from "../../../../src/coach/answer";
+import { withoutRiders } from "../../../../src/coach/free";
 import { buildLiveFacts } from "../../../../src/coach/live";
 import type { RiderFacts } from "../../../../src/coach/rider";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
@@ -141,6 +142,7 @@ export class RaceEngine {
     });
     this.questions = new Questions({
       prepare: (question, nowMs, targetRiderId) => this.prepare(question, nowMs, targetRiderId),
+      withoutRiders: (question) => withoutRiders(question, this.rivalsSnapshot, getLanguage()),
       elapsedS: () => this.elapsedS(),
       onChange,
       save: () => this.autosave("event"),
