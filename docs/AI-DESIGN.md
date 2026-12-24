@@ -449,12 +449,32 @@ a rider choice.
 Supertonic synthesizes a whole piece before the first sound (real-time factor about 0.13), so the first piece of an
 answer is kept short: its first sentence, or the first clause of a long one ("Partly:", "Yes,"). The next pieces are
 synthesized while the first one plays, and an answer that streams in from the model is read sentence by sentence as
-each one is complete. Over 28 typical answers in both languages (84 runs), the first sound came after a median of
-277 ms (90th percentile 471 ms, worst 497 ms, for a first clause of 13 spoken words), with no gap between pieces. The
-engine starts in 0.7 to 1.5 s (model load and a warm-up sentence), when the race window opens or the voice is first
+each one is complete.
+
+It also wraps every piece in silence: 330 to 600 ms before the voice, 350 to 820 ms after. "Oui :" was a quarter of a
+second of voice in more than a second of audio. The window cuts that silence
+([`pieceTrim.ts`](../app/renderer/src/race/pieceTrim.ts)) and leaves the pause the punctuation asks for: 150 ms after
+a comma, 250 after a colon, 350 after a sentence. A short opening then plays for less time than a long clause takes to
+synthesize, so the piece after it is kept short too. Measured on 44 lines the coach says, twice each, on a cloud
+machine with four cores and no graphics card, where a real-time factor of 0.17 makes it slower than a recent Mac:
+
+| Median (90th percentile) | French before | French after | English before | English after |
+| --- | --- | --- | --- | --- |
+| From the request to the first word | 0.91 s (1.24) | 0.50 s (0.78) | 0.75 s (1.01) | 0.48 s (0.73) |
+| Silence between two pieces | 1.17 s (1.32) | 0.33 s (0.54) | 0.79 s (0.91) | 0.30 s (0.40) |
+| Whole line | 8.2 s | 6.4 s | 7.0 s | 6.3 s |
+
+[`scripts/voice-eval`](../scripts/voice-eval) runs that measure with the app's own code, and with a Whisper model it
+also counts the words and numbers heard wrong:
+
+```sh
+npx tsx scripts/voice-eval/run.ts --voices <the app's "voices" folder> --whisper-model <ggml file>
+```
+
+The engine starts in 0.7 to 1.5 s (model load and a warm-up sentence), when the race window opens or the voice is first
 tested, so the first answer does not pay for it. Five flow-matching steps: on the first clauses of eight coach
 answers, four steps were as intelligible in English but misread a figure in French ("vingt-cinq"), and three steps
-garbled a quarter of the French words; more threads or the CoreML provider were not faster.
+garbled a quarter of the French words; more than two threads or the CoreML provider were not faster.
 
 The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
 with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
