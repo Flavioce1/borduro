@@ -35,7 +35,7 @@ export interface InProgressOffer {
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onDemo, onProfile, inProgress }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
@@ -50,6 +50,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   mode?: RideMode;
   onModeChange?: (mode: RideMode) => void;
   onStart: (source: RaceSource, raceDistanceM: number, mode: RideMode) => void;
+  /** Tries the coach on a made-up race, without a home trainer. */
+  onDemo?: () => void;
   onProfile: () => void;
   inProgress?: InProgressOffer;
 }) {
@@ -215,7 +217,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
 
   return (
     <>
-      <PageHeading title={ride ? t("Prepare a ride") : t("Prepare a race")} />
+      <PageHeading
+        title={ride ? t("Prepare a ride") : t("Prepare a race")}
+        // Not over a ride under way: the race window would then show made-up numbers next to the real ones.
+        actions={onDemo && !riding && <Button type="button" variant="outline" size="sm" data-sfx="none" onClick={onDemo}>{t("Try a demo")}</Button>}
+      />
       <div className="start-grid">
         <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile}>
           <TrainerHero />

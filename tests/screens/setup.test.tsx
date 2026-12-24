@@ -1,0 +1,111 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { CoachApi } from "../../app/shared/api";
+import type { Settings } from "../../app/shared/settings";
+import { connectPower, openApp } from "./app";
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const step = (name: string) => screen.findByRole("heading", { level: 2, name });
+const jump = (name: string) => within(screen.getByRole("navigation", { name: "Setup steps" })).getByRole("button", { name: new RegExp(name) });
+const firstLaunch = (saved: Partial<Settings> = {}, answers: Partial<CoachApi> = {}) => openApp({ setupDone: false, ...saved }, answers);
+const failing: Partial<CoachApi> = { setSettings: async () => { throw new Error("disk full"); } };
+const summaryOf = (name: string) => screen.getByText(name, { selector: "li span" }).closest("li") as HTMLElement;
+
+describe("first-time setup", () => {
+  it("goes from the language to the start screen", async () => {
+    const app = await firstLaunch();
+    expect(screen.getByRole("heading", { level: 1, name: "First-time setup" })).toBeVisible();
+    expect(app.coach.getProfile).not.toHaveBeenCalled();
+    for (const [title, seen] of [
+      ["Language", "Step 1 of 9"], ["Zwift rides", "12 FIT rides"], ["Your profile", "Weight (optional)"], ["Strava", "Optional"],
+      ["Sensors", "Power meter"], ["Coach AI", "Who phrases the answers"], ["Voice", "Coach voice"], ["During the race", "The coach speaks first"],
+    ] as const) {
+      expect(await step(title)).toHaveFocus();
+      expect(await screen.findByText(seen)).toBeVisible();
+      if (title === "Your profile") await app.rider.type(screen.getByRole("textbox", { name: "Weight (optional)" }), "68");
+      await app.rider.click(button("Continue"));
+    }
+    await step("Summary");
+    expect(summaryOf("Your profile")).toHaveTextContent("68.0 kg");
+    expect(app.settings.setupDone).toBe(false);
+    await app.rider.click(button("Build my profile"));
+    expect(await screen.findByRole("button", { name: "Start the race" })).toBeVisible();
+    expect(app.settings).toMatchObject({ setupDone: true, weightKg: 68 });
+    expect(app.coach.getProfile).toHaveBeenCalled();
+  });
+
+  it("speaks the language chosen at once", async () => {
+    const { rider } = await firstLaunch();
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    expect(await screen.findByRole("button", { name: "Continuer" })).toBeVisible();
+  });
+
+  it("stays on the step while a value is wrong", async () => {
+    const app = await firstLaunch();
+    await app.rider.click(jump("Your profile"));
+    await step("Your profile");
+    await app.rider.type(screen.getByRole("textbox", { name: "Weight (optional)" }), "20");
+    await app.rider.click(button("Continue"));
+    expect(await screen.findByText("Enter a weight between 30 and 200 kg.")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "Your profile" })).toBeVisible();
+    expect(app.settings.weightKg).toBeUndefined();
+  });
+
+  it("keeps the values typed when going back", async () => {
+    const app = await firstLaunch();
+    await app.rider.click(jump("Your profile"));
+    await step("Your profile");
+    await app.rider.type(screen.getByRole("textbox", { name: "Weight (optional)" }), "68");
+    await app.rider.click(button("Back"));
+    await step("Zwift rides");
+    expect(app.settings.weightKg).toBe(68);
+  });
+
+  it("goes back even with a wrong value, which is not saved", async () => {
+    const app = await firstLaunch();
+    await app.rider.click(jump("Your profile"));
+    await step("Your profile");
+    await app.rider.type(screen.getByRole("textbox", { name: "Weight (optional)" }), "20");
+    await app.rider.click(button("Back"));
+    await step("Zwift rides");
+    expect(app.settings.weightKg).toBeUndefined();
+  });
+
+  it("cannot finish without any ride, and says what to add", async () => {
+    const { rider } = await firstLaunch({}, { setupStatus: async () => ({ activitiesDir: "/none", exists: false, rides: 0 }) });
+    await rider.click(jump("Summary"));
+    await step("Summary");
+    expect(screen.getByText("Add Zwift rides or connect Strava to build your profile.")).toBeVisible();
+    expect(button("Build my profile")).toBeDisabled();
+  });
+
+  it("shows in the summary the sensor just connected", async () => {
+    const { rider } = await firstLaunch();
+    await rider.click(jump("Sensors"));
+    await step("Sensors");
+    await connectPower(rider);
+    await rider.click(jump("Summary"));
+    await step("Summary");
+    await waitFor(() => expect(summaryOf("Sensors")).toHaveTextContent("KICKR"));
+  });
+
+  // A rejection left unhandled fails the run: these also check that the failure stops at the message.
+  it("says when a choice could not be saved", async () => {
+    const { rider } = await firstLaunch({}, failing);
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    expect(await screen.findByText("Could not save settings.")).toBeVisible();
+    await rider.click(jump("During the race"));
+    await step("During the race");
+    await rider.click(screen.getByRole("switch", { name: "The coach speaks first" }));
+    expect(await screen.findByText("Could not save settings.")).toBeVisible();
+  });
+
+  it("stays on the summary when the setup could not be finished", async () => {
+    const { rider } = await firstLaunch({}, failing);
+    await rider.click(jump("Summary"));
+    await step("Summary");
+    await rider.click(button("Build my profile"));
+    expect(await screen.findByText("Could not finish setup.")).toBeVisible();
+    expect(button("Build my profile")).toBeEnabled();
+  });
+});

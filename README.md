@@ -152,13 +152,20 @@ The API key lives on the server only and never ships with the desktop app.
 No server? In **Settings → Coach AI**, pick **Claude, with your API key**, **OpenAI-compatible API** (OpenAI,
 Mistral, Groq, OpenRouter…) or **Local AI**. For a local model, install [Ollama](https://ollama.com), run
 `ollama pull llama3.2`, then choose that model in Settings: **Save and ask a test question** checks it and lists
-the installed models. A small model without a thinking mode answers in about a second; a reasoning model
-(DeepSeek R1, Qwen 3) works too, but is slower, and only its answer is read aloud, never its thinking.
+the installed models. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway
+(DeepSeek R1) is slower, and only its answer is read aloud, never its thinking.
 
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
 details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Using the app
+
+**No home trainer?** Press **Try a demo** on the first screen. A made-up rider rides a made-up race of about 8 minutes, in
+real time: ask **Attack?** before and after the climb, and see the coach change its mind. It needs no sensor, no game
+and no AI key (without one, you get the answers computed by the code; with one, the model phrases them). Nothing of it
+is saved, neither in the history nor in your profile.
+
+<img src="docs/images/demo.jpg" alt="The demo in the race window: a made-up race on its climb, and the coach warning that the reserve is under 50 %" width="260">
 
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
    automatically), weight and safety margin, Strava (optional), sensors, coach AI (server, own key or local model) with a test question, voice (spoken answers,

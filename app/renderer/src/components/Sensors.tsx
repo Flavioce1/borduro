@@ -16,12 +16,24 @@ export function useLinks() {
 
 const sensorTitle = (kind: SensorKind): string => (kind === "power" ? t("Power meter") : t("Heart rate monitor"));
 
+/**
+ * The sensors saved for the next time. The main process saves and forgets them by itself, so the settings already
+ * loaded can be out of date: they only serve until it answers.
+ */
+export function useSavedDevices(loaded?: Settings): Settings["devices"] {
+  const { power, hr } = useLinks();
+  const [saved, setSaved] = useState<Settings["devices"]>(loaded?.devices ?? {});
+  useEffect(() => {
+    let active = true;
+    window.coach.getSettings().then((settings) => { if (active) setSaved(settings.devices); }, () => undefined);
+    return () => { active = false; };
+  }, [power.state, hr.state]);
+  return saved;
+}
+
 export function SensorPanel() {
   const { power, hr } = useLinks();
-  const [known, setKnown] = useState<Settings["devices"]>({});
-  useEffect(() => {
-    void window.coach.getSettings().then((settings) => setKnown(settings.devices));
-  }, [power.state, hr.state]);
+  const known = useSavedDevices();
 
   const [devices, setDevices] = useState<BleDeviceChoice[]>();
   useEffect(() => window.coach.onBleDevices(setDevices), []);

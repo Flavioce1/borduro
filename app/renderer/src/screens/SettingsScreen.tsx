@@ -15,6 +15,7 @@ import { DataPanel } from "../components/DataPanel";
 import { GameIcon } from "../components/GameIcon";
 import { RemoteKeys } from "../components/RemoteKeys";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
+import { useSavedDevices } from "../components/Sensors";
 import { StravaPanel } from "../components/StravaPanel";
 import { VoicePicker } from "../components/VoicePicker";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
@@ -22,6 +23,7 @@ import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
+import type { SensorKind } from "../ble/sensors";
 import { configureSfx, playSfx } from "../sfx/sfx";
 
 export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnostic, onRunSetup, strava, onStravaChange, onDirtyChange, leaving, onLeave, restored, onRestored }: {
@@ -42,7 +44,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   restored?: RestoreMessage;
   onRestored: (result: RestoreMessage & { ok: true }) => void;
 }) {
-  const [devices, setDevices] = useState(settings.devices);
+  const savedDevices = useSavedDevices(settings);
+  const [forgotten, setForgotten] = useState<Partial<Record<SensorKind, boolean>>>({});
   const [dir, setDir] = useState(settings.activitiesDir);
   /** The folder used when none is chosen: Zwift's own, which depends on the system and the Zwift version. */
   const [defaultDir, setDefaultDir] = useState("");
@@ -302,12 +305,12 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 <Field key={kind} orientation="horizontal">
                   <FieldContent className="min-w-0">
                     <FieldTitle>{kind === "power" ? t("Power meter") : t("Heart rate monitor")}</FieldTitle>
-                    <FieldDescription className="wrap-anywhere">{devices[kind]?.name ?? t("No device")}</FieldDescription>
+                    <FieldDescription className="wrap-anywhere">{(!forgotten[kind] && savedDevices[kind]?.name) || t("No device")}</FieldDescription>
                   </FieldContent>
-                  {devices[kind] && (
+                  {savedDevices[kind] && !forgotten[kind] && (
                     <Button type="button" variant="outline" size="sm" onClick={() => {
                       window.coach.forgetBle(kind);
-                      setDevices((current) => ({ ...current, [kind]: undefined }));
+                      setForgotten((current) => ({ ...current, [kind]: true }));
                     }}>{t("Forget")}</Button>
                   )}
                 </Field>

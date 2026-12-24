@@ -14,9 +14,11 @@ import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
 import { alertTitle, verdictWord } from "./Race";
 
-export function After({ engine, onNew, onJournal, save }: {
+export function After({ engine, onNew, onDemo, onJournal, save }: {
   engine: RaceEngine;
   onNew: () => void;
+  /** Plays the demo again. */
+  onDemo: () => void;
   onJournal: () => void;
   save: () => void;
 }) {
@@ -45,6 +47,21 @@ export function After({ engine, onNew, onJournal, save }: {
   };
 
   const race = engine.journal();
+  if (engine.isTour) {
+    return (
+      <>
+        <PageHeading title={t("Demo review")} actions={
+          <>
+            <Button type="button" variant="outline" data-sfx="none" onClick={onDemo}>{t("Play the demo again")}</Button>
+            <Button type="button" onClick={onNew}>{t("Leave the demo")}</Button>
+          </>
+        }>
+          <p>{t("A made-up rider in a made-up race. Nothing of it is saved: neither in the history, nor in your profile. After a real race, you rate each piece of advice here.")}</p>
+        </PageHeading>
+        <RaceReport race={race} madeUp />
+      </>
+    );
+  }
   return (
     <>
       <PageHeading title={race.mode === "ride" ? t("Ride review") : t("Race review")} actions={
@@ -104,12 +121,15 @@ export function RaceReport({
   onJudge,
   onJudgeAlert,
   onBonked,
+  madeUp = false,
 }: {
   race: RaceJournal;
   onJudge?: (index: number, value: boolean) => void;
   /** Rates the alert at this index of race.alerts. */
   onJudgeAlert?: (index: number, value: boolean) => void;
   onBonked?: (value: boolean) => void;
+  /** The demo: no image to share, which would pass for a race that was ridden. */
+  madeUp?: boolean;
 }) {
   const { summary, exchanges } = race;
   const answered = exchanges.filter((exchange) => !exchange.refused);
@@ -160,7 +180,7 @@ export function RaceReport({
 
       {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} />}
 
-      <ShareImage race={race} />
+      {!madeUp && <ShareImage race={race} />}
 
       <section className="panel panel-pad min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
