@@ -371,6 +371,19 @@ export function whisperArgs(modelPath: string, wavFile: string, language: Langua
   return ["-m", modelPath, "-l", language, "-t", String(threads), "-nt", "-np", "-f", wavFile];
 }
 
+/**
+ * Windows shares a busy processor in turns, and the threads of whisper.cpp wait for each other at every step: with six
+ * programs busy on 4 cores a question took 13 s, and 3 s once ahead of them. They keep the other half of the cores.
+ */
+function hurry(pid: number | undefined): void {
+  if (process.platform !== "win32" || pid === undefined) return;
+  try {
+    os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
+  } catch {
+    // Already finished, or refused: it runs as any other program.
+  }
+}
+
 const RECORDING_PREFIX = "coach-voice-";
 
 /** Removes the recordings left behind when the app was stopped during a transcription. */
@@ -394,12 +407,14 @@ export async function transcribeWav(wav: Uint8Array, config: WhisperConfig): Pro
   try {
     // The rider's voice: readable by this user only, for the second it exists.
     await fsp.writeFile(tmpFile, wav, { mode: 0o600 });
-    const { stdout } = await execFileAsync(
+    const running = execFileAsync(
       status.binaryPath,
       whisperArgs(status.modelPath, tmpFile, config.language ?? getLanguage(), config.threads ?? whisperThreads()),
       // The first run on a new Mac compiles the Metal shaders (about 4 s on an M5 Pro); later runs take 0.2 s.
       { timeout: 30_000, windowsHide: true, maxBuffer: 512 * 1024 },
     );
+    hurry(running.child.pid);
+    const { stdout } = await running;
     const text = cleanWhisperOutput(stdout);
     if (!text) return { ok: false, error: t("No speech detected."), ms: Date.now() - started };
     return { ok: true, text, ms: Date.now() - started };

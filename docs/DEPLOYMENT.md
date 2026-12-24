@@ -172,6 +172,11 @@ With Homebrew's `whisper-cli` 1.9.6 (Metal, 4 threads): tiny 0.22 s, base 0.27 s
 only with 4 threads: tiny 0.65 s, base-q5_1 1.0 s. Through the app's main process (status check, temporary WAV,
 `whisper-cli`), a question takes 0.17 to 0.20 s on the same Mac.
 
+On Windows (GitHub's runner, 4 logical cores of a server processor, so 2 threads), a 3 to 5 s question takes 1.4 to
+2.6 s. A game that keeps every core busy made it much slower: 6.7 s beside 4 busy threads, 13 s beside 6 and up to 38 s,
+past the limit of 30 s, beside 8. The app now gives `whisper-cli` a priority just above normal there, and the same
+questions take 2 to 3 s. More threads than free cores are the worst case (4 threads beside 4 busy ones: over a minute).
+
 Flags kept and dropped:
 
 - `-l <app language>`: no language detection pass, and no French question read as English.
