@@ -141,6 +141,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
+  few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
+  profile.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
