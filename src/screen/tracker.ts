@@ -32,6 +32,8 @@ const RANGE: Record<Metric, [number, number]> = { speedKmh: [0, 130], powerW: [0
 const JUMP: Record<Metric, number> = { speedKmh: 8, powerW: 200, hr: 10, cadence: 25 };
 /** Readings that must agree on a value after a jump. Power really does jump, in a sprint. */
 const CONFIRM_JUMP: Record<Metric, number> = { speedKmh: 3, powerW: 2, hr: 3, cadence: 3 };
+/** "155" read as "55": a power that gains or loses a digit by more than this waits to be confirmed, whatever its size. */
+const DIGIT_JUMP_W = 40;
 /** A value not read again for this long is no longer current. */
 const HOLD_MS = 4000;
 /** After this long without a reading, the previous value says nothing of the next one. */
@@ -41,6 +43,15 @@ const FORGET_MS = 15_000;
 const DISTANCE_SLACK_M = 150;
 /** Readings that must agree before a distance out of line with the previous ones is taken. */
 const CONFIRMATIONS = 3;
+/**
+ * A misread digit stays the same as long as the number itself, 10 s or more: a distance that jumps ahead must also
+ * move on, or last this long.
+ */
+const AHEAD_MS = 20_000;
+/** Seconds a zero must last to be a new ride. */
+const ZERO_MS = 4000;
+/** No ride is longer. */
+const MAX_DISTANCE_M = 1_000_000;
 /** A distance back under this is a new ride. */
 const NEW_RIDE_M = 300;
 const TREND_WINDOW_MS = 300_000;
@@ -101,7 +112,13 @@ export class ScreenTracker {
     if (!read || read.value < min || read.value > max) return;
     if (metric === "hr" && read.value > 0 && read.value < 30) return;
     const seen: Seen = { ...read, atMs };
-    const close = (other: Seen | undefined) => other !== undefined && atMs - other.atMs <= FORGET_MS && Math.abs(other.value - seen.value) <= JUMP[metric];
+    const close = (other: Seen | undefined) => {
+      if (!other || atMs - other.atMs > FORGET_MS) return false;
+      const change = Math.abs(other.value - seen.value);
+      const digits = metric === "powerW" && change > DIGIT_JUMP_W && String(other.value).length !== String(seen.value).length;
+      // "8.2" read as "8": a game keeps the same number of decimals.
+      return change <= JUMP[metric] && !digits && other.decimals === seen.decimals;
+    };
     const known = this.values.get(metric);
     const pending = this.pending.get(metric);
     const count = close(pending) ? pending!.count + 1 : 1;
@@ -122,8 +139,11 @@ export class ScreenTracker {
   }
 
   private addDistance(seen: Seen): void {
+    if (seen.value > MAX_DISTANCE_M) return;
     if (this.falling && seen.value > this.falling.last.value) this.falling = undefined;
-    if (this.distance && this.follows(this.distance, seen)) {
+    // After a long gap almost any distance ahead is possible: it takes a second reading.
+    const recent = this.distance && seen.atMs - this.distance.atMs <= FORGET_MS;
+    if (this.distance && this.follows(this.distance, seen) && (recent || (this.candidate && this.follows(this.candidate.last, seen)))) {
       this.accept(seen);
       return;
     }
@@ -133,7 +153,11 @@ export class ScreenTracker {
     // Nothing to contradict yet: two readings that agree are enough.
     if (this.candidate.count < (this.distance ? CONFIRMATIONS : 2)) return;
     // Below the accepted distance: it must be seen going up, or stand at zero, or it may just be a slow countdown.
-    if (this.distance && seen.value < this.distance.value && !(seen.value > this.candidate.first.value || (seen.value === 0 && !this.countsDown))) return;
+    const { first } = this.candidate;
+    const lasted = seen.atMs - first.atMs;
+    const moved = seen.value > first.value;
+    if (this.distance && seen.value < this.distance.value && !moved && !(seen.value === 0 && !this.countsDown && lasted >= ZERO_MS)) return;
+    if (this.distance && seen.value > this.distance.value && !moved && lasted < AHEAD_MS) return;
     if (this.distance && seen.value < NEW_RIDE_M && seen.value < this.distance.value) this.rideStartMs = seen.atMs;
     this.history = [];
     this.countsDown = false;
