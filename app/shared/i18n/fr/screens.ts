@@ -226,8 +226,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
 
   // The coach speaks first
   "The coach speaks first": "Le coach parle de lui-même",
-  "Short alerts without a question: reserve thresholds, heart rate, a lost sensor, the last kilometres. At most one every 90 seconds unless it matters more.":
-    "De courtes alertes sans que tu demandes : seuils de réserve, cardio, capteur perdu, derniers kilomètres. Au plus une toutes les 90 secondes, sauf si elle compte davantage.",
+  "Short alerts without a question: reserve thresholds, heart rate, a lost sensor, a climb ahead, the last kilometres. At most one every 90 seconds unless it matters more.":
+    "De courtes alertes sans que tu demandes : seuils de réserve, cardio, capteur perdu, montée qui arrive, derniers kilomètres. Au plus une toutes les 90 secondes, sauf si elle compte davantage.",
 
   // Handlebar remote
   "Handlebar remote": "Télécommande au guidon",

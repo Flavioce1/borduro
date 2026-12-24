@@ -189,6 +189,10 @@ describe("a route ridden twice", () => {
     // The climb starts at 4 km: 1.5 km at 5 %.
     const answer = await (live.engine as RaceEngine).ask("what's ahead?");
     expect(answer.quickText).toMatch(/^Climb in 1\.[3-5] km: 1\.[4-6] km at (4\.\d|5)%/);
+    // The coach says it by itself 800 m before the foot, once.
+    await live.ride(() => live.zwift.distanceM > 4500);
+    const climbs = (live.engine as RaceEngine).alerts.filter((x) => x.rule === "climb-ahead");
+    expect(climbs.map((x) => x.text)).toEqual([expect.stringMatching(/^Climb in [78]\d0 m: 1\.[4-6] km at (4\.\d|5)%\. You can hold \d+ W to the top\.$/)]);
   }, 30_000);
 
   it("says nothing of a road never ridden", async () => {
