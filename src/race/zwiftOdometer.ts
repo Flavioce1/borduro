@@ -33,9 +33,13 @@ export function localClockMs(year: number, monthIndex: number, day: number, h: n
   return new Date(year, monthIndex, day, h, min, s).getTime();
 }
 
+/** Lines can be a few seconds out of order. */
+const LINE_ORDER_MS = 60_000;
+
 /**
- * Reads positions from the log. Lines carry only the time of day: they are dated on the day of `nowMs`,
- * and a time in the future belongs to the previous day (ride started before midnight).
+ * Reads positions from the log. Lines carry only the time of day, so they are dated from the last one, on the day of
+ * `nowMs`, back to the first: a line later in the day than the one after it was written the day before (a ride started
+ * before midnight, a game left open since yesterday).
  */
 export function parseLogPositions(content: string, nowMs: number): PositionPoint[] {
   const today = new Date(nowMs);
@@ -43,13 +47,13 @@ export function parseLogPositions(content: string, nowMs: number): PositionPoint
   const m = today.getMonth();
   const d = today.getDate();
   const points: PositionPoint[] = [];
-  for (const match of content.matchAll(FPS_LINE)) {
-    const h = Number(match[1]);
-    const min = Number(match[2]);
-    const s = Number(match[3]);
-    let atMs = localClockMs(y, m, d, h, min, s);
-    if (atMs > nowMs + 60_000) atMs = localClockMs(y, m, d - 1, h, min, s);
-    points.push({ atMs, x: Number(match[4]), y: Number(match[5]), z: Number(match[6]) });
+  let daysAgo = 0;
+  let nextMs = nowMs;
+  for (const match of [...content.matchAll(FPS_LINE)].reverse()) {
+    const at = () => localClockMs(y, m, d - daysAgo, Number(match[1]), Number(match[2]), Number(match[3]));
+    if (at() > nextMs + LINE_ORDER_MS) daysAgo += 1;
+    nextMs = at();
+    points.push({ atMs: nextMs, x: Number(match[4]), y: Number(match[5]), z: Number(match[6]) });
   }
-  return points;
+  return points.reverse();
 }

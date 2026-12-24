@@ -282,8 +282,31 @@ prompt grows by 19 to 31 tokens; the largest goes from 885 to 910. "What's ahead
 
 ### Why rules for intent detection
 
-The set of questions is small and the vocabulary is predictable. Regular expressions are instant, testable and
-never hallucinate an intent. English and French are both understood.
+The set of questions is small, and rules are instant, testable and never hallucinate an intent. English and French
+are both understood. The vocabulary is less predictable than it looks: a rider out of breath says "I'm cooked, do I
+sit in?", stops and starts again, and the speech recognizer writes "fresh hold" for "threshold". So a question goes
+through three steps before an intent is chosen:
+
+1. [`heard.ts`](../src/coach/heard.ts) and [`spokenNumbers.ts`](../src/coach/spokenNumbers.ts) put it in a plain form:
+   numbers in digits ("trois cent vingt watts" and "three twenty" are 320), no hesitation or repeated word, and the
+   usual mistakes of speech recognition repaired.
+2. [`quantities.ts`](../src/coach/quantities.ts) reads the numbers, and leaves out those that only set the scene:
+   "I'm at 250 W, can I attack?" does not ask about 250 W.
+3. [`intents.ts`](../src/coach/intents.ts) picks the intent with ordered lists of words
+   ([`intentWords.ts`](../src/coach/intentWords.ts)). The last words of a question count first: "they look tired, do I
+   go?" is about the rider.
+
+The two ways to fail are not worth the same. A question no rule recognizes goes to the model as a free question and
+still gets an answer from the facts. A question taken for another gets a sure answer to something the rider did not ask.
+The rules therefore leave a doubtful phrase out, and questions about another day, the bike or the meaning of a word are
+sent to the model on purpose.
+
+When no rule matches, [`nearest.ts`](../src/coach/nearest.ts) compares the question with
+[labelled examples](../src/coach/questionExamples.json): the three closest ones (words, and groups of letters, which
+survive a misspelt word) give the intent if they are close enough and agree. Nothing is trained: a question the coach
+did not understand is taught by adding it to the examples. On 200 questions seen by neither, the rules read 73 %, and
+the examples settled 16 of those left over, 15 of them rightly. A trained classifier (logistic regression on the same
+words and letters) did about as well, 18 out of 19, but needs weights that nobody can read or correct.
 
 ### Free questions
 
@@ -542,7 +565,26 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    for each, what the code decides, the context lines the model receives, that the request survives the server's
    validation unchanged, and that the instant answer says no number the facts lack
    ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
-3. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
+3. **Understanding the question.** 1,240 made-up questions of a rider out of breath, half in French and half in English
+   ([`scripts/question-eval`](../scripts/question-eval)): short, casual, cut or repeated words, numbers in words,
+   likely mistakes of the speech recognizer, and questions that are not for the coach. Each has its expected intent
+   and numbers. `npx tsx scripts/question-eval/run.ts` gives the score, and `--errors` lists what went wrong.
+
+   The rules were written in rounds: each new batch of questions was scored before it was read, then used to improve
+   the rules and added to the examples. The last set was written at the start and only scored, never read.
+
+   | Questions, scored before they were read | Before: right / free / wrong | After: right / free / wrong |
+   | --- | --- | --- |
+   | 240 written to be tricky | 27 / 51 / 23 % | 46 / 28 / 25 % |
+   | 200 in everyday words | 39 / 51 / 11 % | 75 / 20 / 6 % |
+   | 200 more in everyday words, also used to set how close an example must be | 34 / 57 / 10 % | 80 / 16 / 5 % |
+   | **300 never read, with the final version** | **34 / 54 / 12 %** | **75 / 13 / 11 %** |
+
+   *Free* is a coaching question sent to the model for want of a rule, *wrong* another intent or a wrong number. The
+   questions are synthetic, not recorded from riders: they say how the rules do on wordings they have not seen,
+   not how often a real rider is understood. Twice as many questions get a computed answer, and the share taken for
+   another question has not moved: it is the next thing to improve.
+4. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
 
    ```sh
    npx tsx scripts/coach-eval/run.ts qwen3:4b                                  # local, with Ollama
@@ -610,5 +652,5 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.
-4. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
+5. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
    these ratings for analysis.
