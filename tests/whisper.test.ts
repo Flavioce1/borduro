@@ -13,6 +13,7 @@ import {
   downloadWhisperModel,
   findWhisperBinary,
   findWhisperModel,
+  removeLeftRecordings,
   resetWhisperProbes,
   resolveWhisperEngine,
   silentWav16k,
@@ -194,6 +195,17 @@ describe("whisper-cli arguments", () => {
     expect(wav.byteLength).toBe(44 + 8000 * 2);
     expect(String.fromCharCode(...wav.slice(0, 4))).toBe("RIFF");
     expect(new DataView(wav.buffer).getUint32(24, true)).toBe(16_000);
+  });
+});
+
+describe("recordings", () => {
+  it("removes at launch those an interrupted transcription left, and nothing else", async () => {
+    await touch(path.join(dir, "coach-voice-1234.wav"));
+    const others = ["holiday.wav", "coach-voice.txt"];
+    for (const name of others) await touch(path.join(dir, name));
+    await removeLeftRecordings(dir);
+    expect((await fs.readdir(dir)).sort()).toEqual([...others].sort());
+    await expect(removeLeftRecordings(path.join(dir, "missing"))).resolves.toBeUndefined();
   });
 });
 

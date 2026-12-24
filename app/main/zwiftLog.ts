@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseLogPositions, type PositionPoint } from "../../src/race/zwiftOdometer";
+import { gameLine, parseLogPositions, type PositionPoint } from "../../src/race/zwiftOdometer";
 
 export interface ZwiftLogRoute {
   /** Total route distance (route + lead-in), in meters. */
@@ -21,12 +21,13 @@ export interface ZwiftLogRoute {
   logMtimeMs: number;
 }
 
-const ROUTE_STATS_RE =
-  /\[Route\]\s+Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent/g;
+const ROUTE_STATS_RE = new RegExp(
+  String.raw`${gameLine("Route")}Route stats:\s+([\d.]+)cm\s+long\s+with\s+([\d.]+)cm\s+leadin(?:\s+and|,)\s+([\d.]+)cm\s+ascent`,
+  "g",
+);
 
-const ROUTE_NAME_RE = /\[Route\]\s+Setting Route:[ \t]*(.*?)[ \t]*$/gm;
-const GAME_STATE_RE = /\[GameState\]\s+ZSF_\w+\s+->\s+(ZSF_\w+)/g;
-const POSITION_RE = /^\[[\d:]+\] FPS [\d.]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/gm;
+const ROUTE_NAME_RE = new RegExp(String.raw`${gameLine("Route")}Setting Route:([^\r\n]*)`, "g");
+const GAME_STATE_RE = new RegExp(String.raw`${gameLine("GameState")}ZSF_\w+\s+->\s+(ZSF_\w+)`, "g");
 
 const lastMatch = (content: string, re: RegExp): RegExpMatchArray | undefined => [...content.matchAll(re)].pop();
 
@@ -37,8 +38,9 @@ const lastMatch = (content: string, re: RegExp): RegExpMatchArray | undefined =>
 function rideState(content: string): { riding: boolean; atStart: boolean } {
   const state = lastMatch(content, GAME_STATE_RE);
   if (state?.[1] !== "ZSF_RIDE") return { riding: false, atStart: false };
-  const positions = [...content.slice(state.index).matchAll(POSITION_RE)].map((m) => `${m[1]},${m[2]},${m[3]}`);
-  return { riding: true, atStart: positions.length > 0 && positions.every((p) => p === positions[0]) };
+  const positions = parseLogPositions(content.slice(state.index), Date.now());
+  const first = positions[0];
+  return { riding: true, atStart: first !== undefined && positions.every((p) => p.x === first.x && p.y === first.y && p.z === first.z) };
 }
 
 /** The rider went back to the menu: the last ride is over, whether the game saves it or not. */
@@ -61,7 +63,7 @@ export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLo
   const safeAscent = Number.isFinite(ascentM) && ascentM >= 0 ? ascentM : 0;
   // The name comes before the stats. A route just set has no stats yet: until they come, the route before it stands,
   // rather than a new name with the length of the old one.
-  const name = lastMatch(content.slice(0, last.index), ROUTE_NAME_RE)?.[1];
+  const name = lastMatch(content.slice(0, last.index), ROUTE_NAME_RE)?.[1]?.trim();
   return {
     ...(name && { name }),
     ...rideState(content),
