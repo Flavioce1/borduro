@@ -340,7 +340,8 @@ export interface CoachApi {
   /** Downloads the reader; resolves with the status once it ends. */
   downloadScreenReader(): Promise<ScreenStatus>;
   /** macOS: asks to see the game's window, then opens the system setting when it was refused before. */
-  allowScreenReading(): Promise<void>;
+  /** First makes macOS ask its question; with "settings", opens the list of allowed apps instead. */
+  allowScreenReading(step: "ask" | "settings"): Promise<void>;
   /** The window to capture, or undefined to stop. */
   onScreenCapture(callback: (request: ScreenCaptureRequest | undefined) => void): () => void;
   sendScreenFrame(frame: ScreenFrame): void;

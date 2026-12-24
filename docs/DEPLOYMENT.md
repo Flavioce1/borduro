@@ -107,6 +107,10 @@ There is no Apple Developer certificate yet, so the macOS app is signed ad hoc (
 - macOS ties a permission to the signature, and an ad hoc signature changes with each build. After **every update** the
   rider must allow Screen Recording again (needed only to read Rouvy or MyWhoosh), often by removing Borduro from the
   list and adding it back. A Developer ID certificate, the same from one version to the next, would end this.
+- Two copies of the app with the same identifier share one permission, tied to the signature of only one of them. A test
+  build installed beside the usual app needs its own identifier: set `CFBundleIdentifier` in its `Info.plist` with
+  `PlistBuddy`, then sign it again with
+  `codesign --force --sign - --identifier <id> --preserve-metadata=entitlements <app>`.
 - The hardened runtime is off: with an ad hoc signature it refuses to load the app's own frameworks.
 - **With a certificate:** remove `identity`, set `hardenedRuntime: true`, and set the notarization variables of
   section 2.

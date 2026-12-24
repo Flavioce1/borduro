@@ -306,12 +306,14 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "The number reader must be downloaded once.": "Le lecteur de chiffres doit être téléchargé une fois.",
   "Downloading the number reader…": "Téléchargement du lecteur de chiffres…",
   "The number reader does not work on this computer.": "Le lecteur de chiffres ne marche pas sur cet ordinateur.",
-  "macOS must allow Borduro to see the game's window. If Borduro is already in the list (after an update), remove it and add it again, then restart it.":
-    "macOS doit autoriser Borduro à voir la fenêtre du jeu. Si Borduro est déjà dans la liste (après une mise à jour), retire-le et ajoute-le à nouveau, puis relance-le.",
+  "macOS must allow Borduro to see the game's window.": "macOS doit autoriser Borduro à voir la fenêtre du jeu.",
+  "Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.":
+    "Réponds à la question de macOS, puis relance Borduro. Pas de question ? Ouvre les réglages : si Borduro est déjà dans la liste (après une mise à jour), retire-le et ajoute-le à nouveau.",
   "{game} is running, its window is not found.": "{game} est ouvert, sa fenêtre est introuvable.",
   "Looking for the numbers of {game}: they show once you ride.": "Recherche des chiffres de {game} : ils s’affichent dès que tu roules.",
   "Download the number reader ({mb} MB)": "Télécharger le lecteur de chiffres ({mb} Mo)",
   "Allow in macOS": "Autoriser dans macOS",
+  "Open macOS settings": "Ouvrir les réglages de macOS",
   "Record a test": "Enregistrer un essai",
   "Every 10 s, keeps a picture of the game's numbers next to those Borduro read, on this computer, to compare them after the ride.":
     "Toutes les 10 s, garde une image des chiffres du jeu à côté de ceux lus par Borduro, sur cet ordinateur, pour les comparer après la sortie.",

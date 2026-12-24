@@ -672,10 +672,11 @@ ipcMain.handle("screen:status", () => ({
   ...(screenReader.last && { reading: screenReader.last }),
 }));
 ipcMain.handle("screen:download", () => screenReader.download());
-ipcMain.handle("screen:allow", async () => {
-  // Asking for the windows is what makes macOS show its question, once. Later, only its settings can change the answer.
-  await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
-  if (!screenPermission()) await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+ipcMain.handle("screen:allow", async (_event, step: unknown) => {
+  if (step === "settings") await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+  // Asking for the windows is what makes macOS show its question. The settings must not open at the same time:
+  // their window would hide the question.
+  else await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
   await screenReader.tick();
 });
 ipcMain.on("screen:frame", (_event, frame: ScreenFrame) => {
