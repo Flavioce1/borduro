@@ -52,7 +52,7 @@ function byHand(list: readonly Reading[], model: { cp: number; wPrime: number })
     else if (dt > 0) {
       kept.push({ t, dt, power: value });
       const under = model.cp - value;
-      balance = under < 0 ? balance + under * dt : Math.min(model.wPrime, balance + ((model.wPrime - balance) * dt) / (546 * Math.exp(-0.01 * under) + 316));
+      balance = under < 0 ? balance + under * dt : model.wPrime - (model.wPrime - balance) * Math.exp((-under * dt) / model.wPrime);
       lowest = Math.min(lowest, balance);
     }
   }
@@ -168,12 +168,13 @@ describe("what the rider can still do", () => {
       const balanceJ = random.next() * model.wPrime * 1.2 - 0.2 * model.wPrime;
       const remainingS = random.chance(0.5) ? random.next() * 90 + 0.01 : random.next() * 7200;
       const most = maxPowerFor(model, balanceJ, remainingS, bests);
-      expect(most).toBeGreaterThanOrEqual(model.cp);
+      // Past an hour, nobody holds critical power.
+      if (remainingS <= 3600) expect(most).toBeGreaterThanOrEqual(model.cp);
       expect(most).toBeLessThanOrEqual(3000);
       const ask = (targetPower: number) => assessAttack({ model, balanceJ, targetPower, remainingS, bests });
       expect(ask(most - 0.01).holdsToFinish).toBe(true);
       // Critical power itself is always held, even past what a short best says.
-      if (most > model.cp) expect(ask(most + 0.01).holdsToFinish).toBe(false);
+      if (most !== model.cp) expect(ask(most + 0.01).holdsToFinish).toBe(false);
       // Longer never allows more.
       expect(maxPowerFor(model, balanceJ, remainingS * 1.5, bests)).toBeLessThanOrEqual(most + 1e-9);
       expect(effortCap(remainingS * 1.5, bests)).toBeLessThanOrEqual(effortCap(remainingS, bests) + 1e-9);
