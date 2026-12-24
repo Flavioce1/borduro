@@ -137,6 +137,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
+  vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
+  made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
+  moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
@@ -177,6 +181,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
+  "one minute" or "500 m to go" were ignored.
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
