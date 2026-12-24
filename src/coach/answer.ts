@@ -24,7 +24,7 @@ import {
   type LiveFacts,
   type ZoneFacts,
 } from "./live";
-import { parseQuestion } from "./questions";
+import { parseQuestion, type ParsedQuestion } from "./questions";
 import { fitRiderFacts, type CoachRequest, type Mode } from "./request";
 import type { RiderFacts } from "./rider";
 import { buildStatusFacts, type StatusFacts } from "./status";
@@ -85,20 +85,95 @@ const fmtDuration = (s: number) => {
   return `${t} s`;
 };
 
+/** What the question and the context say together, read once and shared by the answers below. */
+interface Situation {
+  question: string;
+  q: ParsedQuestion;
+  ctx: AnswerContext;
+  language: Language;
+  fr: boolean;
+  mode: Mode;
+  /** Age of the last power written by the game's file, when the reading comes from it. */
+  powerAgeS?: number;
+  powerOk: boolean;
+  hrValue?: number;
+  remainingM?: number;
+  /** Time to the finish, when it is known and plausible. */
+  remainingS?: number;
+  finishBasis?: FinishBasis;
+  speedKmh?: number;
+  /** The road ahead, only when the position on it can be trusted. */
+  course?: CourseContext;
+  finishM?: number;
+  clock?: ReturnType<typeof finishClock>;
+  live: LiveFacts;
+  rider?: RiderFacts;
+  /** The warning sign that overrides a decision to push, if any. */
+  stop?: Caution;
+}
+
 /**
  * Prepares the answer: parses the question, checks the data, computes the facts.
  * Returns either a refusal with its reason, or a request for the model plus an immediate text
  * (shown right away, and kept if the server does not respond).
  */
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
+  const s = readSituation(question, ctx);
+  // These two can do without a power reading.
+  if (s.q.intent === "unknown") return answerFree(s);
+  if (s.q.intent === "ahead") return answerAhead(s);
+  if (!s.powerOk) {
+    return refuse(s.fr ? `Pas de réponse : ${describe(ctx.power, s.language)}.` : `No answer: ${describe(ctx.power, s.language)}.`);
+  }
+  const powerNow = ctx.power.value ?? ctx.avg30s ?? (ctx.power.lastRaw as number);
+  switch (s.q.intent) {
+    case "status":
+      return answerStatus(s);
+    case "zone":
+      return answerZone(s, powerNow);
+    case "hold":
+      return answerHold(s, powerNow);
+    case "bridge":
+    case "rival":
+    case "peloton":
+      return answerRivals(s, powerNow);
+    default:
+      return answerAttack(s, powerNow);
+  }
+}
+
+function readSituation(question: string, ctx: AnswerContext): Situation {
   const language = ctx.language ?? "en";
   const mode: Mode = ctx.mode ?? "race";
-  const fr = language === "fr";
   const q = parseQuestion(question);
   const powerAgeS = filePowerAgeS(ctx.power);
-  const powerOk = (ctx.power.status === "ok" && ctx.power.value !== undefined) || powerAgeS !== undefined;
+  const finish = readFinish(q, ctx, mode);
+  const live = liveFactsOf(ctx, mode, finish);
+  const rawRider = ctx.rider && ctx.weightKg !== undefined && ctx.weightKg > 0
+    ? { ...ctx.rider, weightKg: Math.round(ctx.weightKg * 10) / 10 }
+    : ctx.rider;
+  const rider = rawRider ? fitRiderFacts(rawRider) : undefined;
+  return {
+    question,
+    q,
+    ctx,
+    language,
+    fr: language === "fr",
+    mode,
+    powerAgeS,
+    powerOk: (ctx.power.status === "ok" && ctx.power.value !== undefined) || powerAgeS !== undefined,
+    hrValue: ctx.hr?.status === "ok" ? ctx.hr.value : undefined,
+    ...finish,
+    live,
+    rider,
+    stop: stopCaution(cautions(live, rider), mode),
+  };
+}
 
-  const hrValue = ctx.hr?.status === "ok" ? ctx.hr.value : undefined;
+type Finish = Pick<Situation, "remainingM" | "remainingS" | "finishBasis" | "speedKmh" | "course" | "finishM" | "clock">;
+
+/** Distance and time left, and the road to the finish when the route is known. */
+function readFinish(q: ParsedQuestion, ctx: AnswerContext, mode: Mode): Finish {
   // In a ride there is no finish line: only a distance the rider states in the question counts.
   const remainingM = q.remainingKm !== undefined ? q.remainingKm * 1000 : mode === "race" ? ctx.progress?.remainingM : undefined;
   const speedKmh = ctx.progress?.speedKmh ?? ctx.speedKmh;
@@ -115,9 +190,11 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
       ? rawRemainingS
       : undefined;
   const finishBasis: FinishBasis | undefined = remainingS === undefined ? undefined : clock ? "course" : "speed";
-  const climb = course ? nextClimb(course, mode === "race" ? finishM : undefined) : undefined;
+  return { remainingM, remainingS, finishBasis, speedKmh, course, finishM, clock };
+}
 
-  const live = buildLiveFacts({
+function liveFactsOf(ctx: AnswerContext, mode: Mode, { remainingM, remainingS, finishBasis, course, finishM }: Finish): LiveFacts {
+  return buildLiveFacts({
     power: ctx.power,
     hr: ctx.hr,
     cadence: ctx.cadence,
@@ -133,173 +210,178 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
     remainingM: mode === "race" ? remainingM : undefined,
     remainingS: mode === "race" ? remainingS : undefined,
     finishBasis: mode === "race" ? finishBasis : undefined,
-    climb,
+    climb: course ? nextClimb(course, mode === "race" ? finishM : undefined) : undefined,
     gradePct: ctx.gradePct,
     acceptFilePower: true,
   });
-  const rawRider = ctx.rider && ctx.weightKg !== undefined && ctx.weightKg > 0
-    ? { ...ctx.rider, weightKg: Math.round(ctx.weightKg * 10) / 10 }
-    : ctx.rider;
-  const rider = rawRider ? fitRiderFacts(rawRider) : undefined;
-  const warnings = cautions(live, rider);
-  const stop = stopCaution(warnings, mode);
+}
+
+const refuse = (text: string): Prepared => ({ kind: "refuse", text });
+
+function ready(s: Situation, request: CoachRequest, quickText: string): Prepared {
+  const { language, mode, rider, live, powerAgeS } = s;
   const context = { language, mode, ...(rider && { rider }), live };
-  const ready = (request: CoachRequest, quickText: string): Prepared => {
-    const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
-    const note = powerAgeS === undefined || !aboutRider ? undefined : fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
-    return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
-  };
+  const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
+  const note = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
+  return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
+}
 
-  // A question the rules do not recognize goes to the model with every fact: it may be about anything in the ride.
-  if (q.intent === "unknown") {
-    const names = (ctx.rivals?.nearby ?? []).flatMap((r) => [r.name, r.firstName, r.lastName]).filter((n): n is string => !!n);
-    const text = cleanQuestion(withoutNames(question, names, fr ? "le coureur" : "the rider"));
-    if (!text) return { kind: "refuse", text: helpText(language) };
-    const facts = buildFreeFacts(ctx.model, {
-      question: text,
-      balanceJ: ctx.balanceJ,
-      avg30s: powerOk ? ctx.avg30s : undefined,
-      remainingS: mode === "race" ? remainingS : undefined,
-      bests: ctx.rider,
-    });
-    return ready({ kind: "free", facts }, freeText(facts, live, rider, stop, language));
-  }
-  if (q.intent === "ahead") {
-    const facts = course
-      ? buildAheadFacts(course, { ...(mode === "race" && finishM !== undefined && { finishM }), ...(powerOk && { powerW: effortPower(live) }) })
-      : undefined;
-    if (!facts) {
-      return {
-        kind: "refuse",
-        text: fr
-          ? "Route inconnue : je n'ai pas encore de sortie sur ce parcours pour en connaître le profil."
-          : "Road ahead unknown: no earlier ride on this route to read its profile from.",
-      };
-    }
-    return ready({ kind: "ahead", facts }, aheadText(facts, language));
-  }
-  if (!powerOk) {
-    return { kind: "refuse", text: fr ? `Pas de réponse : ${describe(ctx.power, language)}.` : `No answer: ${describe(ctx.power, language)}.` };
-  }
-  const powerNow = ctx.power.value ?? ctx.avg30s ?? (ctx.power.lastRaw as number);
+/**
+ * A decision to push (attack, bridge, hold a power). A warning sign overrides it: the code turns the verdict into
+ * a no and the answer into the reason to ease off, whatever the reserve says.
+ */
+function push(s: Situation, request: Extract<CoachRequest, { kind: "attack" | "bridge" | "hold" }>, text: string): Prepared {
+  if (!s.stop) return ready(s, request, text);
+  if (request.kind === "bridge") request.facts.verdict = "stay";
+  else request.facts.verdict = "no";
+  return ready(s, request, `${s.fr ? "Non :" : "No:"} ${cautionText(s.stop, s.language)}`);
+}
 
-  if (q.intent === "status") {
-    const facts = buildStatusFacts({ ...ctx, hr: hrValue, remainingS: mode === "race" ? remainingS : undefined, bests: ctx.rider });
-    return ready({ kind: "status", facts }, withCaution(statusText(facts, language), stop, language));
-  }
+/** A question the rules do not recognize goes to the model with every fact: it may be about anything in the ride. */
+function answerFree(s: Situation): Prepared {
+  const { ctx, language } = s;
+  const names = (ctx.rivals?.nearby ?? []).flatMap((r) => [r.name, r.firstName, r.lastName]).filter((n): n is string => !!n);
+  const text = cleanQuestion(withoutNames(s.question, names, s.fr ? "le coureur" : "the rider"));
+  if (!text) return refuse(helpText(language));
+  const facts = buildFreeFacts(ctx.model, {
+    question: text,
+    balanceJ: ctx.balanceJ,
+    avg30s: s.powerOk ? ctx.avg30s : undefined,
+    remainingS: s.mode === "race" ? s.remainingS : undefined,
+    bests: ctx.rider,
+  });
+  return ready(s, { kind: "free", facts }, freeText(facts, s.live, s.rider, s.stop, language));
+}
 
-  if (q.intent === "zone") {
-    if (!rider) return { kind: "refuse", text: fr ? "Pas de réponse : profil indisponible." : "No answer: profile unavailable." };
-    const facts = decideZone(effortPower(live) ?? powerNow, rider.cpW, q.zone);
-    return ready({ kind: "zone", facts }, withCaution(zoneText(facts, language), stop, language));
+function answerAhead(s: Situation): Prepared {
+  const { course, finishM } = s;
+  const facts = course
+    ? buildAheadFacts(course, { ...(s.mode === "race" && finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
+    : undefined;
+  if (!facts) {
+    return refuse(
+      s.fr
+        ? "Route inconnue : je n'ai pas encore de sortie sur ce parcours pour en connaître le profil."
+        : "Road ahead unknown: no earlier ride on this route to read its profile from.",
+    );
   }
+  return ready(s, { kind: "ahead", facts }, aheadText(facts, s.language));
+}
 
-  if (q.intent === "hold") {
-    const current = ctx.avg30s ?? powerNow;
-    const facts =
-      q.targetPower === undefined && (q.durationS !== undefined || q.horizon)
-        ? decideHorizon(ctx.model, ctx.balanceJ, current, q.durationS ?? remainingS ?? RIDE_HORIZON_S, q.durationS === undefined, ctx.rider)
-        : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
-    return push({ kind: "hold", facts }, holdText(facts, language));
+function answerStatus(s: Situation): Prepared {
+  const { ctx, language } = s;
+  const facts = buildStatusFacts({ ...ctx, hr: s.hrValue, remainingS: s.mode === "race" ? s.remainingS : undefined, bests: ctx.rider });
+  return ready(s, { kind: "status", facts }, withCaution(statusText(facts, language), s.stop, language));
+}
+
+function answerZone(s: Situation, powerNow: number): Prepared {
+  if (!s.rider) return refuse(s.fr ? "Pas de réponse : profil indisponible." : "No answer: profile unavailable.");
+  const facts = decideZone(effortPower(s.live) ?? powerNow, s.rider.cpW, s.q.zone);
+  return ready(s, { kind: "zone", facts }, withCaution(zoneText(facts, s.language), s.stop, s.language));
+}
+
+function answerHold(s: Situation, powerNow: number): Prepared {
+  const { ctx, q } = s;
+  const current = ctx.avg30s ?? powerNow;
+  const facts =
+    q.targetPower === undefined && (q.durationS !== undefined || q.horizon)
+      ? decideHorizon(ctx.model, ctx.balanceJ, current, q.durationS ?? s.remainingS ?? RIDE_HORIZON_S, q.durationS === undefined, ctx.rider)
+      : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
+  return push(s, { kind: "hold", facts }, holdText(facts, s.language));
+}
+
+/** Questions about the other riders: they all need fresh rider data. */
+function answerRivals(s: Situation, powerNow: number): Prepared {
+  const { rivals, nowMs } = s.ctx;
+  const now = nowMs ?? Date.now();
+  if (!rivals || now - rivals.updatedAtMs > RIVALS_STALE_MS) {
+    return refuse(
+      s.fr
+        ? "Pas de réponse : données des rivaux indisponibles. Lance Sauce for Zwift et active-le dans les réglages."
+        : "No answer: rider data unavailable. Start Sauce for Zwift and enable it in Settings.",
+    );
   }
+  if (s.q.intent === "peloton") return answerPeloton(s, rivals);
+  if (s.q.intent === "bridge") return answerBridge(s, rivals, powerNow);
+  return answerRival(s, rivals);
+}
 
-  if (q.intent === "bridge" || q.intent === "rival" || q.intent === "peloton") {
-    const now = ctx.nowMs ?? Date.now();
-    if (!ctx.rivals || now - ctx.rivals.updatedAtMs > RIVALS_STALE_MS) {
-      return {
-        kind: "refuse",
-        text: fr
-          ? "Pas de réponse : données des rivaux indisponibles. Lance Sauce for Zwift et active-le dans les réglages."
-          : "No answer: rider data unavailable. Start Sauce for Zwift and enable it in Settings.",
-      };
-    }
-    if (q.intent === "peloton") {
-      if (ctx.rivals.nearby.length === 0) {
-        return {
-          kind: "refuse",
-          text: fr ? "Aucun autre coureur détecté autour de toi pour le moment." : "No other riders detected around you yet.",
-        };
-      }
-      const facts = assessPelotonForm({
-        nearby: ctx.rivals.nearby,
-        myCpW: ctx.model.cp,
-        myWeightKg: ctx.weightKg,
-        balancePercent: (ctx.balanceJ / ctx.model.wPrime) * 100,
-      });
-      return ready({ kind: "peloton", facts }, pelotonText(facts, language));
-    }
-    const clustered = clusterRivals(ctx.rivals.nearby);
-    if (q.intent === "bridge") {
-      const ahead = clustered.groupAhead;
-      if (!ahead) {
-        return {
-          kind: "refuse",
-          text: fr
-            ? "Aucun groupe devant détecté pour le moment : tu es déjà devant ou dans le groupe."
-            : "No group detected ahead yet: you're already at the front or in the group.",
-        };
-      }
-      const facts = assessBridge({
-        model: ctx.model,
-        balanceJ: ctx.balanceJ,
-        currentPowerW: ctx.avg30s ?? powerNow,
-        speedKmh,
-        gapS: ahead.gapS,
-        groupSize: ahead.size,
-        groupAheadPowerW: ahead.avgPowerW,
-        groupAheadSpeedKmh: ahead.speedKmh,
-        remainingS,
-        hr: hrValue,
-      });
-      return push({ kind: "bridge", facts }, bridgeText(facts, language));
-    }
-    const target =
-      (ctx.targetRiderId ? ctx.rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
-      ctx.rivals.nearby.find((r) => mentionsName(question, [r.name, r.firstName])) ??
-      clustered.closestAhead;
-    if (!target) {
-      return { kind: "refuse", text: fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you." };
-    }
-    const facts = assessRival({ rider: target, myCpW: ctx.model.cp, myWeightKg: ctx.weightKg, language });
-    return ready({ kind: "rival", facts }, rivalText(facts, language));
+function answerPeloton(s: Situation, rivals: RivalsSnapshot): Prepared {
+  const { ctx } = s;
+  if (rivals.nearby.length === 0) {
+    return refuse(s.fr ? "Aucun autre coureur détecté autour de toi pour le moment." : "No other riders detected around you yet.");
   }
+  const facts = assessPelotonForm({
+    nearby: rivals.nearby,
+    myCpW: ctx.model.cp,
+    myWeightKg: ctx.weightKg,
+    balancePercent: (ctx.balanceJ / ctx.model.wPrime) * 100,
+  });
+  return ready(s, { kind: "peloton", facts }, pelotonText(facts, s.language));
+}
 
+function answerBridge(s: Situation, rivals: RivalsSnapshot, powerNow: number): Prepared {
+  const { ctx } = s;
+  const ahead = clusterRivals(rivals.nearby).groupAhead;
+  if (!ahead) {
+    return refuse(
+      s.fr
+        ? "Aucun groupe devant détecté pour le moment : tu es déjà devant ou dans le groupe."
+        : "No group detected ahead yet: you're already at the front or in the group.",
+    );
+  }
+  const facts = assessBridge({
+    model: ctx.model,
+    balanceJ: ctx.balanceJ,
+    currentPowerW: ctx.avg30s ?? powerNow,
+    speedKmh: s.speedKmh,
+    gapS: ahead.gapS,
+    groupSize: ahead.size,
+    groupAheadPowerW: ahead.avgPowerW,
+    groupAheadSpeedKmh: ahead.speedKmh,
+    remainingS: s.remainingS,
+    hr: s.hrValue,
+  });
+  return push(s, { kind: "bridge", facts }, bridgeText(facts, s.language));
+}
+
+/** The rider clicked in the table, else the one named in the question, else the closest one ahead. */
+function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
+  const { ctx, language } = s;
+  const target =
+    (ctx.targetRiderId ? rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
+    rivals.nearby.find((r) => mentionsName(s.question, [r.name, r.firstName])) ??
+    clusterRivals(rivals.nearby).closestAhead;
+  if (!target) return refuse(s.fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you.");
+  const facts = assessRival({ rider: target, myCpW: ctx.model.cp, myWeightKg: ctx.weightKg, language });
+  return ready(s, { kind: "rival", facts }, rivalText(facts, language));
+}
+
+function answerAttack(s: Situation, powerNow: number): Prepared {
+  const { ctx, q, remainingM, speedKmh, clock } = s;
   const base = ctx.avg30s ?? powerNow;
   const targetPower = Math.max(0, Math.round(q.targetPower ?? base + (q.deltaPower ?? ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W)));
 
-  if (q.durationS !== undefined) {
-    const facts = decideForDuration(
-      ctx.model,
-      { balanceJ: ctx.balanceJ, hr: hrValue, remainingS },
-      targetPower,
-      q.durationS,
-      ctx.rider,
-    );
-    facts.balancePercent = Math.round(facts.balancePercent);
-    facts.attackSeconds = Math.round(facts.attackSeconds);
-    if (remainingS !== undefined && finishBasis) facts.finishBasis = finishBasis;
-    return push({ kind: "attack", facts }, attackText(facts, language));
-  }
+  if (q.durationS !== undefined) return answerTimedAttack(s, targetPower, q.durationS);
 
-  // A ride has no finish to attack to: "can I attack?" becomes "how long can I hold that power?".
-  if (mode === "ride" && (remainingM === undefined || remainingM <= 0)) {
-    const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
-    return push({ kind: "hold", facts }, holdText(facts, language));
-  }
   if (remainingM === undefined || remainingM <= 0) {
-    return {
-      kind: "refuse",
-      text: fr
+    // A ride has no finish to attack to: "can I attack?" becomes "how long can I hold that power?".
+    if (s.mode === "ride") {
+      const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
+      return push(s, { kind: "hold", facts }, holdText(facts, s.language));
+    }
+    return refuse(
+      s.fr
         ? "Pas de réponse : distance restante inconnue. Dis par exemple « il reste 5 km »."
         : "No answer: remaining distance unknown. Say, for example, “5 km to go”.",
-    };
+    );
   }
   if (!clock && (speedKmh === undefined || !(speedKmh > 0))) {
-    return { kind: "refuse", text: fr ? "Pas de réponse : vitesse dans le jeu inconnue." : "No answer: in-game speed unknown." };
+    return refuse(s.fr ? "Pas de réponse : vitesse dans le jeu inconnue." : "No answer: in-game speed unknown.");
   }
   const facts = decide(
     ctx.model,
-    { powerNow, hr: hrValue, speedKmh: speedKmh ?? 0, distanceRemainingM: remainingM, balanceJ: ctx.balanceJ },
+    { powerNow, hr: s.hrValue, speedKmh: speedKmh ?? 0, distanceRemainingM: remainingM, balanceJ: ctx.balanceJ },
     targetPower,
     clock,
     ctx.rider,
@@ -307,18 +389,17 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   facts.balancePercent = Math.round(facts.balancePercent);
   facts.attackSeconds = Math.min(Math.round(facts.attackSeconds), MAX_DURATION_S);
   facts.remainingS = Math.min(facts.remainingS, MAX_DURATION_S);
-  return push({ kind: "attack", facts }, attackText(facts, language));
+  return push(s, { kind: "attack", facts }, attackText(facts, s.language));
+}
 
-  /**
-   * A decision to push (attack, bridge, hold a power). A warning sign overrides it: the code turns the verdict into
-   * a no and the answer into the reason to ease off, whatever the reserve says.
-   */
-  function push(request: Extract<CoachRequest, { kind: "attack" | "bridge" | "hold" }>, text: string): Prepared {
-    if (!stop) return ready(request, text);
-    if (request.kind === "bridge") request.facts.verdict = "stay";
-    else request.facts.verdict = "no";
-    return ready(request, `${fr ? "Non :" : "No:"} ${cautionText(stop, language)}`);
-  }
+/** "Can I do 300 W for 2 minutes?": judged over that duration, finish known or not. */
+function answerTimedAttack(s: Situation, targetPower: number, durationS: number): Prepared {
+  const { ctx, remainingS, finishBasis } = s;
+  const facts = decideForDuration(ctx.model, { balanceJ: ctx.balanceJ, hr: s.hrValue, remainingS }, targetPower, durationS, ctx.rider);
+  facts.balancePercent = Math.round(facts.balancePercent);
+  facts.attackSeconds = Math.round(facts.attackSeconds);
+  if (remainingS !== undefined && finishBasis) facts.finishBasis = finishBasis;
+  return push(s, { kind: "attack", facts }, attackText(facts, s.language));
 }
 
 function helpText(language: Language): string {

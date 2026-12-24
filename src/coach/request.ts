@@ -198,209 +198,239 @@ export function validateCoachRequest(input: unknown): CoachRequest {
   return { ...request, ...context };
 }
 
+/** Dispatches to the validator of the question type; each one checks its own fields. */
 function validateFacts(kind: unknown, f: Record<string, unknown>, language: Language): CoachRequest {
+  switch (kind) {
+    case "attack":
+      return attackRequest(f, language);
+    case "status":
+      return statusRequest(f, language);
+    case "bridge":
+      return bridgeRequest(f, language);
+    case "rival":
+      return rivalRequest(f, language);
+    case "peloton":
+      return pelotonRequest(f, language);
+    case "hold":
+      return holdRequest(f, language);
+    case "zone":
+      return zoneRequest(f, language);
+    case "free":
+      return freeRequest(f, language);
+    case "ahead":
+      return aheadRequest(f, language);
+    default:
+      throw new Error("Unknown question type.");
+  }
+}
 
-  if (kind === "attack") {
-    if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
-    const targetDurationS = optNum(f, "targetDurationS", 1, MAX_DURATION_S);
-    const hr = optNum(f, "hr", 30, 250);
-    return {
-      kind,
-      language,
-      facts: {
-        verdict: f.verdict as Verdict,
-        targetPower: num(f, "targetPower", 0, 3000),
-        attackSeconds: num(f, "attackSeconds", 0, MAX_DURATION_S),
-        ...(targetDurationS !== undefined && { targetDurationS }),
-        remainingS: num(f, "remainingS", 0, MAX_DURATION_S),
-        balancePercent: num(f, "balancePercent", -1000, 100),
-        maxPowerToFinish: num(f, "maxPowerToFinish", 0, 3000),
-        ...(hr !== undefined && { hr }),
-        profileLikelyLow: bool(f, "profileLikelyLow"),
-        ...optFinishBasis(f),
-      },
-    };
-  }
-  if (kind === "status") {
-    const s: StatusFacts = {
+function attackRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
+  const targetDurationS = optNum(f, "targetDurationS", 1, MAX_DURATION_S);
+  const hr = optNum(f, "hr", 30, 250);
+  return {
+    kind: "attack",
+    language,
+    facts: {
+      verdict: f.verdict as Verdict,
+      targetPower: num(f, "targetPower", 0, 3000),
+      attackSeconds: num(f, "attackSeconds", 0, MAX_DURATION_S),
+      ...(targetDurationS !== undefined && { targetDurationS }),
+      remainingS: num(f, "remainingS", 0, MAX_DURATION_S),
       balancePercent: num(f, "balancePercent", -1000, 100),
-      cp: num(f, "cp", 1, 1000),
+      maxPowerToFinish: num(f, "maxPowerToFinish", 0, 3000),
+      ...(hr !== undefined && { hr }),
       profileLikelyLow: bool(f, "profileLikelyLow"),
-    };
-    const optional = {
-      avg30s: optNum(f, "avg30s", 0, 3000),
-      avg5min: optNum(f, "avg5min", 0, 3000),
-      hr: optNum(f, "hr", 30, 250),
-      maxPowerToFinish: optNum(f, "maxPowerToFinish", 0, 3000),
-      remainingS: optNum(f, "remainingS", 0, MAX_DURATION_S),
-      recentWeekKm: optNum(f, "recentWeekKm", 0, 3000),
-    };
-    for (const [k, v] of Object.entries(optional)) if (v !== undefined) (s as unknown as Record<string, number>)[k] = v;
-    return { kind, language, facts: s };
+      ...optFinishBasis(f),
+    },
+  };
+}
+
+function statusRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  const s: StatusFacts = {
+    balancePercent: num(f, "balancePercent", -1000, 100),
+    cp: num(f, "cp", 1, 1000),
+    profileLikelyLow: bool(f, "profileLikelyLow"),
+  };
+  const optional = {
+    avg30s: optNum(f, "avg30s", 0, 3000),
+    avg5min: optNum(f, "avg5min", 0, 3000),
+    hr: optNum(f, "hr", 30, 250),
+    maxPowerToFinish: optNum(f, "maxPowerToFinish", 0, 3000),
+    remainingS: optNum(f, "remainingS", 0, MAX_DURATION_S),
+    recentWeekKm: optNum(f, "recentWeekKm", 0, 3000),
+  };
+  for (const [k, v] of Object.entries(optional)) if (v !== undefined) (s as unknown as Record<string, number>)[k] = v;
+  return { kind: "status", language, facts: s };
+}
+
+function bridgeRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  if (!BRIDGE_VERDICTS.includes(f.verdict as BridgeVerdict)) throw new Error("Invalid field: verdict");
+  const groupAheadPowerW = optNum(f, "groupAheadPowerW", 0, 3000);
+  const remainingS = optNum(f, "remainingS", 0, MAX_DURATION_S);
+  const hr = optNum(f, "hr", 30, 250);
+  return {
+    kind: "bridge",
+    language,
+    facts: {
+      verdict: f.verdict as BridgeVerdict,
+      gapS: num(f, "gapS", 0.1, 600),
+      groupSize: num(f, "groupSize", 1, 200),
+      ...(groupAheadPowerW !== undefined && { groupAheadPowerW }),
+      bridgePowerW: num(f, "bridgePowerW", 0, 3000),
+      bridgeSeconds: num(f, "bridgeSeconds", 1, 3600),
+      balancePercent: num(f, "balancePercent", -1000, 100),
+      afterBridgeBalancePercent: num(f, "afterBridgeBalancePercent", -1000, 100),
+      ...(remainingS !== undefined && { remainingS }),
+      ...(hr !== undefined && { hr }),
+      profileLikelyLow: bool(f, "profileLikelyLow"),
+    },
+  };
+}
+
+function rivalRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  if (!RIVAL_LEVELS.includes(f.level as RivalLevel)) throw new Error("Invalid field: level");
+  const category = CATEGORIES.includes(f.category as RiderCategory) ? (f.category as RiderCategory) : undefined;
+  const livePowerW = optNum(f, "livePowerW", 0, 3000);
+  const liveWkg = optNum(f, "liveWkg", 0, 25);
+  const liveHr = optNum(f, "liveHr", 30, 250);
+  const effortPctFtp = optNum(f, "effortPctFtp", 0, 400);
+  const racingScore = optNum(f, "racingScore", 0, 2000);
+  const ftpWkg = optNum(f, "ftpWkg", 0, 12);
+  const peak5mW = optNum(f, "peak5mW", 0, 2000);
+  const myCpWkg = optNum(f, "myCpWkg", 0, 12);
+  const gapS = num(f, "gapS", -600, 600);
+  return {
+    kind: "rival",
+    language,
+    facts: {
+      riderLabel: riderLabel(gapS, language),
+      gapS,
+      level: f.level as RivalLevel,
+      ...(livePowerW !== undefined && { livePowerW }),
+      ...(liveWkg !== undefined && { liveWkg }),
+      ...(liveHr !== undefined && { liveHr }),
+      ...(effortPctFtp !== undefined && { effortPctFtp }),
+      ...(category && { category }),
+      ...(racingScore !== undefined && { racingScore }),
+      ...(ftpWkg !== undefined && { ftpWkg }),
+      ...(peak5mW !== undefined && { peak5mW }),
+      myCpW: num(f, "myCpW", 1, 1000),
+      ...(myCpWkg !== undefined && { myCpWkg }),
+    },
+  };
+}
+
+function pelotonRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  const strongestCategory = CATEGORIES.includes(f.strongestCategory as RiderCategory)
+    ? (f.strongestCategory as RiderCategory)
+    : undefined;
+  const strongestGapS = optNum(f, "strongestGapS", -600, 600);
+  const strongestPowerW = optNum(f, "strongestPowerW", 0, 3000);
+  const strongestWkg = optNum(f, "strongestWkg", 0, 25);
+  const strongestEffortPct = optNum(f, "strongestEffortPct", 0, 400);
+  const avgGroupPowerW = optNum(f, "avgGroupPowerW", 0, 3000);
+  const avgGroupWkg = optNum(f, "avgGroupWkg", 0, 25);
+  const myCpWkg = optNum(f, "myCpWkg", 0, 12);
+  return {
+    kind: "peloton",
+    language,
+    facts: {
+      nearbyCount: num(f, "nearbyCount", 1, 200),
+      aheadCount: num(f, "aheadCount", 0, 200),
+      inGroupCount: num(f, "inGroupCount", 0, 200),
+      behindCount: num(f, "behindCount", 0, 200),
+      ...(strongestGapS !== undefined && { strongestGapS }),
+      ...(strongestPowerW !== undefined && { strongestPowerW }),
+      ...(strongestWkg !== undefined && { strongestWkg }),
+      ...(strongestCategory && { strongestCategory }),
+      ...(strongestEffortPct !== undefined && { strongestEffortPct }),
+      fatiguedCount: num(f, "fatiguedCount", 0, 200),
+      ...(avgGroupPowerW !== undefined && { avgGroupPowerW }),
+      ...(avgGroupWkg !== undefined && { avgGroupWkg }),
+      myCpW: num(f, "myCpW", 1, 1000),
+      ...(myCpWkg !== undefined && { myCpWkg }),
+      balancePercent: num(f, "balancePercent", -1000, 100),
+    },
+  };
+}
+
+function holdRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
+  const durationAssumed = optBool(f, "durationAssumed");
+  return {
+    kind: "hold",
+    language,
+    facts: {
+      verdict: f.verdict as Verdict,
+      powerW: num(f, "powerW", 0, 3000),
+      current: bool(f, "current"),
+      ...optionalNumbers<HoldFacts>(f, { holdS: [0, MAX_DURATION_S], durationS: [1, MAX_DURATION_S], maxPowerW: [0, 3000] }),
+      ...(durationAssumed !== undefined && { durationAssumed }),
+    },
+  };
+}
+
+function zoneRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  const verdict = f.verdict;
+  if (verdict !== undefined && !VERDICTS.includes(verdict as Verdict)) throw new Error("Invalid field: verdict");
+  const zone = num(f, "zone", 1, 6);
+  if (!Number.isInteger(zone)) throw new Error("Invalid field: zone");
+  const target = optNum(f, "targetZone", 1, 6);
+  if (target !== undefined && !Number.isInteger(target)) throw new Error("Invalid field: targetZone");
+  return {
+    kind: "zone",
+    language,
+    facts: {
+      powerW: num(f, "powerW", 0, 3000),
+      zone,
+      ...(target !== undefined && { targetZone: target }),
+      ...optionalNumbers<ZoneFacts>(f, { targetFromW: [0, 3000], targetToW: [0, 3000] }),
+      ...(verdict !== undefined && { verdict: verdict as Verdict }),
+    },
+  };
+}
+
+function freeRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  const question = f.question;
+  // The text must already be clean: anything the cleaning would change is refused rather than repaired.
+  if (typeof question !== "string" || question.length === 0 || question.length > MAX_QUESTION_LENGTH || cleanQuestion(question) !== question) {
+    throw new Error("Invalid field: question");
   }
-  if (kind === "bridge") {
-    if (!BRIDGE_VERDICTS.includes(f.verdict as BridgeVerdict)) throw new Error("Invalid field: verdict");
-    const groupAheadPowerW = optNum(f, "groupAheadPowerW", 0, 3000);
-    const remainingS = optNum(f, "remainingS", 0, MAX_DURATION_S);
-    const hr = optNum(f, "hr", 30, 250);
-    return {
-      kind,
-      language,
-      facts: {
-        verdict: f.verdict as BridgeVerdict,
-        gapS: num(f, "gapS", 0.1, 600),
-        groupSize: num(f, "groupSize", 1, 200),
-        ...(groupAheadPowerW !== undefined && { groupAheadPowerW }),
-        bridgePowerW: num(f, "bridgePowerW", 0, 3000),
-        bridgeSeconds: num(f, "bridgeSeconds", 1, 3600),
-        balancePercent: num(f, "balancePercent", -1000, 100),
-        afterBridgeBalancePercent: num(f, "afterBridgeBalancePercent", -1000, 100),
-        ...(remainingS !== undefined && { remainingS }),
-        ...(hr !== undefined && { hr }),
-        profileLikelyLow: bool(f, "profileLikelyLow"),
-      },
-    };
-  }
-  if (kind === "rival") {
-    if (!RIVAL_LEVELS.includes(f.level as RivalLevel)) throw new Error("Invalid field: level");
-    const category = CATEGORIES.includes(f.category as RiderCategory) ? (f.category as RiderCategory) : undefined;
-    const livePowerW = optNum(f, "livePowerW", 0, 3000);
-    const liveWkg = optNum(f, "liveWkg", 0, 25);
-    const liveHr = optNum(f, "liveHr", 30, 250);
-    const effortPctFtp = optNum(f, "effortPctFtp", 0, 400);
-    const racingScore = optNum(f, "racingScore", 0, 2000);
-    const ftpWkg = optNum(f, "ftpWkg", 0, 12);
-    const peak5mW = optNum(f, "peak5mW", 0, 2000);
-    const myCpWkg = optNum(f, "myCpWkg", 0, 12);
-    const gapS = num(f, "gapS", -600, 600);
-    return {
-      kind,
-      language,
-      facts: {
-        riderLabel: riderLabel(gapS, language),
-        gapS,
-        level: f.level as RivalLevel,
-        ...(livePowerW !== undefined && { livePowerW }),
-        ...(liveWkg !== undefined && { liveWkg }),
-        ...(liveHr !== undefined && { liveHr }),
-        ...(effortPctFtp !== undefined && { effortPctFtp }),
-        ...(category && { category }),
-        ...(racingScore !== undefined && { racingScore }),
-        ...(ftpWkg !== undefined && { ftpWkg }),
-        ...(peak5mW !== undefined && { peak5mW }),
-        myCpW: num(f, "myCpW", 1, 1000),
-        ...(myCpWkg !== undefined && { myCpWkg }),
-      },
-    };
-  }
-  if (kind === "peloton") {
-    const strongestCategory = CATEGORIES.includes(f.strongestCategory as RiderCategory)
-      ? (f.strongestCategory as RiderCategory)
-      : undefined;
-    const strongestGapS = optNum(f, "strongestGapS", -600, 600);
-    const strongestPowerW = optNum(f, "strongestPowerW", 0, 3000);
-    const strongestWkg = optNum(f, "strongestWkg", 0, 25);
-    const strongestEffortPct = optNum(f, "strongestEffortPct", 0, 400);
-    const avgGroupPowerW = optNum(f, "avgGroupPowerW", 0, 3000);
-    const avgGroupWkg = optNum(f, "avgGroupWkg", 0, 25);
-    const myCpWkg = optNum(f, "myCpWkg", 0, 12);
-    return {
-      kind,
-      language,
-      facts: {
-        nearbyCount: num(f, "nearbyCount", 1, 200),
-        aheadCount: num(f, "aheadCount", 0, 200),
-        inGroupCount: num(f, "inGroupCount", 0, 200),
-        behindCount: num(f, "behindCount", 0, 200),
-        ...(strongestGapS !== undefined && { strongestGapS }),
-        ...(strongestPowerW !== undefined && { strongestPowerW }),
-        ...(strongestWkg !== undefined && { strongestWkg }),
-        ...(strongestCategory && { strongestCategory }),
-        ...(strongestEffortPct !== undefined && { strongestEffortPct }),
-        fatiguedCount: num(f, "fatiguedCount", 0, 200),
-        ...(avgGroupPowerW !== undefined && { avgGroupPowerW }),
-        ...(avgGroupWkg !== undefined && { avgGroupWkg }),
-        myCpW: num(f, "myCpW", 1, 1000),
-        ...(myCpWkg !== undefined && { myCpWkg }),
-        balancePercent: num(f, "balancePercent", -1000, 100),
-      },
-    };
-  }
-  if (kind === "hold") {
-    if (!VERDICTS.includes(f.verdict as Verdict)) throw new Error("Invalid field: verdict");
-    const durationAssumed = optBool(f, "durationAssumed");
-    return {
-      kind,
-      language,
-      facts: {
-        verdict: f.verdict as Verdict,
-        powerW: num(f, "powerW", 0, 3000),
-        current: bool(f, "current"),
-        ...optionalNumbers<HoldFacts>(f, { holdS: [0, MAX_DURATION_S], durationS: [1, MAX_DURATION_S], maxPowerW: [0, 3000] }),
-        ...(durationAssumed !== undefined && { durationAssumed }),
-      },
-    };
-  }
-  if (kind === "zone") {
-    const verdict = f.verdict;
-    if (verdict !== undefined && !VERDICTS.includes(verdict as Verdict)) throw new Error("Invalid field: verdict");
-    const zone = num(f, "zone", 1, 6);
-    if (!Number.isInteger(zone)) throw new Error("Invalid field: zone");
-    const target = optNum(f, "targetZone", 1, 6);
-    if (target !== undefined && !Number.isInteger(target)) throw new Error("Invalid field: targetZone");
-    return {
-      kind,
-      language,
-      facts: {
-        powerW: num(f, "powerW", 0, 3000),
-        zone,
-        ...(target !== undefined && { targetZone: target }),
-        ...optionalNumbers<ZoneFacts>(f, { targetFromW: [0, 3000], targetToW: [0, 3000] }),
-        ...(verdict !== undefined && { verdict: verdict as Verdict }),
-      },
-    };
-  }
-  if (kind === "free") {
-    const question = f.question;
-    // The text must already be clean: anything the cleaning would change is refused rather than repaired.
-    if (typeof question !== "string" || question.length === 0 || question.length > MAX_QUESTION_LENGTH || cleanQuestion(question) !== question) {
-      throw new Error("Invalid field: question");
-    }
-    return {
-      kind,
-      language,
-      facts: {
-        question,
-        maxPower1minW: num(f, "maxPower1minW", 0, 3000),
-        maxPower5minW: num(f, "maxPower5minW", 0, 3000),
-        maxPower20minW: num(f, "maxPower20minW", 0, 3000),
-        ...optionalNumbers<FreeFacts>(f, { maxPowerToFinishW: [0, 3000], holdCurrentS: [0, MAX_DURATION_S] }),
-      },
-    };
-  }
-  if (kind === "ahead") {
-    const features = f.features;
-    if (!Array.isArray(features) || features.length > MAX_FEATURES) throw new Error("Invalid field: features");
-    return {
-      kind,
-      language,
-      facts: {
-        withinKm: num(f, "withinKm", 0, 100),
-        features: features.map((item): AheadFeatureFacts => {
-          const g = record(item, "features");
-          if (!FEATURE_KINDS.includes(g.kind as AheadFeatureFacts["kind"])) throw new Error("Invalid field: kind");
-          const estS = optNum(g, "estS", 0, MAX_DURATION_S);
-          return {
-            kind: g.kind as AheadFeatureFacts["kind"],
-            inKm: num(g, "inKm", 0, 100),
-            lengthKm: num(g, "lengthKm", 0, 100),
-            gradePct: num(g, "gradePct", -40, 40),
-            ...(estS !== undefined && { estS }),
-          };
-        }),
-        ...optionalNumbers<AheadFacts>(f, { finishInKm: [0, 100], powerW: [0, 3000] }),
-      },
-    };
-  }
-  throw new Error("Unknown question type.");
+  return {
+    kind: "free",
+    language,
+    facts: {
+      question,
+      maxPower1minW: num(f, "maxPower1minW", 0, 3000),
+      maxPower5minW: num(f, "maxPower5minW", 0, 3000),
+      maxPower20minW: num(f, "maxPower20minW", 0, 3000),
+      ...optionalNumbers<FreeFacts>(f, { maxPowerToFinishW: [0, 3000], holdCurrentS: [0, MAX_DURATION_S] }),
+    },
+  };
+}
+
+function aheadRequest(f: Record<string, unknown>, language: Language): CoachRequest {
+  const features = f.features;
+  if (!Array.isArray(features) || features.length > MAX_FEATURES) throw new Error("Invalid field: features");
+  return {
+    kind: "ahead",
+    language,
+    facts: {
+      withinKm: num(f, "withinKm", 0, 100),
+      features: features.map((item): AheadFeatureFacts => {
+        const g = record(item, "features");
+        if (!FEATURE_KINDS.includes(g.kind as AheadFeatureFacts["kind"])) throw new Error("Invalid field: kind");
+        const estS = optNum(g, "estS", 0, MAX_DURATION_S);
+        return {
+          kind: g.kind as AheadFeatureFacts["kind"],
+          inKm: num(g, "inKm", 0, 100),
+          lengthKm: num(g, "lengthKm", 0, 100),
+          gradePct: num(g, "gradePct", -40, 40),
+          ...(estS !== undefined && { estS }),
+        };
+      }),
+      ...optionalNumbers<AheadFacts>(f, { finishInKm: [0, 100], powerW: [0, 3000] }),
+    },
+  };
 }
