@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
+  speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
+  that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
 - Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
   when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
   chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
