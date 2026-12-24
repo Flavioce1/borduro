@@ -233,6 +233,12 @@ All notable changes to this project are documented here. The format follows
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
 - Keyboard and screen readers land on the title of each new screen; the chosen option of a group is easier to see.
 - The server's Docker image builds again, and no longer runs as root.
+- Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
+  empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
+  there is no strap, is no longer announced as a lost sensor.
+- Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
+  chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
+  the game stayed open overnight.
 
 ### Security
 
