@@ -8,6 +8,7 @@ import { PROGRESS_WEEKS, type ProgressWeek, type RiderProgress } from "../../../
 import { locale, t, tn } from "../../../shared/i18n";
 import { fmtDecimal, fmtInt, fmtWindow } from "../format";
 import { axisStep } from "../lib/axis";
+import { useWidth } from "../lib/useWidth";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { Metric, Panel } from "./Shell";
 
@@ -73,7 +74,8 @@ function TodayFigures({ progress: { days, gap } }: { progress: RiderProgress }) 
   );
 }
 
-const WIDTH = 640;
+/** Until the panel is measured. */
+const DEFAULT_WIDTH = 640;
 const LEFT = 46;
 const RIGHT = 18;
 const LINES_H = 130;
@@ -92,10 +94,12 @@ function axis(peak: number, lines: number): { max: number; ticks: number[] } {
  * (points per day, points per week), so each has its own scale. Days without a trusted value leave a hole in the lines.
  */
 function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
+  const [ref, measured] = useWidth();
+  const width = measured || DEFAULT_WIDTH;
   const [active, setActive] = useState<number>();
   const known = days.filter((d) => d.chronic !== undefined);
   const hasLines = known.length > 1;
-  const plotW = WIDTH - LEFT - RIGHT;
+  const plotW = width - LEFT - RIGHT;
   const slot = plotW / weeks.length;
   const linesTop = TITLE_H;
   const barsTop = (hasLines ? linesTop + LINES_H + 14 : 0) + TITLE_H;
@@ -124,7 +128,7 @@ function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
     }).join(" ");
   };
 
-  const barW = Math.min(26, slot - 8);
+  const barW = Math.min(26, slot * 0.72);
   const centre = (i: number) => LEFT + (i + 0.5) * slot;
   // A date needs about 50 units: label one week in two or more, counting back from the current one.
   const labelEvery = Math.ceil(54 / slot);
@@ -133,14 +137,14 @@ function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
-    const x = ((event.clientX - box.left) / box.width) * WIDTH;
+    const x = ((event.clientX - box.left) / box.width) * width;
     setActive(Math.min(weeks.length - 1, Math.max(0, Math.floor((x - LEFT) / slot))));
   };
 
   return (
-    <div className="relative" onPointerMove={onMove} onPointerLeave={() => setActive(undefined)}>
+    <div ref={ref} className="relative" onPointerMove={onMove} onPointerLeave={() => setActive(undefined)}>
       <svg
-        viewBox={`0 0 ${WIDTH} ${height}`}
+        viewBox={`0 0 ${width} ${height}`}
         className="power-chart"
         role="img"
         aria-label={hasLines ? t("Weekly training load, with fitness and fatigue") : t("Weekly training load")}
@@ -148,11 +152,11 @@ function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
         {hasLines && (
           <>
             <text className="axis-label" x={LEFT} y={11}>{t("Fitness and fatigue, load per day")}</text>
-            <Grid ticks={daily.ticks} y={yLine} />
+            <Grid ticks={daily.ticks} y={yLine} width={width} />
           </>
         )}
         <text className="axis-label" x={LEFT} y={barsTop - 13}>{t("Load per week")}</text>
-        <Grid ticks={weekly.ticks} y={yBar} />
+        <Grid ticks={weekly.ticks} y={yBar} width={width} />
         {active !== undefined && <line className="crosshair" x1={centre(active)} x2={centre(active)} y1={hasLines ? linesTop : barsTop} y2={barsFloor} />}
         <g className="load-bars">
           {weeks.map((w, i) => {
@@ -173,7 +177,7 @@ function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
         </g>
         {hasLines && (
           <>
-            <path className="curve" data-series="2" data-draw="true" pathLength={1} d={path("acute")} />
+            <path className="curve" data-series="2" d={path("acute")} />
             <path className="curve" data-draw="true" pathLength={1} d={path("chronic")} />
           </>
         )}
@@ -186,7 +190,7 @@ function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
           className="chart-tooltip"
           aria-hidden
           // Above the plots, so that it hides no curve; kept inside the panel at both ends of the axis.
-          style={{ left: `${Math.min(80, Math.max(20, (centre(active) / WIDTH) * 100))}%`, top: `${((hasLines ? linesTop : barsTop) / height) * 100}%` }}
+          style={{ left: `${Math.min(80, Math.max(20, (centre(active) / width) * 100))}%`, top: `${((hasLines ? linesTop : barsTop) / height) * 100}%` }}
         >
           <span className="text-muted-foreground">
             {active === weeks.length - 1 ? t("This week so far") : t("Week of {date}", { date: fmtDay(hovered.startMs) })}
@@ -208,10 +212,10 @@ function ProgressChart({ weeks, days }: Pick<RiderProgress, "weeks" | "days">) {
   );
 }
 
-function Grid({ ticks, y }: { ticks: readonly number[]; y: (value: number) => number }) {
+function Grid({ ticks, y, width }: { ticks: readonly number[]; y: (value: number) => number; width: number }) {
   return ticks.map((value) => (
     <g key={value}>
-      <line className="grid-line" x1={LEFT} x2={WIDTH - RIGHT} y1={y(value)} y2={y(value)} />
+      <line className="grid-line" x1={LEFT} x2={width - RIGHT} y1={y(value)} y2={y(value)} />
       <text className="axis-label" x={LEFT - 8} y={y(value) + 4} textAnchor="end">{fmtInt(value)}</text>
     </g>
   ));

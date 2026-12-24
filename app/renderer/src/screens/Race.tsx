@@ -106,6 +106,7 @@ export function Race({
   const [voiceNotice, setVoiceNotice] = useState("");
   /** A handlebar remote key that could not be held when the race window opened. */
   const [remoteNotice, setRemoteNotice] = useState("");
+  const page = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const otherQuestion = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -180,6 +181,8 @@ export function Race({
     stopSpeech();
     if (spoken.current) spoken.current.ended = true;
   }, [voiceEnabled]);
+  // The start button is gone: the keyboard and the screen reader start from the race window.
+  useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     if (typing) input.current?.focus();
     else if (returnFocus.current) {
@@ -285,6 +288,10 @@ export function Race({
   const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
   const verdict = alert ? undefined : last?.verdict;
   const shownAt = alert?.atMs ?? last?.atMs;
+  // Read by a screen reader: the verdict at once, then the whole sentence when it is complete, never word by word.
+  // With the coach's voice on, only the headline: two voices would read the same sentence over each other.
+  const announcement = shownAt === undefined || (!alert && last?.restored) ? ""
+    : voiceEnabled || pending || !text ? title : `${title}. ${text}`;
   const responseTime = last?.ms !== undefined && !last.refused ? fmtDecimal(last.ms / 1000) : undefined;
   const demo = engine.source.kind === "demo";
   const groupAhead = engine.groupAheadSummary();
@@ -324,9 +331,12 @@ export function Race({
 
   return (
     <main
+      ref={page}
+      tabIndex={-1}
+      aria-label={ride ? t("Ride in progress") : t("Race in progress")}
       className={expanded
-        ? "grid min-h-full bg-background text-foreground md:h-full md:grid-cols-[352px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]"
-        : "race-shell bg-background text-foreground"}
+        ? "grid min-h-full bg-background text-foreground md:h-full md:grid-cols-[352px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] outline-none"
+        : "race-shell bg-background text-foreground outline-none"}
       data-theme={raceDark ? "dark" : undefined}
     >
       <div className={expanded ? "race-shell min-w-0 md:overflow-y-auto" : "race-shell min-w-0 flex-1"}>
@@ -341,7 +351,7 @@ export function Race({
                 type="button"
                 variant={expanded ? "secondary" : "ghost"}
                 size="xs"
-                aria-pressed={expanded}
+                aria-expanded={expanded}
                 aria-label={`${riders.length > 0 ? riders.length : t("Peloton")}: ${expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables")}`}
                 onClick={toggleExpanded}
               >
@@ -352,7 +362,6 @@ export function Race({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-pressed={voiceEnabled}
                 aria-label={voiceEnabled ? t("Mute the coach") : t("Unmute the coach")}
                 onClick={onToggleVoice}
               >
@@ -362,7 +371,6 @@ export function Race({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-pressed={raceDark}
                 aria-label={raceDark ? t("Switch to light theme") : t("Switch to dark theme")}
                 onClick={onToggleDark}
               >
@@ -389,13 +397,12 @@ export function Race({
         >
           {shownAt !== undefined && <span key={shownAt} className="coach-wash" aria-hidden />}
           <div className="my-auto grid gap-2">
-            <div aria-live="polite">
-              <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
-                <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
-                <p className="coach-text mt-1.5 text-[15px]/5 wrap-anywhere">
-                  {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
-                </p>
-              </div>
+            <p className="sr-only" role="status" data-testid="advice-announcement">{announcement}</p>
+            <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
+              <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
+              <p className="coach-text mt-1.5 text-[15px]/5 wrap-anywhere">
+                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
+              </p>
             </div>
             {voiceState !== "idle" ? (
               <p className="flex items-center gap-1.5 text-xs font-[560] text-foreground" role="status">
@@ -670,7 +677,7 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
           <Button
             type="button"
             variant="link"
-            className="h-auto min-w-0 shrink justify-start p-0 text-left text-xs font-[600]"
+            className="h-auto min-h-6 min-w-0 shrink justify-start p-0 text-left text-xs font-[600]"
             onClick={onInspect}
             title={t("Ask the coach how strong this rider is")}
             data-sfx="none"

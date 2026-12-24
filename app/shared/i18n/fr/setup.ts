@@ -8,6 +8,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Summary": "Récapitulatif",
   "A few steps to set up Borduro. Everything can be changed later in Settings.":
     "Quelques étapes pour configurer Borduro. Tout reste modifiable ensuite dans les réglages.",
+  "done": "terminé",
   "Setup steps": "Étapes de configuration",
   "Step {n} of {total}": "Étape {n} sur {total}",
   "Add Zwift rides or connect Strava to build your profile.": "Ajoute des sorties Zwift ou connecte Strava pour calculer ton profil.",

@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
+  when it opens. Fatigue is drawn with dashes, so it no longer differs from fitness by color alone, and the progress
+  chart keeps its labels at a readable size in a narrow window. The interface follows the system's "more contrast"
+  setting and Windows contrast themes. Checked with an automatic audit and emulated settings, not yet with a real
+  screen reader or on Windows.
 - **Settings → Your data** saves the race history, the imported rides and the preferences to one file, and brings them
   back on this computer or another. Keys, tokens, addresses and Strava are never in that file. Restoring only adds what
   is missing, and a damaged file changes nothing. The same place erases everything Borduro keeps about the rider, after
