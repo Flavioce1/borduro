@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkAnswer, SCENARIOS } from "../scripts/coach-eval/scenarios";
+import { checkAnswer } from "../scripts/coach-eval/check";
+import { SCENARIOS } from "../scripts/coach-eval/scenarios";
 import { prepareAnswer } from "../src/coach/answer";
 import { inventedNumbers } from "../src/coach/guard";
 import { buildMessage, buildPrompt } from "../src/coach/prompt";
 import { wordFacts } from "../src/coach/factWording";
 import { validateCoachRequest } from "../src/coach/request";
+import { COACH_ANSWERS } from "./fixtures/coachAnswers";
 
 /**
  * Offline evaluation, deterministic part: for each synthetic scenario, the code must decide the right thing,
@@ -19,6 +21,7 @@ describe.each(SCENARIOS)("scenario: $name", ({ question, context, expect: wanted
   it("decides in code", () => {
     expect(request.kind).toBe(wanted.kind);
     if (wanted.verdict) expect((request.facts as { verdict?: string }).verdict).toBe(wanted.verdict);
+    if (wanted.level) expect((request.facts as { level?: string }).level).toBe(wanted.level);
   });
 
   it("gives the model the context that matters", () => {
@@ -48,6 +51,51 @@ describe.each(SCENARIOS)("scenario: $name", ({ question, context, expect: wanted
 
   it("keeps the message short", () => {
     expect(message.length).toBeLessThan(1400);
+  });
+});
+
+/**
+ * The patterns that score a model's answers, proved on written ones: a pattern that misreads an answer would distort a
+ * comparison of models without anyone seeing it.
+ */
+describe("expected answers", () => {
+  const scored = SCENARIOS.filter((s) => s.answer || s.wrong);
+
+  it("are all proved on written answers", () => {
+    expect(Object.keys(COACH_ANSWERS).sort()).toEqual(scored.map((s) => s.name).sort());
+  });
+
+  describe.each(scored)("$name", ({ name, question, context, answer, wrong }) => {
+    const { good, bad } = COACH_ANSWERS[name] ?? { good: [], bad: [] };
+    const prepared = prepareAnswer(question, { ...context, nowMs: Date.now() });
+    if (prepared.kind !== "ready") throw new Error(`refused: ${prepared.text}`);
+    // Models write either apostrophe.
+    const spellings = (text: string) => [text, text.replaceAll("'", "\u2019")];
+
+    it("accepts good answers", () => {
+      expect(good.length).toBeGreaterThan(0);
+      for (const text of good.flatMap(spellings)) {
+        if (answer) expect(text).toMatch(answer);
+        if (wrong) expect(text).not.toMatch(wrong);
+      }
+    });
+
+    it("has good answers that the app would give to the rider", () => {
+      for (const text of good) {
+        expect([text, checkAnswer(text, prepared.request)]).toMatchObject([text, { used: true, tooLong: false, tooManyNumbers: false, falseAlarm: false, style: [] }]);
+      }
+    });
+
+    it("refuses bad answers", () => {
+      expect(bad.length).toBeGreaterThan(0);
+      for (const text of bad.flatMap(spellings)) {
+        expect([text, (answer?.test(text) ?? true) && !wrong?.test(text)]).toEqual([text, false]);
+      }
+    });
+
+    it("never calls the instant answer wrong", () => {
+      if (wrong) expect(prepared.quickText).not.toMatch(wrong);
+    });
   });
 });
 
@@ -112,7 +160,10 @@ describe("answer checker", () => {
   it("flags a warning that the facts do not hold, not one that they do", () => {
     const answer = "Caution, your heart rate is too high, ease off.";
     expect(checkAnswer(answer, prepared.request).falseAlarm).toBe(true);
-    expect(checkAnswer("Your heart rate is steady, keep going.", prepared.request).falseAlarm).toBe(false);
+    for (const calm of ["Your heart rate is steady, keep it up.", "Your heart rate isn't too high, keep going.", "Caution, your reserve is almost empty."]) {
+      expect([calm, checkAnswer(calm, prepared.request).falseAlarm]).toEqual([calm, false]);
+    }
+    expect(checkAnswer("Attention, ton cœur bat trop vite.", prepared.request).falseAlarm).toBe(true);
     const warned = SCENARIOS.find((s) => s.name === "ride: heart rate too high for an easy effort")!;
     const high = prepareAnswer(warned.question, warned.context);
     if (high.kind !== "ready") throw new Error();

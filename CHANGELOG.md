@@ -61,6 +61,8 @@ All notable changes to this project are documented here. The format follows
 - The race window is easier to read from the saddle: a larger answer, larger reserve, power, heart rate, cadence and
   speed. It is 24 px taller to keep a long answer in view next to the relief, and 100 px wider with the tables open, so
   that riders' names are no longer cut. "Finish" and "Delete" wait 8 s for the confirmation instead of 4.
+- Each screen opens from its top, also after a long page was scrolled, and a control reached with the keyboard is no
+  longer hidden behind the top bar.
 - Peloton mode: group clustering, bridge-or-stay and rival assessment.
 - Voice questions transcribed on device with whisper.cpp; spoken answers.
 - Server: access tokens, hourly quotas, streamed answers (SSE), Dockerfile.
@@ -121,6 +123,10 @@ All notable changes to this project are documented here. The format follows
   long numbers and nearby riders' names, instead of being refused.
 - Heart-rate cautions: a heart rate as high as at CP while riding easy (or at the highest seen, in a ride) turns
   a "yes" into "ease off"; a large drift is noted.
+- Coach evaluation, wider: forty-nine situations instead of seventeen, half in French, with four riders, bridges,
+  rivals, zones, the road ahead and questions that are not about the ride. Each answer gets one grade (good, clumsy,
+  beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
+  charts.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 
@@ -218,6 +224,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The natural voice says French words it misread: "watts" without its t, "soixante" with an x, "vingt pour cent" with a
+  k, "Partiel" with a t. The gap to another rider is said "12 seconds ahead" instead of "plus 12 seconds", durations
+  "2 minutes 30", and "90 tr/min", "1h05" and "5 min 0 s" are read as a person would.
 - Local AI: a model that can think (Qwen3.5, Gemma 4, Granite 4.2…) no longer leaves the coach silent. Ollama and
   llama.cpp make such a model think before each answer, without a word for the rider, until the app gives up after
   20 s. Borduro now asks it to answer at once.
@@ -303,6 +312,9 @@ All notable changes to this project are documented here. The format follows
   change ignored the power until the clock caught up.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
+- A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
+  when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
+  answer is fixed: no figure and no language model has a part in it.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
@@ -311,7 +323,11 @@ All notable changes to this project are documented here. The format follows
   given instead. Figures written in words count too ("three hundred and ninety watts"), a figure must be in the unit of
   its fact (a reserve at 45 % does not allow "hold 45 watts"), and the computed answer comes as soon as a sentence is
   wrong, without waiting for the model to finish.
+- A heart rate given by the language model without its unit ("your heart rate now is 207", from a power of 207 watts,
+  with the sensor lost) is checked against the heart rate of the facts, and the computed answer is read instead.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
+- A question about the rider behind ("is the rider behind me strong?", "celui qui me suit il est cuit ?") is answered
+  about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
 - Short efforts are capped by the rider's best 5 s and 1 min: no more "4264 W at most" near the line.

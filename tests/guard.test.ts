@@ -46,6 +46,21 @@ describe("faithful", () => {
     expect(faithful("Drop back to zone two.", go)).toBe(false);
   });
 
+  it("knows that a heart rate is one, even without its unit", () => {
+    // 262 watts, 70 percent; no heart rate in the facts of this question.
+    const status = requestFor("how am I doing?");
+    const lost = requestFor("what's my heart rate right now?", "ride: power lost, free question");
+    expect(faithful("Your heart rate is 158, steady.", status)).toBe(true);
+    expect(faithful("Ton cœur est à 158.", status)).toBe(true);
+    expect(faithful("Your heart rate now is 260. Normal for you.", status)).toBe(false);
+    expect(faithful("Heart rate's at 70 and falling.", status)).toBe(false);
+    expect(faithful("Ton cardio est à 260, lève le pied.", status)).toBe(false);
+    expect(faithful("Your heart rate is 260.", lost)).toBe(false);
+    // The figure after it may be about something else.
+    expect(faithful("Your heart rate is steady, hold 260 watts.", status)).toBe(true);
+    expect(faithful("Watch your heart rate at 260 watts.", status)).toBe(true);
+  });
+
   it("accepts the rounding of speech, not more", () => {
     // The answer holds for 7 min 5 s.
     const hold = requestFor("how long can I hold 300 W?", "ride (French): how long at 300 W");
