@@ -69,6 +69,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Could not run the test.": "Impossible de lancer le test.",
   "API key": "Clé API",
   "Key saved. Paste a new one to replace it.": "Clé enregistrée. Colles-en une nouvelle pour la remplacer.",
+  "The saved key cannot be read on this computer. Paste it again.": "La clé enregistrée est illisible sur cet ordinateur. Colle-la à nouveau.",
   "The saved key was for the previous address and will not be sent to this one: paste the key to use here.": "La clé enregistrée était celle de l’adresse précédente et ne sera pas envoyée à celle-ci : colle la clé à utiliser ici.",
   "Model": "Modèle",
   "{count} models available: start typing to pick one.": "{count} modèles disponibles : commence à taper pour en choisir un.",

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BackupMessage, CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, RestoreMessage, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
-import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
+import { withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
 import { BACKUP_EXTENSION, BackupError, restoreBackup, writeBackup } from "./backup";
 import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
@@ -410,7 +410,7 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
 });
 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
-ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
+ipcMain.handle("settings:get", () => getSettingsStore().shown());
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   // These two name programs the app runs: they are set in the settings file only, never by the page.
   const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);
@@ -435,7 +435,7 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   }
   if (before.screenTrial && !after.screenTrial) void screenTrial.end();
   if (before.readGameScreen !== after.readGameScreen || before.screenTrial !== after.screenTrial) void screenReader.tick();
-  return withMaskedKeys(after);
+  return store.shown();
 }
 ipcMain.handle("game:live", () => ({
   ...(lastGameProgress && { game: lastGameProgress }),
@@ -610,7 +610,9 @@ ipcMain.handle("data:erase", async () => {
     });
   }
   // The data goes at the next launch, before anything reads it (see erase.ts).
-  app.relaunch();
+  // The portable version deletes the files it unpacked once this process ends: start the file the rider opened instead.
+  const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+  app.relaunch(portable ? { execPath: portable } : {});
   app.quit();
 });
 
@@ -627,6 +629,7 @@ function stravaStatus(): StravaStatusMessage {
     connected: account !== undefined,
     clientId: account?.clientId ?? clientId,
     hasClientSecret: Boolean(account?.clientSecret ?? clientSecret),
+    ...(getStravaStore().unreadable && { unreadable: true as const }),
     ...(account?.athleteName && { athleteName: account.athleteName }),
     ...(account?.weightKg !== undefined && { weightKg: account.weightKg }),
     ...(lastSyncMs !== undefined && { lastSyncMs }),

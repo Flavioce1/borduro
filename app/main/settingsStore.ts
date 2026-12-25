@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Language } from "../shared/i18n";
 import { sameOrigin } from "../shared/address";
-import { normalizeSettings, PUBLIC_TOKEN, SECRET_ADDRESS, type Settings } from "../shared/settings";
+import { normalizeSettings, PUBLIC_TOKEN, SECRET_ADDRESS, SECRET_FIELDS, withMaskedKeys, type Settings } from "../shared/settings";
 import { writeFileAtomic } from "./raceJournal";
 
 export interface SecretCodec {
@@ -132,8 +132,9 @@ export class BackgroundWriter {
   }
 }
 
-/** Settings fields encrypted at rest. */
-const SECRET_SETTINGS = ["token", "anthropicKey", "openaiKey"] as const satisfies readonly (keyof Settings)[];
+/** The fields to encrypt. The simulated server's token is public: encrypted, it could be reported as a lost key. */
+const secretsIn = (settings: unknown) =>
+  SECRET_FIELDS.filter((key) => (settings as Partial<Settings> | null | undefined)?.[key] !== PUBLIC_TOKEN);
 
 /** Reads and writes the settings in a small JSON file in the app's data folder. */
 export class SettingsStore {
@@ -151,7 +152,7 @@ export class SettingsStore {
   ) {
     this.writer = new BackgroundWriter(
       file,
-      async () => JSON.stringify(await sealSecrets(this.current, SECRET_SETTINGS, this.secret, this.sealed), null, 2),
+      async () => JSON.stringify(await sealSecrets(this.current, secretsIn(this.current), this.secret, this.sealed), null, 2),
       unreadable,
     );
   }
@@ -168,7 +169,7 @@ export class SettingsStore {
       unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
       if (unreadable) console.error("Could not read the settings:", error);
     }
-    const opened = await openSecrets(raw, SECRET_SETTINGS, secret);
+    const opened = await openSecrets(raw, secretsIn(raw), secret);
     const store = new SettingsStore(file, normalizeSettings(opened.value, systemLanguage), secret, systemLanguage, opened.sealed, unreadable);
     if (opened.reseal) store.writer.schedule();
     return store;
@@ -176,6 +177,12 @@ export class SettingsStore {
 
   get(): Settings {
     return this.current;
+  }
+
+  /** What the interface gets: masks instead of the keys, and the names of the saved keys that cannot be decrypted. */
+  shown(): Settings {
+    const unreadableKeys = SECRET_FIELDS.filter((key) => this.sealed[key]);
+    return { ...withMaskedKeys(this.current), ...(unreadableKeys.length > 0 && { unreadableKeys }) };
   }
 
   /** Applies the change at once; the file is written in the background (see `flush`). */
@@ -189,7 +196,7 @@ export class SettingsStore {
       if (this.current[key] !== PUBLIC_TOKEN) this.current = { ...this.current, [key]: "" };
       delete this.sealed[key];
     }
-    for (const key of SECRET_SETTINGS) {
+    for (const key of SECRET_FIELDS) {
       if (this.current[key]) delete this.sealed[key];
     }
     this.writer.schedule();

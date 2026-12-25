@@ -50,6 +50,8 @@ export const FR_STRAVA: Readonly<Record<string, string>> = {
   "Saved (leave empty to keep it)": "Enregistré (laisse vide pour le garder)",
   "Waiting for Strava in your browser…": "En attente de Strava dans ton navigateur…",
   "Connect Strava": "Connecter Strava",
+  "The saved Strava connection cannot be read on this computer. Connect again.":
+    "La connexion Strava enregistrée est illisible sur cet ordinateur. Reconnecte-toi.",
 
   // Profile
   "{rides}, {n} from Strava": "{rides}, {n} de Strava",

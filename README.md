@@ -156,7 +156,9 @@ the installed models. Borduro asks a local model to answer at once, without thin
 (DeepSeek R1) is slower, and only its answer is read aloud, never its thinking.
 
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
-details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), with
+[what a rider sees on Windows](docs/DEPLOYMENT.md#installing-updating-and-removing-borduro-on-windows): the warning at
+the first start, updates, and what stays after an uninstall.
 
 ## Using the app
 
@@ -221,7 +223,8 @@ What to expect, honestly:
   instead. With a non-US keyboard layout, Electron can mismatch a letter shortcut
   ([electron#19747](https://github.com/electron/electron/issues/19747)); media keys and F13–F19 are not affected.
 - **Windows:** media keys need no permission, but an app that already holds them globally can keep them; the
-  settings check reports it. Not yet tested on Windows with a real remote.
+  settings check reports it. Simulated play/pause and volume keys reach Borduro with another app in full screen; a real
+  remote has not been tried.
 - If a key cannot be held when the race starts, the race window says why, and the built-in shortcuts keep working.
 
 Tested so far: registration of the keys on macOS with Electron 45, and the whole flow with a simulated key press in
