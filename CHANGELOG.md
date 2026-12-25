@@ -473,6 +473,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
+- Zwift's ride file is no longer decoded from its start each time the game adds to it, every 40 s: the longer the ride,
+  the longer everything else waited, up to 0.2 s after six hours.
 - Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
   chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
   the game stayed open overnight.
