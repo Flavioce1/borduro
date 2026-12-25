@@ -102,18 +102,33 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
    */
   onRideClosed(closed: boolean, nowMs: number, opened = false): M | undefined {
     if (closed === this.closed) return undefined;
-    const last = closed ? this.lastFit : undefined;
-    const now = last && this.distance.estimate(nowMs);
-    // Silent for a while (the game crashed, and was opened again), the ride ended where the game last wrote it.
-    const end = last && (now && !now.estimated ? now : this.distance.lastWritten());
+    const last = closed ? this.endedAt(opened, nowMs) : undefined;
     this.closed = closed;
-    if (last && opened) this.cutRideMs = last.progress?.rideStartMs;
     if (!closed) {
       // The next ride writes its own file: until then, its positions must not move the distance of the one left.
       this.lastFit = undefined;
       this.distance = new LiveDistance();
     }
-    return last && end && { ...last, writeIntervalS: undefined, progress: { ...end, speedKmh: 0, saved: true, ...(opened && { cut: true }) } };
+    return last;
+  }
+
+  /**
+   * Zwift was closed, or crashed: nothing it writes says so. The ride ends where it was last written, once, and starts
+   * again with the next write of a ride file. One the rider ended before is not cut short.
+   */
+  onGameClosed(): M | undefined {
+    const last = this.closed ? undefined : this.endedAt(true);
+    this.lastFit = undefined;
+    return last;
+  }
+
+  /** The end of the ride under way. Silent for a while (the game crashed), it ended where the game last wrote it. */
+  private endedAt(cut: boolean, nowMs?: number): M | undefined {
+    const last = this.lastFit;
+    const now = last && nowMs !== undefined ? this.distance.estimate(nowMs) : undefined;
+    const end = last && (now && !now.estimated ? now : this.distance.lastWritten());
+    if (last && cut) this.cutRideMs = last.progress?.rideStartMs;
+    return last && end && { ...last, writeIntervalS: undefined, progress: { ...end, speedKmh: 0, saved: true, ...(cut && { cut: true }) } };
   }
 
   /** The rider did not end that ride, even if the game saves it once opened again. */

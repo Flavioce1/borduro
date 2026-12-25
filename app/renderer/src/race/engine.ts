@@ -188,9 +188,9 @@ export class RaceEngine {
    */
   private restore({ state, gap }: ResumeMessage): ResumeReport {
     const r = state.resume;
-    this.distance.restore(r, state.savedAtMs);
-    this.notes = [...r.notes, "Resumed after a restart."];
     const { journal } = state;
+    this.distance.restore(r, state.savedAtMs, isGameApp(journal.game) ? journal.game : undefined);
+    this.notes = [...r.notes, "Resumed after a restart."];
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     // Closed after the finish: the cool-down is still not part of the race.
@@ -338,10 +338,10 @@ export class RaceEngine {
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
     this.stops.push(window.coach.onScreenReading((r) => this.onScreenReading(r)));
-    this.stops.push(window.coach.onScreenStatus(({ game }) => this.onRunningGame(game)));
+    this.stops.push(window.coach.onScreenStatus(({ game }) => this.onFollowedGame(game)));
     void window.coach.screenStatus().then(
       ({ game, reading }) => {
-        this.onRunningGame(game);
+        this.onFollowedGame(game);
         if (reading) this.onScreenReading(reading);
       },
       () => undefined,
@@ -377,7 +377,7 @@ export class RaceEngine {
 
   private onRivals(snap: RivalsSnapshot) {
     // Sauce only knows Zwift: left running, it says nothing of a race ridden in the game on screen.
-    if (this.lastScreen) return;
+    if (this.lastScreen || this.distance.outOfZwift) return;
     this.rivalsSnapshot = snap;
     const self = snap.self;
     // Sauce also answers when nobody is in Zwift: an empty list says nothing.
@@ -396,6 +396,13 @@ export class RaceEngine {
       }
       if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
     }
+  }
+
+  /** From the list of programs: undefined once every game is closed. */
+  private onFollowedGame(game: GameApp | undefined): void {
+    this.distance.follow(game, Date.now());
+    if (this.distance.outOfZwift) this.rivalsSnapshot = undefined;
+    this.onRunningGame(game);
   }
 
   /** A game closed before the rider ends the race is still the one it was ridden in; so is one read on screen while another opens. */
@@ -448,6 +455,7 @@ export class RaceEngine {
         trendSpeedKmh: r.trendSpeedKmh ?? r.speedKmh ?? 0,
         lastSampleMs: r.atMs,
         screen: true,
+        game: r.game,
         ...(r.rideStartMs !== undefined && { rideStartMs: r.rideStartMs }),
       }, Date.now());
     }

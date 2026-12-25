@@ -52,6 +52,9 @@ does not count down.
 - **The game must run on the same computer as Borduro.** With the game on a tablet, a phone or an Apple TV, Borduro
   neither detects it nor sees its numbers. The coach still works from the rider's own sensors, when they accept a second
   Bluetooth connection, but without the game's distance or speed.
+- With both games open, Borduro looks at the window of each in turn, 20 seconds at a time, until one shows the numbers of
+  a ride, and stays with that one as long as it shows them. It also looks at them while nobody moves in Zwift. An old
+  ride left open in the other game does not count as long as nobody moves there.
 - A game update that moves its numbers can stop the reading until Borduro is updated. The window must stay open, with
   its numbers visible.
 - On macOS, Borduro needs the **Screen Recording** permission, to be given again after each update as long as the app

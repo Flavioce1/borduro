@@ -63,10 +63,23 @@ const READ_LIMIT_MS = 20_000;
  * crashed), and its numbers are not those of now. In a ride, the clock and the road never stop changing.
  */
 const FROZEN_MS = 5000;
-/** Without the numbers for this long in one window, the game's next window is tried, or this one captured again. */
+/**
+ * Without the numbers for this long in one window, the next one is tried, or this one captured again: long enough for a
+ * slow computer to read it, and for the rider to close a menu.
+ */
 const TRY_MS = 20_000;
+/** A ride this short is at its start, where nobody moves yet. */
+const AT_START_M = 500;
+
+/** What is missing to read a window. */
+const MISSING: readonly ScreenState[] = ["needs-permission", "no-window", "searching"];
 
 const readOnScreen = (game: GameApp | undefined): game is ScreenGame => game === "rouvy" || game === "mywhoosh";
+
+interface GameWindow {
+  id: string;
+  game: ScreenGame;
+}
 
 export class ScreenReader {
   private game: GameApp | undefined;
@@ -74,8 +87,10 @@ export class ScreenReader {
   private percent: number | undefined;
   private downloadError: string | undefined;
   private modelReady = false;
+  /** Its window may be that of another game open, looked at while the one followed shows no number. */
   private capture: ScreenCaptureRequest | undefined;
-  private tracker: ScreenTracker | undefined;
+  /** One per game: each keeps what was confirmed of its ride while another one is looked at. */
+  private trackers: Partial<Record<ScreenGame, ScreenTracker>> = {};
   private worker: { handle: ScreenWorkerHandle; ready: boolean; startedMs: number } | undefined;
   /** The picture being read: one at a time, those that come meanwhile are dropped. */
   private reading: { frame: ScreenFrame; sinceMs: number } | undefined;
@@ -83,7 +98,11 @@ export class ScreenReader {
   private picture: { data: Uint8Array; sinceMs: number } | undefined;
   private frozen = false;
   private captureMs = 0;
-  private running: GameApp[] = [];
+  /** Undefined until the system could list the programs. */
+  private running: GameApp[] | undefined;
+  /** Zwift has a ride open, and its rider last moved then. */
+  private zwiftOpen = false;
+  private zwiftMovedMs = 0;
   private lastValueMs = 0;
   private failures = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -105,12 +124,42 @@ export class ScreenReader {
   }
 
   status(): ScreenStatus {
+    const game = this.named;
+    // Zwift needs no window, even while that of another game is looked at.
+    const state = game === "zwift" && MISSING.includes(this.state) ? "idle" : this.state;
     return {
-      ...(this.game && { game: this.game }),
-      state: this.state,
+      ...(game && { game }),
+      state,
       ...(this.percent !== undefined && { percent: this.percent }),
-      ...(this.state === "download-failed" && { downloadError: this.downloadError }),
+      ...(state === "download-failed" && { downloadError: this.downloadError }),
     };
+  }
+
+  /** Another game is looked at without a word, and named once it gives numbers: the name does not change back and forth. */
+  private get named(): GameApp | undefined {
+    return this.capture && this.state === "reading" ? this.capture.game : this.game;
+  }
+
+  /** Kept from one window to the next of the same game: it goes full screen in another one, the ride goes on. */
+  private get tracker(): Pick<ScreenTracker, "add"> | undefined {
+    // A picture still being read when the capture changed shows the window before.
+    if (!this.capture || (this.reading && this.reading.sinceMs < this.captureMs)) return undefined;
+    const tracker = (this.trackers[this.capture.game] ??= new ScreenTracker(this.capture.game));
+    if (this.capture.game === this.game) return tracker;
+    // Left open, another game may still show an old ride: it counts once its rider moves. So does one at its start,
+    // where nobody moves yet, unless a ride is open in Zwift too.
+    return {
+      add: (read, atMs) => {
+        const kept = tracker.add(read, atMs);
+        const starting = (kept?.distanceM ?? Infinity) <= AT_START_M && !(this.game === "zwift" && this.zwiftOpen);
+        return kept?.speedKmh || starting ? kept : undefined;
+      },
+    };
+  }
+
+  /** Whether a game is open, undefined as long as the system could not say. */
+  runs(game: GameApp): boolean | undefined {
+    return this.running?.includes(game);
   }
 
   get capturing(): boolean {
@@ -137,19 +186,23 @@ export class ScreenReader {
   }
 
   private choose(running: GameApp[]): void {
+    // Numbers were found in the other game open: it is the one followed from now on.
+    this.game = this.named;
     const zwift = this.deps.zwift?.();
+    this.zwiftOpen = zwift?.open === true;
+    if (zwift?.moving) this.zwiftMovedMs = Date.now();
     const speedKmh = this.last && Date.now() - this.last.atMs <= LOST_MS ? (this.last.speedKmh ?? 0) : 0;
     const game = chooseGame(running, {
       ...(this.game && { current: this.game }),
-      before: this.running,
+      ...(this.running && { before: this.running }),
       moving: (g) => (g === "zwift" ? zwift?.moving === true : g === this.game && speedKmh > 0),
-      zwiftOpen: zwift?.open === true,
+      zwiftOpen: this.zwiftOpen,
     });
     this.running = running;
     if (game === this.game) return;
     this.game = game;
     this.stopCapture();
-    this.tracker = undefined;
+    this.trackers = {};
     this.picture = undefined;
     this.frozen = false;
   }
@@ -164,7 +217,7 @@ export class ScreenReader {
     if (!this.deps.addonPath || this.failures >= MAX_FAILURES) return this.pause("unavailable");
     this.modelReady ||= await (this.deps.installed ?? ((dir) => isModelInstalled(dir, SCREEN_MODEL)))(this.deps.modelDir);
     if (!this.modelReady) return this.pause(this.state === "download-failed" ? "download-failed" : "needs-model");
-    if (!readOnScreen(this.game)) return this.pause("idle");
+    if (this.candidates.length === 0) return this.pause("idle");
     if (!this.deps.permitted()) return this.pause("needs-permission");
     if (this.capture) {
       if (this.capture.pictures !== this.deps.pictures()) this.setCapture({ ...this.capture, pictures: this.deps.pictures() });
@@ -176,25 +229,46 @@ export class ScreenReader {
       }
       return;
     }
-    const [window] = gameWindows(await this.deps.windows(), this.game);
-    if (!window) return this.pause("no-window");
-    // Kept from one window to the next of the same game: it goes full screen in another one, the ride goes on.
-    this.tracker ??= new ScreenTracker(this.game);
+    const [window] = await this.windows();
+    // The window of the game just ridden comes back, in full screen or once started again: the other game can wait.
+    if (!window || (window.game !== this.game && Date.now() - this.lastValueMs <= TRY_MS)) return this.pause("no-window");
+    // Without a window, a game left in the background is not the one ridden.
+    if (this.game !== "zwift") this.game = window.game;
     this.state = "searching";
     this.startWorker(this.deps.addonPath);
-    this.setCapture({ sourceId: window.id, game: this.game, region: HUD_REGION[this.game], pictures: this.deps.pictures() });
+    this.look(window);
   }
 
-  /** The numbers are not found: the game may have drawn them in another window, or stopped drawing in this one. */
+  /** The games whose window may show the rider's numbers: the one followed, then the other one open. */
+  private get candidates(): ScreenGame[] {
+    // Zwift says by itself that its rider moves. Left standing still, it may have been left for another game.
+    if (this.game === "zwift" && Date.now() - this.zwiftMovedMs <= TRY_MS) return [];
+    return [this.game, ...(this.running ?? []).filter((game) => game !== this.game)].filter(readOnScreen);
+  }
+
+  private async windows(): Promise<GameWindow[]> {
+    const windows = await this.deps.windows();
+    return this.candidates.flatMap((game) => gameWindows(windows, game).map(({ id }) => ({ id, game })));
+  }
+
+  private look({ id, game }: GameWindow): void {
+    this.setCapture({ sourceId: id, game, region: HUD_REGION[game], pictures: this.deps.pictures() });
+  }
+
+  /**
+   * The numbers are not found: the game may have drawn them in another window, or stopped drawing in this one. Or the
+   * rider is in the other game open, looked at in turn.
+   */
   private async lookAgain(capture: ScreenCaptureRequest): Promise<void> {
-    const windows = gameWindows(await this.deps.windows(), capture.game);
+    const windows = await this.windows();
     if (this.capture !== capture) return;
     const now = Date.now();
     const at = windows.findIndex((w) => w.id === capture.sourceId);
     const next = windows[(at + 1) % windows.length];
-    const tried = now - this.captureMs > TRY_MS;
+    const sameGame = next?.game === capture.game;
+    const tried = now - (sameGame ? this.captureMs : Math.max(this.captureMs, this.lastValueMs)) > TRY_MS;
     const silent = now - Math.max(this.captureMs, this.picture?.sinceMs ?? 0) > TRY_MS;
-    if (next && next.id !== capture.sourceId && (at < 0 || tried)) this.setCapture({ ...capture, sourceId: next.id });
+    if (next && next.id !== capture.sourceId && ((sameGame && at < 0) || tried)) this.look(next);
     else if (silent && at >= 0) this.setCapture({ ...capture });
     else if (silent) this.pause("no-window");
   }
@@ -233,7 +307,7 @@ export class ScreenReader {
   /** The window was closed or cannot be captured: the next tick looks for it again. */
   captureEnded(): void {
     if (!this.capture) return;
-    this.pause("no-window");
+    this.pause(this.capture.game === this.named ? "no-window" : "searching");
     this.publish();
   }
 
