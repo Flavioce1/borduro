@@ -158,6 +158,16 @@ describe("reserve back", () => {
     expect(said[0]?.text).toBe("Reserve back to 60%: you can go again.");
   });
 
+  it("does not tell a rider who is already attacking that they can go again", () => {
+    const r = new Ride();
+    const easy = { powerW: 120, avg30sW: 120, avg3minW: 200, avg5minW: 200, hr: 140 };
+    expect(rules(r.ride(5, { pct: 30 }))).toEqual(["reserve-below-50"]);
+    // The reserve is back, but another alert was said less than 90 s ago. The next attack starts before they are over.
+    expect(r.ride(70, { pct: 75, live: easy })).toEqual([]);
+    expect(r.ride(30, { pct: 65, live: { ...easy, powerW: 480 } })).toEqual([]);
+    expect(rules(r.ride(5, { pct: 61, live: easy }))).toEqual(["reserve-back-60"]);
+  });
+
   it("leaves the reserve alone once the finish line is crossed", () => {
     const r = new Ride();
     const arrived = { remainingM: 0, speedKmh: 30 };

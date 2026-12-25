@@ -158,6 +158,8 @@ export const FINAL_SPRINT_S = 20;
 export const RESERVE_DIP = 35;
 export const RESERVE_BACK = 60;
 const RESERVE_BACK_COOLDOWN_S = 180;
+/** Riding this many times CP, the rider has already gone again. */
+const GONE_AGAIN = 1.1;
 /** A warning sign must last this long to be said, and be gone this long before it can be said again. */
 export const CAUTION_CONFIRM_S = 20;
 export const CAUTION_CLEAR_S = 60;
@@ -355,6 +357,8 @@ export function reserveBackRule(): AlertRule {
         dipped = false;
         return undefined;
       }
+      // Held back by another alert, it would come in the middle of the next attack, just before "reserve under 50%".
+      if ((f.live.powerW ?? 0) > GONE_AGAIN * f.model.cp) return undefined;
       return {
         id: `reserve-back-${RESERVE_BACK}`,
         priority: PRIORITY.reserveBack,
