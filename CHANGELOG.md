@@ -436,6 +436,18 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - When Zwift crashes or is closed during a race, the distance to go stops with the rider instead of running down to the
   finish, and the first metres of the ride that follows are counted.
 - The automatic start no longer opens a race in the cool-down of the one just finished.
+- The time, the average power, the lowest reserve and the curves kept with a race stop at the finish line, or where the
+  rider gave up: the cool-down was in them until the press on Finish. A simulated race of 20:56 at 199 W was saved as
+  24:57 at 179 W. A race whose line was crossed is saved as finished even if Borduro was closed first, and a race given
+  up no longer counts as a race of the whole distance in the coach's history.
+- The image to share gives the time of the whole distance when the race was joined under way, and a ride that takes
+  another route no longer shows the climbs of the first one from there on.
+- The coach keeps quiet when it has nothing useful to say: no reserve warning in the last 20 seconds of a sprint, no lost
+  signal nor "you can go again" once the race is over, no "you can go again" in the middle of an attack or with the pedals
+  still, and no lost signal for a power meter that falls asleep at a stop.
+- "5 km to go" said late, behind another alert, gives the distance there is by then.
+- "Can I attack?" no longer says yes with an empty reserve because the rider is coasting, and "what's ahead?" no longer
+  gives a climb an absurd time at a stop.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when

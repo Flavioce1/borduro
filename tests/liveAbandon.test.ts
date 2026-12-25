@@ -160,10 +160,8 @@ describe("a rider who gets off with everything running", () => {
     let s = 0;
     await live.ride(() => ++s >= 30, watch, () => 0);
     await rideAsleep(minutes * 60, watch);
-    // That the trainer fell asleep, once: the power then comes from the game's file.
-    const away = rules(race, said);
-    expect(away.length).toBeLessThanOrEqual(2);
-    expect(away.filter((rule) => !rule.startsWith("power-"))).toEqual([]);
+    // Nothing of the trainer that fell asleep; at most that the strap went out of reach, and came back.
+    expect([[], ["hr-lost", "hr-back"]]).toContainEqual(rules(race, said));
 
     said = race.alerts.length;
     await live.ride(live.untilToGo(0), watch, () => 200);
