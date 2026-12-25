@@ -272,6 +272,12 @@ export const FR_RACE: Readonly<Record<string, string>> = {
     "Borduro n’a pas le droit d’utiliser le micro : autorise-le pour les applications de bureau dans Paramètres Windows → Confidentialité et sécurité → Microphone.",
   "Borduro may not use the microphone: allow it in the system's privacy settings.":
     "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
+  "Test the microphone": "Tester le micro",
+  "Listening… Ask a question out loud, such as “can I attack?”.": "Écoute en cours… Pose une question à voix haute, comme « je peux attaquer ? ».",
+  "The microphone works.": "Le micro fonctionne.",
+  "Borduro heard: “{text}”": "Borduro a entendu : « {text} »",
+  "Borduro hears nothing. Check that the microphone is not muted, and that it is the one chosen in the system's sound settings.":
+    "Borduro n’entend rien. Vérifie que le micro n’est pas coupé, et que c’est bien lui qui est choisi dans les réglages de son du système.",
   "Other question": "Autre question",
   "Bluetooth is off or missing on this computer.": "Le Bluetooth est éteint ou absent sur cet ordinateur.",
   "Borduro is not allowed to use Bluetooth. On a Mac, allow it in System Settings → Privacy & Security → Bluetooth, then restart Borduro.":

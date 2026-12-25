@@ -91,7 +91,7 @@ Each request comes when Borduro needs it. You can change your answer in **Privac
 | --- | --- | --- |
 | Documents folder, listed in **Files & Folders** (*Fichiers et dossiers*) | First start | Reading the rides that Zwift keeps there |
 | **Bluetooth** | You connect the first sensor | Power, heart rate, cadence |
-| **Microphone** | Your first question out loud | The question, transcribed on your Mac |
+| **Microphone** | You press **Test the microphone** in the setup, or ask your first question out loud | The question, transcribed on your Mac |
 | **Screen & System Audio Recording** (*Enregistrement de l'écran et des sons du système*) | Only if you turn on **Show the same numbers as the game** for Rouvy or MyWhoosh | Reading the numbers in the game's window |
 | **Accessibility** (*Accessibilité*) | Only if you give a media key of a handlebar remote to Borduro | Receiving that key |
 
