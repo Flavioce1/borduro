@@ -34,7 +34,7 @@ export function App() {
   const [startupError, setStartupError] = useState(false);
   const [journalError, setJournalError] = useState(false);
   const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
-  /** The race left by the last session: offered to resume, or saved as interrupted (see src/race/resume.ts). */
+  /** The race left by the last session: offered to resume, or saved in the history (see src/race/resume.ts). */
   const [pending, setPending] = useState<PendingRace>();
   /** Looked for on the disk, found or not: until then, the page of a race that crashed could start another over it. */
   const [pendingRead, setPendingRead] = useState(false);
@@ -195,8 +195,8 @@ export function App() {
         .setSettings({ recentKm: pushRecentKm(settings.recentKm, raceDistanceM / 1000) })
         .then(setSettings, () => undefined);
     }
-    // A race left by the last session and not settled is saved as interrupted by the main process before the new
-    // one overwrites it (see RaceInProgressStore).
+    // A race left by the last session and not settled is saved to the journal by the main process before the new one
+    // overwrites it (see RaceInProgressStore).
     if (pending) {
       setPending(undefined);
       setTimeout(bumpJournal, 1000);
@@ -395,7 +395,9 @@ export function App() {
             <p>
               {pending.journal.mode === "ride"
                 ? t("The ride of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })
-                : t("The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })}
+                : pending.journal.interrupted
+                  ? t("The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })
+                  : t("The race of {date} is saved in the history.", { date: raceDate(pending.journal) })}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => {

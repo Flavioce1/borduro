@@ -224,6 +224,19 @@ describe("a race left by the last session", () => {
     await waitFor(() => expect(screen.queryByTestId("race-in-progress")).toBeNull());
   });
 
+  it.each([
+    ["as interrupted, when it stopped on the way", { ...race(), interrupted: true }, /^The race of .* stopped when Borduro closed\. It is saved in the history as interrupted\.$/],
+    ["as any other, when its finish was crossed", race(), /^The race of .* is saved in the history\.$/],
+  ])("is said to be saved %s", async (_how, journal, text) => {
+    const { races, rider } = await openApp({}, { pendingRace: async () => ({ kind: "interrupted", journal }) });
+    races.push(journal);
+    const message = screen.getByTestId("race-interrupted");
+    expect(within(message).getByText(text)).toBeVisible();
+    await rider.click(within(message).getByRole("button", { name: "Review it" }));
+    await screen.findByRole("button", { name: "Back to history" });
+    expect(screen.queryAllByTestId("interrupted-note")).toHaveLength(journal.interrupted ? 1 : 0);
+  });
+
   it("holds back the automatic start", async () => {
     const { send } = await openApp({ autoStartRace: true, recentKm: [20] }, { pendingRace: async () => left() });
     await send("onGameProgress", riding());

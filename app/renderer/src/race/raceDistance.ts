@@ -64,6 +64,8 @@ export class RaceDistance {
   course: CourseMessage | undefined;
   /** The last course known for a game ride, for the road kept in the journal. */
   private riddenCourse: CourseMessage | undefined;
+  /** The game's distance when the rider took another route than that one: the road beyond is not on it. */
+  private leftCourseAtM: number | undefined;
   private game: GameProgress | undefined;
   /** The game followed, undefined when none runs, and since when. */
   private followed: GameApp | undefined;
@@ -265,9 +267,19 @@ export class RaceDistance {
     return { ...p, distanceM: p.distanceM - stillM, ...(still && { speedKmh: 0, trendSpeedKmh: 0 }) };
   }
 
+  /** Where the finish line is known to be so far, in metres from the start of the race. */
+  get lineM(): number {
+    return this.o.raceDistanceM + this.finishLine.snapshot().targetM;
+  }
+
+  /** The game's ride is over, and none was begun since. */
+  get rideOver(): boolean {
+    return this.game?.saved === true;
+  }
+
   /** The rider ended the game's ride themselves, saved or not, with some of the race still to go. */
   private leftBeforeFinish(): boolean {
-    return this.game?.saved === true && !this.game.cut && (this.progress()?.remainingM ?? 0) > 0;
+    return this.rideOver && !this.game?.cut && (this.progress()?.remainingM ?? 0) > 0;
   }
 
   /**
@@ -434,13 +446,24 @@ export class RaceDistance {
     if (doneM === undefined || !g || this.startDistanceM === undefined) return undefined;
     // On screen, the distance done is that of the whole ride, warm-up included.
     if (g.screen) return { distanceM: Math.max(0, doneM - this.startDistanceM) };
+    const stretch: RiddenStretch = { distanceM: doneM, ...(this.startDistanceM === 0 && g.movingSinceMs !== undefined && { sinceMs: g.movingSinceMs }) };
     const c = this.course;
-    if (c && c.rideStartMs !== undefined && c.rideStartMs === g.rideStartMs) this.riddenCourse = c;
+    if (c && c.rideStartMs !== undefined && c.rideStartMs === g.rideStartMs) {
+      this.riddenCourse = c;
+      this.leftCourseAtM = undefined;
+    }
     const known = this.riddenCourse;
-    if (!known || known.rideStartMs !== g.rideStartMs) return { distanceM: doneM };
+    if (!known || known.rideStartMs !== g.rideStartMs) return stretch;
     // Below zero when the race began in an earlier game ride: that part of the road is not on this one, and stays blank.
     const fromM = this.startDistanceM;
-    return { distanceM: doneM, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: fromM + doneM }) };
+    // Set in the menus once the ride is saved, another route says nothing of it.
+    if (c && c.route.name !== known.route.name && !g.saved) this.leftCourseAtM ??= fromM + doneM;
+    return {
+      ...stretch,
+      route: known.route.name,
+      ...(this.leftCourseAtM !== undefined && { onRouteM: this.leftCourseAtM - fromM }),
+      ...(known.profile && { profile: known.profile, fromM, toM: fromM + doneM }),
+    };
   }
 
   /**

@@ -32,7 +32,7 @@ function formatJournalMarkdown(races: RaceJournal[]): string {
         atS: ex.atS,
         line: `${isVerdict(ex.verdict) ? ` [${verdictWord(ex.verdict)}]` : ""} ${t("“{question}”", { question: ex.question })} → ${ex.text ?? ex.quickText}${feedback(ex.useful)}`,
       })),
-      ...(r.alerts ?? []).map((alert) => ({ atS: alert.atS, line: ` [${t("Alert")} · ${alertTitle(alert.rule)}] ${alert.text}${feedback(alert.useful)}` })),
+      ...(r.alerts ?? []).map((alert) => ({ atS: alert.atS, line: ` [${t("Alert")} · ${alertTitle(alert)}] ${alert.text}${feedback(alert.useful)}` })),
     ].sort((a, b) => a.atS - b.atS);
     for (const { atS, line } of said) lines.push(`  - ${fmtClock(atS)}${line}`);
     lines.push("");

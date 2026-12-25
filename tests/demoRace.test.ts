@@ -55,10 +55,12 @@ describe("the demo in the race engine", () => {
     await vi.advanceTimersByTimeAsync((tour.samples.length + 30) * 1000);
     expect(engine.progress()).toMatchObject({ remainingM: 0, finished: true });
     expect(engine.tourOver).toBe(true);
-    // The climb, the reserve and the last kilometres; the end of the ride is not a lost sensor.
+    // The climb, the reserve and the last kilometres; nothing over the final sprint, which takes the reserve under 10 %
+    // one second before the line, and the end of the ride is not a lost sensor.
     expect(engine.alerts.map((a) => a.rule)).toEqual([
-      "climb-ahead", "reserve-below-50", "to-go-2km", "to-go-1km", "reserve-below-25", "reserve-below-10",
+      "climb-ahead", "reserve-below-50", "to-go-2km", "to-go-1km", "reserve-below-25",
     ]);
+    expect(engine.session.balancePercent).toBeLessThan(10);
     expect(engine.session.summary().minBalancePercent).toBeGreaterThanOrEqual(0);
     engine.stop();
   });

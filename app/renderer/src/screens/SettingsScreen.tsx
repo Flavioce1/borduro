@@ -301,7 +301,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   <InputGroupAddon align="inline-end"><InputGroupText>W</InputGroupText></InputGroupAddon>
                 </InputGroup>
                 {invalidDelta ? <FieldError id="attack-error">{t("Enter an attack between 10 and 500 W.")}</FieldError>
-                  : <FieldDescription id="attack-help">{t("Watts added to your 30 s average for an attack with no power given.")}</FieldDescription>}
+                  : <FieldDescription id="attack-help">{t("Watts added to your 30 s average for an attack with no power given, always above your critical power.")}</FieldDescription>}
               </Field>
             </FieldGroup>
           </section>

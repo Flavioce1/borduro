@@ -236,6 +236,18 @@ describe("prepareAnswer", () => {
     expect(r.quickText).toBe("Partly: 300 W for 2 min 40 s at most.");
   });
 
+  it("does not say yes to an attack because the rider is coasting: the reserve counts", () => {
+    const coasting = (question: string, balanceJ: number) => {
+      const r = prepareAnswer(question, { ...ctx, balanceJ, avg30s: 60 });
+      return r.kind === "ready" ? r.quickText : r.text;
+    };
+    expect(coasting("can I attack?", 0)).toBe("No: stay under 200 W to the finish.");
+    expect(coasting("can I attack?", 1000)).toBe("Partly: 210 W for 1 min 40 s at most.");
+    expect(coasting("can I attack?", 16_000)).toBe("Yes: you can hold 210 W to the finish.");
+    // A number given is the rider's own.
+    expect(coasting("+50 W?", 1000)).toBe("Yes: you can hold 110 W to the finish.");
+  });
+
   it.each<[Intent, string]>([
     ["status", "Can I recover now? | should I recover? | can I rest now? | Je peux récupérer maintenant ? | Je me repose un peu ?"],
     ["status", "Is everything OK? | Is everything fine? | How's everything? | Is all OK? | Everything good? | Tout va bien ? | Tout est OK ?"],

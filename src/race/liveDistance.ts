@@ -165,6 +165,7 @@ export class LiveDistance {
       trendSpeedKmh,
       lastSampleMs: nowMs,
       ...(fit.rideStartMs !== undefined && { rideStartMs: fit.rideStartMs }),
+      ...(fit.movingSinceMs !== undefined && { movingSinceMs: fit.movingSinceMs }),
       // The readings and the gradient are only in the file: they keep the time of its record so their age can be judged.
       ...(fit.lastPowerW !== undefined && { lastPowerW: fit.lastPowerW }),
       ...(fit.lastHr !== undefined && { lastHr: fit.lastHr }),

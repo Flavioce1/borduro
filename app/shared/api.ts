@@ -178,7 +178,7 @@ export interface RaceInProgress {
   resume: RaceResumeState;
 }
 
-/** Found at launch: a race that can be resumed, or one too old that was saved to the journal as interrupted. */
+/** Found at launch: a race that can be resumed, or one too old that was saved to the journal, as interrupted unless its finish was crossed. */
 export type PendingRace =
   | {
       kind: "resumable";
