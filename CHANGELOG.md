@@ -279,6 +279,9 @@ All notable changes to this project are documented here. The format follows
   values no longer keeps the game's numbers out, and one impossible value no longer hides the good one before it.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
+- A reserve below zero can no longer be said by the model as what is left ("you'd have 35 percent left" for -35%). Once
+  the finish line is crossed, the alerts say nothing more about the reserve. The return of a lost signal is also
+  announced when Borduro was restarted meanwhile.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
   sent only when the facts hold one.
 - Spoken answers start with the first sentence as it arrives, one sentence earlier than before, and an answer with a line

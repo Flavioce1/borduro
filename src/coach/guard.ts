@@ -20,16 +20,24 @@ const EXPLANATIONS = /\((?:go|bridge|stronger) = [^)]*\)|\(heart rate > [^)]*\)|
 /** A question the rules do not recognize comes in the rider's own words, whose figures nobody computed. */
 const OWN_WORDS = /^Question \(the rider's own words\): .*$/m;
 
-/** Figures of the facts, kept while the answer to this request streams in. */
-const factsOf = new WeakMap<CoachRequest, Figure[]>();
+/**
+ * A reserve below zero. Figures are read without their sign, and "after bridging: -35%" must not let an answer promise
+ * that 35 percent will be left.
+ */
+const BELOW_ZERO = /(?<=(?:reserve:?|after bridging:) )-\d+%/gi;
+const SAYS_BELOW_ZERO = /(?<![\p{L}\p{N}])[-−](?:\s?\p{N}|\p{L})|(?<!\p{L})(?:minus|moins|negative|négati(?:f|ve)|(?:below|under|past|beyond|sous) z[eé]ro|short|debt|dette|deficit|déficit|manqu\p{L}*)(?!\p{L})/iu;
 
-function factFigures(request: CoachRequest): Figure[] {
-  let facts = factsOf.get(request);
-  if (!facts) {
-    facts = figuresIn(buildMessage(request).replace(OWN_WORDS, "").replace(EXPLANATIONS, ""));
-    factsOf.set(request, facts);
+/** Figures of the facts, kept while the answer to this request streams in; a reserve below zero is set apart. */
+const factsOf = new WeakMap<CoachRequest, { facts: Figure[]; belowZero: Figure[] }>();
+
+function factFigures(request: CoachRequest, text: string): Figure[] {
+  let read = factsOf.get(request);
+  if (!read) {
+    const message = buildMessage(request).replace(OWN_WORDS, "").replace(EXPLANATIONS, "");
+    read = { facts: figuresIn(message.replace(BELOW_ZERO, "")), belowZero: figuresIn((message.match(BELOW_ZERO) ?? []).join(", ")) };
+    factsOf.set(request, read);
   }
-  return facts;
+  return SAYS_BELOW_ZERO.test(plainText(text)) ? [...read.facts, ...read.belowZero] : read.facts;
 }
 
 /** The most a rounded figure may be off, whatever the rounding: "2 minutes" is not a way to say 1 min 5 s. */
@@ -84,7 +92,7 @@ const withHeartRateUnit = (text: string) => plainText(text).replace(HEART_RATE, 
  * say no: "is 600 watts easy?" does not make 600 watts a power to hold.
  */
 export function inventedNumbers(text: string, request: CoachRequest): number[] {
-  const facts = factFigures(request);
+  const facts = factFigures(request, text);
   const known = request.kind === "free" && NO.test(opening(text)) ? [...facts, ...figuresIn(request.facts.question)] : facts;
   return figuresIn(withHeartRateUnit(text))
     .filter((f) => !isWording(f) && !known.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
