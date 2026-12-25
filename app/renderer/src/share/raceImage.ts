@@ -75,7 +75,7 @@ export function raceImage(race: RaceJournal, options: ShareOptions, weightKg?: n
 
   const figures: Figure[] = [
     ...(distance ? [distance] : []),
-    ...(neverMeasured(race) ? [] : [{ label: t("Time ridden"), value: fmtClock(durationS) }]),
+    ...(neverMeasured(race) ? [] : [{ label: t("Time ridden"), value: fmtClock(road?.timeS ?? durationS) }]),
     ...(avgPower !== undefined ? [{ label: t("Average power"), value: fmtInt(avgPower), unit: "W" }] : []),
   ];
   const personal: Figure[] = [

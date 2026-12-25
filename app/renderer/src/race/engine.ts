@@ -75,6 +75,8 @@ const AUTOSAVE_TICK_MS = 1000;
 const AUTOSAVE_FAILURES_SHOWN = 2;
 /** Without a watt for this long, the rider has stopped rather than coasted a moment. */
 const STOPPED_S = 30;
+/** The game's own line this far past the finish already reached moves the end of the race there; closer, it is the same one. */
+const FINISH_FURTHER_M = 50;
 
 export class RaceEngine {
   readonly session: RaceSession;
@@ -123,7 +125,12 @@ export class RaceEngine {
   private finalTrace: RaceTrace | undefined;
   /** The road ridden so far, held once the finish is reached: the cool-down is not part of the race. */
   private stretch: RiddenStretch | undefined;
-  private arrived = false;
+  /**
+   * The end of the race, at the finish or where the rider gave it up: when (on the session's clock), whether the game
+   * itself logged the finish, where the line was then known to be, and what was measured of the race until there, taken
+   * when the first power after it comes in.
+   */
+  private end: { t: number; logged: boolean; lineM: number; race?: Pick<RaceJournal, "summary" | "trace"> } | undefined;
   /** The road saved before a restart, until the game's distance is known again. */
   private savedRoad: RiddenRoad | undefined;
 
@@ -194,7 +201,9 @@ export class RaceEngine {
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     // Closed after the finish: the cool-down is still not part of the race.
-    this.arrived = this.savedRoad !== undefined && r.remainingM !== undefined && r.remainingM <= 0;
+    if (this.savedRoad && r.remainingM !== undefined && r.remainingM <= 0) {
+      this.end = { t: this.clock.now(), logged: true, lineM: this.distance.lineM, race: { summary: journal.summary, ...(isRaceTrace(journal.trace) && { trace: journal.trace }) } };
+    }
     this.game = isGameApp(journal.game) ? journal.game : journal.sensorsOnly ? undefined : "zwift";
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
@@ -329,7 +338,7 @@ export class RaceEngine {
         if (!inRange(metric, value)) return;
         if (metric === "power") {
           this.lastBlePowerMs = Date.now();
-          this.session.addPower(value, this.clock.at(t));
+          this.addPower(value, this.clock.at(t));
         } else if (metric === "hr") {
           this.lastBleHrMs = Date.now();
           this.session.addHr(value, this.clock.at(t));
@@ -389,7 +398,7 @@ export class RaceEngine {
       this.lastSaucePowerMs = now;
       this.readings.set("power", self.powerW, now);
       // Same clock as the Bluetooth sensors (liveSensors); otherwise the session discards their readings.
-      this.session.addPower(self.powerW, this.clock.now());
+      this.addPower(self.powerW, this.clock.now());
       if (self.hr !== undefined && now - this.lastBleHrMs > 5000) {
         this.readings.set("hr", self.hr, now);
         this.session.addHr(self.hr, this.clock.now());
@@ -463,7 +472,7 @@ export class RaceEngine {
     if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
       this.lastScreenPowerMs = r.atMs;
       this.readings.setOnScreen("power", r.powerW, r.atMs);
-      this.session.addPower(r.powerW, t, true);
+      this.addPower(r.powerW, t, true);
     }
     if (r.cadence) this.cadenceOnScreen = true;
     if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) this.readings.setOnScreen("cadence", r.cadence, r.atMs);
@@ -493,7 +502,7 @@ export class RaceEngine {
       const ms = Math.min(s.atMs, now);
       const t = nowT - (now - ms) / 1000;
       const fileUntilMs = ms + MAX_FILE_LAG_S * 1000;
-      this.session.addPower(s.power, t);
+      this.addPower(s.power, t);
       this.readings.set("power", s.power, ms, fileUntilMs);
       if (s.hr !== undefined && now - this.lastBleHrMs > 5000 && s.atMs > this.lastBleHrMs) {
         this.session.addHr(s.hr, t);
@@ -503,12 +512,18 @@ export class RaceEngine {
     }
   }
 
+  /** Power read from the game's file comes up to 40 s late: only a sample from after its end closes the race. */
+  private addPower(watts: number, t: number, onScreen = false): void {
+    if (this.end && t > this.end.t) this.end.race ??= this.measures();
+    this.session.addPower(watts, t, onScreen);
+  }
+
   private onDemoSample(s: Sample) {
     const now = Date.now();
     this.readings.set("power", s.power, now);
     if (s.hr !== undefined) this.readings.set("hr", s.hr, now);
     if (s.cadence !== undefined) this.readings.set("cadence", s.cadence, now);
-    this.session.addPower(s.power, s.t);
+    this.addPower(s.power, s.t);
     if (s.hr !== undefined) this.session.addHr(s.hr, s.t);
     this.rivalsSnapshot = simulateReplayRivals(s, now);
     this.demo?.add(s);
@@ -545,14 +560,23 @@ export class RaceEngine {
   }
 
   private followRoad(): void {
-    const remainingM = this.progress()?.remainingM;
+    const progress = this.progress();
+    const t = this.demo ? this.elapsedS() : this.clock.now();
+    const logged = progress?.finished === true;
+    // Given up before the finish: out of the game's ride, or with the game closed on it. Until the rider begins another ride.
+    const left = this.distance.rideOver || (this.gameClosed && this.distance.lastSampleMs !== undefined);
     // The distance to go can fall silent after the finish: the race is still over.
-    const arrived = remainingM === undefined ? this.arrived : remainingM <= 0;
-    if (arrived && this.arrived) {
-      if (this.stretch) this.stretch = completeStretch(this.stretch, this.distance.ridden());
-      return;
+    const over = progress ? progress.remainingM <= 0 || left : this.end !== undefined;
+    if (over && this.end) {
+      // The distance typed can fall short of the line where the game then puts the finish: the race goes on to it.
+      const further = logged && !this.end.logged && this.distance.lineM > this.end.lineM + FINISH_FURTHER_M;
+      this.end.logged ||= logged;
+      if (!further) {
+        if (this.stretch) this.stretch = completeStretch(this.stretch, this.distance.ridden());
+        return;
+      }
     }
-    this.arrived = arrived;
+    this.end = over ? { t, logged, lineM: this.distance.lineM } : undefined;
     const doneM = this.demo?.doneM();
     const stretch = this.demo ? doneM !== undefined && { distanceM: doneM } : this.distance.ridden();
     if (stretch) this.stretch = stretch;
@@ -588,6 +612,7 @@ export class RaceEngine {
     });
     const { pending, toldToStop, lastAnswerMs } = this.questions;
     const progress = this.progress();
+    const speedKmh = this.liveSpeedKmh();
     const course = this.courseContext();
     const alert = this.monitor.tick(
       {
@@ -598,9 +623,12 @@ export class RaceEngine {
         balanceJ: this.session.balanceJ,
         live,
         fileActive: { power: power.fileActive, hr: hr.fileActive },
+        ...(power.lastRaw !== undefined && { lastPowerW: power.lastRaw }),
         onScreen: { power: power.onScreen, hr: hr.onScreen },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
+        ...(this.end && { over: true }),
+        ...(speedKmh !== undefined && { speedKmh }),
         ...(course && { course }),
       },
       {
@@ -682,10 +710,17 @@ export class RaceEngine {
     return this.session.trace.snapshot(startS, this.model.cp);
   }
 
+  /** The race as measured so far. */
+  private measures(): Pick<RaceJournal, "summary" | "trace"> {
+    const trace = this.trace();
+    return { summary: roundSummary(this.session.summary()), ...(trace && { trace }) };
+  }
+
   /** Journal saved on the computer: summary, advice and curves. */
   journal(): RaceJournal {
-    const trace = this.trace();
+    const { summary, trace } = this.end?.race ?? this.measures();
     const road = this.stretch ? riddenRoad(this.stretch) : this.savedRoad;
+    const timeS = this.roadTimeS(trace, summary.durationS);
     return {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
@@ -693,7 +728,7 @@ export class RaceEngine {
       ...(this.game && this.game !== "zwift" && { game: this.game }),
       ...(this.sensorsOnly && { sensorsOnly: true }),
       ...(this.mode === "ride" && { mode: "ride" as const }),
-      summary: roundSummary(this.session.summary()),
+      summary,
       ...(this.bonked !== undefined && { bonked: this.bonked }),
       ...(this.note && { note: this.note }),
       exchanges: this.questions.journal(),
@@ -706,8 +741,19 @@ export class RaceEngine {
         })),
       }),
       ...(trace && { trace }),
-      ...(road && { road }),
+      ...(road && { road: { ...road, ...(timeS !== undefined && { timeS }) } }),
     };
+  }
+
+  /**
+   * Joined under way, or a little after its start, a ride keeps the distance ridden before its power was read: this is
+   * its time over all of that distance. Undefined when everything was measured.
+   */
+  private roadTimeS(trace: RaceTrace | undefined, measuredS: number): number | undefined {
+    const sinceMs = this.stretch?.sinceMs;
+    if (!trace || sinceMs === undefined) return undefined;
+    const missedS = trace.startS - (sinceMs - this.distance.clockStartMs) / 1000;
+    return missedS > 0 ? Math.round(missedS + measuredS) : undefined;
   }
 
   ask(question: string, options?: AskOptions): Promise<Exchange> {

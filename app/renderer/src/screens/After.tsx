@@ -103,7 +103,7 @@ const adviceId = (item: { kind: "exchange" | "alert"; index: number }) => `advic
 function adviceMarks(items: ReturnType<typeof timeline>): AdviceMark[] {
   return items.map((item) => {
     const place = { targetId: adviceId(item), atS: item.atS };
-    if (item.kind === "alert") return { ...place, kind: "alert", label: alertTitle(item.alert.rule), text: typeset(item.alert.text) };
+    if (item.kind === "alert") return { ...place, kind: "alert", label: alertTitle(item.alert), text: typeset(item.alert.text) };
     const { refused, verdict, text, quickText } = item.exchange;
     const said = typeset(text ?? quickText);
     if (refused) return { ...place, kind: "refused", label: t("Not enough data"), text: said };
@@ -248,7 +248,7 @@ function AlertItem({ id, trace, alert, onJudge }: { id: string; trace: RaceTrace
       <div className="flex items-center gap-3">
         <time dateTime={`PT${alert.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(alert.atS)}</time>
         <span className="verdict-tag">{t("Alert")}</span>
-        <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert.rule)}</span>
+        <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert)}</span>
       </div>
       <p className="max-w-[72ch] text-base">{typeset(alert.text)}</p>
       {!/^(power|hr)-(lost|unread|back)$/.test(alert.rule) && <FollowUpLine trace={trace} atS={alert.atS} />}

@@ -22,6 +22,7 @@ import {
   MAX_DURATION_S,
   stopCaution,
   zoneName,
+  zoneOf,
   type Caution,
   type LiveFacts,
   type ZoneFacts,
@@ -35,6 +36,11 @@ import { saysUnwell, unwellText } from "./unwell";
 
 /** Default power increase when the question gives no number ("can I attack?"). */
 export const DEFAULT_ATTACK_DELTA_W = 100;
+/**
+ * As a share of CP, the least an attack with no power given can be: the top of the threshold zone. Coasting, the average
+ * plus the default can stay under CP, where nothing is taken from the reserve: the answer would be yes with none left.
+ */
+const MIN_ATTACK_OF_CP = 1.05;
 const RIVALS_STALE_MS = 15_000;
 
 export interface AnswerContext {
@@ -318,8 +324,12 @@ function answerFree(s: Situation): Prepared {
 function answerAhead(s: Situation): Prepared {
   const { course } = s;
   const finishM = s.mode === "race" ? s.finishM : undefined;
+  const powerW = s.powerOk ? effortPower(s.live) : undefined;
   const facts = course
-    ? buildAheadFacts(course, { ...(finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
+    ? buildAheadFacts(course, {
+        ...(finishM !== undefined && { finishM }),
+        ...(powerW !== undefined && { powerW, easy: zoneOf(powerW, s.ctx.model.cp) === 1 }),
+      })
     : undefined;
   if (!course || !facts) {
     const { otherGame, sensorsOnly } = s.ctx;
@@ -468,7 +478,8 @@ function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
 function answerAttack(s: Situation, powerNow: number): Prepared {
   const { ctx, q, remainingM, speedKmh, clock } = s;
   const base = ctx.avg30s ?? powerNow;
-  const targetPower = Math.max(0, Math.round(q.targetPower ?? base + (q.deltaPower ?? ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W)));
+  const defaultW = Math.max(base + (ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W), MIN_ATTACK_OF_CP * ctx.model.cp);
+  const targetPower = Math.max(0, Math.round(q.targetPower ?? (q.deltaPower === undefined ? defaultW : base + q.deltaPower)));
 
   const topS = q.toTop && s.course ? topClock(s.course)?.(targetPower) : undefined;
   const durationS = q.durationS ?? (topS && Math.min(Math.max(1, Math.round(topS)), MAX_DURATION_S));
