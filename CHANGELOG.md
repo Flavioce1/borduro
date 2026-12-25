@@ -354,6 +354,8 @@ All notable changes to this project are documented here. The format follows
   the network cuts a line end in two (coach server included).
 - Strava: the latest rides are no longer missed when Strava sends a short page of the list, and the reason is given when
   Strava cannot be reached. The Strava and imported rides stay in the profile when the system refuses the game's folder.
+- A race followed on the game's screen or with Sauce keeps its distance to go when Borduro restarts. After a crash, the
+  automatic start waits until Borduro knows whether a race is left to resume, instead of starting another one over it.
 - Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when

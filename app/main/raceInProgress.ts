@@ -287,9 +287,14 @@ export function isRaceInProgress(value: unknown): value is RaceInProgress {
     (finish.finished === undefined || typeof finish.finished === "boolean") &&
     (finish.laps === undefined || finish.laps === null || isNumber(finish.laps))
   );
+  const screen = r.lastOnScreen;
+  const screenOk = screen === undefined || (
+    isRecord(screen) && ["distanceM", "speedKmh", "trendSpeedKmh", "lastSampleMs"].every((key) => isNumber(screen[key])) && optionalNumber(screen.rideStartMs)
+  );
   return isNumber(r.startedAtMs) && (r.mode === "race" || r.mode === "ride") && isNumber(r.raceDistanceM) && sourceOk &&
-    isNumber(model.cp) && model.cp > 0 && isNumber(model.wPrime) && model.wPrime > 0 && sessionOk && finishOk &&
+    isNumber(model.cp) && model.cp > 0 && isNumber(model.wPrime) && model.wPrime > 0 && sessionOk && finishOk && screenOk &&
     isNumber(r.correctionM) && Array.isArray(r.notes) && r.notes.every((note) => typeof note === "string") &&
     ["balanceAtMs", "demoT", "demoFirstDistanceM", "rideStartMs", "startDistanceM", "manualRemainingM", "remainingM", "doneM"].every((key) => optionalNumber(r[key])) &&
+    (r.corrected === undefined || typeof r.corrected === "boolean") &&
     (r.alerts === undefined || (isRecord(r.alerts) && isRecord(r.alerts.heard) && isRecord(r.alerts.rules)));
 }
