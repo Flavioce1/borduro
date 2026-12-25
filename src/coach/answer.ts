@@ -6,7 +6,7 @@ import { clusterRivals } from "../rivals/groups";
 import type { RivalsSnapshot } from "../rivals/types";
 import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
-import { buildAheadFacts, nextClimb, topClock, trusted, type AheadFacts, type CourseContext } from "./ahead";
+import { buildAheadFacts, climbGoesOn, nextClimb, topClock, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, withoutFinish, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable, readableQuestion } from "./heard";
@@ -253,12 +253,12 @@ function liveFactsOf(ctx: AnswerContext, mode: Mode, { remainingM, remainingS, f
 
 const refuse = (text: string): Prepared => ({ kind: "refuse", text });
 
-function ready(s: Situation, request: CoachRequest, quickText: string, finishNote?: string): Prepared {
+function ready(s: Situation, request: CoachRequest, quickText: string, caveat?: string): Prepared {
   const { language, mode, rider, live, powerAgeS } = s;
   const context = { language, mode, ...(rider && { rider }), live };
   const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
   const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
-  const note = [finishNote, powerNote].filter(Boolean).join(" ");
+  const note = [caveat, powerNote].filter(Boolean).join(" ");
   return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
 }
 
@@ -289,18 +289,20 @@ function answerFree(s: Situation): Prepared {
 }
 
 function answerAhead(s: Situation): Prepared {
-  const { course, finishM } = s;
+  const { course } = s;
+  const finishM = s.mode === "race" ? s.finishM : undefined;
   const facts = course
-    ? buildAheadFacts(course, { ...(s.mode === "race" && finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
+    ? buildAheadFacts(course, { ...(finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
     : undefined;
-  if (!facts) {
+  if (!course || !facts) {
     return refuse(
       s.fr
         ? "Route inconnue : je n'ai pas encore de sortie sur ce parcours pour en connaître le profil."
         : "Road ahead unknown: no earlier ride on this route to read its profile from.",
     );
   }
-  return ready(s, { kind: "ahead", facts }, aheadText(facts, s.language));
+  const goesOn = s.fr ? "La route connue s'arrête là, la montée continue." : "The known road stops there, the climb goes on.";
+  return ready(s, { kind: "ahead", facts }, aheadText(facts, s.language), climbGoesOn(course, finishM) ? goesOn : undefined);
 }
 
 function answerStatus(s: Situation): Prepared {

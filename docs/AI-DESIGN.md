@@ -194,10 +194,12 @@ difference is at most 2.5 m over at least 1 km with some relief, left out above 
 
 **Confidence.** `high`: passes from the ride under way, or earlier passes checked against it; `medium`: earlier
 passes that cannot be checked yet (before the start, or on a flat first kilometre); `low`: passes that disagree
-by more than 6 m RMS (a road that changes between laps, as a climb portal does). A low profile is never used.
+by more than 6 m RMS (a road that changes between laps). A low profile is never used.
 
 **Laps, lead-in and race distance.** A lap whose ends meet (within 3 m) and that is fully known is a loop and is
-chained for any number of laps. The lead-in is known only if this ride, or one with the same lead-in, rode it.
+chained for any number of laps. A route that ends elsewhere (a summit, a climb portal) has no second lap: what a ride
+did past its end is another road, and is left out. The lead-in is known only if this ride, or one with the same
+lead-in, rode it.
 The finish is where the race distance falls in ride metres, whatever the lap length. Where nothing is known the
 altitude is unknown, never flat, and the coach falls back to the old estimate.
 
@@ -241,8 +243,10 @@ on the flat, so in a group the estimate stays a little optimistic on a climbing 
 The decision needs the time at the power considered, and the highest power that lasts to the finish depends on
 the time it takes: `P = CP + W′bal / time(P)`, solved by bisection. The attack verdict compares the target power's
 hold time with the time to the finish at that power. This replaces distance ÷ speed when the profile is trusted
-and known all the way to the finish and the ride is calibrated; otherwise the old estimate stays. Either way the
-facts say which (`finishBasis`), and the answer says "about".
+and known all the way to the finish and the ride is calibrated; otherwise the old estimate stays. A finish up to
+200 m past the known road counts as known (the distance on screen is rounded to 100 m, and the game's finish can fall
+past the route's length): the road goes on there at the grade of its last 100 m. Either way the facts say which
+(`finishBasis`), and the answer says "about".
 
 **Measured.** [`scripts/course-benchmark.ts`](../scripts/course-benchmark.ts) times the finish from 10, 5, 3, 2 and
 1 km out and compares it with the time actually taken. On synthetic rides (a 10 km loop with a 5 % climb and a
@@ -271,15 +275,19 @@ missing or implausible, or when the rider's weight is not set. The plan is not s
 `featuresAhead(course, fromM, withinM, { untilM, powerW, road })` is a pure function that lists the climbs and
 descents ahead, with their distance, length, average grade, the rest of a climb the rider is on, and the time each
 takes at a power; an alert rule can call it on its own. Detection reads the altitude every 20 m, keeps turning
-points that move by at least 3 m, merges two rises separated by a short shallow dip, trims flat ends, and keeps
-climbs of at least 15 m, 300 m and 2 %.
+points that move by at least 3 m, merges two rises separated by a short shallow dip (500 m), splits a rise at a longer
+flat (under 1 %), trims flat ends, and keeps climbs of at least 15 m, 300 m and 2 %.
+
+A climb on which the known road stops, because the earlier ride was left there, has no known top: it is marked, it gets
+no time and is not in the context of the other questions, "how hard can I go to the top?" is answered as on an unknown
+road, and "what's ahead?" ends with "The known road stops there, the climb goes on.", whoever words the answer.
 
 "What's ahead?" / "qu'est-ce qui arrive ?" sends:
 
 | Fact | Meaning | Bounds |
 | --- | --- | --- |
 | `withinKm` | How far the profile was read: to the finish, 10 km, or where the known road ends | 0–100 km |
-| `features` | At most three, each `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort | at most 3; 0–100 km, −40 to 40 %, up to a day |
+| `features` | At most three that start within `withinKm`, each to its own end: `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort when its end is known | at most 3; 0–100 km, −40 to 40 %, up to a day |
 | `finishInKm` | Race: the finish, when it lies within `withinKm` | 0–100 km |
 | `powerW` | The effort the times are estimated at | 0–3000 W |
 
