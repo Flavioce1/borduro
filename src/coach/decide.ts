@@ -45,6 +45,9 @@ export const withoutFinish = (f: CoachFacts) => f.targetDurationS !== undefined 
 /** Below this duration, an attack is not worth it. */
 const MIN_USEFUL_ATTACK_S = 30;
 
+/** The rider reads whole watts: after "267 W max to the finish", worked out as 266.7, "can I hold 267 W?" is a yes. */
+export const sameWatts = (powerW: number, maxPowerW: number) => Math.round(powerW) === Math.round(maxPowerW);
+
 /**
  * Decides from the numbers. The code computes everything; the language model only phrases it.
  *
@@ -61,7 +64,7 @@ export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower:
 
   let verdict: Verdict;
   let attackSeconds: number;
-  if (a.holdsToFinish) {
+  if (a.holdsToFinish || sameWatts(targetPower, a.maxPowerToFinish)) {
     verdict = "go";
     attackSeconds = remainingS;
   } else if (a.maxSeconds >= MIN_USEFUL_ATTACK_S) {
@@ -89,7 +92,8 @@ function decideOnCourse(model: CriticalPowerModel, s: RaceSituation, targetPower
   const atTarget = clock(targetPower);
   const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS: atTarget, bests });
   const maxPower = Math.max(maxPowerOnCourse(model, s.balanceJ, clock, bests), a.holdsToFinish ? targetPower : 0);
-  const verdict: Verdict = a.holdsToFinish ? "go" : a.maxSeconds >= MIN_USEFUL_ATTACK_S ? "partial" : "no";
+  const holds = a.holdsToFinish || sameWatts(targetPower, maxPower);
+  const verdict: Verdict = holds ? "go" : a.maxSeconds >= MIN_USEFUL_ATTACK_S ? "partial" : "no";
   return {
     verdict,
     targetPower,
@@ -117,7 +121,7 @@ export function decideForDuration(
 
   let verdict: Verdict;
   let attackSeconds: number;
-  if (a.holdsToFinish) {
+  if (a.holdsToFinish || sameWatts(targetPower, a.maxPowerToFinish)) {
     verdict = "go";
     attackSeconds = durationS;
   } else if (a.maxSeconds >= minUseful) {
