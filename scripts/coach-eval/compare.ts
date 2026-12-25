@@ -64,6 +64,9 @@ export function computedAnswers(): Scored[] {
   return scoreAnswers([...CASES.values()].map(({ scenario, quickText }) => ({ scenario: scenario.name, run: 1, text: toSpokenText(quickText, scenario.context.language) })));
 }
 
+/** The computed answers of the published comparison, which the readers graded. The app may word them otherwise since. */
+export const publishedComputedAnswers = (): Scored[] => scoreAnswers(readJson<AnswersFile>(here("./results/computed.json")).answers);
+
 export const share = (scored: readonly Scored[], test: (s: Scored) => boolean) => (scored.length === 0 ? 0 : scored.filter(test).length / scored.length);
 
 export const gradeShares = (scored: readonly Scored[]) =>
@@ -206,7 +209,8 @@ function gap(a: readonly Scored[], b: readonly Scored[]): string {
   return `${signed(mean)} (${signed(low)} to ${signed(high)})`;
 }
 
-function tables(models: readonly Model[], computed: Model): string {
+/** `today` adds the row of the current code when `computed` is the published one. */
+function tables(models: readonly Model[], computed: Model, today: readonly Model[] = []): string {
   const best = models[0]!;
   const situations = new Set(best.scored.map((s) => s.scenario.name));
   const answers = best.scored.length;
@@ -216,7 +220,7 @@ function tables(models: readonly Model[], computed: Model): string {
     `${situations.size} situations, ${answers} answers per model, in percent.`,
     table(
       ["Model", "Good", "95 % interval", ...GRADES.slice(1).map((g) => g[0]!.toUpperCase() + g.slice(1)), "File", "First words", "Whole answer"],
-      [...models, computed].map((m) => {
+      [...models, computed, ...today].map((m) => {
         const [low, high] = interval([...goodBySituation(m.scored).values()]);
         const g = gradeShares(m.scored);
         return [m.label, `**${pct(g.good)}**`, `${pct(low)} to ${pct(high)}`, ...GRADES.slice(1).map((k) => pct(g[k])), m.fileGB ? `${m.fileGB.toFixed(1)} GB` : "", seconds(m.firstMs), seconds(m.totalMs)];
@@ -240,7 +244,7 @@ function tables(models: readonly Model[], computed: Model): string {
     "Good answers by language, and by what the situation served for before.",
     table(
       ["Model", "English", "French", ...groups.map((g) => g.name)],
-      [...models, computed].map(({ label, scored }) => [
+      [...models, computed, ...today].map(({ label, scored }) => [
         label,
         ...[(s: Scored) => !isFrench(s), isFrench, ...groups.map((g) => g.keep)].map((keep) => pct(share(scored.filter(keep), isGood))),
       ]),
@@ -248,7 +252,7 @@ function tables(models: readonly Model[], computed: Model): string {
     "Good answers by kind of question.",
     table(
       ["Model", ...kinds],
-      [...models, computed].map(({ label, scored }) => [label, ...kinds.map((k) => pct(share(scored.filter((s) => s.scenario.expect.kind === k), isGood)))]),
+      [...models, computed, ...today].map(({ label, scored }) => [label, ...kinds.map((k) => pct(share(scored.filter((s) => s.scenario.expect.kind === k), isGood)))]),
     ),
     "Words that come back in the most situations, with their share of the situations in that language.",
     table(
@@ -273,8 +277,11 @@ function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { charts: { type: "string" }, speed: { type: "string" } } });
   const models = load(positionals[0] ?? here("./results/answers"), values.speed ?? here("./results/speed"));
   if (models.length === 0) throw new Error("No answers found: save some with run.ts --out.");
-  const computed: Model = { id: "", label: "No model", maker: "", released: "", parametersB: 0, fileGB: 0, licence: "", gguf: "", scored: computedAnswers() };
-  console.log(tables(models, computed));
+  const noModel = (label: string, scored: Scored[]): Model => ({ id: "", label, maker: "", released: "", parametersB: 0, fileGB: 0, licence: "", gguf: "", scored });
+  // The published answers are compared with what the app said the same day, your own with what it says now.
+  const published = positionals[0] === undefined;
+  const computed = noModel("No model", published ? publishedComputedAnswers() : computedAnswers());
+  console.log(tables(models, computed, published ? [noModel("No model, code of today", computedAnswers())] : []));
   if (!values.charts) return;
   const grades = [...models, computed].map((m) => ({ label: m.label, shares: gradeShares(m.scored) }));
   const speeds = models.flatMap((m) => (m.firstMs === undefined ? [] : [{ label: m.label, good: share(m.scored, isGood), firstS: m.firstMs / 1000 }]));
