@@ -113,7 +113,12 @@ export class CourseService {
       this.onNewRide();
       return;
     }
-    this.ride = { file: path.basename(file), ...(startMs !== undefined && { startMs }), samples };
+    const name = path.basename(file);
+    // The ride before this one was never saved (left without saving, or cut short by a crash): its file says no more,
+    // its road and its finish are known from now on.
+    const unsaved = this.ride !== undefined && this.ride.file !== name;
+    this.ride = { file: name, ...(startMs !== undefined && { startMs }), samples };
+    if (unsaved) this.onNewRide();
     this.update();
   }
 
@@ -275,7 +280,7 @@ export class CourseService {
       r.route && r.finish && name !== ride?.file && sameRoute(key, r.route) ? [r.finish] : [],
     );
     const live =
-      rideStartMs !== undefined && ride ? rideCheckpoints(progressOfRide(log, route, now), ride.samples, rideStartMs) : undefined;
+      rideStartMs !== undefined && ride ? rideCheckpoints(progressOfRide(log, route, rideStartMs, now), ride.samples, rideStartMs) : undefined;
     const finish = estimateFinish(key, live, learned);
     const weightKg = this.options.weightKg();
     const params = weightKg !== undefined ? { ...DEFAULT_RIDE_PARAMS, riderKg: weightKg } : undefined;

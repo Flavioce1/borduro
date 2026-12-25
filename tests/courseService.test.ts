@@ -314,6 +314,38 @@ describe("CourseService", () => {
     expect(read).toBe(2 * once);
   });
 
+  it("knows the finish of a ride the game never saved once the next one is recorded", async () => {
+    const { activities, logs, indexFile } = setup();
+    // Ridden to a finish 300 m before lead-in + length, then left without saving, or cut short by a crash.
+    const first = new Date(2026, 2, 14, 18, 0, 0);
+    const samples = rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 });
+    const line = (atM: number, text: string) => {
+      const t = samples.find((s) => (s.distanceM ?? 0) >= atM)?.t ?? 0;
+      return `[${clock(new Date(first.getTime() + t * 1000))}] ${text}`;
+    };
+    const log = logFor(first).split("\n");
+    log.splice(
+      log.length - 1,
+      0,
+      line(LEADIN_M, '[Route] Hit checkpoint 1 out of 20 on route: "  Test Loop"'),
+      line(LEADIN_M + LOOP_M - 300, "INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)"),
+    );
+    const file = path.join(activities, fileName(first));
+    fs.writeFileSync(file, fitFile(first.getTime(), samples));
+    fs.writeFileSync(path.join(logs, "Log.txt"), log.join("\n"));
+
+    const next = new Date(first.getTime() + 2 * 3_600_000);
+    const service = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined, nowMs: () => next.getTime() + 60_000 });
+    service.onLog(log.join("\n"), next.getTime());
+    service.onRide(file, first.getTime(), samples);
+    await service.scan();
+
+    service.onRide(path.join(activities, fileName(next)), next.getTime(), samples.slice(0, 40));
+    await service.scan();
+    expect(service.current()).toMatchObject({ rideStartMs: next.getTime(), finish: { basis: "learned", completions: 0 } });
+    expect(Math.abs((service.current()?.finish?.finishM ?? 0) - (LEADIN_M + LOOP_M - 300))).toBeLessThan(15);
+  });
+
   it("runs scans one at a time and runs one more scan when rides arrive during a scan", async () => {
     const { activities, logs, indexFile } = setup();
     const firstRide = new Date(2026, 2, 10, 18, 0, 0);

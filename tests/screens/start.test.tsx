@@ -90,10 +90,24 @@ describe("start screen", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("points to the settings when the profile cannot be computed", async () => {
-    await openApp({ recentKm: [20] }, { getProfile: async () => ({ ok: false, error: "No ride found." }) });
-    expect(screen.getByText("Check your rides folder in Settings.")).toBeVisible();
+  it("says what to do when the profile cannot be computed, and opens the settings where all of it is", async () => {
+    const { rider } = await openApp({ recentKm: [20] }, { getProfile: async () => ({ ok: false, error: "No ride found." }) });
+    expect(screen.getByText("No ride found.")).toBeVisible();
+    expect(screen.getByText(/^In Settings, choose your rides folder, .* or type your best 5 and 20-minute powers\.$/)).toBeVisible();
     expect(start()).toBeDisabled();
+    await rider.click(screen.getByRole("button", { name: "Open Settings" }));
+    expect(await screen.findByRole("textbox", { name: "Best 5 minutes" })).toBeVisible();
+  });
+
+  it("says what the profile lacks in the language just chosen", async () => {
+    let error = "No ride found.";
+    const { rider } = await openApp({ recentKm: [20] }, { getProfile: async () => ({ ok: false, error }) });
+    expect(screen.getByText("No ride found.")).toBeVisible();
+    await rider.click(screen.getByRole("button", { name: "Open Settings" }));
+    error = "Aucune sortie.";
+    await rider.click(await screen.findByRole("radio", { name: "Français" }));
+    await rider.click(await screen.findByRole("button", { name: "Départ" }));
+    expect(await screen.findByText("Aucune sortie.")).toBeVisible();
   });
 });
 
@@ -132,6 +146,23 @@ describe("start screen with a game", () => {
     // Never over the settings form.
     expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
     await rider.click(screen.getByRole("button", { name: "Start" }));
+    await raceWindow();
+  });
+
+  it.each([
+    ["further than its route", 24_000, undefined],
+    ["past the finish it logged itself, short of the length of its route", 23_200, { finishM: 23_000, nominalM: 23_500, basis: "complete" as const, completions: 1 }],
+  ])("leaves alone a ride %s: Borduro was reopened after the race", async (_how, distanceM, finish) => {
+    const { send } = await openApp({ autoStartRace: true });
+    const { progress, ...message } = riding();
+    if (finish) await send("onCourse", { rideStartMs: progress.rideStartMs, route: { name: "Test Loop", routeM: 23_000, leadinM: 500 }, finish });
+    await send("onZwiftRoute", route());
+    await send("onGameProgress", { ...message, progress: { ...progress, distanceM } });
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Join" })).toBeVisible();
+
+    // The next ride is another race.
+    await send("onGameProgress", { ...message, progress: { ...progress, rideStartMs: Date.now() - 10_000, distanceM: 60 } });
     await raceWindow();
   });
 
