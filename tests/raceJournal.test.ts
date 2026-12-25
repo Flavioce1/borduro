@@ -104,6 +104,13 @@ describe("local journal", () => {
     await expect(listRaces(dir)).resolves.toEqual([]);
   });
 
+  it("keeps that no game was seen, and skips a journal where that is damaged", async () => {
+    const alone: RaceJournal = { ...race, sensorsOnly: true };
+    await saveRace(dir, alone);
+    await fs.writeFile(path.join(dir, "damaged.json"), JSON.stringify({ ...race, date: "2026-11-28T10:00:00.000Z", sensorsOnly: "yes" }));
+    await expect(listRaces(dir)).resolves.toEqual([alone]);
+  });
+
   it("deletes the chosen race without touching the others", async () => {
     const other = { ...race, date: "2026-11-28T10:00:00.000Z", exchanges: [] };
     await saveRace(dir, race);
@@ -146,6 +153,10 @@ describe("race history for the coach", () => {
       { durationS: 3000, distanceM: 32000, minBalancePercent: 18 },
       { durationS: 3000, distanceM: 32000, minBalancePercent: 18, bonked: true },
     ]);
+  });
+
+  it("does not take the distance typed for a distance ridden when no game was seen", () => {
+    expect(raceRecords([{ ...race, sensorsOnly: true }])).toEqual([{ durationS: 3000, distanceM: 0, minBalancePercent: 18 }]);
   });
 });
 

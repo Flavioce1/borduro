@@ -19,7 +19,8 @@ const race: RaceJournal = {
   exchanges: [{ atS: 1000, question: "Attack?", quickText: "Partly: 300 W for 2 min", useful: true }],
   trace: { startS: 0, stepS: 5, cp: 250, power: [200, null], hr: [140, 141], reserve: [90, 88] },
 };
-const earlier: RaceJournal = { ...race, date: "2026-11-29T12:00:00.000Z" };
+const { game: _none, ...withoutGame } = race;
+const earlier: RaceJournal = { ...withoutGame, sensorsOnly: true, date: "2026-11-29T12:00:00.000Z" };
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   weightKg: 71,

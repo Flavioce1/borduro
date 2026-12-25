@@ -58,8 +58,8 @@ export function averageHr(trace: RaceTrace | undefined): number | undefined {
 
 function distanceFigure(race: RaceJournal): Figure | undefined {
   if (race.road && race.road.distanceM > 0) return { label: t("Distance"), value: fmtKm(race.road.distanceM), unit: "km" };
-  // Older journals only know the distance aimed for.
-  if (race.raceDistanceM > 0 && !race.interrupted) return { label: t("Race distance"), value: fmtKm(race.raceDistanceM), unit: "km" };
+  // Older journals only know the distance aimed for. Without a game, nothing says that it was ridden.
+  if (race.raceDistanceM > 0 && !race.interrupted && !race.sensorsOnly) return { label: t("Race distance"), value: fmtKm(race.raceDistanceM), unit: "km" };
   return undefined;
 }
 

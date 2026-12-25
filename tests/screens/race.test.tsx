@@ -205,6 +205,22 @@ describe("end of the race", () => {
   });
 });
 
+describe("a race without a game", () => {
+  it("names no game, from the race window to the history, where older races still read as Zwift", async () => {
+    const { rider, races } = await openApp({ recentKm: [20] });
+    races.push(race());
+    await connectPower(rider);
+    await rider.click(button("Start the race"));
+    expect(await screen.findByText("Sensors only")).toBeVisible();
+    await pedal(200);
+    await finish(rider);
+    expect(screen.getByText("Sensors only · 20.0 km target")).toBeVisible();
+    await rider.click(button("Open history"));
+    const saved = await screen.findByRole("table", { name: "Saved races" });
+    expect(within(saved).getAllByText(/km target$/).map((label) => label.textContent)).toEqual(["Sensors only · 20.0 km target", "Zwift live · 23.5 km target"]);
+  });
+});
+
 describe("history", () => {
   it("opens a race, and deletes it only once confirmed", async () => {
     const { rider, races, coach } = await openApp();

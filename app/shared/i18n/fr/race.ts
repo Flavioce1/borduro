@@ -7,6 +7,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
     "Ceci est une démo : le cycliste et la course sont inventés, le coach est le vrai. Essaie « Attaquer ? » avant et après la montée.",
   "Zwift live · Sauce": "Direct Zwift · Sauce",
   "Zwift live · file": "Direct Zwift · fichier",
+  "Sensors only": "Capteurs uniquement",
   "+{gap} s ({n} rider{watts})": "+{gap} s ({n} cour.{watts})",
   "+{gap} s ({n} riders{watts})": "+{gap} s ({n} cour.{watts})",
   "This race is not being saved: check the free space on the disk. The coach carries on.":
