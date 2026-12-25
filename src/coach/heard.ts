@@ -9,6 +9,11 @@ import { writeNumbers } from "./spokenNumbers";
 /** Words written for others that sound the same, where only one of them makes sense in a question to a coach. */
 const HOMOPHONES: readonly [RegExp, string][] = [
   [/(\d)\s*(?:w|wh?at?t?'?e?s|watt|what|wat|wards|words|ouat+e?s?|volts?|vat+s?)\b(?!\s*(?:\/|par|per|a)\s*k)/g, "$1 w"],
+  // "320 mois", "20 boîtes de pluie", "350 h": nobody counts months or boxes in a race.
+  [/(?<![\d.,])(\d{2,4}) ?(?:mois|boites?|bois|euros?|€|walks?|walked)(?![a-z])/g, "$1 w"],
+  [/(?<![\d.,])([1-9]\d\d) ?h\b(?! ?\d)/g, "$1 w"],
+  [/\bw de mois\b/g, "w de moins"],
+  [/\bw de (?:pluie|plu|pu)\b/g, "w de plus"],
   // French.
   [/\bau seul\b(?=\s*[?.,!]|$| (?:ou|la|encore|depuis))/g, "au seuil"],
   [/^(?:et )?jacques?\b(?=\s*[?.,!]|$| (?:maintenant|la|ici|ou|quand|dans|sur|des))/g, "j'attaque"],
@@ -21,6 +26,11 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/\bdu jeu\b/g, "du jus"],
   [/\bmes gens\b/g, "mes jambes"],
   [/\bles rues\b/g, "les roues"],
+  [/\b(il s'est |il va |ils vont )(?:traquer?|traques?)\b/g, "$1craquer"],
+  [/\b(haut|bout) de la moitie\b/g, "$1 de la montee"],
+  [/\bil faut quoi (?!pour|faire|que|comme|je|on|la\b|de\b|en\b|a\b)(?=[a-z])/g, "il vaut quoi "],
+  [/\bpendant de (?:minutes?|nuits?)\b/g, "pendant 2 min"],
+  [/\b(zone \d) de (?=minutes?\b)/g, "$1 2 "],
   [/\bcarbone ?ise(?:e|s)?\b/g, "carbonise"],
   [/\bzone (?:cat|quatres)\b/g, "zone 4"],
   [/\bzone (?:saint|sein|sain)\b/g, "zone 5"],
@@ -34,6 +44,13 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/\ba tack\b|(?<=\bi )tack\b/g, "attack"],
   [/(?<=\bi )(?:print|sprinkle)\b/g, "sprint"],
   [/(?<=\b(?:i|to|still) )(?:old|whole)\b/g, "hold"],
+  [/\bhow hot (?=(?:can|could|should) i\b)/g, "how hard "],
+  [/\b(what can i|can i) (?:hope|hop)\b(?! (?:to|on|onto|across|over|in|that)\b)/g, "$1 hold"],
+  [/\bthat gay\b/g, "that guy"],
+  [/\b(more|any|next|this) he[ea]ls?\b/g, "$1 hill"],
+  [/\bin (?:a|the) spree\b/g, "in the sprint"],
+  [/\bam i coach(?:ed)?\b/g, "am i cooked"],
+  [/\bw per min(?:ute)?\b/g, "w for 1 min"],
   [/\bfridge\b/g, "bridge"],
   [/\bexcel(?:l?e)?[ -]?rate\b/g, "accelerate"],
   [/\bstain (?=it|this|that)/g, "sustain "],
@@ -73,10 +90,21 @@ const NUMBERS: readonly [RegExp, string][] = [
   [/\b(\d+) (?:et demie?|and (?:a )?half) (?=min|mn|h|k|borne|mile)/g, "$1.5 "],
 ];
 
+/** A rider catching their breath: "La montée dure. Combien de temps ?" is one question, cut in two by the recognizer. */
+const ONE_BREATH = 9;
+const joinPieces = (text: string) => (text.split(" ").length <= ONE_BREATH ? text.replace(/[.?!]+(?= )/g, "") : text);
+
 const replaceAll = (text: string, table: readonly [RegExp, string][]) => table.reduce((t, [pattern, to]) => t.replace(pattern, to), text);
 
-/** The question as the rules of quantities.ts and intents.ts read it. */
+const withoutHesitations = (text: string) => writeNumbers(text).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
+const repaired = (said: string) => replaceAll(replaceAll(said.replace(SAID_AGAIN, "$1"), HOMOPHONES), NUMBERS);
+
+/** What the rider said, sentence by sentence: "He looks fine. Chest hurts." is about two people. */
 export function readable(text: string): string {
-  const said = writeNumbers(text).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
-  return replaceAll(replaceAll(said.replace(SAID_AGAIN, "$1"), HOMOPHONES), NUMBERS);
+  return repaired(withoutHesitations(text));
+}
+
+/** The question as the rules of quantities.ts and intents.ts read it: a short one cut in pieces is one question. */
+export function readableQuestion(text: string): string {
+  return repaired(joinPieces(withoutHesitations(text)));
 }

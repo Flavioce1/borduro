@@ -1,6 +1,6 @@
 /**
  * Reads the numbers of a question: powers, durations, the distance to the finish and the zone, in French and English.
- * Everything here works on the text given by `readable` (heard.ts): lower case, no accents, numbers in digits.
+ * Everything here works on the text given by `readableQuestion` (heard.ts): lower case, no accents, numbers in digits.
  *
  * A number is only used when the question says what it is. "I'm at 250 W, can I attack?" names the current power, not
  * a target; "the climb is 3 km long" is not the distance to the finish. Read as such, they would give a sure answer

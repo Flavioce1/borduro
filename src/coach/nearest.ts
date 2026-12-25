@@ -11,7 +11,7 @@
 import type { Intent } from "./questions";
 
 export interface Example {
-  /** As given by `readable` (heard.ts). */
+  /** As given by `readableQuestion` (heard.ts). */
   text: string;
   intent: Intent;
 }

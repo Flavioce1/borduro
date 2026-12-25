@@ -351,15 +351,19 @@ export function getWhisperStatus(config: WhisperConfig, packaged = false): Whisp
   return describeWhisper({ engine: { binaryPath }, modelPath: findWhisperModel(config), packaged });
 }
 
-/** Cleans up raw whisper.cpp text output (timestamps, silence and noise markers). */
+const BREATH = /^(?:[aeo]h+|oo+h+|ouh+|e?uh+|um+|h?m+)[^\p{L}\p{N}]*$/iu;
+
+/** Cleans up what a recogniser wrote: timestamps, unknown signs, and the noises it names, "[Music]", "(rires)" or "*bruit de la pause*". */
 export function cleanWhisperOutput(raw: string): string {
   const text = raw
     .replace(/\[[^\]]*\]/g, " ")
     .replace(/\([^)]*\)/g, " ")
+    .replace(/\*[^*]*\*/g, " ")
+    .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  // "..." or "-" alone is what whisper writes for silence.
-  return /[\p{L}\p{N}]/u.test(text) ? text : "";
+  // "..." or "-" alone is what whisper writes for silence, "Oh" what a breath sounds like.
+  return /[\p{L}\p{N}]/u.test(text) && !BREATH.test(text) ? text : "";
 }
 
 /**

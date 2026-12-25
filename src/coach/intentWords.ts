@@ -1,7 +1,7 @@
 /**
  * The words that say what a question is about, in French and English. intents.ts puts them in order.
  *
- * They are read in the text given by `readable` (heard.ts): lower case, no accents, numbers in digits, and the usual
+ * They are read in the text given by `readableQuestion` (heard.ts): lower case, no accents, numbers in digits, and the usual
  * mistakes of speech recognition already repaired. A question that matches nothing goes to the language model, which
  * is safer than a sure answer to another question: when in doubt, leave a phrase out. Measure any change with
  * `npx tsx scripts/question-eval/run.ts`.
