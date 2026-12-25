@@ -32,17 +32,18 @@ function svg(width: number, height: number, theme: Theme, title: string, body: s
 const text = (x: number, y: number, content: string, fill: string, more = "") => `<text x="${round(x)}" y="${round(y)}" fill="${fill}" ${more}>${escape(content)}</text>`;
 
 /** One bar per model: what the rider ends up with, from the good answers to those the app blocks. */
-export function gradesChart(models: readonly { label: string; shares: Record<Grade, number> }[], theme: Theme): string {
+export function gradesChart(models: readonly { label: string; shares: Record<Grade, number> }[], theme: Theme, title = "What the rider ends up with, graded by the script"): string {
   const ink = INK[theme];
+  const used = GRADES.filter((grade) => models.some((m) => m.shares[grade] > 0));
   const [left, right, top, row, bar] = [168, 24, 96, 32, 20];
   const width = 860;
   const plot = width - left - right;
   const height = top + models.length * row + 34;
-  const body = [text(24, 30, "What the rider ends up with", ink.text, `font-size="17" font-weight="600"`)];
+  const body = [text(24, 30, title, ink.text, `font-size="17" font-weight="600"`)];
 
   let legendX = 24;
   let legendY = 56;
-  for (const grade of GRADES) {
+  for (const grade of used) {
     const { fill, name } = GRADE_LOOK[grade];
     const itemWidth = 22 + name.length * 6.6;
     if (legendX + itemWidth > width - 16) [legendX, legendY] = [24, legendY + 20];

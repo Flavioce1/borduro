@@ -70,7 +70,7 @@ own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DES
 | --- | --- | --- | --- |
 | Understanding a question | Typed: **74 % read right**, 11 % taken for another. Spoken, with breathing and trainer noise: **52 % and 16 %** | 300 questions set aside, made up for the project; 800 recordings of them by synthetic voices | How real riders ask, and how they are heard |
 | Decisions | All as expected, checked at each change | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
-| Phrasing by a small local model | **35 good answers out of 72, none graded wrong**, the others clumsy, beside the point or refused by the app | 24 situations in French × 3, qwen2.5:3b, graded by a script | How other models do. The same situations chose the prompt |
+| Phrasing by a small local model | **None of [14 free models](docs/COACH-MODELS.md) beats the computed answers**: with the best ones, 25 % of what the rider hears holds something false, against 4 % without a model | 49 made-up situations, graded by a script, then partly by two blind readings of a large language model | How a cloud model does. No person graded the answers |
 | Energy reserve | **Reads −13 % on average when riders give up**, where it should read 0; typical error of 25 points | 13 cyclists of a published study | Your own profile. The formula was chosen on these riders |
 | Live distance | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved Zwift rides, replayed | Other routes, a ride under way. The code has changed since |
 
@@ -126,7 +126,7 @@ What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was t
 | To | Read |
 | --- | --- |
 | Install and use the app | [INSTALL.md](docs/INSTALL.md), [USER-GUIDE.md](docs/USER-GUIDE.md), [GAMES.md](docs/GAMES.md) |
-| See how the AI works and how it is measured | [AI-DESIGN.md](docs/AI-DESIGN.md), [EVALUATION.md](docs/EVALUATION.md), [PHYSIOLOGY.md](docs/PHYSIOLOGY.md) |
+| See how the AI works and how it is measured | [AI-DESIGN.md](docs/AI-DESIGN.md), [EVALUATION.md](docs/EVALUATION.md), [COACH-MODELS.md](docs/COACH-MODELS.md), [PHYSIOLOGY.md](docs/PHYSIOLOGY.md) |
 | Know what leaves your computer | [LEGAL.md](docs/LEGAL.md), [SECURITY.md](SECURITY.md) |
 | Host the server, build the installers | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Change the code | [CONTRIBUTING.md](CONTRIBUTING.md), [DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) |
