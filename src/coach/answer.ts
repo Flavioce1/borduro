@@ -1,5 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
-import { assessBridge, type BridgeFacts } from "../rivals/assessBridge";
+import { assessBridge, noRoadLeft, type BridgeFacts } from "../rivals/assessBridge";
 import { assessPelotonForm, type PelotonFormFacts } from "../rivals/assessPelotonForm";
 import { assessRival, type RivalFacts } from "../rivals/assessRival";
 import { clusterRivals } from "../rivals/groups";
@@ -640,6 +640,7 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
     if (f.verdict === "wait") {
       return `Partiel : le pont (${gap} s d'écart) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
     }
+    if (noRoadLeft(f)) return `Non : reste dans ton groupe, il ne reste pas assez de route pour boucher ${gap} s.`;
     if (tooHard) return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)}, c'est plus que ce que tu peux tenir.`;
     return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
@@ -649,6 +650,7 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
   if (f.verdict === "wait") {
     return `Partly: bridging (a gap of ${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
+  if (noRoadLeft(f)) return `No: stay in your group, there is not enough road left to close ${gap} s.`;
   if (tooHard) return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} is more than you can hold.`;
   return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
 }

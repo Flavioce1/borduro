@@ -19,6 +19,9 @@ export interface BridgeFacts {
   profileLikelyLow: boolean;
 }
 
+/** The finish comes about when the gap would be closed, or before: there is no better moment left to wait for. */
+export const noRoadLeft = (f: Pick<BridgeFacts, "bridgeSeconds" | "remainingS">) => f.remainingS !== undefined && f.remainingS < f.bridgeSeconds * 1.2;
+
 /**
  * Answers "should I stay here or bridge?" with numbers, deterministically.
  * Estimates the power and duration needed to close the gap without blowing up before reaching the wheels.
@@ -64,12 +67,12 @@ export function assessBridge(input: {
   // Same floor as the allow-list: a hopeless bridge must still get an answer, not a refused request.
   const afterBridgeBalancePercent = boundedBalance((afterBridgeJ / model.wPrime) * 100);
 
+  const time = { bridgeSeconds, ...(remainingS !== undefined && remainingS > 0 && { remainingS: Math.round(remainingS) }) };
+
   let verdict: BridgeVerdict;
-  if (!check.holdsToFinish || afterBridgeBalancePercent < 10) {
+  if (!check.holdsToFinish || afterBridgeBalancePercent < 10 || noRoadLeft(time)) {
     verdict = "stay";
   } else if (gapS > 15 || afterBridgeBalancePercent < 25) {
-    verdict = "wait";
-  } else if (remainingS !== undefined && remainingS > 0 && remainingS < bridgeSeconds * 1.2) {
     verdict = "wait";
   } else {
     verdict = "bridge";
@@ -81,10 +84,9 @@ export function assessBridge(input: {
     groupSize,
     ...(groupAheadPowerW !== undefined && { groupAheadPowerW: Math.round(groupAheadPowerW) }),
     bridgePowerW,
-    bridgeSeconds,
+    ...time,
     balancePercent,
     afterBridgeBalancePercent,
-    ...(remainingS !== undefined && remainingS > 0 && { remainingS: Math.round(remainingS) }),
     ...(hr !== undefined && { hr: Math.round(hr) }),
     profileLikelyLow: balanceJ < 0,
   };
