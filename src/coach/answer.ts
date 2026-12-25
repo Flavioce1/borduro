@@ -127,7 +127,28 @@ interface Situation {
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   // Read both ways: "He looks fine. Chest hurts." is two sentences, "I feel. Dizzy." is one cut in two.
   if (saysUnwell(readable(question)) || saysUnwell(readableQuestion(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
-  const s = readSituation(question, ctx);
+  const answer = answerTo(readSituation(question, ctx));
+  const alone = answer.kind === "ready" && "verdict" in answer.request.facts && asksTooMuch(readableQuestion(question));
+  return alone ? { kind: "alone", text: withoutVerdict(answer.quickText) } : answer;
+}
+
+/**
+ * "300 watts, too much?", "will I crack at this pace?": the decision says that the power holds, so its yes or no would
+ * be heard the wrong way round, and the model is asked the question the other way round.
+ */
+const TOO_MUCH =
+  /(?<!\b(?:without|sans)\b.*)\b(?:too (?:much|hard|high|fast|strong|far|early|soon|late)|trop|blow(?:ing)? (?:me )?up|crack(?:ing)?|explos\w*|craqu\w*)\b/;
+function asksTooMuch(q: string): boolean {
+  // The words that ask: not "They're too strong. Do I go?", but "C'est trop, 300 watts ?".
+  const asked = q.split(/[,.;:!?] /).findLast((piece) => !/^\d/.test(piece)) ?? q;
+  return TOO_MUCH.test(asked) && !HOW_LONG.test(asked);
+}
+
+/** "Non : reste sous 250 W" becomes "Reste sous 250 W". */
+const withoutVerdict = (text: string) => text.replace(/(?:Yes|Partly|No|Oui|Partiel|Non)\s?: (.)/u, (_, first: string) => first.toUpperCase());
+
+function answerTo(s: Situation): Prepared {
+  const { ctx } = s;
   // These two can do without a power reading.
   if (s.q.intent === "unknown") return answerFree(s);
   if (s.q.intent === "ahead") return answerAhead(s);
@@ -292,21 +313,32 @@ function answerStatus(s: Situation): Prepared {
   return ready(s, { kind: "status", facts }, withCaution(statusText(facts, language), s.stop, language));
 }
 
+/** "Am I above threshold?" is not "am I at threshold?": a yes or a no would answer the second. The zone alone tells both. */
+const BESIDE_ZONE = /\b(?:above|over|below|under|past|(?:au|en)[- ]dess(?:us|ous)|sous|depass\w*) (?:(?:my|the|du|de|mon|ma|le|la) ){0,2}(?:zone|z ?\d|threshold|seuil|tempo|endurance)\b/;
+
 function answerZone(s: Situation, powerNow: number): Prepared {
   if (!s.rider) return refuse(s.fr ? "Pas de réponse : profil indisponible." : "No answer: profile unavailable.");
-  const facts = decideZone(effortPower(s.live) ?? powerNow, s.rider.cpW, s.q.zone);
+  const asked = BESIDE_ZONE.test(readableQuestion(s.question)) ? undefined : s.q.zone;
+  const facts = decideZone(effortPower(s.live) ?? powerNow, s.rider.cpW, asked);
   return ready(s, { kind: "zone", facts }, withCaution(zoneText(facts, s.language), s.stop, s.language));
 }
+
+/** "How long can I hold this?" asks for a time, "can I hold this?" for a yes or a no. */
+const HOW_LONG = /\b(?:how|when|what point|long(?:er|temps)?|combien|quand|jusqu'ou)\b/;
 
 function answerHold(s: Situation, powerNow: number): Prepared {
   const { ctx, q } = s;
   const current = ctx.avg30s ?? powerNow;
   const top = q.toTop && s.course ? topClock(s.course) : undefined;
   const durationS = q.durationS ?? top?.(maxPowerOnCourse(ctx.model, ctx.balanceJ, top, ctx.rider));
-  const facts =
-    q.targetPower === undefined && (durationS !== undefined || q.horizon)
-      ? decideHorizon(ctx.model, ctx.balanceJ, current, durationS ?? s.remainingS ?? RIDE_HORIZON_S, durationS === undefined, ctx.rider)
-      : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
+  const pace = q.targetPower === undefined && (durationS !== undefined || q.horizon);
+  // With a finish to reach, the yes or no is about it: the same answer as "can I hold 320 W?".
+  if (!pace && !q.toTop && s.remainingS !== undefined && !HOW_LONG.test(readableQuestion(s.question))) {
+    return answerAttack({ ...s, q: { ...q, targetPower: q.targetPower ?? current } }, powerNow);
+  }
+  const facts = pace
+    ? decideHorizon(ctx.model, ctx.balanceJ, current, durationS ?? s.remainingS ?? RIDE_HORIZON_S, durationS === undefined, ctx.rider)
+    : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
   return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
 }
 
@@ -478,7 +510,7 @@ const fmtGap = (gapS: number, language: Language) => (language === "fr" ? String
 
 /**
  * Immediate text, written by the code, decision first.
- * The verdict headline ("Yes", "Oui") ends at the first ": ", which the race screen relies on.
+ * The verdict headline ("Yes", "Oui") is one word before ": ", which the race screen relies on.
  */
 export function attackText(f: CoachFacts, language: Language = "en"): string {
   if (language === "fr") {
@@ -537,15 +569,16 @@ export function holdText(f: HoldFacts, language: Language = "en", balancePercent
     return fr ? `Non : ${f.powerW} W, c'est plus que ce que tu peux tenir.` : `No: ${f.powerW} W is more than you can hold.`;
   }
   if (f.holdS === 0) return fr ? "Non : ta réserve est vide, lève le pied." : "No: your reserve is empty, ease off.";
+  // Never "it empties your reserve": the best efforts end a sprint well before the reserve is empty.
   const span = fmtDuration(f.holdS);
   if (fr) {
     if (f.verdict === "go") return `Oui : ${f.powerW} W pendant ${span} environ.`;
     if (f.verdict === "partial") return `Partiel : ${f.powerW} W pendant ${span} maximum.`;
-    return `Non : ${f.powerW} W vident ta réserve en ${span}.`;
+    return `Non : ${f.powerW} W pendant ${span} maximum.`;
   }
   if (f.verdict === "go") return `Yes: ${f.powerW} W for about ${span}.`;
   if (f.verdict === "partial") return `Partly: ${f.powerW} W for ${span} at most.`;
-  return `No: ${f.powerW} W empties your reserve in ${span}.`;
+  return `No: ${f.powerW} W for ${span} at most.`;
 }
 
 export function zoneText(f: ZoneFacts, language: Language = "en"): string {

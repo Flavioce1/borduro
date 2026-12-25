@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseZwiftLogRoute, rideClosed } from "../app/main/zwiftLog";
+import { gameJustOpened, parseZwiftLogRoute, rideClosed } from "../app/main/zwiftLog";
 
 describe("parseZwiftLogRoute", () => {
   it("extracts the total distance (route + lead-in) and elevation gain from Log.txt", () => {
@@ -59,6 +59,15 @@ describe("parseZwiftLogRoute", () => {
     it("ends when the rider goes back to the menu", () => {
       expect(parse(...opened, ...still, "[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN")).toMatchObject({ riding: false, atStart: false });
       expect(rideClosed("[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN")).toBe(true);
+    });
+
+    it("is told from a game opened again after a crash", () => {
+      const left = "[11:40:00] INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN";
+      expect(gameJustOpened(opened.slice(0, 4).join("\n"))).toBe(true);
+      expect(gameJustOpened(opened.join("\n"))).toBe(false);
+      expect(gameJustOpened([...opened, left].join("\n"))).toBe(false);
+      expect(gameJustOpened(left)).toBe(false);
+      expect(gameJustOpened("")).toBe(false);
     });
 
     it("only comes from the game's own lines, not from words another rider wrote", () => {

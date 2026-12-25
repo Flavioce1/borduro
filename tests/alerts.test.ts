@@ -200,6 +200,18 @@ describe("heart-rate caution", () => {
   });
 });
 
+describe("a reserve level under a warning sign", () => {
+  it("is said without a power: the rider was just told to ease off", () => {
+    const nearMax = { mode: "ride" as const, live: { ...freshPower, hr: 186 }, progress: null };
+    const r = new Ride();
+    expect(r.ride(40, nearMax).map((a) => a.rule)).toEqual(["caution-hr-near-max"]);
+    expect(r.ride(120, { ...nearMax, pct: 24 }).map((a) => a.text)).toEqual(["Reserve under 25%."]);
+    const fr = new Ride();
+    fr.ride(40, { ...nearMax, language: "fr" });
+    expect(fr.ride(120, { ...nearMax, pct: 24, language: "fr" }).map((a) => a.text)).toEqual(["Réserve sous 25 %."]);
+  });
+});
+
 describe("sensor lost and back", () => {
   it("says a lost signal after 5 seconds, and that it is back once it is steady again", () => {
     const r = new Ride();
@@ -295,6 +307,18 @@ describe("race milestones", () => {
     r.ride(1, { progress: at(3) });
     expect(r.ride(100, { progress: at(2.5) })).toEqual([]);
     expect(rules(r.ride(1, { progress: at(1.9) }))).toEqual(["to-go-2km"]);
+  });
+
+  it("says them again when the race starts again from the beginning", () => {
+    const r = new Ride();
+    r.ride(1, { progress: at(6) });
+    expect(rules(r.ride(1, { progress: at(4.95) }))).toEqual(["to-go-5km"]);
+    // The finish moves by a few hundred metres: the same 5 km.
+    r.ride(100, { progress: at(5.4) });
+    expect(r.ride(1, { progress: at(4.95) })).toEqual([]);
+    // Given up, and begun again in another ride.
+    r.ride(100, { progress: at(11) });
+    expect(rules(r.ride(1, { progress: at(4.95) }))).toEqual(["to-go-5km"]);
   });
 
   it("drops a milestone that comes too late, and says only the nearest of several", () => {
