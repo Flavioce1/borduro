@@ -157,8 +157,11 @@ describe("first-time setup", () => {
     });
     await rider.click(jump("Zwift rides"));
     expect(await screen.findByText("No Zwift folder found")).toBeVisible();
+    expect(screen.getByText("/none")).toBeVisible();
     await rider.click(button("Import .fit (Garmin / Strava)"));
     expect(await screen.findByText("3 FIT rides")).toBeVisible();
+    // They do not come from the folder of a game.
+    expect(screen.queryByText("/none")).toBeNull();
     await rider.click(jump("Summary"));
     await step("Summary");
     expect(button("Build my profile")).toBeEnabled();

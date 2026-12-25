@@ -310,7 +310,8 @@ function ZwiftStep({ status, lacking, onRefresh }: {
           : !status.exists ? t("No Zwift folder found")
           : t("No FIT rides found")}
       </p>
-      {status && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
+      {/* Imported files are not in the game's folder, and a rider without a game has none. */}
+      {status && (status.exists || !found) && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void chooseFolder()}>{t("Choose folder")}</Button>
