@@ -34,6 +34,7 @@ interface Situation {
   mode?: "race" | "ride";
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
+  speedKmh?: number;
   course?: CourseContext;
   /** Nobody rides the race any more. */
   over?: boolean;
@@ -68,6 +69,7 @@ class Ride {
           live: { balancePercent: Math.round(pct), ...(s.live ?? freshPower) },
           rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
+          ...(s.speedKmh !== undefined && { speedKmh: s.speedKmh }),
           ...(s.course && { course: s.course }),
           ...(s.over && { over: true }),
         },
@@ -124,6 +126,18 @@ describe("reserve thresholds", () => {
     const r = new Ride();
     const said = r.ride(5, { pct: -5, mode: "ride", progress: null });
     expect(said[0]?.text).toBe("Reserve empty. 250 W max for the next 20 minutes.");
+  });
+
+  it("says nothing over the final sprint: the last 20 seconds at the speed of the moment", () => {
+    const said = (pct: number, remainingM: number, speedKmh: number) => rules(new Ride().ride(5, { pct, progress: { remainingM, speedKmh: 45 }, speedKmh }));
+    // 330 m at 64 km/h take 19 s, even if the last minutes went at 45.
+    expect(said(45, 330, 64)).toEqual([]);
+    expect(said(8, 60, 64)).toEqual([]);
+    // A sprint started too early: there is still time to ease off.
+    expect(said(45, 400, 64)).toEqual(["reserve-below-50"]);
+    expect(said(8, 300, 45)).toEqual(["reserve-below-10"]);
+    // A ride has no line to sprint to.
+    expect(rules(new Ride().ride(5, { pct: 8, mode: "ride", progress: null, speedKmh: 64 }))).toEqual(["reserve-below-10"]);
   });
 
   it("never reads a frozen reserve: no alert while power is lost", () => {

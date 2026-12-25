@@ -42,6 +42,8 @@ export interface AlertInput {
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
   /** Race only: nobody rides it any more, past the finish or before it (they left the ride, or closed the game). */
   over?: boolean;
+  /** The speed of the moment, when it is known: in a sprint, far above the recent one of `progress`. */
+  speedKmh?: number;
   /**
    * The known road and the rider's place on it. In a race, the power to hold to the finish is then worked out on the
    * profile, as for a question; without it (or on a low-confidence profile), from distance ÷ recent speed.
@@ -79,6 +81,8 @@ export interface AlertFrame extends AlertInput {
   balancePercent: number;
   /** Race: the finish line is crossed, or the rider left before it. Only a warning sign is then the coach's business. */
   over: boolean;
+  /** Race: the final sprint, the last FINAL_SPRINT_S to the line. */
+  sprint: boolean;
   /** A warning sign that overrides any push (see stopCaution): no alert may then encourage a harder effort. */
   caution?: Caution;
   /**
@@ -145,6 +149,11 @@ export const PRIORITY = {
 export const RESERVE_LEVELS = [50, 25, 10] as const;
 export const RESERVE_REARM_POINTS = 10;
 const RESERVE_COOLDOWN_S = 180;
+/**
+ * This close to the line, at the speed of the moment, the rider sprints: "stay under 740 W" would be said over the
+ * sprint, about a reserve that is there to be emptied.
+ */
+export const FINAL_SPRINT_S = 20;
 /** "Reserve back": after dipping under this level, the reserve climbed back to that one. */
 export const RESERVE_DIP = 35;
 export const RESERVE_BACK = 60;
@@ -242,9 +251,14 @@ function toFrame(input: AlertInput): AlertFrame {
     powerFresh: input.live.powerW !== undefined,
     balancePercent: (input.balanceJ / input.model.wPrime) * 100,
     over: input.mode === "race" && (input.over === true || (input.progress !== undefined && input.progress.remainingM <= 0)),
+    sprint: inFinalSprint(input),
     ...(caution && { caution }),
     finishPowerW: () => (finish ??= { powerW: powerToFinish(input) }).powerW,
   };
+}
+
+function inFinalSprint({ mode, progress, speedKmh = 0 }: AlertInput): boolean {
+  return mode === "race" && progress !== undefined && progress.remainingM / (Math.max(speedKmh, progress.speedKmh) / 3.6) < FINAL_SPRINT_S;
 }
 
 /**
@@ -275,13 +289,16 @@ export function defaultAlertRules(): AlertRule[] {
   ];
 }
 
-/** Reserve 50, 25 and 10 % on the way down, with what to hold: to the finish in a race, for 20 minutes otherwise. */
+/**
+ * Reserve 50, 25 and 10 % on the way down, with what to hold: to the finish in a race, for 20 minutes otherwise. Not in
+ * the final sprint.
+ */
 export function reserveLowRule(levels: readonly number[] = RESERVE_LEVELS): AlertRule {
   const armed = new Map<number, boolean>(levels.map((level) => [level, true]));
   let percent = 100;
   return {
     check(f) {
-      if (!f.powerFresh || f.over) return undefined;
+      if (!f.powerFresh || f.over || f.sprint) return undefined;
       percent = f.balancePercent;
       for (const level of levels) if (percent >= level + RESERVE_REARM_POINTS) armed.set(level, true);
       const crossed = levels.filter((level) => armed.get(level) && percent < level);

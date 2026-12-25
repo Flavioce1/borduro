@@ -592,6 +592,7 @@ export class RaceEngine {
     });
     const { pending, toldToStop, lastAnswerMs } = this.questions;
     const progress = this.progress();
+    const speedKmh = this.liveSpeedKmh();
     const course = this.courseContext();
     const alert = this.monitor.tick(
       {
@@ -605,6 +606,7 @@ export class RaceEngine {
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
         ...(this.end && { over: true }),
+        ...(speedKmh !== undefined && { speedKmh }),
         ...(course && { course }),
       },
       {
