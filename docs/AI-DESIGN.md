@@ -80,7 +80,8 @@ The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)
   at or under it, `partial` within 10 % over it.
 - *Am I in the right zone?* The 3-minute power placed in Coggan's power zones, applied to CP instead of FTP
   (recovery under 55 %, endurance to 75 %, tempo to 90 %, threshold to 105 %, VO2 max to 120 %, anaerobic above).
-  With a zone named in the question: `go` in it, `partial` one zone off, `no` further.
+  With a zone named in the question: `go` in it, `partial` one zone off, `no` further. The rider hears a no for both: the
+  difference only serves the model.
 
 In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to. So it does
 in a race when the distance left or the speed is unknown, as without a game: the code then adds that the finish is left out.
@@ -241,7 +242,9 @@ the model's error, and is applied evenly to the road ahead; inertia is left out.
 on the flat, so in a group the estimate stays a little optimistic on a climbing finish.
 
 The decision needs the time at the power considered, and the highest power that lasts to the finish depends on
-the time it takes: `P = CP + W′bal / time(P)`, solved by bisection. The attack verdict compares the target power's
+the time it takes: `P = CP + W′bal / time(P)`, solved by bisection. Every power tried asks for the time again, so the
+steps are first put together by grade, in classes 0.05 % wide ridden at their mean grade: 250 km ask for about 300
+speeds instead of 12,500, and the time stays within half a second. The attack verdict compares the target power's
 hold time with the time to the finish at that power. This replaces distance ÷ speed when the profile is trusted
 and known all the way to the finish and the ride is calibrated; otherwise the old estimate stays. A finish up to
 200 m past the known road counts as known (the distance on screen is rounded to 100 m, and the game's finish can fall
@@ -329,6 +332,16 @@ the examples settled 16 of those left over, 15 of them rightly. An example must 
 then: spoken questions, half misheard, were taken for the wrong one too often. A trained classifier (logistic regression
 on the same words and letters) did about as well, 18 out of 19, but needs weights that nobody can read or correct.
 
+### What the rider hears without a model
+
+The computed answer starts with what was asked: a yes or a no for a decision, the time for "how long can I hold this?"
+("About 7 min at 300 W."), the power for "how hard can I go?" ("263 W at most for 20 min."). Times are rounded: a second
+more or less means nothing at this precision. When the power or the heart rate is lost, the answer says so.
+
+A free question gets the figure it asks for when the app holds it (heart rate, cadence, speed, watts, distance or time),
+or hears that it is lost or not known. For any other question the coach says that it cannot answer without a model,
+rather than reciting the state of the ride.
+
 ### Free questions
 
 A question the rules do not recognize (typed with *Other*, or by voice) goes to the model as a *free question*,
@@ -350,8 +363,9 @@ rejects a question that this cleaning would change.
 before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
 chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
 has a part in it. After it, the coach says nothing by itself until the rider asks again: an alert such as "you can hold
-350 W" would take the place of that text. A phrase the list does not know still goes to the rules or the model: the
-coach is no medical device.
+350 W" would take the place of that text. A question about pushing gets the same text again for five minutes: the full
+reserve would answer it with a yes. A phrase the list does not know still goes to the rules or the model: the coach is no
+medical device.
 
 ### Grounding the language model
 
@@ -560,12 +574,12 @@ urgent candidate and applies the limits:
 | --- | --- | --- | --- |
 | Warning sign (100) | The same caution as a question would get (`stopCaution`: heart rate high for the power, or at its highest in a ride) | Sign present for 20 s | Said again only after it was gone 60 s; 5 min cooldown |
 | Signal lost (90) | Power or heart rate lost: the numbers are paused | Lost for 5 s | Needs the signal back for 5 s to re-arm; 2 min cooldown |
-| Reserve 10 % (80), 50 % and 25 % (70) | "Reserve under 25%. Stay under 260 W to the finish." In a ride: the most for the next 20 minutes. "Reserve empty." at 0 | Reserve falls under the level, before the finish line | One alert when falling through several levels; a level re-arms 10 points above it; 3 min cooldown |
+| Reserve 10 % (80), 50 % and 25 % (70) | "Reserve under 25%. Stay under 260 W to the finish." In a ride: the most for the next 20 minutes. "Reserve empty." at 0. The power is left out while a warning sign is on | Reserve falls under the level, before the finish line | One alert when falling through several levels; a level re-arms 10 points above it; 3 min cooldown |
 | Milestone (60) | "5 km to go: you can hold 282 W to the line." (power left out without fresh power or speed, or with a warning sign) | 5, 2 and 1 km to go, race only | Once each, and again when the race starts over in another ride; skipped when passed at the start, more than 25 % late, or on an estimated distance |
 | Climb ahead (55) | "Climb in 800 m: 1.5 km at 5%. You can hold 318 W to the top." (power left out without fresh power or a calibrated road model, or with a warning sign) | Between 800 m and 150 m from the foot of a climb, on a known, trusted course profile | Once per climb and lap; not said later than 150 m from the foot, on an estimated position, or when the top lies beyond the known road |
 | Signal back (50) | Power or heart rate back | Within 30 s of a return, only after a "lost" that was said | May follow its "lost" inside the global cap |
 | Reserve back (40) | "Reserve back to 60%: you can go again." | Back to 60 % after dipping under 35 %, before the finish line | Never while a warning sign is on; 3 min cooldown |
-| Over CP (30) | "Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more." | Ride only: 30 s power above CP for 5 min | Re-arms after 60 s under CP; 10 min cooldown |
+| Over CP (30) | "Above your critical power for 5 minutes: at this pace you can hold about 4 min more." | Ride only: 30 s power above CP for 5 min | Re-arms after 60 s under CP; 10 min cooldown |
 
 Global limits: at most one alert every 90 s unless a more urgent one comes up, the one that closes the last (like
 "power is back"), or 2 and 1 km to go; never two within 20 s, never while the coach is answering or speaking, while the rider

@@ -322,8 +322,9 @@ the same day with that change, still at a standstill, on Four Horsemen: "about 9
 0 km/h as in the game, and the ride could be started. Not ridden yet.
 On December 25, 2026, the built app ran for a minute at a time next to a drawing of MyWhoosh whose numbers change as on a
 ride, its window captured and read once a second at three sizes. A letter lost in "km/h" left out the five numbers on 4 to
-6 pictures out of 10, and at 2560 x 1440 the distance on 45 out of 52. Read again after the fix, the same 158 pictures
-give them all but 10 distances, 12 heart rates, 1 power and 1 speed. No wrong number was shown, before or after.
+6 pictures out of 10, and at 2560 x 1440 the distance on 45 out of 52. Read again after the fixes, the same 158 pictures
+give them all but one power. No wrong number was shown, before or after. On drawings of longer rides, "21.1 km" was
+read as 1 km: the two readings of the distance now have to agree.
 
 1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
 2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on

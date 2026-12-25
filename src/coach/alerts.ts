@@ -310,6 +310,8 @@ function reserveLowText(f: AlertFrame, level: number): string {
   const head = f.balancePercent <= 0
     ? fr ? "Réserve vide." : "Reserve empty."
     : fr ? `Réserve sous ${level} %.` : `Reserve under ${level}%.`;
+  // As for the milestones: no power is offered while a warning sign says to ease off.
+  if (f.caution) return head;
   const watts = f.finishPowerW();
   if (watts !== undefined) {
     return fr ? `${head} Reste sous ${watts} W jusqu’à l’arrivée.` : `${head} Stay under ${watts} W to the finish.`;
@@ -596,7 +598,7 @@ function climbPower(f: AlertFrame, climb: FeatureAhead, atFinish: boolean): numb
   return Math.round(maxPowerOnCourse(f.model, spendJ, clock, f.rider));
 }
 
-/** Ride: the 30-second power has stayed above critical power for 5 minutes; how long the reserve lasts at this pace. */
+/** Ride: the 30-second power has stayed above critical power for 5 minutes; how long the rider lasts at this pace. */
 export function overCpRule(): AlertRule {
   let overSince: number | undefined;
   let underSince: number | undefined;
@@ -641,6 +643,6 @@ function overCpText(f: AlertFrame, holdS: number): string {
     ? fr ? "moins d’une minute" : "less than a minute"
     : fr ? `environ ${Math.round(holdS / 60)} min` : `about ${Math.round(holdS / 60)} min`;
   return fr
-    ? `Au-dessus de ta puissance critique depuis ${minutes} minutes : à ce rythme, ta réserve tient encore ${lasts}.`
-    : `Above your critical power for ${minutes} minutes: at this pace your reserve lasts ${lasts} more.`;
+    ? `Au-dessus de ta puissance critique depuis ${minutes} minutes : à ce rythme, tu tiens encore ${lasts}.`
+    : `Above your critical power for ${minutes} minutes: at this pace you can hold ${lasts} more.`;
 }
