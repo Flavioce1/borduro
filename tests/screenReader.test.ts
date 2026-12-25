@@ -75,8 +75,10 @@ describe("reading a game's display", () => {
     expect(coasting).toMatchObject({ cadence: { value: 0 }, powerW: { value: 0 } });
   });
 
-  it("leaves MyWhoosh's speed out when its two readings differ", () => {
+  it("leaves MyWhoosh's speed or distance out when its two readings differ", () => {
     expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "23", "23 0.99 369,174 14x32", "28 0.99 366,174 47x32 speedKmh"))).speedKmh).toBeUndefined();
+    // Only the end of "21.1" was located.
+    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "21.1 0.99 500,175 26x31", "1 0.99 518,175 10x31 distanceKm"))).distanceKm).toBeUndefined();
   });
 
   it("never takes MyWhoosh's average speed for the speed", () => {
@@ -133,6 +135,12 @@ describe("locating the values of MyWhoosh", () => {
 
   it("finds a distance stuck to its unit, and no wider than it", () => {
     holds(distanceText(picture({ distance: [[290, 13], [311, 10], [323, 10], [336, 24]] }).image, unit, { x: 333, y: 83, w: 28, h: 26 }), 311, 333, 303);
+  });
+
+  it("finds the whole distance in spite of the wide blanks around a 1", () => {
+    // "21.1", then "11.1" with the point too pale to be seen.
+    holds(distanceText(picture({ distance: [[290, 13], [311, 9], [323, 4], [329, 2], [336, 4], [350, 24]] }).image, unit, { x: 348, y: 83, w: 28, h: 26 }), 311, 340, 303);
+    holds(distanceText(picture({ distance: [[290, 13], [313, 4], [323, 4], [336, 4], [350, 24]] }).image, unit, { x: 348, y: 83, w: 28, h: 26 }), 313, 340, 303);
   });
 
   it("finds the unit of the speed when the average power is glued to it", () => {
