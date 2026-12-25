@@ -31,10 +31,10 @@ function sectionName({ kind, finale }: PaceSection): string {
   return kind === "climb" ? t("Climb") : kind === "descent" ? t("Descent") : t("Flat");
 }
 
-/** "56 min" or "1 h 09 min": an estimate, without its seconds. */
+/** "56 min" or "1 h 9 min": an estimate, without its seconds. */
 function fmtAbout(seconds: number): string {
   const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+  return minutes < 60 ? `${minutes} min` : fmtDuration(minutes * 60);
 }
 
 /** One decimal, never "-0.0". */

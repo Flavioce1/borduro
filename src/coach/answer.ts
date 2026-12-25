@@ -1,3 +1,4 @@
+import { hoursAndMinutes } from "../duration";
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { assessBridge, noRoadLeft, type BridgeFacts } from "../rivals/assessBridge";
 import { assessPelotonForm, type PelotonFormFacts } from "../rivals/assessPelotonForm";
@@ -97,16 +98,14 @@ export type Prepared =
    */
   | { kind: "ready"; request: CoachRequest; quickText: string; verdict?: Verdict; note?: string; unanswered?: true };
 
-/** "2 min 30 s". French counts in hours from sixty minutes on: "1 h 12 min". */
-export function fmtDuration(s: number, language: Language = "en"): string {
+export const fmtDuration = (s: number) => {
   const t = Math.round(s);
+  if (t >= 3600) return hoursAndMinutes(t);
+  const m = Math.floor(t / 60);
   const rem = t % 60;
-  const minutes = Math.floor(t / 60);
-  // Not "1 h 40 s", which would be read as two durations (see figures.ts).
-  const h = language === "fr" && (minutes % 60 > 0 || rem === 0) ? Math.floor(minutes / 60) : 0;
-  const m = minutes - 60 * h;
-  return [h > 0 && `${h} h`, m > 0 && `${m} min`, (rem > 0 || t < 60) && `${rem} s`].filter(Boolean).join(" ");
-}
+  if (m > 0) return rem > 0 ? `${m} min ${rem} s` : `${m} min`;
+  return `${t} s`;
+};
 
 /** What the question and the context say together, read once and shared by the answers below. */
 interface Situation {
@@ -277,7 +276,7 @@ function ready(s: Situation, request: CoachRequest, quickText: string, caveat?: 
   const { language, mode, rider, live, powerAgeS } = s;
   const context = { language, mode, ...(rider && { rider }), live };
   const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
-  const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${fmtDuration(powerAgeS, "fr")}.` : `Power read ${powerAgeS} s ago.`;
+  const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${fmtDuration(powerAgeS)}.` : `Power read ${powerAgeS} s ago.`;
   const note = [caveat, powerNote].filter(Boolean).join(" ");
   const verdict = HEADLINE.test(quickText) ? headlineOf(request) : undefined;
   return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(verdict && { verdict }), ...(note && { note }) };
@@ -390,7 +389,7 @@ function answerHold(s: Situation, powerNow: number): Prepared {
 /** What a power to hold is for: the finish when the time is the one left to it, else the duration, exact only when asked. */
 function spanOf({ durationS = 0, durationAssumed }: HoldFacts, { q, fr, remainingS }: Situation): string {
   if (durationAssumed && remainingS !== undefined && durationS === Math.max(1, Math.round(remainingS))) return fr ? "jusqu’à l’arrivée" : "to the finish";
-  const span = q.durationS !== undefined || durationAssumed ? fmtDuration(durationS, fr ? "fr" : "en") : aboutTime(durationS, fr);
+  const span = q.durationS !== undefined || durationAssumed ? fmtDuration(durationS) : aboutTime(durationS, fr);
   return fr ? `sur ${span}` : `for ${span}`;
 }
 
@@ -560,7 +559,7 @@ function hrLost(live: LiveFacts, language: Language): string {
 function describe(r: Reading, language: Language): string {
   if (language === "fr") {
     if (r.status === "missing") return "aucune mesure de puissance";
-    if (r.status === "stale") return `${r.onScreen ? "la puissance du jeu n’est plus lue" : "signal de puissance perdu"} depuis ${fmtDuration((r.ageMs ?? 0) / 1000, "fr")}`;
+    if (r.status === "stale") return `${r.onScreen ? "la puissance du jeu n’est plus lue" : "signal de puissance perdu"} depuis ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
     return `puissance impossible (${Math.round(r.lastRaw ?? 0)} W)`;
   }
   if (r.status === "missing") return "no power reading";
@@ -587,14 +586,14 @@ const reserveFr = (percent: number) => (percent > 0 ? `Réserve à ${percent} %`
 export function attackText(f: CoachFacts, language: Language = "en"): string {
   if (language === "fr") {
     if (f.verdict === "go") {
-      if (f.targetDurationS !== undefined) return `Oui : tu peux tenir ${f.targetPower} W pendant ${fmtDuration(f.targetDurationS, "fr")}.`;
+      if (f.targetDurationS !== undefined) return `Oui : tu peux tenir ${f.targetPower} W pendant ${fmtDuration(f.targetDurationS)}.`;
       return `Oui : tu peux tenir ${f.targetPower} W jusqu’à l’arrivée.`;
     }
     if (f.verdict === "partial") {
-      return `Limite : ${f.targetPower} W pendant ${fmtDuration(f.attackSeconds, "fr")} maximum.`;
+      return `Limite : ${f.targetPower} W pendant ${fmtDuration(f.attackSeconds)} maximum.`;
     }
     if (f.targetDurationS !== undefined) {
-      return `Non : ${f.targetPower} W pendant ${fmtDuration(f.targetDurationS, "fr")}, c’est trop (${f.maxPowerToFinish} W max${withoutFinish(f) ? "" : " jusqu’à l’arrivée"}).`;
+      return `Non : ${f.targetPower} W pendant ${fmtDuration(f.targetDurationS)}, c’est trop (${f.maxPowerToFinish} W max${withoutFinish(f) ? "" : " jusqu’à l’arrivée"}).`;
     }
     return `Non : reste sous ${f.maxPowerToFinish} W jusqu’à l’arrivée.`;
   }
@@ -620,7 +619,7 @@ export function statusText(f: StatusFacts, language: Language = "en"): string {
   return `Reserve ${f.balancePercent}%.${finish}`;
 }
 
-/** A time as people say it, no more exact than what is known of it: "45 s", "2 and a half minutes", "7 min", "65 min". */
+/** A time as people say it, no more exact than what is known of it: "45 s", "2 and a half minutes", "7 min", "1 h 5 min". */
 function aboutTime(s: number, fr: boolean): string {
   if (s < 57.5) return `${Math.round(s / 5) * 5} s`;
   if (s < 300) {
@@ -630,8 +629,7 @@ function aboutTime(s: number, fr: boolean): string {
     return fr ? `${min} min et demie` : min === 1 ? "a minute and a half" : `${min} and a half minutes`;
   }
   const step = s < 1200 ? 1 : 5;
-  const min = Math.round(s / 60 / step) * step;
-  return fr ? fmtDuration(min * 60, "fr") : `${min} min`;
+  return fmtDuration(Math.round(s / 60 / step) * step * 60);
 }
 
 /** "How long can I hold this?": the time first. When the power cannot be held at all, there is none to give: it is a no. */
@@ -655,7 +653,7 @@ export function paceText(f: HoldFacts, span: string, language: Language = "en"):
 export function holdText(f: HoldFacts, language: Language = "en", balancePercent = 0): string {
   const fr = language === "fr";
   if (f.maxPowerW !== undefined && f.durationS !== undefined) {
-    const span = fmtDuration(f.durationS, language);
+    const span = fmtDuration(f.durationS);
     if (fr) {
       if (f.verdict === "go") return `Oui : jusqu’à ${f.maxPowerW} W sur ${span}, tu es à ${f.powerW} W.`;
       if (f.verdict === "partial") return `Limite : lève un peu le pied, ${f.maxPowerW} W max sur ${span} (tu es à ${f.powerW} W).`;
@@ -674,7 +672,7 @@ export function holdText(f: HoldFacts, language: Language = "en", balancePercent
   }
   if (f.holdS === 0) return fr ? "Non : ta réserve est vide, lève le pied." : "No: your reserve is empty, ease off.";
   // Never "it empties your reserve": the best efforts end a sprint well before the reserve is empty.
-  const span = fmtDuration(f.holdS, language);
+  const span = fmtDuration(f.holdS);
   if (fr) {
     if (f.verdict === "go") return `Oui : tu peux tenir ${f.powerW} W pendant ${span} environ.`;
     if (f.verdict === "partial") return `Limite : ${f.powerW} W pendant ${span} maximum.`;
@@ -738,20 +736,15 @@ export function measureText(measure: Measure, live: LiveFacts, language: Languag
     toGo: live.remainingKm === undefined ? undefined : fr ? `Il reste ${km(live.remainingKm)} km.` : `${km(live.remainingKm)} km to go.`,
     done: live.doneKm === undefined ? undefined : fr ? `Tu as fait ${km(live.doneKm)} km.` : `You've done ${km(live.doneKm)} km.`,
     timeLeft: live.remainingS === undefined || live.remainingS < 10 ? undefined : fr ? `Environ ${aboutTime(live.remainingS, fr)} jusqu’à l’arrivée.` : `About ${aboutTime(live.remainingS, fr)} to the finish.`,
-    elapsed: live.elapsedS === undefined ? undefined : fr ? `Tu roules depuis ${fmtElapsed(live.elapsedS, language)}.` : `You've been riding for ${fmtElapsed(live.elapsedS, language)}.`,
+    elapsed: live.elapsedS === undefined ? undefined : fr ? `Tu roules depuis ${fmtElapsed(live.elapsedS)}.` : `You've been riding for ${fmtElapsed(live.elapsedS)}.`,
   };
   if (said[measure] !== undefined) return said[measure];
   const name = MEASURE_NAMES[measure][language];
   return fr ? `Je ne connais pas ${name}.` : `I don't know your ${name}.`;
 }
 
-/** Time on the bike, to the minute: "45 s", "30 min", "1 h 12" (said "1 hour 12 minutes"), "1 h 12 min" in French. */
-function fmtElapsed(s: number, language: Language): string {
-  const min = Math.floor(s / 60);
-  if (min < 1) return fmtDuration(Math.max(1, s), language);
-  if (language === "fr") return fmtDuration(min * 60, "fr");
-  return min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}` : `${min / 60} h`;
-}
+/** Time on the bike, to the minute: "45 s", "30 min", "1 h 12 min". */
+const fmtElapsed = (s: number) => fmtDuration(s < 60 ? Math.max(1, s) : Math.floor(s / 60) * 60);
 
 /** "Climb in 2.1 km: 1.4 km at 4.2%, about 4 min." The first feature ahead, or the finish, or a quiet road. */
 export function aheadText(f: AheadFacts, language: Language = "en"): string {
@@ -769,7 +762,7 @@ export function aheadText(f: AheadFacts, language: Language = "en"): string {
     return `Rien de raide sur ${f.withinKm < 2 ? km(f.withinKm) : `les ${short(f.withinKm)} prochains km`}.`;
   }
   const grade = `${short(Math.abs(first.gradePct))}${fr ? " %" : "%"}`;
-  const time = first.estS !== undefined ? `, ${fr ? "environ" : "about"} ${fmtDuration(first.estS, language)}` : "";
+  const time = first.estS !== undefined ? `, ${fr ? "environ" : "about"} ${fmtDuration(first.estS)}` : "";
   const what = first.kind === "climb" ? (fr ? "Montée" : "Climb") : fr ? "Descente" : "Descent";
   // Underway, the length is what is left of it.
   const where =
@@ -785,13 +778,13 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
   const tooHard = f.afterBridgeBalancePercent >= 10;
   if (language === "fr") {
     if (f.verdict === "bridge") {
-      return `Oui : fais la jonction à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds, "fr")} (${gap} s d’écart), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
+      return `Oui : fais la jonction à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (${gap} s d’écart), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
     }
     if (f.verdict === "wait") {
-      return `Limite : attends un meilleur moment, boucher ${gap} s demande ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds, "fr")}.`;
+      return `Limite : attends un meilleur moment, boucher ${gap} s demande ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)}.`;
     }
     if (noRoadLeft(f)) return `Non : reste dans ton groupe, il ne reste pas assez de route pour boucher ${gap} s.`;
-    if (tooHard) return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds, "fr")}, c’est trop.`;
+    if (tooHard) return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)}, c’est trop.`;
     return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
   if (f.verdict === "bridge") {

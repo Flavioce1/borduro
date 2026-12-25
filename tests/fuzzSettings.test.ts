@@ -112,7 +112,8 @@ describe("the settings file", () => {
       }
       if (!readable) expect((await fs.readFile(`${file}.damaged`)).equals(damaged)).toBe(true);
     });
-  });
+    // 80 files forced to disk: under two seconds most of the time, more than five on a busy Windows machine of the CI.
+  }, 30_000);
 
   it("is kept aside when an edit by hand left a typo in it", async () => {
     const file = path.join(dir, "typo.json");

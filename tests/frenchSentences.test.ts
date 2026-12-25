@@ -94,13 +94,11 @@ describe("the French sentences of the coach", () => {
     expect([HEADLINE.go, HEADLINE.partial, HEADLINE.no]).toEqual(["Yes", "Partly", "No"].map((word) => `${t(word, undefined, "fr")} : `));
   });
 
-  it("count in hours from sixty minutes on", () => {
-    const said = (s: number) => spellNumbers(toSpokenText(fmtDuration(s, "fr"), "fr"), "fr");
-    expect([59, 60, 90, 3599].map((s) => fmtDuration(s, "fr"))).toEqual(["59 s", "1 min", "1 min 30 s", "59 min 59 s"]);
-    expect([3600, 3660, 4320, 5400, 3700].map((s) => fmtDuration(s, "fr"))).toEqual(["1 h", "1 h 1 min", "1 h 12 min", "1 h 30 min", "1 h 1 min 40 s"]);
+  it("count in hours from sixty minutes on, without the seconds", () => {
+    const said = (s: number) => spellNumbers(toSpokenText(fmtDuration(s), "fr"), "fr");
+    expect([59, 60, 90, 3599].map(fmtDuration)).toEqual(["59 s", "1 min", "1 min 30 s", "59 min 59 s"]);
+    expect([3600, 3640, 3660, 3700, 4320, 5400].map(fmtDuration)).toEqual(["1 h", "1 h", "1 h 1 min", "1 h 1 min", "1 h 12 min", "1 h 30 min"]);
     expect([3600, 3660, 4320, 5400].map(said)).toEqual(["une heure", "une heure une minute", "une heure douze minutes", "une heure trente"]);
-    // "1 h 40 s" would be read as two durations.
-    expect(fmtDuration(3640, "fr")).toBe("60 min 40 s");
   });
 
   it("propose questions that the coach understands", () => {
