@@ -415,6 +415,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   clock counts, 64 s.
 - Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
   whole ride with its warm-up. After a crash of the game, the relief leaves blank the part ridden before it.
+- Race review: on a long ride, the marks of the advice no longer cover each other on the curves: of 300 in six hours,
+  only 69 could be reached. Pieces of advice too close together now share one mark, which shows how many they are, names
+  them and opens the first one.
 - A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
   when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
   answer is fixed: no figure and no language model has a part in it. The coach then says nothing by itself
