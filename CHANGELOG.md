@@ -20,6 +20,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
 - The first-time setup imports `.fit` files itself, so a rider without Zwift or Strava can build a profile. It also says
   when the system keeps Borduro out of the rides folder, instead of finding no ride.
+- A rider without any ride can start: the best 5 and 20-minute powers can be typed, in the setup and in Settings. They
+  count like a ride of the day they were typed, with the same safety margin. The profile says which powers were typed,
+  and its curve only shows what was ridden. While no ride gives the best 5 seconds or the best minute, the coach announces
+  no maximum above the 2-minute power, instead of thousands of watts over a few seconds.
 - An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
   curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
   until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
@@ -485,6 +489,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Node.js or with a debugger.
 - On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
   longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
+- Borduro no longer asks Google for a spelling dictionary when it starts: nothing is downloaded before the rider asks.
+  The end-to-end check now fails when the window contacts anyone by itself.
 - A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
   access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by

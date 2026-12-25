@@ -25,6 +25,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Check that this version can be released
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="$(jq -r .version package.json)"
           missing() { echo "::error::$1"; exit 1; }
@@ -33,6 +35,10 @@ jobs:
           grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md ||
             missing "CHANGELOG.md has no section for $version with its date."
           grep -qx "version: $version" CITATION.cff || missing "CITATION.cff gives another version than $version."
+          # Published for a tag that exists, a release points to the commit of the tag, not to the one built here.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+            missing "The tag v$version already exists. Raise the version, or delete the tag if nothing was published."
+          fi
 
   ci:
     needs: ready

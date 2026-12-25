@@ -50,8 +50,11 @@ function wavSamples(wav: Uint8Array): Float32Array {
   return Float32Array.from({ length: Math.floor((wav.byteLength - 44) / 2) }, (_, i) => view.getInt16(44 + i * 2, true) / 32_768);
 }
 
-/** The model is still being read from the disk, which takes from 2 to more than 10 s: whisper answers, nothing is wrong. */
-export class StillLoading extends Error {}
+/**
+ * The model is not in memory: still being read from the disk, which takes from 2 to more than 10 s, or given back because
+ * the race is over. Whisper answers, nothing is wrong.
+ */
+export class NotLoaded extends Error {}
 
 /** After this many failures in a row, whisper answers alone until the app restarts. */
 const MAX_FAILURES = 2;
@@ -98,7 +101,8 @@ export class Parakeet {
         else asked?.reject(new Error(reply.message));
       });
       worker.onExit((code) => {
-        const error = new Error(`The speech worker stopped (code ${code})`);
+        // Stopped at the end of a race, it did not fail: it must be there for the next one.
+        const error = this.running?.worker === worker ? new Error(`The speech worker stopped (code ${code})`) : new NotLoaded();
         reject(error);
         for (const asked of pending.values()) asked.reject(error);
         if (this.running?.worker === worker) this.running = undefined;
@@ -111,16 +115,16 @@ export class Parakeet {
 
   /**
    * The words of a recording; rejects when the worker cannot start, crashes or takes too long, and soon, with
-   * StillLoading, when the model is not loaded yet and whisper can answer (`alone`: it cannot).
+   * NotLoaded, when the model is not loaded yet. `patient`: whisper cannot answer instead, or nobody is racing.
    */
-  async transcribe(wav: Uint8Array, alone: boolean): Promise<string> {
+  async transcribe(wav: Uint8Array, patient: boolean): Promise<string> {
     const { timeoutMs = 10_000, loadWaitMs = 1000, loadTimeoutMs = 30_000 } = this.options;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const after = (ms: number, error: () => Error) => new Promise<never>((_, reject) => timers.push(setTimeout(() => reject(error()), ms)));
     try {
       const { worker, startedAt, ready, pending } = this.start();
       const lost = () => Date.now() - startedAt >= loadTimeoutMs;
-      await Promise.race([ready, after(alone ? loadTimeoutMs : loadWaitMs, () => (lost() ? new Error("The speech model does not load") : new StillLoading()))]);
+      await Promise.race([ready, after(patient ? loadTimeoutMs : loadWaitMs, () => (lost() ? new Error("The speech model does not load") : new NotLoaded()))]);
       const late = after(timeoutMs, () => new Error("The speech worker took too long"));
       const text = new Promise<string>((resolve, reject) => {
         const id = this.nextId++;
@@ -131,7 +135,7 @@ export class Parakeet {
       this.failures = 0;
       return heard;
     } catch (e) {
-      if (!(e instanceof StillLoading)) {
+      if (!(e instanceof NotLoaded)) {
         this.failures++;
         this.stop();
       }

@@ -27,8 +27,9 @@ Nine short steps: language, Zwift rides folder (found automatically), weight and
 sensors, coach AI (optional), voice, race options, then a summary. Everything can be changed later in
 **Settings**, and **Settings → Run setup again** reopens it.
 
-A race needs a power profile, so the setup asks for at least one ride with power: from Zwift, from Strava, or `.fit`
-files you import in the step **Zwift rides**. It then needs a source of power to start: a sensor, a ride open in Zwift, or
+A race needs a power profile. It comes from your rides with power: from Zwift, from Strava, or `.fit` files you import in
+the step **Zwift rides**. No ride to give? Type your best average power over 5 and over 20 minutes in the step **Your
+profile**. A race then needs a source of power to start: a sensor, a ride open in Zwift, or
 [Rouvy or MyWhoosh read on screen](GAMES.md#rouvy-and-mywhoosh).
 
 Sensors use the standard Bluetooth profiles: Cycling Power, Fitness Machine (read only: Borduro never controls the
@@ -47,6 +48,11 @@ choose how far back), with a safety margin. They are read in your rides: the Zwi
 (Garmin, Strava exports) and Strava if you connect it. The profile
 also shows the load of the last 12 weeks, fitness, fatigue, freshness and recent records. The formulas, the studies
 behind them and their limits are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
+
+You can also type these two powers, in the setup or in **Settings → Profile and effort**. They count like a ride of the
+day you type them: the better of the two is kept, typed or ridden, and once out of the period your newer rides take over.
+The profile says which powers you typed, and its curve only shows what you rode. If you do not know them, ride 5 minutes
+flat out, then 20 minutes flat out on another day or after a real rest.
 
 ## Race or ride
 
