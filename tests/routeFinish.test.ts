@@ -5,6 +5,7 @@ import {
   estimateFinish,
   FinishLine,
   finishRecord,
+  lapEndM,
   lapsOf,
   learnedFinish,
   nominalFinishM,
@@ -153,6 +154,25 @@ describe("estimateFinish", () => {
     const { key, checkpoints } = douce("10:47:31");
     expect(estimateFinish(key, checkpoints, [{ ...record, n: 200 }]).basis).toBe("nominal");
     expect(estimateFinish(key, checkpoints, [{ ...record, finishM: record.finishM + 5000 }]).basis).toBe("nominal");
+  });
+});
+
+describe("a lap measured on the ride", () => {
+  const circuit: RouteKey = { name: "Short circuit", routeM: 1500, leadinM: 300 };
+  const ridden = (...completionsM: number[]): RideCheckpoints =>
+    ({ n: 12, anchorsM: [], completionsM, completionsAtMs: completionsM.map((_, i) => i * 150_000) });
+
+  it("keeps the route's length while the log's whole seconds explain the difference", () => {
+    // The second line logged one second later than the first, at 36 km/h: ten more laps would add 100 m.
+    const e = estimateFinish(circuit, ridden(1800, 3310), []);
+    expect(lapEndM(circuit, e.finishM, 12, e.lapM)).toBe(1800 + 11 * 1500);
+    expect(finishRecord(circuit, ridden(1800, 3310))?.lapM).toBeUndefined();
+  });
+
+  it("measures a lap that really differs from it, on one long lap or on several short ones", () => {
+    const { key } = kappa();
+    expect(estimateFinish(key, ridden(12_419, 21_485), []).lapM).toBe(9066);
+    expect(estimateFinish(circuit, ridden(1800, 3304, 4808, 6312, 7816, 9320), []).lapM).toBe(1504);
   });
 });
 
