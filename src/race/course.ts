@@ -184,6 +184,8 @@ export function lapPasses(track: AltitudeTrack, leadinM: number, routeM: number,
       altM.push(a);
     }
     if (firstI !== undefined && altM.length >= 2) out.push({ fromM: firstI * STEP_M, stepM: STEP_M, altM });
+    // A route that does not come back to its start has no second lap: past its end, the rider is on another road.
+    if (altM.length === n && Math.abs((altM[n - 1] as number) - (altM[0] as number)) > LOOP_TOLERANCE_M) break;
   }
   return out;
 }

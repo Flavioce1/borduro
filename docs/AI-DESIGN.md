@@ -189,10 +189,12 @@ difference is at most 2.5 m over at least 1 km with some relief, left out above 
 
 **Confidence.** `high`: passes from the ride under way, or earlier passes checked against it; `medium`: earlier
 passes that cannot be checked yet (before the start, or on a flat first kilometre); `low`: passes that disagree
-by more than 6 m RMS (a road that changes between laps, as a climb portal does). A low profile is never used.
+by more than 6 m RMS (a road that changes between laps). A low profile is never used.
 
 **Laps, lead-in and race distance.** A lap whose ends meet (within 3 m) and that is fully known is a loop and is
-chained for any number of laps. The lead-in is known only if this ride, or one with the same lead-in, rode it.
+chained for any number of laps. A route that ends elsewhere (a summit, a climb portal) has no second lap: what a ride
+did past its end is another road, and is left out. The lead-in is known only if this ride, or one with the same
+lead-in, rode it.
 The finish is where the race distance falls in ride metres, whatever the lap length. Where nothing is known the
 altitude is unknown, never flat, and the coach falls back to the old estimate.
 
