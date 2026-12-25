@@ -18,6 +18,8 @@ export interface GameProgress {
   lastSampleMs: number;
   /** Absolute time (ms) the Zwift ride started (the file's first record): drives the clock. */
   rideStartMs?: number;
+  /** Absolute time (ms) the rider first moved: a wait in the start pen may be in the file too. */
+  movingSinceMs?: number;
   /** True while Zwift logs no position and the distance moves on at the recent speed. */
   estimated?: boolean;
   /** Read on the game's screen: this is the very number it shows, not to be moved on while it is fresh. */
@@ -83,6 +85,8 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[],
   const last = withDistance[withDistance.length - 1];
   if (!last || last.distanceM === undefined) return undefined;
   const gradePct = recentGrade(withDistance);
+  const moved = withDistance.findIndex((s) => (s.distanceM ?? 0) > 0);
+  const movingSince = withDistance[Math.max(0, moved - 1)];
 
   return {
     distanceM: last.distanceM,
@@ -90,6 +94,7 @@ export function progressFromSamples(startMs: number, samples: readonly Sample[],
     trendSpeedKmh: averageSpeed(withDistance, TREND_WINDOW_S),
     lastSampleMs: startMs + last.t * 1000,
     rideStartMs: startMs,
+    ...(moved >= 0 && movingSince && { movingSinceMs: startMs + movingSince.t * 1000 }),
     ...(typeof last.power === "number" && Number.isFinite(last.power) && { lastPowerW: Math.round(last.power) }),
     ...(typeof last.hr === "number" && Number.isFinite(last.hr) && { lastHr: Math.round(last.hr) }),
     ...(typeof last.cadence === "number" && Number.isFinite(last.cadence) && { lastCadence: Math.round(last.cadence) }),

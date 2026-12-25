@@ -63,6 +63,11 @@ describe("what the image of a race says", () => {
     expect(raceImage({ ...race, source: "replay ride.fit" }, NOTHING_PERSONAL).kind).toBe("Démo");
   });
 
+  it("gives the time its distance took, when the ride began before its power was measured", () => {
+    const joined = { ...race, road: { distanceM: 31_640, timeS: 3081 } };
+    expect(raceImage(joined, NOTHING_PERSONAL).figures).toMatchObject([{ value: "31.6" }, { label: "Time ridden", value: "51:21" }, { value: "244" }]);
+  });
+
   it("averages a long curve without filling its holes", () => {
     expect(coarser([100, 200, null, null, 300, null], 3)).toEqual({ values: [150, null, 300], every: 2 });
     expect(coarser([100, null], 3)).toEqual({ values: [100, null], every: 1 });

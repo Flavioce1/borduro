@@ -47,7 +47,8 @@ describe("the road kept with a race", () => {
 
   it("refuses a damaged one", () => {
     for (const bad of [null, "road", {}, { distanceM: -1 }, { distanceM: 5, route: 3 }, { distanceM: 5, altM: [1] }, { distanceM: 5, altM: [1, "2"] },
-      { distanceM: 1e9 }, { distanceM: Number.NaN }, { distanceM: 5, altM: [1, 1e300] }, { distanceM: 5, route: "x".repeat(201) }]) {
+      { distanceM: 1e9 }, { distanceM: Number.NaN }, { distanceM: 5, altM: [1, 1e300] }, { distanceM: 5, route: "x".repeat(201) },
+      { distanceM: 5, timeS: -1 }, { distanceM: 5, timeS: "60" }, { distanceM: 5, timeS: 1e9 }]) {
       expect(isRiddenRoad(bad)).toBe(false);
     }
   });

@@ -361,13 +361,14 @@ export class RaceDistance {
     if (doneM === undefined || !g || this.startDistanceM === undefined) return undefined;
     // On screen, the distance done is that of the whole ride, warm-up included.
     if (g.screen) return { distanceM: Math.max(0, doneM - this.startDistanceM) };
+    const stretch: RiddenStretch = { distanceM: doneM, ...(this.startDistanceM === 0 && g.movingSinceMs !== undefined && { sinceMs: g.movingSinceMs }) };
     const c = this.course;
     if (c && c.rideStartMs !== undefined && c.rideStartMs === g.rideStartMs) this.riddenCourse = c;
     const known = this.riddenCourse;
-    if (!known || known.rideStartMs !== g.rideStartMs) return { distanceM: doneM };
+    if (!known || known.rideStartMs !== g.rideStartMs) return stretch;
     // Below zero when the race began in an earlier game ride: that part of the road is not on this one, and stays blank.
     const fromM = this.startDistanceM;
-    return { distanceM: doneM, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: fromM + doneM }) };
+    return { ...stretch, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: fromM + doneM }) };
   }
 
   /**

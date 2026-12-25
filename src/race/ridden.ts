@@ -6,6 +6,8 @@ import { altitudeAt, type CourseProfile } from "./course";
  */
 export interface RiddenRoad {
   distanceM: number;
+  /** Time (s) that distance took, when the ride began before its power was read: the summary only covers what was measured. */
+  timeS?: number;
   /** Route name, when the game's log gives it. */
   route?: string;
   /** Altitude (m) at evenly spaced points from the start to `distanceM`; null where the road is not known. */
@@ -15,6 +17,8 @@ export interface RiddenRoad {
 /** Where the race started and got to on a known course, in ride metres. */
 export interface RiddenStretch {
   distanceM: number;
+  /** When the rider set off (ms), if the distance counts from the start of the game ride. */
+  sinceMs?: number;
   route?: string;
   profile?: CourseProfile;
   fromM?: number;
@@ -27,6 +31,7 @@ const MIN_KNOWN_SHARE = 0.6;
 /** A race can come back from a backup file written by anyone: longer names and larger numbers are damage. */
 const MAX_NAME_LENGTH = 200;
 const MAX_M = 1e7;
+const MAX_S = 1e6;
 
 export function riddenRoad({ distanceM, route, profile, fromM, toM }: RiddenStretch): RiddenRoad {
   const road: RiddenRoad = { distanceM: Math.round(distanceM), ...(route && { route: route.slice(0, MAX_NAME_LENGTH) }) };
@@ -56,8 +61,9 @@ const isMetres = (value: unknown): value is number => typeof value === "number" 
 /** Checks a road read from disk: a damaged one is left out and the rest of the race stays readable. */
 export function isRiddenRoad(value: unknown): value is RiddenRoad {
   if (typeof value !== "object" || value === null) return false;
-  const { distanceM, route, altM } = value as Record<string, unknown>;
+  const { distanceM, timeS, route, altM } = value as Record<string, unknown>;
   return isMetres(distanceM) && distanceM >= 0 &&
+    (timeS === undefined || (typeof timeS === "number" && timeS >= 0 && timeS <= MAX_S)) &&
     (route === undefined || (typeof route === "string" && route.length <= MAX_NAME_LENGTH)) &&
     (altM === undefined || (Array.isArray(altM) && altM.length > 1 && altM.length <= 1000 && altM.every((v) => v === null || isMetres(v))));
 }

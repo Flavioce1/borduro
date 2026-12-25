@@ -696,6 +696,7 @@ export class RaceEngine {
   journal(): RaceJournal {
     const { summary, trace } = this.end?.race ?? this.measures();
     const road = this.stretch ? riddenRoad(this.stretch) : this.savedRoad;
+    const timeS = this.roadTimeS(trace, summary.durationS);
     return {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
@@ -716,8 +717,19 @@ export class RaceEngine {
         })),
       }),
       ...(trace && { trace }),
-      ...(road && { road }),
+      ...(road && { road: { ...road, ...(timeS !== undefined && { timeS }) } }),
     };
+  }
+
+  /**
+   * Joined under way, or a little after its start, a ride keeps the distance ridden before its power was read: this is
+   * its time over all of that distance. Undefined when everything was measured.
+   */
+  private roadTimeS(trace: RaceTrace | undefined, measuredS: number): number | undefined {
+    const sinceMs = this.stretch?.sinceMs;
+    if (!trace || sinceMs === undefined) return undefined;
+    const missedS = trace.startS - (sinceMs - this.distance.clockStartMs) / 1000;
+    return missedS > 0 ? Math.round(missedS + measuredS) : undefined;
   }
 
   ask(question: string, options?: AskOptions): Promise<Exchange> {
