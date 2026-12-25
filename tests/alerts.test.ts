@@ -37,6 +37,7 @@ interface Situation {
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
   speedKmh?: number;
+  lastPowerW?: number;
   course?: CourseContext;
   /** Nobody rides the race any more. */
   over?: boolean;
@@ -72,6 +73,7 @@ class Ride {
           rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
           ...(s.speedKmh !== undefined && { speedKmh: s.speedKmh }),
+          ...(s.lastPowerW !== undefined && { lastPowerW: s.lastPowerW }),
           ...(s.course && { course: s.course }),
           ...(s.over && { over: true }),
         },
@@ -300,6 +302,34 @@ describe("sensor lost and back", () => {
     expect(r.ride(10, { live: powerLost })).toEqual([]);
     r.ride(10);
     expect(r.ride(20, { live: powerLost })).toEqual([]);
+  });
+
+  it("lets a power meter sleep at a stop, and only misses it once the rider rides on without it", () => {
+    const silent = { live: powerLost, lastPowerW: 0 };
+    const r = new Ride();
+    r.ride(30);
+    // Coasting to a stop, three minutes there, then the meter wakes up with the pedals.
+    expect(r.ride(40, { ...silent, speedKmh: 20 })).toEqual([]);
+    expect(r.ride(180, { ...silent, speedKmh: 0 })).toEqual([]);
+    expect(r.ride(60)).toEqual([]);
+    // At the next stop it dies: said when it matters, on leaving.
+    expect(r.ride(180, { ...silent, speedKmh: 0 })).toEqual([]);
+    expect(rules(r.ride(5, { ...silent, speedKmh: 15 }))).toEqual(["power-lost"]);
+  });
+
+  it("still says a signal lost while coasting, a little later", () => {
+    const r = new Ride();
+    r.ride(30);
+    const said = r.ride(60, { live: powerLost, lastPowerW: 0, speedKmh: 45 });
+    expect(said.map((a) => [a.rule, a.atS])).toEqual([["power-lost", 75]]);
+  });
+
+  it("says nothing of it once the finish line is crossed: the rider gets off", () => {
+    const finished = { remainingM: 0, speedKmh: 30 };
+    const r = new Ride();
+    r.ride(30);
+    expect(r.ride(20, { live: { lost: ["power", "hr"] }, progress: finished })).toEqual([]);
+    expect(r.ride(60, { progress: finished })).toEqual([]);
   });
 });
 

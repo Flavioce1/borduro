@@ -37,6 +37,8 @@ export interface AlertInput {
   live: LiveFacts;
   /** Normal gaps between FIT writes hide stale values but do not mean the file stopped updating. */
   fileActive?: Partial<Record<"power" | "hr", boolean>>;
+  /** The last power received, W, however old: silent after a 0, a power meter may only be asleep. */
+  lastPowerW?: number;
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
@@ -168,6 +170,12 @@ const CAUTION_COOLDOWN_S = 300;
 export const SIGNAL_CONFIRM_S = 5;
 const SIGNAL_BACK_WINDOW_S = 30;
 const SIGNAL_COOLDOWN_S = 120;
+/**
+ * A power meter can fall asleep when the pedals stop. Silent after 0 W, it is only missed after this long, the time the
+ * game's file needs to show the stop, and never while the rider stands still.
+ */
+const ASLEEP_CONFIRM_S = 45;
+const STANDING_KMH = 1;
 /**
  * Race milestones, in km to go. One said more than 5 % past its distance, behind another alert, gives the distance
  * there is by then; more than 25 % past, it is no longer news. That far before it, it is again.
@@ -460,7 +468,9 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
       if (lost) {
         okSince = undefined;
         lostSince ??= f.nowS;
-        if (lostHandled || f.nowS - lostSince < SIGNAL_CONFIRM_S) return undefined;
+        const lostFor = f.nowS - lostSince;
+        if (lostHandled || lostFor < SIGNAL_CONFIRM_S) return undefined;
+        if (signal === "power" && f.lastPowerW === 0 && (lostFor < ASLEEP_CONFIRM_S || (f.speedKmh ?? Infinity) < STANDING_KMH)) return undefined;
         return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal].lost[f.language] };
       }
       lostSince = undefined;

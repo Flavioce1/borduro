@@ -603,6 +603,7 @@ export class RaceEngine {
         balanceJ: this.session.balanceJ,
         live,
         fileActive: { power: power.fileActive, hr: hr.fileActive },
+        ...(power.lastRaw !== undefined && { lastPowerW: power.lastRaw }),
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
         ...(this.end && { over: true }),
