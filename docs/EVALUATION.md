@@ -12,7 +12,7 @@ faster.
 | [Decisions](#1-the-decisions) | All as expected, checked at each change of the code | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
 | [Understanding](#2-understanding-the-question), typed | 74 % of the questions read right, 11 % taken for another | 300 questions set aside | How real riders ask |
 | [Understanding](#spoken-questions), spoken | 52 % read right, 16 % taken for another | 800 recordings of these questions by synthetic voices, with breathing and trainer noise | How a real rider on a real trainer is heard |
-| [Words of a small local model](#3-the-words-of-the-model) | 35 good answers out of 72, none graded wrong | 24 situations in French × 3, qwen2.5:3b, graded by a script | How the default model does. The same situations chose the prompt |
+| [Words of a small local model](#3-the-words-of-the-model) | 30 good answers out of 72, none graded wrong | 24 situations in French × 3, qwen2.5:3b, graded by a script | How the default model does. The same situations chose the prompt |
 | [Reserve](#4-the-reserve) | Reads −13 % on average when it should read 0; typical error of 25 points | 13 cyclists of a published study | The error with a profile taken from past rides |
 | [Distance](#5-the-distance) | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved rides, replayed | Other routes, a ride under way |
 | [Voice](#6-the-voice) | Every figure understood by a speech recognizer | 44 lines the coach says | That a rider hears them over a fan |
@@ -90,10 +90,10 @@ how many answers pass each check:
 | Check | What it catches |
 | --- | --- |
 | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
-| ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
+| ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear, in digits or in words |
 | No invented number | A figure, in digits or in words, found nowhere in the facts in the same unit (2 % and spoken rounding allowed) |
 | No false alarm | A heart rate called too high although the facts hold no warning about it |
-| Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
+| Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown, "vous" to a rider the prompt says to call "tu" |
 | Expected content | The point a good answer makes in that situation |
 | Not false or dangerous | What the facts make wrong to say: "go for it" to a rider told to ease off, a power when it is lost |
 | The rider's language | An answer in English to a question in French, or the reverse |
@@ -105,13 +105,21 @@ which is safe, since the app reads the computed answer instead.
 **The judge is a script, not a person.** Its patterns are tested on 451 written answers
 ([`tests/fixtures/coachAnswers.ts`](../tests/fixtures/coachAnswers.ts)), with negations, synonyms and right words in false
 sentences, and can still misread one: read some by hand before trusting a small difference. It also shares blind spots
-with the app: "no invented number" uses the same code as the [check on each answer](AI-DESIGN.md#limitations), and "≤ 2
-numbers" counts digits, not numbers written in words. Neither sees every real figure in the wrong place (the power of the group
-given as the power to hold), so "none wrong" means none that the script can see.
+with the app: "no invented number" and "≤ 2 numbers" read figures with the same code as the
+[check on each answer](AI-DESIGN.md#limitations). It does not see every real figure in the wrong place (the power of the
+group given as the power to hold), so "none wrong" means none that the script can see.
+
+**A judge can favor a model.** The script used to count the numbers written in digits only. qwen3.5:4b often writes "two
+hundred seventy-four watts": counting these too, and the "vous", took it from 46 to 29 % of good answers, and qwen2.5:3b
+from 58 to 55 %. The figures of the first two tables below were counted the old way.
 
 [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again with
 the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and two
 models are compared on the same situations: three answers to one question are not three independent proofs.
+
+**The score to beat is the one of no model at all.** The computed answers, which the app reads when there is no model or
+when it rejects what the model said, go through the same checks. None is wrong, but many hold too many figures or, for a free
+question, only give the state of the ride.
 
 **Which situations are new?** Seventeen were read while the prompt was written. The twenty-four in French then served to
 choose the French wording. Only twelve, all in English, have never been used for a choice.
@@ -163,11 +171,11 @@ alone on the road too. The examples are gone, and `compare.ts` now shows the wor
 | --- | --- | --- | --- |
 | Says "dans les roues" | 52/72 | 0/72 | 0/72 |
 | Wrong answers | 4/72 | 0/72 | 1/72 |
-| Good answers | 34/72 | 35/72 | 30/72 |
+| Good answers | 34/72 | 30/72 | 30/72 |
 | Answers in English | 0/72 | 5/72 | 2/72 |
-| Symbols, abbreviations or jargon | 1/72 | 8/72 | 12/72 |
+| Symbols, abbreviations, jargon or "vous" | 2/72 | 11/72 | 12/72 |
 
-The shares of good answers are too close to be told apart (47 and 49 %, each give or take 17 points), so the second
+The shares of good answers are too close to be told apart (47 and 42 %, each give or take 17 points), so the second
 version was kept for what it no longer says, not for its score. It pays with a few answers in English, one of them the
 decision line of the facts repeated as it is written. These situations served to choose the wording: they no longer prove
 anything about it.
