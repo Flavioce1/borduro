@@ -327,6 +327,18 @@ describe("text reader", () => {
     expect(decodeText(out, 32, classes, CHARACTERS, blanks).map((p) => [p.text, p.cut])).toEqual([["2", undefined], ["56", true]]);
   });
 
+  it("sees the foot of a 1, which fills most of the blank before the next digit", () => {
+    // "16" in white on black, in a box 40 pixels high: a stem with its foot, then a wide digit.
+    const data = new Uint8Array(44 * 40 * 4);
+    const fill = (x: number, y: number, w: number, h: number) => {
+      for (let row = y; row < y + h; row++) data.fill(255, (row * 44 + x) * 4, (row * 44 + x + w) * 4);
+    };
+    fill(10, 9, 5, 23);
+    fill(4, 31, 17, 1);
+    for (const x of [27, 35]) fill(x, 9, 5, 23);
+    expect(wideBlanks({ data, width: 44, height: 40, order: "rgba" }, { x: 0, y: 0, w: 44, h: 40 })).toEqual([]);
+  });
+
   it("keeps the size of the text on a wide window", async () => {
     const width = async (w: number, h: number) => {
       let seen: number[] = [];

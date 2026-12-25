@@ -180,8 +180,11 @@ const BLANK_WIDTH = 0.26;
 /** A column whose contrast is under this share of the text's own holds no text. */
 const BLANK_CONTRAST = 0.35;
 
-/** The blanks of a line of text at least this wide, measured on its pixels: what separates an icon from the value next to it. */
-export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH): Blank[] {
+/**
+ * The blanks of a line of text at least this wide, measured on its pixels: what separates an icon from the value next to
+ * it. The rows nearer to the edges of the box than `margin` are not looked at.
+ */
+export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH, margin = 0.22): Blank[] {
   const x0 = Math.max(0, Math.floor(box.x));
   const x1 = Math.min(image.width, Math.ceil(box.x + box.w));
   const row = (share: number) => Math.min(image.height - 1, Math.max(0, Math.round(box.y + box.h * share)));
@@ -194,7 +197,7 @@ export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH): Blank[
   const levels: number[] = [];
   for (let y = row(0); y <= row(1); y++) for (let x = x0; x < x1; x++) levels.push(light(x, y));
   const behind = Float32Array.from(levels).sort()[levels.length >> 1] ?? 0;
-  const [from, to] = [row(0.25), row(0.75)];
+  const [from, to] = [row(margin), row(1 - margin)];
   const contrast: number[] = [];
   for (let x = x0; x < x1; x++) {
     let ink = 0;
@@ -217,7 +220,8 @@ const SPACE_WIDTH = 0.6;
 
 /** The texts of a line, each in its own box: read whole, a long line loses letters. */
 export function textsOf(image: Bitmap, box: Box): Box[] {
-  const spaces = wideBlanks(image, box, SPACE_WIDTH).filter((b) => b.from > 0 && b.to < 1);
+  // Clear of the foot of the letters, where the panel may already end.
+  const spaces = wideBlanks(image, box, SPACE_WIDTH, 0.25).filter((b) => b.from > 0 && b.to < 1);
   const air = (SPACE_WIDTH / 4) * box.h;
   return [...spaces, undefined].map((space, i) => {
     const x = i > 0 ? box.x + spaces[i - 1]!.to * box.w - air : box.x;
