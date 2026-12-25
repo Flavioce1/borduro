@@ -153,6 +153,13 @@ describe("race window", () => {
     expect(within(table).queryByText("Same Group")).toBeNull();
     expect(within(table).queryByText("Dropped Rider")).toBeNull();
   });
+
+  it("says where the riders around come from while there are none", async () => {
+    const { rider } = await inRace();
+    await rider.click(button(/Show the Nearby riders/));
+    const around = screen.getByRole("region", { name: "Nearby riders" });
+    expect(around).toHaveTextContent("In Zwift, the riders around you show here when the Sauce for Zwift app is running");
+  });
 });
 
 describe("end of the race", () => {

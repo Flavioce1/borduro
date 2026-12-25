@@ -172,8 +172,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Ahead": "Devant",
   "Group": "Groupe",
   "Analyze peloton": "Analyser le peloton",
-  "No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).":
-    "Aucun coureur détecté pour le moment. Lance Sauce for Zwift pour voir le tableau complet (nom, drapeau, watts, cardio, cadence, draft).",
+  "No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).":
+    "Aucun coureur détecté pour le moment. Sur Zwift, les coureurs autour de toi s’affichent ici quand l’app Sauce for Zwift tourne (nom, drapeau, watts, cardio, cadence, draft).",
   "Nearby riders, live": "Coureurs autour en direct",
   "Gap": "Écart",
   "HR / Cad.": "FC / Cad.",

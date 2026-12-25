@@ -376,7 +376,7 @@ function StravaStep(props: { status?: StravaStatusMessage; onChange: (s: StravaS
 function SensorsStep() {
   return (
     <div className="grid gap-3">
-      <Hint>{t("Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, alongside Zwift.")}</Hint>
+      <Hint>{t("Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, with or without a game.")}</Hint>
       <SensorPanel />
     </div>
   );
@@ -502,14 +502,14 @@ function RaceStep({ settings, save, change, onSaver }: StepProps) {
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5">{t("Auto-start when you ride")}</FieldLabel>
-          <FieldDescription>{t("Opens the race window as soon as a ride is detected.")}</FieldDescription>
+          <FieldDescription>{t("Opens the race window as soon as a ride is detected in your game.")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-auto-start" checked={settings.autoStartRace} onCheckedChange={(on) => change({ autoStartRace: on })} />
       </Field>
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-rivals">{t("Read nearby riders")}</FieldLabel>
-          <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (names are not saved).")}</FieldDescription>
+          <FieldDescription>{t("Zwift only: name, flag, watts and heart rate from the Sauce for Zwift app (names are not saved). Without Zwift, leave this option as it is.")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => change({ rivalsEnabled: on })} />
       </Field>

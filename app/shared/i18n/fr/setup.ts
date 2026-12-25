@@ -29,8 +29,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Optional": "Facultatif",
   "Connect once; later, “Update from Strava” in Settings or Profile reads only the new rides.":
     "Connecte-toi une fois ; ensuite, « Mettre à jour depuis Strava » dans les réglages ou le profil ne lit que les nouvelles sorties.",
-  "Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, alongside Zwift.":
-    "Facultatif : connecte ton capteur de puissance ou ton home trainer, et ta ceinture cardio. Borduro les lit seulement, en parallèle de Zwift.",
+  "Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, with or without a game.":
+    "Facultatif : connecte ton capteur de puissance ou ton home trainer, et ta ceinture cardio. Borduro les lit seulement, avec ou sans jeu à côté.",
   "The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.":
     "Le serveur du coach transforme les chiffres calculés en une phrase courte. Sans lui, le coach répond quand même avec les chiffres.",
   "The coach computes each answer on this computer: nothing to set up, nothing sent. An AI would say the same in more natural words and take freer questions, such as “should I eat now?”.":
@@ -44,6 +44,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Test the voice": "Tester la voix",
   "Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.":
     "Pose tes questions à voix haute pendant la course. La parole est transcrite sur cet ordinateur et l’enregistrement est supprimé aussitôt.",
+  "Zwift only: name, flag, watts and heart rate from the Sauce for Zwift app (names are not saved). Without Zwift, leave this option as it is.":
+    "Zwift uniquement : nom, drapeau, watts et cardio via l’app Sauce for Zwift (les noms ne sont pas enregistrés). Sans Zwift, laisse cette option telle quelle.",
   "Shortcuts during the race: {attack} Attack?, {status} Status?, {voice} voice question.":
     "Raccourcis pendant la course : {attack} Attaquer ?, {status} Mon état ?, {voice} question à la voix.",
 

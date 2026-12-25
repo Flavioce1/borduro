@@ -600,7 +600,7 @@ export function Race({
             </div>
             {riders.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                {t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
+                {t("No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).")}
               </p>
             ) : (
               <div>

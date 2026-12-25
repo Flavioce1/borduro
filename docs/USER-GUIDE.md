@@ -72,8 +72,8 @@ and speed. It has not been tried over a game in full screen yet: if you do not s
 Borduro does not know, the strip is simply not there.
 
 The distance left can be corrected by hand, and the screen stays awake. **Settings → Auto-start when you ride** (off by
-default) opens the window as soon as a ride is detected. If Borduro stops during a race, it offers to resume it for 10
-minutes, or up to 4 hours while Zwift still records the same ride. After that, the race goes to **History** as
+default) opens the window as soon as a ride is detected in your game. If Borduro stops during a race, it offers to resume
+it for 10 minutes, or up to 4 hours while Zwift still records the same ride. After that, the race goes to **History** as
 interrupted. The window works with a screen reader and with the system's "more contrast" setting.
 
 ### Asking a question

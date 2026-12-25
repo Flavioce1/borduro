@@ -128,7 +128,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Force dark theme during races": "Forcer le thème sombre en course",
   "Useful when the app is in light mode but you want a dark race window.": "Utile si l’application est en mode clair mais que tu veux la fenêtre de course sombre.",
   "Auto-start when you ride": "Démarrage auto quand tu roules",
-  "Opens the race window as soon as a ride is detected.": "Ouvre la fenêtre de course dès qu’une sortie est détectée.",
+  "Opens the race window as soon as a ride is detected in your game.": "Ouvre la fenêtre de course dès qu’une sortie est détectée dans ton jeu.",
   "Voice input (local Whisper)": "Dictée vocale (Whisper local)",
   "Downloading the speech model": "Téléchargement du modèle vocal",
   "Download the speech model ({mb} MB)": "Télécharger le modèle vocal ({mb} Mo)",

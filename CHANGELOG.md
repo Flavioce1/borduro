@@ -213,6 +213,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
   numbers and wording rules more often, and no longer mixes up the limits it was given.
 - Only one Borduro runs at a time: opening it again brings its window forward.
+- The setup and the race window speak to a rider without Zwift too: the sensors work with or without a game, the automatic
+  start waits for a ride in a game, and the riders around come from Zwift only, with Sauce for Zwift.
 - CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
   question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
 - The start and setup screens now show a road bike mounted directly on a folding smart trainer,
