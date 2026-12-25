@@ -30,6 +30,23 @@ describe("readPower", () => {
     expect(power("Je baisse un peu, genre 20 watts ?")).toEqual({ deltaPower: -20 });
   });
 
+  it("reads a change said with what changes, not as a power of 30 W", () => {
+    for (const question of ["can i increase my power by 30 watts", "raise the pace by 30 watts", "je peux augmenter ma puissance de 30 watts", "monter l'allure de 30 watts"]) {
+      expect(power(question), question).toEqual({ deltaPower: 30 });
+    }
+    for (const question of ["should i lower my power by 30 watts", "reduce the effort by 30 watts", "je dois baisser ma puissance de 30 watts", "réduire l'effort de 30 watts"]) {
+      expect(power(question), question).toEqual({ deltaPower: -30 });
+    }
+    expect(power("can i increase my power to 300 watts")).toEqual({ targetPower: 300 });
+    expect(power("je dois baisser ma puissance à 200 watts")).toEqual({ targetPower: 200 });
+  });
+
+  it("reads a power to come down to as that power, not as watts to take off", () => {
+    for (const question of ["can i drop to 200 watts", "should i ease off to 200 watts", "can i lower to 200 w", "cut to 200 watts", "should i back off to 200 watts"]) {
+      expect(power(question), question).toEqual({ targetPower: 200 });
+    }
+  });
+
   it("leaves out the power that only sets the scene", () => {
     expect(power("I'm at 250 watts, can I attack?")).toEqual({});
     expect(power("je suis à 250 W, j'attaque ?")).toEqual({});

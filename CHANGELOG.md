@@ -242,6 +242,13 @@ All notable changes to this project are documented here. The format follows
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
+- The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
+  figures of another rider when a name was also a word of the question, or when two riders share a first name.
+- Questions: "drop to 200 watts", "increase my power by 30 watts" and "30 watts above my threshold" are read as the power
+  they mean, "stay in zone 2" is about the zone, "wait for the sprint" about attacking, and "how long to the finish?" is no
+  longer taken for how long the effort can last.
+- A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
+  answered with the watts of an attack.
 - First-time setup: going back keeps the values typed in the step.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".

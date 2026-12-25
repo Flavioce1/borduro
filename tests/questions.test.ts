@@ -52,6 +52,13 @@ describe("parseQuestion", () => {
     expect(parseQuestion("Z3?")).toEqual({ intent: "zone", zone: 3 });
   });
 
+  it("takes \"stay in zone 2\" for a zone, not for staying in the group", () => {
+    for (const question of ["Should I stay in zone 2?", "Can I stay in zone 4 for 20 minutes?", "stay in Z3?"]) {
+      expect(parseQuestion(question).intent, question).toBe("zone");
+    }
+    expect(parseQuestion("Do I stay in or go across?").intent).toBe("bridge");
+  });
+
   it("reads a power increase in several forms", () => {
     expect(parseQuestion("+80 W")).toEqual({ intent: "attack", deltaPower: 80 });
     expect(parseQuestion("+80 watts?")).toEqual({ intent: "attack", deltaPower: 80 });
@@ -113,6 +120,15 @@ describe("parseQuestion", () => {
     expect(parseQuestion("can you tell me how I'm doing?").intent).toBe("status");
   });
 
+  it("takes waiting for the sprint for an attack to time, waiting for riders for a group question", () => {
+    for (const q of ["should I wait for the sprint?", "wait for the final climb?", "do I wait for the last kilometer?", "j'attends le sprint ?", "j'attends la dernière bosse ?", "j'attaque ou j'attends la montée ?"]) {
+      expect(parseQuestion(q).intent, q).toBe("attack");
+    }
+    for (const q of ["should I wait for the group behind?", "should I wait?", "j'attends les autres ?", "j'attends le groupe ?"]) {
+      expect(parseQuestion(q).intent, q).toBe("bridge");
+    }
+  });
+
   it("understands bridge, rival and peloton questions", () => {
     expect(parseQuestion("should I bridge to the group ahead?").intent).toBe("bridge");
     expect(parseQuestion("stay here or jump across?").intent).toBe("bridge");
@@ -124,6 +140,22 @@ describe("parseQuestion", () => {
     expect(parseQuestion("who is cracking?").intent).toBe("peloton");
     expect(parseQuestion("who's the strongest around me?").intent).toBe("peloton");
     expect(parseQuestion("how are the others doing?").intent).toBe("peloton");
+  });
+
+  it("does not take the time left in the race, or to recover, for the time an effort can last", () => {
+    const other = [
+      "how long to the finish?", "how long until the finish line?", "how many minutes left?", "how much time left?", "how long left in the race?",
+      "how much longer to the finish?", "il reste combien de temps ?", "il reste combien de minutes ?", "combien de temps il reste ?",
+      "combien de temps avant l'arrivée ?", "combien de temps il reste avant la ligne ?",
+      "how long until my reserve is full?", "how long to recover?", "combien de temps pour récupérer ?", "combien de temps pour recharger ma réserve ?",
+    ];
+    for (const q of other) expect(parseQuestion(q).intent, q).toBe("unknown");
+    const hold = [
+      "how long have I got left at this pace?", "how long can I hold this to the finish?", "how much longer?", "how long before I blow?",
+      "il me reste combien de temps à ce rythme ?", "combien de temps il me reste avant d'exploser ?", "combien de temps je tiens ?",
+      "combien de temps je peux tenir avant de récupérer ?",
+    ];
+    for (const q of hold) expect(parseQuestion(q).intent, q).toBe("hold");
   });
 
   it("does not guess an unknown question", () => {
@@ -149,6 +181,21 @@ describe("prepareAnswer", () => {
     expect(r.request.facts.verdict).toBe("partial");
     expect(r.request.facts.attackSeconds).toBe(160);
     expect(r.quickText).toBe("Partly: 300 W for 2 min 40 s at most.");
+  });
+
+  it("counts a power given from the threshold on the rider's critical power", () => {
+    const said = (question: string, language: "en" | "fr" = "en") => {
+      const r = prepareAnswer(question, { ...ctx, language });
+      if (r.kind !== "ready") throw new Error(r.text);
+      return r.quickText;
+    };
+    expect(said("can I hold 50 watts above my threshold for 2 minutes?")).toBe("Yes: you can hold 250 W for 2 min.");
+    expect(said("could I ride 20 watts below FTP for 2 minutes?")).toBe("Yes: you can hold 180 W for 2 min.");
+    expect(said("can I hold 50 watts more than my threshold for 2 minutes?")).toBe("Yes: you can hold 250 W for 2 min.");
+    expect(said("how long can I hold 100 watts over critical power?")).toBe("Partly: 300 W for 2 min 40 s at most.");
+    expect(said("je peux tenir 50 watts au-dessus de mon seuil pendant 2 minutes ?", "fr")).toBe("Oui : 250 W tenables pendant 2 min.");
+    expect(said("je tiens 50 watts de plus que ma FTP pendant 2 minutes ?", "fr")).toBe("Oui : 250 W tenables pendant 2 min.");
+    expect(said("combien de temps je tiens 100 watts au dessus du seuil ?", "fr")).toBe("Partiel : 300 W pendant 2 min 40 s maximum.");
   });
 
   it("uses the increase set by the user", () => {
