@@ -153,6 +153,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A comparison of fourteen free models small enough to run beside a game ([COACH-MODELS.md](docs/COACH-MODELS.md)), with
   the 2,058 answers they gave. None beats the answers the app computes without a model: read one by one, 25 to 44 % of
   what the rider hears with a model holds something false, against 4 % without.
+  The settings now suggest Gemma 4 E4B to those who want one, instead of Llama 3.2 3B, the worst of the six that were read.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
@@ -330,6 +331,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
   answered with the watts of an attack. So is one who only says "Dizzy, can I hold this?".
 - First-time setup: going back keeps the values typed in the step.
+- A model is no longer told that the reserve will be empty when a short record, or fatigue, stops the effort first.
 - First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
   one before.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
@@ -476,6 +478,12 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   are no longer left out. Checked on drawings of the games, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
+- Several games open: with Rouvy and MyWhoosh, or with a Zwift left in its menu, Borduro reads the one being ridden, and
+  no longer takes an old ride left open in another game for the race. Sauce and a Zwift left open have no part in a
+  race ridden elsewhere.
+- Going on in another game during a race keeps the distance to go, also when Borduro was closed in between: 0.6 km was
+  shown instead of 2.7. A race that starts from zero after a warm-up counts from its start, even with its first kilometres
+  unread. Tried with the built app next to drawn games, not on a ride.
 - Rouvy and MyWhoosh: Borduro's memory no longer grows for as long as the game's window is hidden, left on a menu or not
   recognized. Each new try, two or three a minute, kept the last pictures of the one before: close to 5 MB for a window
   of 1600 × 1000.

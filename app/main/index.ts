@@ -191,7 +191,7 @@ function startWatcher(win: BrowserWindow) {
         lastCourse = course;
         send("game:course", course);
       },
-    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
+    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg, running: () => screenReader.runs("zwift") });
   });
 }
 
