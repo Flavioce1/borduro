@@ -383,6 +383,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   ride: the distance to go was several hundred metres too long all race, and the finish was not detected.
 - The finish learned from the game's log is kept across a restart of Borduro and once Zwift saves the ride: the
   distance to go no longer jumps, and a race already finished stays finished.
+- On a very long route, Borduro no longer stops for a moment each time Zwift writes in its log: it searched for every
+  checkpoint again from the start of the ride, which took up to 0.2 s after six hours on 150 km.
 - A race resumed after a restart is still the one it was: Rouvy or MyWhoosh stays its game once closed, a cool-down after
   the finish is not added to its distance, and in a ride joined under way the earlier answers and alerts are no longer
   dated in the future, which kept new ones off the race window.
