@@ -68,7 +68,7 @@ own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DES
 
 | Part | Result | Measured on | What it does not prove |
 | --- | --- | --- | --- |
-| Understanding a question | Typed: **76 % read right**, 11 % taken for another. Spoken, with breathing and trainer noise: **53 % and 18 %** | 300 questions set aside, made up for the project; 800 recordings of them by synthetic voices | How real riders ask, and how they are heard |
+| Understanding a question | Typed: **74 % read right**, 11 % taken for another. Spoken, with breathing and trainer noise: **52 % and 16 %** | 300 questions set aside, made up for the project; 800 recordings of them by synthetic voices | How real riders ask, and how they are heard |
 | Decisions | All as expected, checked at each change | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
 | Phrasing by a small local model | **35 good answers out of 72, none graded wrong**, the others clumsy, beside the point or refused by the app | 24 situations in French × 3, qwen2.5:3b, graded by a script | How other models do. The same situations chose the prompt |
 | Energy reserve | **Reads −13 % on average when riders give up**, where it should read 0; typical error of 25 points | 13 cyclists of a published study | Your own profile. The formula was chosen on these riders |

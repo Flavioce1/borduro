@@ -309,8 +309,9 @@ When no rule matches, [`nearest.ts`](../src/coach/nearest.ts) compares the quest
 [labelled examples](../src/coach/questionExamples.json): the three closest ones (words, and groups of letters, which
 survive a misspelt word) give the intent if they are close enough and agree. Nothing is trained: a question the coach
 did not understand is taught by adding it to the examples. On 200 questions seen by neither, the rules read 73 %, and
-the examples settled 16 of those left over, 15 of them rightly. A trained classifier (logistic regression on the same
-words and letters) did about as well, 18 out of 19, but needs weights that nobody can read or correct.
+the examples settled 16 of those left over, 15 of them rightly. An example must now be a little closer than it was
+then: spoken questions, half misheard, were taken for the wrong one too often. A trained classifier (logistic regression
+on the same words and letters) did about as well, 18 out of 19, but needs weights that nobody can read or correct.
 
 ### Free questions
 

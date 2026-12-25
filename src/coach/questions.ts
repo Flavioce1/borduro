@@ -7,7 +7,7 @@
  * model as a free question. Both are measured on made-up questions of a rider out of breath: scripts/question-eval.
  */
 import { readableQuestion } from "./heard";
-import { HOW_HARD } from "./intentWords";
+import { HOW_HARD, TO_THE_TOP } from "./intentWords";
 import { intentOf } from "./intents";
 import { nearestTo } from "./nearest";
 import { readDurationS, readPower, readRemainingKm, readZone } from "./quantities";
@@ -31,6 +31,8 @@ export interface ParsedQuestion {
   zone?: number;
   /** A hold question about power rather than time: "how hard can I keep going?", "quelle puissance je peux tenir ?". */
   horizon?: boolean;
+  /** An effort to the top of the climb rather than to the finish: "300 W to the top?". */
+  toTop?: boolean;
 }
 
 /** Read on the first question no rule recognizes: about 0.1 s. */
@@ -65,5 +67,6 @@ export function parseQuestion(text: string, { unseen = false }: { unseen?: boole
     ...(overThreshold !== undefined && { overThreshold }),
     ...(zone !== undefined && { zone }),
     ...(intent === "hold" && HOW_HARD.test(q) && { horizon: true }),
+    ...((intent === "hold" || intent === "attack") && durationS === undefined && remainingKm === undefined && TO_THE_TOP.test(q) && { toTop: true }),
   };
 }

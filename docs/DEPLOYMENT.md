@@ -237,13 +237,13 @@ while the model loads, and when Parakeet, which guesses the language, writes in 
 
 Measured in December 2026 with `scripts/hearing-eval/` on 300 questions kept aside (half French, half English), read by
 synthetic voices, mixed with recorded fans, engines and breathing, and captured by the app's own recorder in Chromium.
-"Right" means that the question parser found the expected intent and numbers; for the same questions typed it is 76 %.
+"Right" means that the question parser found the expected intent and numbers; for the same questions typed it is 74 %.
 Seconds per question on a 4-core Linux virtual machine without a GPU, on clips recorded in race noise:
 
 | Model | Download | Words wrong | Right | Right, French | Right, English | 2 threads, median (95th percentile) | 4 threads |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ggml-base-q5_1.bin` | 60 MB | 34 % | 53 % | 50 % | 56 % | 2.4 s (2.6 s) | 1.3 s (1.5 s) |
-| Parakeet Ultra, int8 | 672 MB | 19 % | 62 % | 63 % | 61 % | 0.24 s (0.42 s) | 0.24 s (0.33 s) |
+| `ggml-base-q5_1.bin` | 60 MB | 34 % | 52 % | 50 % | 55 % | 2.4 s (2.6 s) | 1.3 s (1.5 s) |
+| Parakeet Ultra, int8 | 672 MB | 19 % | 61 % | 63 % | 59 % | 0.24 s (0.42 s) | 0.24 s (0.33 s) |
 
 - The times leave out loading the model for Parakeet (about 2 s, 10 s the first time from a slow disk, once per race)
   and include it for `whisper-cli`, as in the app. With Metal, whisper is much faster than here (see above).
@@ -255,6 +255,6 @@ Seconds per question on a 4-core Linux virtual machine without a GPU, on clips r
   the key (no gain), the same level for every recording (worse), a spoken sentence before the question (a small gain,
   for one more file and some lost questions). An initial prompt still makes whisper invent sentences on noise.
 - The gain is clear in French and in race noise (44 % right with whisper, 56 % with Parakeet), and could be chance in
-  English. Questions taken for another one went from 18 % to 16 %, which could be chance too.
-- A 4-bit export understands as much (61 %) for 410 MB. It was left out because only a personal account publishes it.
+  English. Questions taken for another one went from 16 % to 15 %, which could be chance too.
+- A 4-bit export understands about as much (60 %) for 410 MB. It was left out because only a personal account publishes it.
 - Not measured: real riders. Nothing was run on macOS or Windows: the runtime there holds the same functions.

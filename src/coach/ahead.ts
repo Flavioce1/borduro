@@ -1,6 +1,6 @@
 import { featuresAhead, type FeatureAhead } from "../race/ahead";
 import type { CourseProfile } from "../race/course";
-import type { RoadModel } from "../race/timeToFinish";
+import { finishClock, type FinishClock, type RoadModel } from "../race/timeToFinish";
 
 /**
  * "What's ahead?": the climbs and descents of the road ahead, from the course profile, and the next climb for the
@@ -74,6 +74,12 @@ export function buildAheadFacts(c: CourseContext, options: { finishM?: number; p
     ...(finishInM !== undefined && finishInM >= 0 && finishInM <= withinM + 1 && { finishInKm: km1(finishInM) }),
     ...(withEstimates && options.powerW !== undefined && { powerW: Math.round(options.powerW) }),
   };
+}
+
+/** The time to the top of the climb underway, or of the next one, as a function of the power held. */
+export function topClock(c: CourseContext): FinishClock | undefined {
+  const climb = featuresAhead(c.profile, c.positionM, AHEAD_M).features.find((f) => f.kind === "climb");
+  return climb && finishClock(c.profile, c.positionM, climb.endM, c.road);
 }
 
 /** The next climb within AHEAD_M (or before the finish), for the context of any question. */

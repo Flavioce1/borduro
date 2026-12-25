@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuestion } from "../src/coach/questions";
+import { parseQuestion, type Intent } from "../src/coach/questions";
 import { prepareAnswer } from "../src/coach/answer";
 import { validateCoachRequest } from "../src/coach/request";
 import { buildMessage } from "../src/coach/prompt";
@@ -181,6 +181,21 @@ describe("prepareAnswer", () => {
     expect(r.request.facts.verdict).toBe("partial");
     expect(r.request.facts.attackSeconds).toBe(160);
     expect(r.quickText).toBe("Partly: 300 W for 2 min 40 s at most.");
+  });
+
+  it.each<[Intent, string]>([
+    ["status", "Can I recover now? | should I recover? | can I rest now? | Je peux récupérer maintenant ? | Je me repose un peu ?"],
+    ["peloton", "Who should I watch? | Je surveille qui ?"],
+    ["rival", "Dupont est fort ? | Est-ce que Dupont est cuit ?"],
+    ["bridge", "There's a gap of 8 seconds, do I go? | 8 secondes d'écart, j'y vais ? | ils sont 10 secondes devant, j'attaque ?"],
+    // The gap is the rider's own.
+    ["attack", "I've got a gap of 8 seconds, do I push?"],
+    ["attack", "Attack now or wait 2 minutes? | Je peux attaquer maintenant ou dans 5 minutes ? | Should I go in 30 seconds or now?"],
+    // Later, or a reading of the moment: the model answers.
+    ["unknown", "Can I attack in 5 minutes? | can I attack again in 2 minutes? | J'attaque dans 2 minutes ?"],
+    ["unknown", "How's my cadence? | Elle est comment ma cadence ? | Am I pedaling too slow?"],
+  ])("understands as %s: %s", (intent, questions) => {
+    for (const question of questions.split(" | ")) expect(parseQuestion(question).intent, question).toBe(intent);
   });
 
   it("counts a power given from the threshold on the rider's critical power", () => {
