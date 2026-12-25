@@ -263,6 +263,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Fixed
 
+- Texts that did not fit in a small window. In the race window, the distance ridden, the distance left and the time no
+  longer overlap in a long MyWhoosh race, and the source of the data ("MyWhoosh live · screen") goes to a second line
+  instead of ending in an ellipsis. In the pace plan, the estimated time no longer covers the average power, and the
+  open table no longer makes the page scroll sideways. A rider's name cut in the table is whole in its tooltip.
 - Questions that got a sure answer to something else: "8 seconds ahead, do I go?" is about closing a gap, no longer an
   attack of 8 seconds; "can I attack in 2 minutes?" is no longer judged as an attack made now; "300 W to the top?" stops
   at the top of the climb, not at the finish; "can I recover now?" is answered with the reserve and "who should I watch?"
