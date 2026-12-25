@@ -303,6 +303,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Windows: the Pocket voices and the screen reader did not start on a PC without Microsoft's C++ runtime, as a new one.
   The app now brings it.
 - Windows: a voice model held by the antivirus just after its download no longer fails ("EBUSY") or downloads twice.
+- When the network is missing or keeps being cut, the download of a natural voice or of the larger speech model says to
+  check the Internet connection, in the language of the rider, instead of "fetch failed" or "terminated".
+- A natural voice or a larger speech model that does not fit on the disk no longer leaves it full, which also kept the
+  settings and the race from being saved: the part downloaded is removed, and the message gives the size of the model.
 - Windows: a voice question no longer waits behind a game that keeps the processor busy (up to 38 s, now 2 to 3 s on the
   same 4 cores).
 - Windows: with the microphone turned off in the privacy settings, Borduro says where to allow it instead of recording
