@@ -13,8 +13,7 @@ describe("French text of the interface", () => {
     expect(written.filter((text) => /['—]| {2}|\.\.\./.test(text))).toEqual([]);
   });
 
-  it("is written with ordinary spaces: the no-break ones are added by the code", () => {
-    expect(written.filter((text) => /[\u00A0\u202F]/.test(text)).map(visible)).toEqual([]);
+  it("never lets a line start with a punctuation mark", () => {
     expect(Object.values(FR).filter((text) => / [;:!?%»]|« /.test(text))).toEqual([]);
   });
 });
@@ -25,6 +24,7 @@ describe("frenchSpaces", () => {
     ["Oui : tiens 250 W, il te reste 80 % !", "Oui~: tiens 250~W, il te reste 80_%_!"],
     ["Essaie « Attaquer ? » ; puis attends.", "Essaie «~Attaquer_?~»_; puis attends."],
     ["{km} km à {pct} %", "{km}~km à {pct}_%"],
+    ["Prêt\u00A0?", "Prêt_?"],
     ["3,2 W/kg, 90 tr/min, 38 km/h", "3,2~W/kg, 90~tr/min, 38~km/h"],
     // A count and a word may part, and the "s" of "s’est" is no second.
     ["{n} sorties", "{n} sorties"],
