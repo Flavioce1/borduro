@@ -72,20 +72,13 @@ All three first build `whisper-cli` (section 3); packaging stops if the binary f
 
 ### Installing, updating and removing Borduro on Windows
 
-- **Install:** `Borduro-<version>-windows-setup.exe` installs for the current Windows user, without administrator
-  rights, in `%LOCALAPPDATA%\Programs\borduro` (about 480 MB), adds shortcuts on the desktop and in the Start menu, then
-  opens Borduro.
-- **"Windows protected your PC":** the installer is not signed (no certificate yet), so SmartScreen stops a copy
-  downloaded with a browser. Click **More info**, then **Run anyway**.
-- **Update:** run the new installer. If Borduro is open, it offers to close it, which saves as its close button does: a
-  race under way can be resumed. Settings, races and keys stay. There is no automatic update.
-- **Without installing:** `Borduro-<version>-windows-portable.exe` runs from any folder. It unpacks itself in `%TEMP%` at
-  each start, so its window takes about 10 seconds to show, and it uses the same settings and races as the installed app.
-- **Remove:** Windows Settings → Apps → Installed apps → Borduro → **Uninstall**. The rider's data stays in
-  `%APPDATA%\borduro`: settings, races, imported rides, and the voice and speech models (about 280 MB when both are
-  downloaded). Installing again finds it all; to remove everything, delete that folder.
-- **Keys:** API keys and the Strava connection are encrypted for this Windows account. On another computer or account,
-  a copied `%APPDATA%\borduro` keeps the settings and the races, but Borduro asks for the keys again.
+[INSTALL.md](INSTALL.md) tells riders what they will see. Behind it:
+
+- The installer writes to `%LOCALAPPDATA%\Programs\borduro` (about 480 MB) for the current Windows user, without
+  administrator rights. To update, it closes Borduro as its close button does, so a race under way can be resumed.
+- The portable version unpacks itself in `%TEMP%` at each start, and shares its data with the installed app.
+- API keys and the Strava connection are encrypted for this Windows account. On another computer or account, a copied
+  `%APPDATA%\borduro` keeps the settings and the races, but Borduro asks for the keys again.
 
 In CI, `scripts/check-windows-install.mjs` installs, updates and uninstalls with the real installer while Borduro runs,
 and starts the portable version. SmartScreen's message can only be seen on a PC, with a file downloaded by a browser.
@@ -100,8 +93,9 @@ published are the ones that were checked, and writes their SHA-256 sums.
 2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After about half an
    hour the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
    Without the box, the same files stay in the workflow run for 30 days, and no draft is made.
-3. Download them **from the draft with a browser**, on a Mac and on a PC that never had Borduro, and install them as a
-   rider would. macOS and SmartScreen only warn about a file that a browser downloaded: CI cannot see it.
+3. Download them **from the draft with a browser**, on a Mac and on a PC that never had Borduro, and follow
+   [INSTALL.md](INSTALL.md) to the letter. macOS and SmartScreen only warn about a file that a browser downloaded: CI
+   cannot see it.
 4. On the draft, **Publish release**: this creates the tag `v<version>` and makes the files public. If something is
    wrong, delete the draft instead: nothing was public.
 
@@ -151,6 +145,8 @@ There is no Apple Developer certificate yet, so the macOS app is signed ad hoc (
 - macOS ties a permission to the signature, and an ad hoc signature changes with each build. After **every update** the
   rider must allow Screen Recording again (needed only to read Rouvy or MyWhoosh), often by removing Borduro from the
   list and adding it back. A Developer ID certificate, the same from one version to the next, would end this.
+  For the same reason, macOS may ask for the Mac password after an update, before the window shows, to give the new
+  version the key that protects the API keys (`borduro Safe Storage` in the keychain). Not yet seen on a Mac.
 - Two copies of the app with the same identifier share one permission, tied to the signature of only one of them. A test
   build installed beside the usual app needs its own identifier: set `CFBundleIdentifier` in its `Info.plist` with
   `PlistBuddy`, then sign it again with

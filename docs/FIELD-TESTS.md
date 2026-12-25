@@ -26,7 +26,7 @@ Run: `npm run dev` **from the macOS Terminal app** (see "Bluetooth permission").
 
 ## Bluetooth permission (macOS)
 On the first "Connect", macOS asks for Bluetooth access. If the window freezes:
-System Settings > Privacy & Security > Bluetooth, allow "Electron"
+System Settings > Privacy & Security > Bluetooth, allow "Electron", or "Borduro" once installed
 (or the Terminal that launched `npm run dev`), then restart.
 
 ## Hardware
@@ -154,6 +154,24 @@ To fill in afterwards:
 | Alert timing and frequency during a real race | Not yet run |
 | No overlap between alerts, answers and interface sounds | Not yet run |
 
+## Installing a release on a Mac (not yet run)
+
+**Status: never run with a file downloaded by a browser**, the only one macOS warns about. CI checks the signature of the
+app in each `.dmg` and starts it. On a Mac that never had Borduro, with [INSTALL.md](INSTALL.md) open:
+
+1. Download the `.dmg` with Safari, install it and open Borduro. Note the exact message and buttons of macOS, then
+   whether **Open Anyway** works as written. "Damaged" instead means the signature is broken: nothing to publish.
+2. In the setup, note when macOS asks for the Documents folder. Refuse once: the step **Zwift rides** should say so.
+3. Connect a sensor and ask a question out loud: Bluetooth, then the microphone, are asked for once.
+4. Save an API key, then install another build over this one. Note whether macOS asks for the Mac password, and which
+   permissions it asks for again.
+
+| Check | Result |
+| --- | --- |
+| Install from a browser download | Not yet run |
+| Permissions at the first start | Not yet run |
+| Update over an installed version | Not yet run |
+
 ## On a Windows PC (not yet run)
 
 **Status: never run on a rider's PC.** CI's Windows machines install, start, update and remove the app, drive it from the
@@ -161,7 +179,8 @@ setup to the review, ask it a recorded question and play its local voices. They 
 no OneDrive account and no antivirus at work, and run Windows Server in English. This is what is left for a real PC:
 
 1. Download the installer with a browser and open it. Note SmartScreen's message, any reaction of the antivirus, and the
-   time until the window shows. Do the same with the portable version.
+   time until the window shows. Do the same with the portable version. Check the download with the PowerShell command of
+   [INSTALL.md](INSTALL.md), and note whether Smart App Control is on: it may block the app with no way around.
 2. Open Zwift, then Rouvy and MyWhoosh. Note whether Borduro names the game and shows its icon, and for Zwift the folder
    in use (Documents, OneDrive or `%LOCALAPPDATA%`) and whether the older rides are listed.
 3. Start a race with the game in full screen, then in a window. The race window should stay in front, without the game

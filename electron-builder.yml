@@ -26,6 +26,8 @@ electronFuses:
 beforePack: scripts/whisper/check-bundled.cjs
 mac:
   category: public.app-category.sports
+  # What ONNX Runtime (voices, number reader) needs; Electron alone would start on 13.0.
+  minimumSystemVersion: "13.4"
   icon: build/icon.png
   # No Apple Developer certificate yet: "-" signs the whole app ad hoc. Without it only Electron's own binary keeps a
   # signature, which no longer matches the app, and macOS calls a downloaded copy "damaged" with no way to open it.
@@ -51,6 +53,7 @@ mac:
         - x64
   extendInfo:
     NSBluetoothAlwaysUsageDescription: Borduro reads your power, heart rate and cadence sensors, read-only, during your races.
+    NSDocumentsFolderUsageDescription: Borduro reads the rides that Zwift keeps in your Documents folder, to build your power profile.
     NSMicrophoneUsageDescription: Borduro records your question only when you press the microphone button, then transcribes it locally.
 dmg:
   artifactName: Borduro-${version}-mac-${arch}.${ext}

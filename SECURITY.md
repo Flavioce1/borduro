@@ -2,7 +2,9 @@
 
 ## Supported versions
 
-Borduro is in early development. Only the latest commit on `main` receives security fixes.
+Borduro is in early development. Only the latest [release](https://github.com/Flavioce1/borduro/releases) and the latest
+commit on `main` receive security fixes. The app does not update itself: a fix reaches you when you
+[install the new version](docs/INSTALL.md#update).
 
 ## Reporting a vulnerability
 
