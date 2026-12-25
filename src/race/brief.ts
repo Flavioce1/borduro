@@ -1,5 +1,5 @@
 import { featuresAhead } from "./ahead";
-import { altitudeAt, STEP_M, type CourseProfile } from "./course";
+import { altitudeAt, END_MARGIN_M, STEP_M, type CourseProfile } from "./course";
 
 /**
  * The course in one line before the start: its distance, how many climbs, and whether the finish rises.
@@ -29,7 +29,7 @@ export function courseBrief(course: CourseProfile, toM: number): CourseBrief | u
   if (knownToM < Math.min(toM, 1000)) return undefined;
   const climbs = features.filter((f) => f.kind === "climb");
   const last = climbs[climbs.length - 1];
-  const finish = knownToM >= toM - 1 && last && last.endM >= toM - FINISH_MARGIN_M ? last : undefined;
+  const finish = knownToM >= toM - END_MARGIN_M && last && last.endM >= toM - FINISH_MARGIN_M ? last : undefined;
   return {
     km: round1(toM / 1000),
     climbs: climbs.length,

@@ -183,6 +183,20 @@ describe("buildCourse", () => {
     expect(altitudesBetween(c, 4900, 5400).altM).toHaveLength(6);
   });
 
+  it("keeps the profile of a point-to-point route when a ride went on past its end", () => {
+    // Up to 50 m high at the finish, then 300 m on the flat: not a second lap from the bottom.
+    const p2p = route({ name: "Out", routeM: 5000, leadinM: 0 });
+    const road = (d: number) => Math.min(d, 5000) / 100;
+    const c = buildCourse({ route: p2p }, [{ route: p2p, track: track(road, 5300) }]);
+    if (!c) throw new Error("no course");
+    expect(c).toMatchObject({ confidence: "medium", passes: 1, loop: false });
+    expect(altitudeAt(c, 100)).toBeCloseTo(1);
+    expect(covers(c, 0, 5000)).toBe(true);
+    // The same on the ride under way, once past the line.
+    const own = buildCourse({ route: p2p, track: track(road, 5300) }, []);
+    expect(own).toMatchObject({ confidence: "high", passes: 1 });
+  });
+
   it("holds the last known altitude when the ride stopped just short of the line", () => {
     const p2p = route({ name: "Out", routeM: 5000, leadinM: 0 });
     const short: AltitudeTrack = { fromM: 0, stepM: 20, altM: track((d) => d / 100, 4980).altM };

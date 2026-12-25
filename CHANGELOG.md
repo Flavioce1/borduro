@@ -398,6 +398,16 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
   Borduro.
+- A climb ridden once is announced at its foot, with its whole length. The road was unknown again when that ride had gone on
+  past the summit, a false flat kilometres before the foot passed for its start, the answers stopped at 10 km, and a climb
+  to the finish that starts early in the ride could go unannounced. When the earlier ride stopped halfway up, the end of
+  the known road no longer passes for the summit: "how hard can I go to the top?" got 504 W for a minute, with half an
+  hour to climb.
+- The time and the power to the finish follow the road when the finish falls up to 200 m past the end of the route, as the
+  game or a rounded distance can put it. At the foot of a simulated climb of 54 minutes, the answer counted 20.
+- In a race of many short laps, the distance to go no longer drifts by 50 m or more after the second lap.
+- The relief kept with a race goes up to the finish on a road never ridden before: its last 40 seconds were missing, and
+  the highest point of the image to share was too low after a finish at a summit.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
