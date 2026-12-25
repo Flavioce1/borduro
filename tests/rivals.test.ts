@@ -60,6 +60,23 @@ describe("rivals and groups (phase 4)", () => {
     expect(tired.verdict).toBe("stay");
   });
 
+  it("does not send the rider across at a power they never held that long", () => {
+    // 100 s at 377 W, when the best minute of all the rides is 330 W: the reserve alone would allow it.
+    const context = {
+      model: { cp: 260, wPrime: 22_000 }, power: { status: "ok" as const, value: 250 }, avg30s: 250, balanceJ: 22_000, speedKmh: 40, nowMs: 0,
+      rivals: { updatedAtMs: 0, source: "sauce" as const, nearby: [{ id: "1", name: "A", gapS: 8, powerW: 300, speedKmh: 40 }] },
+    };
+    const rider = { cpW: 260, wPrimeKJ: 22, best5sW: 700, best1minW: 330, profileRides: 40, weekRides: 3, weekHours: 4, weekKm: 120, monthHours: 16, monthKm: 480 };
+    const said = (question: string, language: "en" | "fr", known = true) => {
+      const answer = prepareAnswer(question, { ...context, language, ...(known && { rider }) });
+      return answer.kind === "ready" ? answer.quickText : answer.text;
+    };
+    expect(said("should I bridge?", "en", false)).toMatch(/^Yes: bridge at 378 W for 1 min 40 s/);
+    expect(said("can I do 378 W for 100 seconds?", "en")).toMatch(/^Partly: 378 W for \d+ s at most/);
+    expect(said("should I bridge?", "en")).toBe("No: stay in your group, closing 8 s at 378 W for 1 min 40 s is more than you can hold.");
+    expect(said("je saute ?", "fr")).toBe("Non : reste dans ton groupe, boucher 8 s à 378 W pendant 1 min 40 s, c'est plus que ce que tu peux tenir.");
+  });
+
   it("assesses the level of a rival ahead without exposing their personal name", () => {
     const facts = assessRival({ rider: nearby[0]!, myCpW: 250, myWeightKg: 70 });
     expect(facts.level).toBe("stronger");
