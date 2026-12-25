@@ -112,6 +112,15 @@ describe("answers written by the model", () => {
     expect(shown).not.toContain("Yes, go for it. Hold 2");
   });
 
+  it("keeps no computed answer under the model's when the code had none", async () => {
+    const { engine } = engineAnswering("Eat now, little and often.", ["Eat now, little and often."]);
+    const ex = await engine.ask("should I eat something now?");
+    engine.stop();
+    expect(ex.unanswered).toBe(true);
+    expect(ex.text).toBe("Eat now, little and often.");
+    expect(ex.quickText).toBe(ex.text);
+  });
+
   it("gives the computed answer instead of a sentence with an invented figure", async () => {
     const { engine, shown } = engineAnswering("Yes, go. Push 410 watts to the line.", ["Push 410 watts to the line. And"]);
     const ex = await engine.ask("can I do 280 W?");

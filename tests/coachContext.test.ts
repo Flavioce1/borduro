@@ -379,6 +379,36 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(ask("should I drink?", { power: { ...stale, fileActive: true } })).not.toMatch(/lost/);
   });
 
+  it("gives the figure a free question asks for, or says that it cannot answer", () => {
+    const ask = (question: string, over: Partial<AnswerContext> = {}) => {
+      const r = prepareAnswer(question, { ...base, ...over });
+      if (r.kind !== "ready" || r.request.kind !== "free") throw new Error(question);
+      return { text: r.quickText, unanswered: r.unanswered };
+    };
+    const said: [string, string, string, string][] = [
+      ["what's my heart rate?", "Heart rate 150 bpm.", "mon cardio est à combien ?", "Cardio à 150 bpm."],
+      ["what's my cadence?", "Cadence 90 rpm.", "quelle est ma cadence ?", "Cadence à 90 tr/min."],
+      ["how fast am I going?", "Speed 36 km/h.", "quelle est ma vitesse ?", "Vitesse 36 km/h."],
+      ["how many watts am I doing?", "You're at 240 W.", "je suis à combien de watts ?", "Tu es à 240 W."],
+      ["how far to the finish?", "9 km to go.", "il reste combien de kilomètres ?", "Il reste 9 km."],
+      ["how long to the finish?", "About 15 min to the finish.", "combien de temps avant l'arrivée ?", "Environ 15 min jusqu'à l'arrivée."],
+      ["how long have I been riding?", "You've been riding for 30 min.", "ça fait combien de temps que je roule ?", "Tu roules depuis 30 min."],
+    ];
+    for (const [en, answerEn, fr, answerFr] of said) {
+      expect(ask(en), en).toEqual({ text: answerEn, unanswered: undefined });
+      expect(ask(fr, { language: "fr" }), fr).toEqual({ text: answerFr, unanswered: undefined });
+    }
+    // Lost, or never known: said as such.
+    expect(ask("what's my heart rate?", { hr: { status: "stale", lastRaw: 150, ageMs: 9000 } }).text).toBe("Heart rate signal lost.");
+    expect(ask("how many watts am I doing?", { power: { status: "stale", lastRaw: 200, ageMs: 9000 } }).text).toBe("Power signal lost.");
+    expect(ask("what's my heart rate?", { hr: { status: "missing" } }).text).toBe("I don't know your heart rate.");
+    // Nothing the code can answer, a figure of another moment included.
+    for (const question of ["should I eat something now?", "what's the capital of France?", "what was my max heart rate?"]) {
+      expect(ask(question), question).toEqual({ text: "I can't answer that without an AI model. Reserve 75%.", unanswered: true });
+    }
+    expect(ask("je dois manger ?", { language: "fr" }).text).toBe("Je ne peux pas répondre à ça sans modèle d'IA. Réserve 75 %.");
+  });
+
   it("keeps rider names out of a free question", () => {
     const now = Date.now();
     const r = prepareAnswer("where is Zed Rider from?", {
