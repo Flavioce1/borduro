@@ -202,6 +202,18 @@ describe("heart-rate caution", () => {
   });
 });
 
+describe("a reserve level under a warning sign", () => {
+  it("is said without a power: the rider was just told to ease off", () => {
+    const nearMax = { mode: "ride" as const, live: { ...freshPower, hr: 186 }, progress: null };
+    const r = new Ride();
+    expect(r.ride(40, nearMax).map((a) => a.rule)).toEqual(["caution-hr-near-max"]);
+    expect(r.ride(120, { ...nearMax, pct: 24 }).map((a) => a.text)).toEqual(["Reserve under 25%."]);
+    const fr = new Ride();
+    fr.ride(40, { ...nearMax, language: "fr" });
+    expect(fr.ride(120, { ...nearMax, pct: 24, language: "fr" }).map((a) => a.text)).toEqual(["Réserve sous 25 %."]);
+  });
+});
+
 describe("sensor lost and back", () => {
   it("says a lost signal after 5 seconds, and that it is back once it is steady again", () => {
     const r = new Ride();
