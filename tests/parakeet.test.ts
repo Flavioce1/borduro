@@ -103,6 +103,8 @@ async function voice({ behaviour = {}, installed = true, addon = true, whisper =
     },
     parakeet,
   });
+  // Questions are asked in a race; it begins before the model is found, so that each test starts its own worker.
+  input.race(true);
   await parakeet.model.refresh();
   return { input, parakeet, workers, published, whisperDownloads: () => whisperDownloads };
 }
@@ -147,6 +149,15 @@ describe("Parakeet, the larger speech model", () => {
     const missing = await voice({ installed: false });
     missing.input.race(true);
     expect(missing.workers).toHaveLength(0);
+  });
+
+  it("is not loaded again by a question that comes as the race ends", async () => {
+    const { input, workers } = await voice();
+    input.race(true);
+    const late = input.transcribe(silentWav16k(200));
+    input.race(false);
+    await late;
+    expect(workers.map((worker) => worker.killed)).toEqual([true]);
   });
 
   it("is still there for the next races when a race ends during a question", async () => {

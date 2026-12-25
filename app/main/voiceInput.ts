@@ -46,6 +46,7 @@ export class VoiceInput {
   private warmedFor = "";
   /** Seen on a real run (the warm-up or a question): the processor cannot run the engine. */
   private unsupported = false;
+  private racing = false;
 
   constructor(private readonly deps: VoiceInputDeps) {}
 
@@ -139,6 +140,7 @@ export class VoiceInput {
 
   /** Loads the larger model for a race, and gives its memory back afterwards. */
   race(on: boolean): void {
+    this.racing = on;
     const { parakeet } = this.deps;
     if (!on) return parakeet?.stop();
     try {
@@ -150,10 +152,11 @@ export class VoiceInput {
 
   async transcribe(wav: Uint8Array): Promise<TranscribeResult> {
     const started = Date.now();
-    if (this.deps.parakeet?.usable && wav.byteLength > 100) {
-      const whisper = await this.whisperStatus();
+    const status = await this.whisperStatus();
+    // A question that comes as the race ends must not load the larger model again: nothing would give its memory back.
+    if (this.racing && this.deps.parakeet?.usable && wav.byteLength > 100) {
       try {
-        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav, !whisper.ready));
+        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav, !status.ready));
         const ms = Date.now() - started;
         if (!text) return { ok: false, error: t("No speech detected."), ms };
         if (!OTHER_ALPHABET.test(text)) return { ok: true, text, ms };
@@ -163,7 +166,6 @@ export class VoiceInput {
         if (!(e instanceof NotLoaded)) console.error("Parakeet failed:", e);
       }
     }
-    const status = await this.whisperStatus();
     if (!status.ready || !status.binaryPath || !status.modelPath) {
       // No model yet: say its size and where to get it, never download it unasked.
       if (status.state === "needs-model") {
