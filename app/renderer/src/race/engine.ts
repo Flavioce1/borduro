@@ -125,10 +125,10 @@ export class RaceEngine {
   /** The road ridden so far, held once the finish is reached: the cool-down is not part of the race. */
   private stretch: RiddenStretch | undefined;
   /**
-   * The finish, once reached: when (on the session's clock), whether the game itself logged it, and what was measured
-   * of the race until there, taken when the first power of the cool-down comes in.
+   * The end of the race, at the finish or where the rider gave it up: when (on the session's clock), whether the game
+   * itself logged the finish, and what was measured of the race until there, taken when the first power after it comes in.
    */
-  private finish: { t: number; logged: boolean; race?: Pick<RaceJournal, "summary" | "trace"> } | undefined;
+  private end: { t: number; logged: boolean; race?: Pick<RaceJournal, "summary" | "trace"> } | undefined;
   /** The road saved before a restart, until the game's distance is known again. */
   private savedRoad: RiddenRoad | undefined;
 
@@ -200,7 +200,7 @@ export class RaceEngine {
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     // Closed after the finish: the cool-down is still not part of the race.
     if (this.savedRoad && r.remainingM !== undefined && r.remainingM <= 0) {
-      this.finish = { t: this.clock.now(), logged: true, race: { summary: journal.summary, ...(isRaceTrace(journal.trace) && { trace: journal.trace }) } };
+      this.end = { t: this.clock.now(), logged: true, race: { summary: journal.summary, ...(isRaceTrace(journal.trace) && { trace: journal.trace }) } };
     }
     this.game = isGameApp(journal.game) ? journal.game : journal.sensorsOnly ? undefined : "zwift";
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
@@ -492,9 +492,9 @@ export class RaceEngine {
     }
   }
 
-  /** Power read from the game's file comes up to 40 s late: only a sample from after the finish ends the race. */
+  /** Power read from the game's file comes up to 40 s late: only a sample from after its end closes the race. */
   private addPower(watts: number, t: number): void {
-    if (this.finish && t > this.finish.t) this.finish.race ??= this.measures();
+    if (this.end && t > this.end.t) this.end.race ??= this.measures();
     this.session.addPower(watts, t);
   }
 
@@ -543,18 +543,20 @@ export class RaceEngine {
     const progress = this.progress();
     const t = this.demo ? this.elapsedS() : this.clock.now();
     const logged = progress?.finished === true;
+    // Given up before the finish: out of the game's ride, or with the game closed on it. Until the rider begins another ride.
+    const left = this.distance.rideOver || (this.gameClosed && this.distance.lastSampleMs !== undefined);
     // The distance to go can fall silent after the finish: the race is still over.
-    const arrived = progress ? progress.remainingM <= 0 : this.finish !== undefined;
-    if (arrived && this.finish) {
+    const over = progress ? progress.remainingM <= 0 || left : this.end !== undefined;
+    if (over && this.end) {
       // The distance typed can fall short of the line where the game then puts the finish: the race goes on to it.
-      const further = logged && !this.finish.logged && t - this.finish.t > FINISH_LOG_LAG_S;
-      this.finish.logged ||= logged;
+      const further = logged && !this.end.logged && t - this.end.t > FINISH_LOG_LAG_S;
+      this.end.logged ||= logged;
       if (!further) {
         if (this.stretch) this.stretch = completeStretch(this.stretch, this.distance.ridden());
         return;
       }
     }
-    this.finish = arrived ? { t, logged } : undefined;
+    this.end = over ? { t, logged } : undefined;
     const doneM = this.demo?.doneM();
     const stretch = this.demo ? doneM !== undefined && { distanceM: doneM } : this.distance.ridden();
     if (stretch) this.stretch = stretch;
@@ -590,8 +592,6 @@ export class RaceEngine {
     });
     const { pending, toldToStop, lastAnswerMs } = this.questions;
     const progress = this.progress();
-    // Past the finish, or before it: out of the game's ride, or with the game closed on it.
-    const over = this.finish !== undefined || this.distance.rideOver || (this.gameClosed && this.distance.lastSampleMs !== undefined);
     const course = this.courseContext();
     const alert = this.monitor.tick(
       {
@@ -604,7 +604,7 @@ export class RaceEngine {
         fileActive: { power: power.fileActive, hr: hr.fileActive },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
-        ...(over && { over }),
+        ...(this.end && { over: true }),
         ...(course && { course }),
       },
       {
@@ -694,7 +694,7 @@ export class RaceEngine {
 
   /** Journal saved on the computer: summary, advice and curves. */
   journal(): RaceJournal {
-    const { summary, trace } = this.finish?.race ?? this.measures();
+    const { summary, trace } = this.end?.race ?? this.measures();
     const road = this.stretch ? riddenRoad(this.stretch) : this.savedRoad;
     return {
       date: new Date(this.startedAt).toISOString(),

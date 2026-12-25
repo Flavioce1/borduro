@@ -412,28 +412,48 @@ describe("a game that falls silent, or starts another ride", () => {
     engine.stop();
   });
 
-  it.each([
-    { rider: "left the ride for the menu", inZwift: true, leave: (last: GameProgress) => onGame({ progress: { ...last, saved: true } }), said: [] },
-    { rider: "closed the game", inZwift: true, leave: () => onStatus({ state: "idle" }), said: [] },
-    { rider: "races in a game Borduro does not read, with Zwift closed", inZwift: false, leave: () => onStatus({ state: "idle" }), said: ["power-lost", "hr-lost"] },
-  ])("speaks of a trainer switched off only to a rider who still races: one who $rider", ({ inZwift, leave, said }) => {
+  /** One minute of an 11 km race at 230 W, with alerts. */
+  function minuteOfRace(inZwift = true) {
     const engine = new RaceEngine(model, 11_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", true);
     engine.start();
     onStatus({ state: "idle", game: "zwift" });
     let last: GameProgress = { distanceM: 0, speedKmh: 36, trendSpeedKmh: 36, rideStartMs: START, lastSampleMs: START };
-    for (let s = 1; s <= 60; s++) {
-      vi.advanceTimersByTime(1000);
-      engine.readings.set("power", 230, Date.now());
-      engine.readings.set("hr", 150, Date.now());
-      onPower("power", 230, performance.now() / 1000);
-      last = { ...last, distanceM: 10 * s, lastSampleMs: Date.now() };
-      if (inZwift) onGame({ progress: last });
-    }
-    leave(last);
+    const pedal = (seconds: number, watts: number, inGame = false) => {
+      for (let s = 0; s < seconds; s++) {
+        vi.advanceTimersByTime(1000);
+        engine.readings.set("power", watts, Date.now());
+        engine.readings.set("hr", 150, Date.now());
+        onPower("power", watts, performance.now() / 1000);
+        if (inGame) onGame({ progress: (last = { ...last, distanceM: last.distanceM + 10, lastSampleMs: Date.now() }) });
+      }
+    };
+    pedal(60, 230, inZwift);
+    return { engine, pedal, leave: () => onGame({ progress: { ...last, saved: true } }), close: () => onStatus({ state: "idle" }) };
+  }
+
+  it.each([
+    { rider: "left the ride for the menu", inZwift: true, how: "leave", said: [] },
+    { rider: "closed the game", inZwift: true, how: "close", said: [] },
+    { rider: "races in a game Borduro does not read, with Zwift closed", inZwift: false, how: "close", said: ["power-lost", "hr-lost"] },
+  ] as const)("speaks of a trainer switched off only to a rider who still races: one who $rider", ({ inZwift, how, said }) => {
+    const race = minuteOfRace(inZwift);
+    race[how]();
     vi.advanceTimersByTime(600_000);
-    engine.stop();
+    race.engine.stop();
     for (const key of ["power", "hr"] as const) sensors.liveReadings.clear(key);
-    expect(engine.alerts.map((a) => a.rule)).toEqual(said);
+    expect(race.engine.alerts.map((a) => a.rule)).toEqual(said);
+  });
+
+  it.each(["leave", "close"] as const)("measures a race given up to where the rider left it (%s)", (how) => {
+    const race = minuteOfRace();
+    race[how]();
+    race.pedal(120, 80);
+    race.engine.stop();
+    for (const key of ["power", "hr"] as const) sensors.liveReadings.clear(key);
+    const { summary, road } = race.engine.journal();
+    expect(Math.abs((summary.avgPower ?? 0) - 230)).toBeLessThanOrEqual(5);
+    expect(Math.abs(summary.durationS - 60)).toBeLessThanOrEqual(2);
+    expect(Math.abs((road?.distanceM ?? 0) - 600)).toBeLessThanOrEqual(10);
   });
 
   /** A race of 1 km ridden at 300 W, then `coolDownS` seconds at 100 W past the finish. */
