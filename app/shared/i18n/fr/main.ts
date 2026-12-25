@@ -82,6 +82,10 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The model took too long to answer.": "Le modèle a mis trop de temps à répondre.",
   "No local model server answered. Is Ollama or LM Studio running?": "Aucun serveur de modèle local n’a répondu. Ollama ou LM Studio est-il lancé ?",
   "Could not reach the provider. Check the API address and your connection.": "Impossible de joindre le fournisseur. Vérifie l’adresse de l’API et ta connexion.",
+  "The model gave no usable answer. Try again, or choose another model.":
+    "Le modèle n’a pas donné de réponse utilisable. Réessaie, ou choisis un autre modèle.",
+  "The local model returned error {status}.": "Le modèle local a renvoyé l’erreur {status}.",
+  "The provider returned error {status}.": "Le fournisseur a renvoyé l’erreur {status}.",
   "The local model returned an error: {error}": "Le modèle local a renvoyé une erreur : {error}",
   "The provider returned an error: {error}": "Le fournisseur a renvoyé une erreur : {error}",
   "The model answered in {seconds} s: “{text}”": "Le modèle a répondu en {seconds} s : « {text} »",

@@ -58,10 +58,21 @@ describe("checking the rider's own model", () => {
     [401, "rejected the API key"],
     [404, "Model or address not found"],
     [429, "rate limit or quota"],
-    [500, "returned an error"],
+    [500, "returned error 500"],
   ])("explains a %i of the provider", async (status, message) => {
     vi.stubGlobal("fetch", answer(status, {}));
     expect(await checkCoach(own)).toEqual({ ok: false, message: expect.stringContaining(message) });
+  });
+
+  it.each([
+    ["an answer cut short", { choices: [{ delta: { content: "Hold" }, finish_reason: "length" }] }],
+    ["nothing said", { choices: [{ delta: { content: "" }, finish_reason: "stop" }] }],
+    ["an error without words", { error: {} }],
+  ])("explains %s, without the names the code gives them", async (_name, event) => {
+    vi.stubGlobal("fetch", async (url: string | URL) =>
+      String(url).endsWith("/models") ? new Response("{}") : new Response(`data: ${JSON.stringify(event)}\n\n`, { headers: { "content-type": "text/event-stream" } }),
+    );
+    expect(await checkCoach(own)).toEqual({ ok: false, message: "The model gave no usable answer. Try again, or choose another model." });
   });
 
   it("points to Ollama when no local model answers", async () => {
