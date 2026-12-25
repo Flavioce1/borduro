@@ -24,6 +24,10 @@ describe("coach in French", () => {
     expect(parseQuestion(t("is the rider ahead strong?", undefined, "fr")).intent).toBe("rival");
     expect(parseQuestion(t("how strong are the riders around me?", undefined, "fr")).intent).toBe("peloton");
     expect(parseQuestion(t("how strong is {name}?", { name: "Alice" }, "fr")).intent).toBe("rival");
+    expect(parseQuestion(t("how hard can I keep going?", undefined, "fr"))).toEqual({ intent: "hold", horizon: true });
+    expect(parseQuestion(t("how long can I hold this?", undefined, "fr"))).toEqual({ intent: "hold" });
+    expect(parseQuestion(t("am I in the right zone?", undefined, "fr"))).toEqual({ intent: "zone" });
+    expect(parseQuestion(t("+80 W for 2 min?", undefined, "fr"))).toEqual({ intent: "attack", deltaPower: 80, durationS: 120 });
   });
 
   it("reads French numbers: decimal comma and spoken durations", () => {
