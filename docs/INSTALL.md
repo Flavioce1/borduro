@@ -132,8 +132,8 @@ On a computer managed by a company or a school, the administrator may also have 
    They can come from:
    - Zwift: the folder is found by itself;
    - [Strava](../README.md#connect-strava-optional): optional, a few steps to connect it;
-   - neither? In the step **Zwift rides**, press **Choose folder** and pick a folder that holds your `.fit` files, for
-     example exported from Garmin Connect.
+   - neither? In the step **Zwift rides**, press **Import .fit** and choose your files, for example exported from Garmin
+     Connect.
 3. **Coach AI: you can press Continue.** Without any AI key, your computer works out every figure, decision and alert,
    and the coach says them. An AI model only puts the answers into more natural words, and answers free questions such
    as *"should I eat now?"*. Add your own key or a local model whenever you like in **Settings → Coach AI**.
@@ -186,8 +186,8 @@ below: it still holds the voices and the speech model.
 | What you see | What to do |
 | --- | --- |
 | macOS: no **Open Anyway** button | Open Borduro once more, press **Done**, then look again in Privacy & Security |
-| "No FIT rides found" although you ride on Zwift (macOS) | Allow the Documents folder for Borduro in **Privacy & Security → Files & Folders**, then restart Borduro |
-| **Build my profile** cannot be pressed | Borduro has no ride yet: connect Strava, or choose a folder with `.fit` files in the step **Zwift rides** |
+| "Borduro is not allowed to read this folder" (macOS) | Allow the Documents folder for Borduro in **Privacy & Security → Files & Folders**, then restart Borduro |
+| **Build my profile** cannot be pressed | Borduro has no ride yet: connect Strava, or import `.fit` files in the step **Zwift rides** |
 | "Server unreachable" after **Save and test** | Normal: "Borduro server" is for people who run their own. Continue without it, or choose another line in **Who phrases the answers** |
 | "The sensor did not answer" | Turn the pedals or put the strap on, close the other apps that use the sensor, check the Bluetooth permission (macOS) |
 | Rouvy or MyWhoosh numbers gone after an update (macOS) | See [Update](#update): remove Borduro from the list, add it again, restart |
