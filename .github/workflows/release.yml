@@ -58,7 +58,7 @@ jobs:
           gh run download "$GITHUB_RUN_ID" -n borduro-Windows -D release
           version="$(jq -r .version package.json)"
           cd release
-          # All the files of docs/INSTALL.md, and no other.
+          # The installers a rider can download, and no other file.
           diff <(ls) <(printf "Borduro-$version-%s\n" mac-arm64.dmg mac-x64.dmg windows-portable.exe windows-setup.exe)
           sha256sum Borduro-* > SHA256SUMS.txt
           { echo '```'; cat SHA256SUMS.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
