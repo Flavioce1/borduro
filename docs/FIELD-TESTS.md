@@ -337,7 +337,10 @@ give them all but 10 distances, 12 heart rates, 1 power and 1 speed. No wrong nu
    left out; a wrong number is the thing to report, with its picture.
 6. In a race or an event, note whether the distance starts again from zero at the start, and whether Rouvy's first
    distance is the one ridden.
-7. For Zwift, which is read from its files, take a photo showing both screens five times during the ride.
+7. Ride for a minute without the heart rate strap in the game, then with the strap connected to Borduro only: note what the
+   game writes (0, "--", nothing), and whether Borduro shows the strap.
+8. At the finish, note whether the end is offered at the line, and what Borduro shows on the results page.
+9. For Zwift, which is read from its files, take a photo showing both screens five times during the ride.
 
 | Check | MyWhoosh | Rouvy |
 | --- | --- | --- |
