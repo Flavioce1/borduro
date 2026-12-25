@@ -3,33 +3,33 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Download refused ({status}).": "Téléchargement refusé ({status}).",
   // Global shortcuts (app/main/index.ts)
   "can I attack?": "je peux attaquer ?",
-  "how am I doing?": "comment je suis ?",
+  "how am I doing?": "où j’en suis ?",
 
   // Sensors and dialogs (app/main/index.ts)
   "Unnamed sensor": "Capteur sans nom",
   "Import .fit rides (Garmin, Strava…)": "Importer des sorties .fit (Garmin, Strava…)",
   "FIT files": "Fichiers FIT",
   "Borduro's window keeps stopping. Quit Borduro and open it again: a race in progress is saved and can be resumed.":
-    "La fenêtre de Borduro s’arrête sans cesse. Quitte Borduro puis rouvre-le : une course en cours est enregistrée et peut être reprise.",
+    "La fenêtre de Borduro plante sans arrêt. Quitte Borduro puis rouvre-le : ta course en cours est enregistrée, tu pourras la reprendre.",
   "Export race journal": "Exporter le journal de course",
 
   // Coach server check (app/main/serverCheck.ts)
   "Server reachable, token accepted ({remaining}/{perHour} questions left this hour).":
-    "Serveur joignable, jeton reconnu ({remaining}/{perHour} questions restantes cette heure).",
-  "Server reachable, token accepted.": "Serveur joignable, jeton reconnu.",
-  "Server reachable, but the access token was rejected.": "Serveur joignable, mais jeton d'accès refusé.",
-  "The server returned error {status}.": "Le serveur répond avec l'erreur {status}.",
+    "Serveur joignable, jeton accepté (encore {remaining} questions sur {perHour} cette heure).",
+  "Server reachable, token accepted.": "Serveur joignable, jeton accepté.",
+  "Server reachable, but the access token was rejected.": "Serveur joignable, mais le jeton d’accès est refusé.",
+  "The server returned error {status}.": "Le serveur a renvoyé l’erreur {status}.",
   "No server answered at this address. If you do not run a Borduro server yourself, choose “No AI” above: the coach does not need one. If you do, check the address and that it is started (npm run server).":
     "Aucun serveur n’a répondu à cette adresse. Si tu n’héberges pas ton propre serveur Borduro, choisis « Sans IA » plus haut : le coach n’en a pas besoin. Sinon, vérifie l’adresse et que le serveur est lancé (npm run server).",
 
   // Sauce for Zwift (app/main/rivalsClient.ts)
   Rider: "Coureur",
-  "Sauce returned error {status}.": "Sauce répond avec l'erreur {status}.",
-  "Sauce connected ({n} nearby rider · {km} km to go).": "Sauce connecté ({n} coureur proche · {km} km restants).",
-  "Sauce connected ({n} nearby riders · {km} km to go).": "Sauce connecté ({n} coureurs proches · {km} km restants).",
+  "Sauce returned error {status}.": "Sauce a renvoyé l’erreur {status}.",
+  "Sauce connected ({n} nearby rider · {km} km to go).": "Sauce connecté ({n} coureur proche · {km} km à faire).",
+  "Sauce connected ({n} nearby riders · {km} km to go).": "Sauce connecté ({n} coureurs proches · {km} km à faire).",
   "Sauce connected ({n} nearby rider).": "Sauce connecté ({n} coureur proche).",
   "Sauce connected ({n} nearby riders).": "Sauce connecté ({n} coureurs proches).",
-  "Sauce for Zwift is unreachable at this address.": "Sauce for Zwift injoignable sur cette adresse.",
+  "Sauce for Zwift is unreachable at this address.": "Sauce for Zwift est injoignable à cette adresse.",
 
   // Ride history (app/main/history.ts)
   "No rides found in {dir}.": "Aucune sortie trouvée dans {dir}.",
@@ -38,14 +38,14 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
 
   // Local speech recognition (app/main/whisper.ts, app/renderer/src/race/recorder.ts)
-  "Voice questions ready. Speech stays on this computer.": "Questions à la voix prêtes. La parole reste sur cet ordinateur.",
+  "Voice questions ready. Speech stays on this computer.": "Questions à la voix prêtes. Ta voix reste sur cet ordinateur.",
   "Voice questions ready. A more accurate speech model is available ({size}).":
     "Questions à la voix prêtes. Un modèle vocal plus précis est disponible ({size}).",
   "Voice questions need a speech model ({size}, downloaded once).":
     "Les questions à la voix ont besoin d’un modèle vocal ({size}, téléchargé une seule fois).",
   "Downloading the speech model, {percent}%.": "Téléchargement du modèle vocal, {percent} %.",
   "Checking the speech model…": "Vérification du modèle vocal…",
-  "Download it in Settings.": "Télécharge-le dans les Réglages.",
+  "Download it in Settings.": "Télécharge-le dans les réglages.",
   "The speech model could not be downloaded: {error}.": "Le modèle vocal n’a pas pu être téléchargé : {error}.",
   "The speech model could not be downloaded. {error}": "Le modèle vocal n’a pas pu être téléchargé. {error}",
   "the download stalled": "le téléchargement s’est bloqué",
@@ -59,9 +59,9 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Speech engine not built yet: run npm run whisper:build, or install whisper-cpp.":
     "Moteur vocal pas encore compilé : lance npm run whisper:build, ou installe whisper-cpp.",
   "The speech engine could not start ({error}). Reinstall Borduro; if it still fails, install whisper-cpp.":
-    "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si l’échec continue, installe whisper-cpp.",
+    "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si ça ne suffit pas, installe whisper-cpp.",
   "The speech engine could not start ({error}). Reinstall Borduro; if it still fails, check that your antivirus does not block whisper-cli.exe.":
-    "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si l’échec continue, vérifie que ton antivirus ne bloque pas whisper-cli.exe.",
+    "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si ça ne suffit pas, vérifie que ton antivirus ne bloque pas whisper-cli.exe.",
   "This computer's processor is too old for voice questions (it has no AVX2). Ask with the buttons or the keyboard.":
     "Le processeur de cet ordinateur est trop ancien pour les questions à la voix (il n’a pas l’AVX2). Pose tes questions avec les boutons ou le clavier.",
   "unexpected answer": "réponse inattendue",
@@ -96,7 +96,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "There is not enough space on the disk: the model takes {mb} MB.": "Il n’y a pas assez de place sur le disque : le modèle prend {mb} Mo.",
   "{file} is larger than expected.": "{file} est plus gros que prévu.",
   "{file} was cut short.": "{file} est incomplet.",
-  "{file} stalled.": "{file} s’est bloqué.",
+  "{file} stalled.": "Le téléchargement de {file} s’est bloqué.",
   "{file} is damaged (checksum mismatch).": "{file} est endommagé (somme de contrôle différente).",
 
   // Start-up and checks

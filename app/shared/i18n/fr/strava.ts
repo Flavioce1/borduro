@@ -11,7 +11,7 @@ export const FR_STRAVA: Readonly<Record<string, string>> = {
   "Strava could not be reached: check your Internet connection.": "Strava est injoignable : vérifie ta connexion Internet.",
   "Enter the client ID and client secret of your Strava API application.": "Saisis le Client ID et le Client Secret de ton application API Strava.",
   "Borduro needs access to your activities: tick “View data about your activities” on Strava.":
-    "Borduro a besoin d’accéder à tes activités : coche « Voir les données de vos activités » sur Strava.",
+    "Borduro a besoin d’accéder à tes activités : coche « Consulter les données de vos activités » sur Strava.",
 
   // Sync
   "Connect Strava first.": "Connecte d’abord Strava.",
@@ -54,7 +54,7 @@ export const FR_STRAVA: Readonly<Record<string, string>> = {
     "La connexion Strava enregistrée est illisible sur cet ordinateur. Reconnecte-toi.",
 
   // Profile
-  "{rides}, {n} from Strava": "{rides}, {n} de Strava",
+  "{rides}, {n} from Strava": "{rides}, dont {n} de Strava",
 
   // Disconnecting and partial updates
   "Disconnected on this computer, but Strava could not be told. Remove Borduro in your Strava settings, under My Apps.":

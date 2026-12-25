@@ -1,6 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { longEffortSeconds } from "../engine/longEfforts";
-import { believableSeconds, maxPowerFor, type ShortBests } from "../engine/shortEfforts";
+import { believableSeconds, maxPowerFor, MODEL_FROM_S, shortLimitKnown, type ShortBests } from "../engine/shortEfforts";
 import type { Verdict } from "./decide";
 import { MAX_DURATION_S } from "./live";
 
@@ -60,10 +60,12 @@ export function decideHorizon(
   model: CriticalPowerModel,
   balanceJ: number,
   currentW: number,
-  durationS: number,
+  askedS: number,
   assumed: boolean,
   bests?: ShortBests,
 ): HoldFacts {
+  // Nothing is known of a shorter effort: the answer is then about two minutes, and says so.
+  const durationS = shortLimitKnown(askedS, bests) ? askedS : MODEL_FROM_S;
   const maxPowerW = maxPowerFor(model, balanceJ, durationS, bests);
   const verdict: Verdict = currentW <= maxPowerW ? "go" : currentW <= 1.1 * maxPowerW ? "partial" : "no";
   const hold = holdSeconds(model, balanceJ, currentW, bests);

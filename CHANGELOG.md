@@ -20,6 +20,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
 - The first-time setup imports `.fit` files itself, so a rider without Zwift or Strava can build a profile. It also says
   when the system keeps Borduro out of the rides folder, instead of finding no ride.
+- A rider without any ride can start: the best 5 and 20-minute powers can be typed, in the setup and in Settings. They
+  count like a ride of the day they were typed, with the same safety margin. The profile says which powers were typed,
+  and its curve only shows what was ridden. While no ride gives the best 5 seconds or the best minute, the coach announces
+  no maximum above the 2-minute power, instead of thousands of watts over a few seconds.
 - An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
   curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
   until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
@@ -202,6 +206,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 74 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- The French interface was read again text by text. It uses the words of cyclists ("faire la jonction", "aspiration",
+  "défaillance") and one word for one thing, and no longer reads like a translation.
 - The installers have names that say which computer they are for (`Borduro-0.1.0-mac-arm64.dmg`,
   `Borduro-0.1.0-windows-setup.exe`…). A **Release** workflow, started by hand, builds and checks them, writes their
   SHA-256 sums and can put them in a draft release.
@@ -359,6 +365,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
   riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
   refused these requests, and only the computed text was given.
+- French text follows French typography, in the interface and in the coach's sentences: at the end of a line, a figure
+  no longer parts from its unit, nor a question mark or a colon from its word.
 - In French, a small local model (measured with Qwen2.5 3B) no longer says "reste dans les roues" whatever the question,
   to a rider alone on the road too: it repeated the racing words given as examples in its instructions. They give none
   any more.
@@ -490,6 +498,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Node.js or with a debugger.
 - On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
   longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
+- Borduro no longer asks Google for a spelling dictionary when it starts: nothing is downloaded before the rider asks.
+  The end-to-end check now fails when the window contacts anyone by itself.
 - A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
   access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by

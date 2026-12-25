@@ -1,4 +1,4 @@
-import type { CriticalPowerModel } from "../engine/criticalPower";
+import { sustainablePower, type CriticalPowerModel } from "../engine/criticalPower";
 import { formOf, intensityFactor, LOAD_HISTORY_DAYS, rideLoad, trainingLoad, type Form } from "../engine/load";
 import type { PowerCurvePoint } from "../engine/powerCurve";
 import type { RideStats } from "../history/rideStats";
@@ -13,7 +13,7 @@ export interface RiderFacts {
   cpW: number;
   wPrimeKJ: number;
   weightKg?: number;
-  /** Best efforts over the profile window, in watts (no safety margin: what the rider actually did). */
+  /** Best efforts over the profile window, in watts (no safety margin: what the rider actually did, never typed). */
   best5sW?: number;
   best1minW?: number;
   best5minW?: number;
@@ -193,9 +193,12 @@ export function buildRiderFacts(input: {
   };
   if (input.weightKg !== undefined && input.weightKg > 0) facts.weightKg = round1(input.weightKg);
   const bests: [keyof RiderFacts, number][] = [["best5sW", 5], ["best1minW", 60], ["best5minW", 300], ["best20minW", 1200]];
+  // Powers typed by the rider can be above every ride: what was ridden is then not their best. A best minute under the
+  // 5-minute power comes from easy rides, like the best 5 seconds next to it: neither says what the rider can do.
+  const reached = (s: number) => (best(s) ?? 0) >= Math.floor(sustainablePower(model, Math.max(s, 300)));
   for (const [key, s] of bests) {
     const w = best(s);
-    if (w !== undefined) (facts as unknown as Record<string, number>)[key] = w;
+    if (w !== undefined && reached(Math.max(s, 60))) (facts as unknown as Record<string, number>)[key] = w;
   }
   if (newest !== undefined) facts.newestRideDays = Math.floor((nowMs - newest) / DAY_MS);
   if (lastHard !== undefined) facts.daysSinceHard = Math.floor((nowMs - lastHard) / DAY_MS);
