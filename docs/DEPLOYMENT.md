@@ -65,7 +65,7 @@ shows with each permission request are in `extendInfo` (English) and `build/fr.l
   addon and its ONNX Runtime library for each target architecture in `build/tts-runtime/<platform>-<arch>/` (ignored by
   git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
   outside the asar archive. The voice model itself (~221 MB) is never packaged: the app downloads it into
-  `userData/voices/` on first use. Without the runtime, the app falls back to the system voices.
+  `userData/voices/` when the rider accepts. Without the runtime, the app falls back to the system voices.
 - **C++ runtime on Windows:** ONNX Runtime for Pocket and the screen reader needs four DLLs of Microsoft's C++ runtime,
   which a new PC does not have. `scripts/fetch-tts-runtime.mjs` copies them from the Visual Studio of the computer that
   builds, next to `onnxruntime_binding.node`: Windows looks there before any other copy, so an older one installed by
@@ -79,7 +79,7 @@ All three first build `whisper-cli` (section 3); packaging stops if the binary f
 
 [INSTALL.md](INSTALL.md) tells riders what they will see. Behind it:
 
-- The installer writes to `%LOCALAPPDATA%\Programs\borduro` (about 480 MB) for the current Windows user, without
+- The installer writes to `%LOCALAPPDATA%\Programs\borduro` (about 380 MB) for the current Windows user, without
   administrator rights. To update, it closes Borduro as its close button does, so a race under way can be resumed.
 - The portable version unpacks itself in `%TEMP%` at each start, and shares its data with the installed app.
 - API keys and the Strava connection are encrypted for this Windows account. On another computer or account, a copied
