@@ -92,6 +92,8 @@ export interface RaceJournal {
   source: string;
   /** The app ridden in, when it was not Zwift. */
   game?: GameApp;
+  /** No game was seen during the race. Absent from older journals: they read as Zwift. */
+  sensorsOnly?: boolean;
   /** Absent from journals saved before rides were coached: those are races. */
   mode?: RideMode;
   /** Target distance of a race; 0 for a ride. */
@@ -430,7 +432,7 @@ export interface CoachApi {
    * which answers a sample question; `models` lists the models the provider offers, when it says.
    */
   checkCoach(): Promise<{ ok: boolean; message: string; models?: string[] }>;
-  /** Models offered by the rider's own provider or local server (empty with the Borduro server). */
+  /** Models offered by the rider's own provider or local server (empty with the Borduro server, or without an AI). */
   listAiModels(): Promise<string[]>;
   checkSauce(): Promise<{ ok: boolean; count?: number; message: string }>;
   stravaStatus(): Promise<StravaStatusMessage>;

@@ -110,8 +110,8 @@ async function run() {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
     setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : process.env.SHOT_THEME || "light", language: process.env.SHOT_LANG || "en",
-    // Nothing listens there for the film: a visitor who has just installed Borduro has no coach AI either.
-    activitiesDir, serverUrl: `http://127.0.0.1:${SET === "film" ? 9 : server.address().port}`, token: "shots",
+    // No coach AI in the film, as for a visitor who has just installed Borduro.
+    activitiesDir, aiMode: SET === "film" ? "none" : "server", serverUrl: `http://127.0.0.1:${server.address().port}`, token: "shots",
     voiceEnabled: false, sfxEnabled: false, weightKg: 72, recentKm: [31.6, 42, 23.5],
   }));
   if (SET === "dark" || SET === "share") {

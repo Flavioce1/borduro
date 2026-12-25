@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listModels, phraseDirect, visibleAnswer } from "../app/main/directLlm";
 import type { CoachRequest } from "../src/coach/request";
-import { DEFAULT_SETTINGS, normalizeSettings, SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks, type Settings } from "../app/shared/settings";
+import { AI_MODES, DEFAULT_SETTINGS, normalizeSettings, SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks, type Settings } from "../app/shared/settings";
 
 const request: CoachRequest = { kind: "status", facts: { balancePercent: 82, cp: 230, profileLikelyLow: false }, language: "fr" };
 
@@ -230,7 +230,12 @@ describe("own AI settings", () => {
     expect(s.anthropicModel).toBe(DEFAULT_SETTINGS.anthropicModel);
     expect(s.openaiBaseUrl).toBe("https://api.mistral.ai/v1");
     expect(s.localBaseUrl).toBe("");
-    expect(normalizeSettings({ aiMode: "gemini" }).aiMode).toBe("server");
+    expect(normalizeSettings({ aiMode: "gemini" }).aiMode).toBe("none");
+  });
+
+  it("starts without an AI, and keeps the choice of a rider who had one", () => {
+    expect(normalizeSettings({}).aiMode).toBe("none");
+    for (const aiMode of AI_MODES) expect(normalizeSettings({ aiMode }).aiMode).toBe(aiMode);
   });
 
   it("never sends a saved key back to the interface, and keeps it when the mask comes back", () => {

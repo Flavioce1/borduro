@@ -1,4 +1,4 @@
-import { ChevronDown, Mic, Moon, Send, Square, Sun, Users, Volume2, VolumeX, X } from "lucide-react";
+import { Activity, ChevronDown, Mic, Moon, Send, Square, Sun, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/affectui/badge";
 import { Spinner } from "@/components/affectui/spinner";
@@ -324,7 +324,7 @@ export function Race({
         <header className="race-header">
           <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
             <p className="race-source">
-              {!demo && <GameIcon game={engine.game ?? "zwift"} size={13} />}
+              {!demo && (engine.game ? <GameIcon game={engine.game} size={13} /> : <Activity size={13} className="shrink-0" aria-hidden />)}
               <span className="truncate">{source}</span>
             </p>
             <div className="flex shrink-0 items-center gap-0.5">

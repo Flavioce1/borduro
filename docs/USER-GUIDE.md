@@ -23,7 +23,7 @@ the code; with one, the model phrases them. Nothing of it is saved, neither in t
 <img src="images/setup.jpg" alt="First-time setup: the During the race step, with the switch that lets the coach speak first" width="560">
 
 Nine short steps: language, Zwift rides folder (found automatically), weight and safety margin, Strava (optional),
-sensors, coach AI with a test question, voice, race options, then a summary. Everything can be changed later in
+sensors, coach AI (optional), voice, race options, then a summary. Everything can be changed later in
 **Settings**, and **Settings → Run setup again** reopens it.
 
 A race needs a power profile, so the setup asks for at least one ride with power: from Zwift, from Strava, or `.fit`
@@ -129,6 +129,7 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 
 | Choice | What you need | Where the facts go |
 | --- | --- | --- |
+| **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
