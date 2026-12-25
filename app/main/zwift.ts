@@ -3,7 +3,7 @@ import type { CourseMessage, GameProgressMessage, ZwiftRouteInfo } from "../shar
 import { CourseService } from "./course";
 import type { ZwiftFolders } from "./platform";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
-import { rideClosed, watchZwiftLog } from "./zwiftLog";
+import { gameJustOpened, rideClosed, watchZwiftLog } from "./zwiftLog";
 
 export interface ZwiftWatchEvents {
   /** Live distance and speed: on each file write, then every second from the live estimate. */
@@ -64,7 +64,7 @@ export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, opti
     events.onRoute,
     (positions) => zwift.onPositions(positions),
     (content, mtimeMs) => {
-      const last = zwift.onRideClosed(rideClosed(content), Date.now());
+      const last = zwift.onRideClosed(rideClosed(content), Date.now(), gameJustOpened(content));
       if (last) events.onProgress(last);
       course?.onLog(content, mtimeMs);
     },

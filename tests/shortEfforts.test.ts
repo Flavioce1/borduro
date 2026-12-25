@@ -60,6 +60,40 @@ describe("answers near the line and on sprints", () => {
     expect(ask(question, { balanceJ: 0 })).toBe("No: your reserve is empty, ease off.");
   });
 
+  it("does not say that a sprint empties the reserve", () => {
+    // The best efforts stop this one after 13 seconds, with 60% of the reserve left.
+    expect(ask("how long can I hold 700 W?")).toBe("No: 700 W for 13 s at most.");
+    expect(ask("je tiens combien de temps à 700 W ?", { language: "fr" })).toBe("Non : 700 W pendant 13 s maximum.");
+  });
+
+  it("judges the effort of the moment against the finish, like the same power named", () => {
+    const at = (watts: number): Partial<AnswerContext> => ({ power: { status: "ok", value: watts }, avg30s: watts });
+    const finale = { ...at(320), balanceJ: 8000, progress: { remainingM: 500, speedKmh: 42 } };
+    for (const q of ["can I hold 320 watts?", "can I hold this?", "can I hold this to the finish?", "will I make it to the line?", "is this sustainable?"]) {
+      expect(ask(q, finale), q).toBe("Yes: you can hold 320 W to the finish.");
+    }
+    for (const q of ["je tiens jusqu'à l'arrivée ?", "je peux tenir comme ça jusqu'au bout ?", "ça tient ?"]) {
+      expect(ask(q, { ...finale, language: "fr" }), q).toBe("Oui : 320 W tenables jusqu'à l'arrivée.");
+    }
+    // Fifty minutes at this power, and more than an hour to ride.
+    const far = { ...at(258), progress: { remainingM: 40_000, speedKmh: 36 } };
+    for (const q of ["can I hold 258 watts?", "can I hold this to the finish?"]) expect(ask(q, far), q).toBe("Partly: 258 W for 50 min 40 s at most.");
+    // "How long?" asks for a time, and a ride has no finish.
+    expect(ask("how long can I hold this?", finale)).toBe("Partly: 320 W for 1 min 59 s at most.");
+    expect(ask("can I hold this?", { ...finale, mode: "ride", progress: undefined })).toBe("Partly: 320 W for 1 min 59 s at most.");
+  });
+
+  it("says yes to the very power it has just given as the maximum", () => {
+    // 263.7 W to the finish and 284.7 W for 8 minutes, shown as 264 and 285.
+    expect(ask("how am I doing?")).toBe("Reserve 100%. 264 W max to the finish.");
+    expect(ask("can I hold 264 W?")).toBe("Yes: you can hold 264 W to the finish.");
+    expect(ask("can I hold 265 W?")).toMatch(/^Partly/);
+    expect(ask("how hard can I go for 8 minutes?")).toContain("up to 285 W for 8 min");
+    expect(ask("je tiens 285 W pendant 8 minutes ?", { language: "fr" })).toBe("Oui : 285 W tenables pendant 8 min.");
+    // Riding at 263.9 W, the rider was told "264 W max, ease off a little from 264 W".
+    expect(ask("how hard can I go?", { avg30s: 263.9 })).toBe("Yes: up to 264 W for 23 min 41 s, you're at 264 W.");
+  });
+
   it("gives a believable maximum in the last metres", () => {
     for (const remainingM of [100, 50, 20, 5]) {
       const max = Number(ask("how am I doing?", { progress: { remainingM, speedKmh: 45 } }).match(/(\d+) W max/)?.[1]);
