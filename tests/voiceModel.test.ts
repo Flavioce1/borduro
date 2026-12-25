@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLanguage } from "../app/shared/i18n";
 import type { NeuralModelSpec } from "../app/shared/neuralVoice";
 import { downloadModel, isModelInstalled, type FetchLike } from "../app/main/voiceModel";
 
@@ -38,6 +39,7 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-voice-"));
 });
 afterEach(() => {
+  setLanguage("en");
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -106,6 +108,23 @@ describe("neural voice download", () => {
       return server.fetch(url, init);
     };
     expect(await downloadModel(dir, SPEC, { ...fast, fetch: flaky })).toEqual({ ok: true });
+  });
+
+  it("points to the connection when it is missing or keeps being cut, in the app language", async () => {
+    const offline: FetchLike = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const cut: FetchLike = async () =>
+      new Response(new ReadableStream({
+        start: (body) => body.enqueue(new Uint8Array(100)),
+        pull: (body) => body.error(new TypeError("terminated")),
+      }));
+    for (const fetch of [offline, cut]) {
+      setLanguage("en");
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Check your Internet connection." });
+      setLanguage("fr");
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Vérifie ta connexion Internet." });
+    }
   });
 
   it("refuses a damaged file: retried, then reported, and the model is not installed", async () => {
