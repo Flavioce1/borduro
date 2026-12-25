@@ -1,6 +1,6 @@
 import path from "node:path";
 import { t } from "../shared/i18n";
-import { PARAKEET_MB, StillLoading, type Parakeet } from "./parakeet";
+import { NotLoaded, PARAKEET_MB, type Parakeet } from "./parakeet";
 import {
   cleanWhisperOutput,
   describeWhisper,
@@ -160,7 +160,7 @@ export class VoiceInput {
         // It guesses the language, and got it wrong: whisper, which is told the language, answers this question.
       } catch (e) {
         // Whisper answers this question instead.
-        if (!(e instanceof StillLoading)) console.error("Parakeet failed:", e);
+        if (!(e instanceof NotLoaded)) console.error("Parakeet failed:", e);
       }
     }
     const status = await this.whisperStatus();

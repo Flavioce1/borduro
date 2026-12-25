@@ -37,6 +37,7 @@ class FakeWorker implements ParakeetWorker {
   }
   kill(): void {
     this.killed = true;
+    setTimeout(() => this.exit(0));
   }
 }
 
@@ -146,6 +147,20 @@ describe("Parakeet, the larger speech model", () => {
     const missing = await voice({ installed: false });
     missing.input.race(true);
     expect(missing.workers).toHaveLength(0);
+  });
+
+  it("is still there for the next races when a race ends during a question", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { input, workers } = await voice({ behaviour: { answer: "silent" } });
+    for (let race = 1; race <= 3; race++) {
+      input.race(true);
+      const asked = input.transcribe(silentWav16k(200));
+      await vi.waitFor(() => expect(workers.at(-1)!.received).toHaveLength(1), { interval: 1 });
+      input.race(false);
+      await asked;
+    }
+    expect(workers).toHaveLength(3);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("is offered once whisper is ready, and downloaded only when asked", async () => {
