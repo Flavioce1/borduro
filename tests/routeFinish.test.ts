@@ -14,7 +14,8 @@ import {
   type FinishRecord,
   type RideCheckpoints,
 } from "../src/race/routeFinish";
-import { parseRouteLog, progressOfRide, routeOfRide } from "../src/race/routeLog";
+import { parseRouteLog, progressOfRide, routeOfRide, type RouteProgressEvent } from "../src/race/routeLog";
+import { forSeeds, Random } from "./fixtures/random";
 import {
   clockMs,
   DOUCE_FRANCE_LOG,
@@ -75,6 +76,64 @@ describe("route progress in the game's log", () => {
     const samples = [{ t: 0, distanceM: 0 }, { t: 10, distanceM: 100 }];
     expect(rideMetresAt(samples, 0, 5_000)).toBe(50);
     expect(rideMetresAt(samples, 0, 30_000)).toBeUndefined();
+  });
+});
+
+describe("the checkpoints of a long ride", () => {
+  type Sample = { t: number; distanceM?: number };
+  const START = 1_750_000_000_000;
+
+  /** The ride read from its start for one time. */
+  function scan(samples: readonly Sample[], atMs: number): number | null {
+    const t = (atMs - START) / 1000;
+    let before: { t: number; d: number } | undefined;
+    for (const s of samples) {
+      if (s.distanceM === undefined || !Number.isFinite(s.distanceM)) continue;
+      if (s.t <= t) before = { t: s.t, d: s.distanceM };
+      else return before ? before.d + (s.distanceM - before.d) * ((t - before.t) / (s.t - before.t)) : null;
+    }
+    return before && t - before.t < 1 ? before.d : null;
+  }
+
+  /** `oddities` is the share of seconds with a hole, a clock set back or a distance left out. */
+  function madeUp(random: Random, seconds: number, everyS: number, oddities: number) {
+    const samples: Sample[] = [];
+    let t = random.int(0, 3);
+    let d = 0;
+    for (let i = 0; i < seconds; i++) {
+      samples.push({ t, ...(!random.chance(oddities) && { distanceM: random.chance(oddities / 10) ? NaN : Math.round(d * 100) / 100 }) });
+      t += random.chance(oddities) ? random.int(-30, 60) : 1;
+      d += 5 + 6 * random.next();
+    }
+    const n = Math.floor(seconds / everyS);
+    const events: RouteProgressEvent[] = Array.from({ length: n }, (_, i) => ({
+      atMs: START + ((i + 1) * everyS - 5 + (random.chance(oddities) ? random.int(-200, 200) : 0)) * 1000,
+      kind: "checkpoint", k: i + 1, n,
+    }));
+    events.push({ atMs: START + (seconds - 1) * 1000, kind: "complete" }, { atMs: START + (seconds + 900) * 1000, kind: "complete" });
+    return { samples, events };
+  }
+
+  const expected = (samples: readonly Sample[], events: readonly RouteProgressEvent[]) => ({
+    anchorsM: events.filter((e) => e.kind === "checkpoint").map((e) => scan(samples, e.atMs)),
+    completionsM: events.filter((e) => e.kind === "complete").map((e) => scan(samples, e.atMs)),
+  });
+
+  it("are where a reading of the whole ride for each of them puts them", async () => {
+    const { samples, events } = madeUp(new Random(1), 3 * 3600, 15, 0.002);
+    expect(rideCheckpoints(events, samples, START)).toMatchObject(expected(samples, events));
+    await forSeeds(150, (random) => {
+      const ride = madeUp(random, random.int(0, 300), random.int(1, 40), random.pick([0, 0.05, 0.3]));
+      expect(rideCheckpoints(ride.events, ride.samples, START)).toMatchObject(expected(ride.samples, ride.events));
+    });
+  });
+
+  it("are found in one reading of the ride, however many they are", () => {
+    const { samples, events } = madeUp(new Random(2), 6 * 3600, 15, 0);
+    let read = 0;
+    const counted = samples.map(({ t, distanceM }) => ({ distanceM, get t() { read += 1; return t; } }));
+    expect(rideCheckpoints(events, counted, START).anchorsM.filter((a) => a !== null)).toHaveLength(1440);
+    expect(read).toBeLessThan(4 * samples.length);
   });
 });
 

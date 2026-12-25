@@ -10,6 +10,8 @@ import { altitudesBetween, covers, END_MARGIN_M, type CourseProfile } from "./co
  * model (src/game/virtualSpeed.ts) at the power considered, on that step's grade, for the rider's weight, multiplied
  * by a ratio fitted on the ride so far. The time is the sum of step length ÷ speed. Inertia is left out (a short
  * kicker is ridden at its steady speed, not carried over on momentum), and so is any change of draft ahead.
+ * The clock to the finish is asked for a dozen powers in a row, so it first puts the steps together by grade: a long
+ * road asks for no more speeds than a short one (see byGrade).
  *
  * Calibration: the game is faster than the model in a group (draft) and has its own bike and rider physics. The
  * ratio is the model's time over the road actually ridden, at the power actually ridden (30-second average), divided
@@ -76,11 +78,17 @@ export function calibrateSpeed(points: readonly CalibrationPoint[], params: Ride
   return { ratio: Math.round(ratio * 1000) / 1000, seconds: Math.round(realS) };
 }
 
+/** The steps of a road: their lengths, and the grade (percent) of each one. */
+interface Grades {
+  stepsM: number[];
+  gradesPct: number[];
+}
+
 /**
  * Grades (percent) of each step between two ride distances, or undefined when part of the road is unknown. The last
  * END_MARGIN_M can be: the road goes on there as it rose or fell over its last 100 m.
  */
-export function gradesBetween(course: CourseProfile, fromM: number, toM: number): { stepsM: number[]; gradesPct: number[] } | undefined {
+export function gradesBetween(course: CourseProfile, fromM: number, toM: number): Grades | undefined {
   if (!(toM > fromM) || !covers(course, fromM, toM - END_MARGIN_M)) return undefined;
   const { altM, stepM } = altitudesBetween(course, fromM, toM);
   const last = altM.length - 1;
@@ -100,6 +108,29 @@ export function gradesBetween(course: CourseProfile, fromM: number, toM: number)
     gradesPct.push((((altM[last] as number) - (altM[last - back] as number)) / (back * stepM)) * 100);
   }
   return { stepsM, gradesPct };
+}
+
+/** Width of a class of grades, in percent: at a power a rider holds, the time stays within half a second of the sum over every step. */
+const GRADE_CLASS_PCT = 0.05;
+
+/**
+ * The same road with its steps put together by grade, since its time depends on how much of it there is at each grade,
+ * not on where. Each class is ridden at the mean grade of its steps. 250 km then hold about 300 classes instead of
+ * 12,500 steps.
+ */
+function byGrade({ stepsM, gradesPct }: Grades): Grades {
+  const classes = new Map<number, { lengthM: number; sum: number }>();
+  for (let i = 0; i < stepsM.length; i++) {
+    const lengthM = stepsM[i] as number;
+    const gradePct = gradesPct[i] as number;
+    const key = Math.round(gradePct / GRADE_CLASS_PCT);
+    const same = classes.get(key) ?? { lengthM: 0, sum: 0 };
+    same.lengthM += lengthM;
+    same.sum += lengthM * gradePct;
+    classes.set(key, same);
+  }
+  const all = [...classes.values()];
+  return { stepsM: all.map((c) => c.lengthM), gradesPct: all.map((c) => c.sum / c.lengthM) };
 }
 
 /** Seconds to ride a stretch of known grades at a steady power. */
@@ -123,8 +154,9 @@ export type FinishClock = (powerW: number) => number;
 
 export function finishClock(course: CourseProfile | undefined, fromM: number, toM: number, road: RoadModel | undefined): FinishClock | undefined {
   if (!course || !road) return undefined;
-  const grades = gradesBetween(course, fromM, toM);
-  if (!grades) return undefined;
+  const steps = gradesBetween(course, fromM, toM);
+  if (!steps) return undefined;
+  const grades = byGrade(steps);
   const cache = new Map<number, number>();
   return (powerW) => {
     const key = Math.round(powerW * 10) / 10;
