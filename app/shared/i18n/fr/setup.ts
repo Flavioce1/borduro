@@ -11,7 +11,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "done": "terminé",
   "Setup steps": "Étapes de configuration",
   "Step {n} of {total}": "Étape {n} sur {total}",
-  "Add Zwift rides or connect Strava to build your profile.": "Ajoute des sorties Zwift ou connecte Strava pour calculer ton profil.",
+  "Add Zwift rides, import .fit files or connect Strava to build your profile.":
+    "Ajoute des sorties Zwift, importe des fichiers .fit ou connecte Strava pour calculer ton profil.",
   "Back": "Retour",
   "Continue": "Continuer",
   "Edit": "Modifier",
@@ -21,8 +22,10 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "La langue des écrans, des réponses du coach et des questions à la voix.",
   "Borduro builds your power profile from the rides Zwift saves on this computer. The folder is found automatically when Zwift is installed in the usual place.":
     "Borduro calcule ton profil de puissance à partir des sorties que Zwift enregistre sur cet ordinateur. Le dossier est trouvé tout seul quand Zwift est installé à l’emplacement habituel.",
-  "No Zwift rides yet? Continue: Strava or .fit files exported from Garmin can build your profile too.":
-    "Pas encore de sortie Zwift ? Continue : Strava ou des fichiers .fit exportés de Garmin peuvent aussi construire ton profil.",
+  "No Zwift rides yet? Import .fit files, exported from Garmin for example, or continue and connect Strava.":
+    "Pas encore de sortie Zwift ? Importe des fichiers .fit, exportés de Garmin par exemple, ou continue et connecte Strava.",
+  "Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.":
+    "Borduro n’a pas l’autorisation de lire ce dossier. Sur un Mac, autorise-le dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis relance Borduro.",
   "Optional": "Facultatif",
   "Connect once; later, “Update from Strava” in Settings or Profile reads only the new rides.":
     "Connecte-toi une fois ; ensuite, « Mettre à jour depuis Strava » dans les réglages ou le profil ne lit que les nouvelles sorties.",
