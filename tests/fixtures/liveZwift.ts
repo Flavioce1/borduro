@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { VirtualRide } from "../../src/game/virtualSpeed";
 import type { Sample } from "../../src/types";
-import { loopAltitude, loopRideAltitude, LOOP_M } from "./syntheticCourse";
+import { loopRideAltitude, LOOP_M } from "./syntheticCourse";
+import { GAME_PHYSICS } from "./syntheticRide";
 
 const FIT_EPOCH_S = 631_065_600;
 
@@ -14,7 +16,13 @@ export interface SimRoute {
   /** Ride metres where the game really ends the first lap: not always lead-in + length (see src/race/routeFinish.ts). */
   firstFinishM: number;
   checkpoints: number;
+  /** Altitude (m) along the ride, in ride metres; without it, that of the 10 km loop of syntheticCourse.ts. */
+  altitude?: (rideM: number) => number;
 }
+
+const altitudeOn = (route: SimRoute, rideM: number) => route.altitude?.(rideM) ?? loopRideAltitude(rideM, route.leadinM);
+/** Grade (%) under the rider, over 10 m. */
+const gradeOn = (route: SimRoute, rideM: number) => (altitudeOn(route, rideM + 5) - altitudeOn(route, rideM - 5)) * 10;
 
 /** A 10 km loop the game ends where its log says: at lead-in + length. */
 export const PLAIN_LOOP: SimRoute = { name: "Made-up Loop", leadinM: 1000, routeM: LOOP_M, firstFinishM: 11_000, checkpoints: 50 };
@@ -73,12 +81,16 @@ export class LiveZwift {
   readonly activitiesDir: string;
   readonly logFile: string;
   private log: string[] = [];
+  private oldLogs = 0;
   private route: SimRoute | undefined;
   private startMs: number | undefined;
   private samples: Sample[] = [];
+  private physics = new VirtualRide({ ...GAME_PHYSICS });
   private checkpointsHit = 0;
   private laps = 0;
   private file = "";
+  /** Share of the air drag the group ahead takes off, from 0 (alone) to 1. */
+  draft = 0;
 
   constructor(dir: string, private readonly onWrite: (file: string) => void) {
     this.activitiesDir = path.join(dir, "Zwift", "Activities");
@@ -102,8 +114,9 @@ export class LiveZwift {
     return Math.max(0, r.firstFinishM + (laps - 1) * r.routeM - this.distanceM);
   }
 
-  /** The game is started. */
+  /** The game is started: it keeps its last log under another name and begins a new one. */
   open(nowMs: number): void {
+    if (this.log.length > 0) fs.renameSync(this.logFile, path.join(path.dirname(this.logFile), `Log (old ${++this.oldLogs}).txt`));
     this.log = [`[${clock(nowMs)}] Log Time: ${clock(nowMs)} ${day(nowMs)}`];
     this.writeLog(nowMs);
   }
@@ -119,21 +132,22 @@ export class LiveZwift {
   startRide(nowMs: number): void {
     this.startMs = nowMs;
     this.samples = [];
+    this.physics = new VirtualRide({ ...GAME_PHYSICS });
     this.checkpointsHit = 0;
     this.laps = 0;
     this.file = path.join(this.activitiesDir, rideFileName(nowMs));
   }
 
-  /** One second of riding at `power` and `speedMs`; writes whatever the game would write at that moment. */
-  ride(nowMs: number, power: number, speedMs: number, hr = 150): void {
+  /**
+   * One second of riding at `power`; writes whatever the game would write at that moment. The speed is the one given,
+   * else what the game's physics make of the power on that road.
+   */
+  ride(nowMs: number, power: number, speedMs?: number, hr = 150, cadence = 90): void {
     const route = this.route as SimRoute;
     const t = (nowMs - (this.startMs as number)) / 1000;
-    const before = this.distanceM;
-    const distanceM = this.samples.length === 0 ? 0 : before + speedMs;
-    this.samples.push({
-      t, power, hr, cadence: 90, speedKmh: speedMs * 3.6, distanceM,
-      altitudeM: Math.round(loopRideAltitude(distanceM, route.leadinM) * 5) / 5,
-    });
+    const speed = speedMs ?? this.speedFrom(power, route);
+    const distanceM = this.samples.length === 0 ? 0 : speedMs === undefined ? this.physics.distanceM : this.distanceM + speed;
+    this.samples.push({ t, power, hr, cadence, speedKmh: speed * 3.6, distanceM, altitudeM: Math.round(altitudeOn(route, distanceM) * 5) / 5 });
     let logged = this.logProgress(nowMs, route, distanceM);
     if (t % POSITION_LOG_S === 0) {
       const p = position(distanceM, route);
@@ -143,6 +157,14 @@ export class LiveZwift {
     if (logged) this.writeLog(nowMs);
     if (t > 0 && t % FIT_WRITE_S === 0) this.write(this.file, fitBytes(this.startMs as number, this.samples, true), nowMs);
     if (t > 0 && t % RECOVERY_WRITE_S === 0) this.write(path.join(this.activitiesDir, "inProgressActivity.fit"), fitBytes(this.startMs as number, this.samples, true), nowMs);
+  }
+
+  /** The speed after one more second at `power` on the road under the rider, from a standstill at the first one. */
+  private speedFrom(power: number, route: SimRoute): number {
+    this.physics.distanceM = this.distanceM;
+    this.physics.params.cda = GAME_PHYSICS.cda * (1 - this.draft);
+    if (this.samples.length > 0) for (let i = 0; i < 10; i++) this.physics.step(power, gradeOn(route, this.physics.distanceM), 0.1);
+    return this.physics.speedMs;
   }
 
   /** The rider ends the ride: the file gets its size, as a finished activity. */
@@ -200,7 +222,7 @@ export class LiveZwift {
 
 /** Where the rider is in the game world (cm): a straight lead-in, then a round loop. */
 function position(rideM: number, route: SimRoute): { x: number; y: number; z: number } {
-  const y = Math.round(loopAltitude(rideM - route.leadinM) * 100);
+  const y = Math.round(altitudeOn(route, rideM) * 100);
   if (rideM < route.leadinM) return { x: Math.round((rideM - route.leadinM) * 100), y, z: 0 };
   const radius = route.routeM / (2 * Math.PI);
   const angle = (rideM - route.leadinM) / radius;
