@@ -180,8 +180,8 @@ const BLANK_WIDTH = 0.26;
 /** A column whose contrast is under this share of the text's own holds no text. */
 const BLANK_CONTRAST = 0.35;
 
-/** The wide blanks of a line of text, measured on its pixels: what separates an icon from the value next to it. */
-export function wideBlanks(image: Bitmap, box: Box): Blank[] {
+/** The blanks of a line of text at least this wide, measured on its pixels: what separates an icon from the value next to it. */
+export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH): Blank[] {
   const x0 = Math.max(0, Math.floor(box.x));
   const x1 = Math.min(image.width, Math.ceil(box.x + box.w));
   const row = (share: number) => Math.min(image.height - 1, Math.max(0, Math.round(box.y + box.h * share)));
@@ -189,17 +189,16 @@ export function wideBlanks(image: Bitmap, box: Box): Blank[] {
     const i = (y * image.width + x) * 4;
     return (image.data[i]! + 2 * image.data[i + 1]! + image.data[i + 2]!) / 4;
   };
-  // The box is a little taller than the text: its edges show what is behind it. Ink is what differs from them.
-  const [top, from, to, bottom] = [row(0.04), row(0.22), row(0.78), row(0.96)];
+  // Text covers less than half of its box: the middle level is what is behind it. The edges of the box do not say it,
+  // the panel the text is written on may be no higher than the text.
+  const levels: number[] = [];
+  for (let y = row(0); y <= row(1); y++) for (let x = x0; x < x1; x++) levels.push(light(x, y));
+  const behind = Float32Array.from(levels).sort()[levels.length >> 1] ?? 0;
+  const [from, to] = [row(0.25), row(0.75)];
   const contrast: number[] = [];
   for (let x = x0; x < x1; x++) {
-    const above = light(x, top);
-    const below = light(x, bottom);
     let ink = 0;
-    for (let y = from; y <= to; y++) {
-      const behind = above + ((below - above) * (y - top)) / Math.max(1, bottom - top);
-      ink = Math.max(ink, Math.abs(light(x, y) - behind));
-    }
+    for (let y = from; y <= to; y++) ink = Math.max(ink, Math.abs(light(x, y) - behind));
     contrast.push(ink);
   }
   const limit = BLANK_CONTRAST * ([...contrast].sort((a, b) => a - b)[Math.floor(contrast.length * 0.8)] ?? 0);
@@ -207,10 +206,23 @@ export function wideBlanks(image: Bitmap, box: Box): Blank[] {
   let start = 0;
   for (let i = 0; i <= contrast.length; i++) {
     if (i < contrast.length && contrast[i]! < limit) continue;
-    if (i - start >= BLANK_WIDTH * box.h) blanks.push({ from: start / contrast.length, to: i / contrast.length });
+    if (i - start >= width * box.h) blanks.push({ from: start / contrast.length, to: i / contrast.length });
     start = i + 1;
   }
   return blanks;
+}
+
+/** Space between two texts of a line, in heights of its box: a digit too pale to be seen leaves less. */
+const SPACE_WIDTH = 0.6;
+
+/** The texts of a line, each in its own box: read whole, a long line loses letters. */
+export function textsOf(image: Bitmap, box: Box): Box[] {
+  const spaces = wideBlanks(image, box, SPACE_WIDTH).filter((b) => b.from > 0 && b.to < 1);
+  const air = (SPACE_WIDTH / 4) * box.h;
+  return [...spaces, undefined].map((space, i) => {
+    const x = i > 0 ? box.x + spaces[i - 1]!.to * box.w - air : box.x;
+    return { ...box, x, w: (space ? box.x + space.from * box.w + air : box.x + box.w) - x };
+  });
 }
 
 /**

@@ -52,7 +52,9 @@ behind them and their limits are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
 <img src="images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, the Zwift route, the sensors, race or ride, and the target distance" width="560">
 
 A **race** has a finish line and a target distance. A **ride** has neither, and its own questions: *"how hard can I keep
-going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*.
+going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*. With a home trainer and no game on this computer,
+nothing counts the distance down: the start screen says so, and a ride suits better
+([sensors only](GAMES.md#sensors-only)).
 
 On a Zwift route you have ridden before, the start screen sums up the course and proposes a **pace plan**: watts for
 each climb, descent and flat stretch, an estimated time, and the reserve expected along the way. It is computed without
@@ -89,6 +91,9 @@ strong?"*, *"who is around me?"*), the road (*"what's ahead?"*, on a route ridde
 Speech is transcribed on your computer by `whisper.cpp`. The installers contain it; from the source code, build it once
 with `npm run whisper:build` (it needs git, CMake and a C++ compiler). Its speech model (60 MB) downloads once, when you accept it.
 Settings then offers a larger one (672 MB) that hears questions better, above all in French.
+
+Before your first race, press **Test the microphone** in the voice step of the setup (also in **Settings**): Borduro
+listens for five seconds and says whether it hears you. macOS asks for its permission then, not on the bike.
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
@@ -137,6 +142,9 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 
 The facts are rounded figures, never a name, a date or a place. When no rule understands your question, its words are sent
 too, without addresses, long numbers and the names of the riders nearby.
+
+The computed answers are drier, and silent on anything but the ride. They also hold fewer mistakes than those of the small
+local models [that were compared](COACH-MODELS.md).
 
 For a local model: install Ollama, run `ollama pull llama3.2`, choose it in Settings, then **Save and ask a test
 question**. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway is slower, and

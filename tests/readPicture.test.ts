@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { OCR_CHARACTERS } from "../src/screen/characters";
-import type { Bitmap, Tensor } from "../src/screen/ocr";
+import type { Bitmap, Tensor, Token } from "../src/screen/ocr";
 import { readPicture, type Models, type Output } from "../src/screen/read";
 
 /** Reading one picture from end to end, with the two text models replaced by scripted ones. */
@@ -45,6 +45,37 @@ describe("reading a picture", () => {
     expect(first.x + first.w).toBeGreaterThanOrEqual(0.2);
     expect(first.y + first.h).toBeLessThan(0.4);
     expect(second.x).toBeGreaterThan(0.4);
+  });
+
+  /** White strokes on a dark panel over snow, 24 pixels high: no higher than the box of its text. */
+  function panel(...strokes: [number, number][]): Bitmap {
+    const data = new Uint8Array(WIDTH * HEIGHT * 4).fill(230);
+    const fill = (x: number, y: number, w: number, h: number, level: number) => {
+      for (let row = y; row < y + h; row++) data.fill(level, (row * WIDTH + x) * 4, (row * WIDTH + x + w) * 4);
+    };
+    fill(10, 40, 180, 24, 40);
+    for (const [x, w] of strokes) fill(x, 45, w, 14, 255);
+    return { ...image, data };
+  }
+
+  it("reads the texts of a long line one by one: read whole, it loses letters", async () => {
+    // "42km/h", a space, "0.4km".
+    const drawn = panel([30, 8], [40, 8], [50, 26], [110, 8], [120, 2], [124, 8], [134, 18]);
+    const models = scripted(detected([34, 46, 114, 12]), "42km/h", "0.4km");
+    const tokens = await readPicture(drawn, "rouvy", models);
+    expect(tokens.map((t) => t.text)).toEqual(["42km/h", "0.4km"]);
+    const [speed, distance] = tokens as [Token, Token];
+    expect((speed.x + speed.w) * WIDTH).toBeLessThan(95);
+    expect(distance.x * WIDTH).toBeGreaterThan(95);
+    expect(distance.x * WIDTH).toBeLessThanOrEqual(110);
+  });
+
+  it("does not take the place of a digit too pale to be seen for a space: the number is still known to be cut", async () => {
+    // "2 7km" for "217km".
+    const models = scripted(detected([64, 46, 52, 12]), "27km");
+    const tokens = await readPicture(panel([60, 8], [80, 8], [92, 28]), "rouvy", models);
+    expect(models.read).toHaveBeenCalledOnce();
+    expect(tokens).toMatchObject([{ text: "2" }, { text: "7km", cut: true }]);
   });
 
   it("finds nothing on an empty screen, without calling the reader", async () => {

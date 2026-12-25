@@ -162,7 +162,10 @@ app in each `.dmg` and starts it. On a Mac that never had Borduro, with [INSTALL
 1. Download the `.dmg` with Safari, install it and open Borduro. Note the exact message and buttons of macOS, then
    whether **Open Anyway** works as written. "Damaged" instead means the signature is broken: nothing to publish.
 2. In the setup, note when macOS asks for the Documents folder. Refuse once: the step **Zwift rides** should say so.
-3. Connect a sensor and ask a question out loud: Bluetooth, then the microphone, are asked for once.
+3. Connect a sensor, then press **Test the microphone** in the setup: Bluetooth, then the microphone, are asked for once.
+   The test should wait for your answer before it listens, and a question out loud in a race should ask for nothing more.
+   Then turn the microphone off for Borduro in Privacy & Security: the test should say where to allow it. Allow it again,
+   and note whether Borduro must restart to hear you.
 4. Save an API key, then install another build over this one. Note whether macOS asks for the Mac password, and which
    permissions it asks for again.
 
@@ -186,8 +189,9 @@ no OneDrive account and no antivirus at work, and run Windows Server in English.
 3. Start a race with the game in full screen, then in a window. The race window should stay in front, without the game
    leaving full screen or stuttering.
 4. Pair the trainer and the strap in both apps. Note whether each keeps its values.
-5. Ask three questions with a real microphone while the game runs, and note the time until the answer. Then press the
-   remote's buttons with the game in front.
+5. In the setup, press **Test the microphone**, then again with the microphone turned off in the privacy settings of
+   Windows: it should say where to allow it, and work again as soon as it is. Ask three questions while the game runs,
+   and note the time until the answer. Then press the remote's buttons with the game in front.
 6. Save an API key, restart the PC, and check that the coach still answers. Shut Windows down during a race: at the next
    start Borduro should offer to resume it.
 7. Install the next version over this one with Borduro open, then uninstall it.
@@ -316,6 +320,10 @@ but its length read 128.8 km against 129.0 km in the game, and the ride could no
 and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets it start. Tried again
 the same day with that change, still at a standstill, on Four Horsemen: "about 90 km" (90.1 km in the game), 0 km and
 0 km/h as in the game, and the ride could be started. Not ridden yet.
+On December 25, 2026, the built app ran for a minute at a time next to a drawing of MyWhoosh whose numbers change as on a
+ride, its window captured and read once a second at three sizes. A letter lost in "km/h" left out the five numbers on 4 to
+6 pictures out of 10, and at 2560 x 1440 the distance on 45 out of 52. Read again after the fix, the same 158 pictures
+give them all but 10 distances, 12 heart rates, 1 power and 1 speed. No wrong number was shown, before or after.
 
 1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
 2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
