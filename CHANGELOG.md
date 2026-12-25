@@ -219,6 +219,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
   numbers and wording rules more often, and no longer mixes up the limits it was given.
 - Only one Borduro runs at a time: opening it again brings its window forward.
+- The setup and the race window speak to a rider without Zwift too: the sensors work with or without a game, the automatic
+  start waits for a ride in a game, and the riders around come from Zwift only, with Sauce for Zwift. The coach says so
+  too when it is asked about them.
 - CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
   question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
 - The start and setup screens now show a road bike mounted directly on a folding smart trainer,
@@ -429,6 +432,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   before it holds the rider back; a second loss of power is announced too.
 - Strava: one ride in error no longer stops the synchronization of the older ones.
 - Race window: the answer is readable when only the race is in dark theme.
+- A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
+- The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
 - A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
 - Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.
