@@ -702,11 +702,11 @@ export function measureText(measure: Measure, live: LiveFacts, language: Languag
   return fr ? `Je ne connais pas ${name}.` : `I don't know your ${name}.`;
 }
 
-/** Time on the bike, to the minute: "45 s", "30 min", "1 h 12 min". */
+/** Time on the bike, to the minute: "45 s", "30 min", "1 h 12" (said "1 hour 12 minutes"). */
 function fmtElapsed(s: number): string {
   const min = Math.floor(s / 60);
   if (min < 1) return fmtDuration(Math.max(1, s));
-  return min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
+  return min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}` : `${min / 60} h`;
 }
 
 /** "Climb in 2.1 km: 1.4 km at 4.2%, about 4 min." The first feature ahead, or the finish, or a quiet road. */
