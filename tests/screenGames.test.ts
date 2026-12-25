@@ -9,6 +9,7 @@ import type { DownloadResult } from "../app/main/voiceModel";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import type { RaceInProgress } from "../app/shared/api";
 import type { ScreenCaptureRequest, ScreenStatus } from "../app/shared/screen";
+import { setLanguage } from "../app/shared/i18n";
 import { normalizeSettings } from "../app/shared/settings";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
 import { chooseGame, gameWindows, runningGames, type GameApp } from "../src/game/running";
@@ -521,6 +522,25 @@ describe("test recording", () => {
     expect(page).toContain("24.8 km<br><small>(27.5)</small>");
     expect(page).toContain("<td>?</td>");
     fs.rmSync(root, { recursive: true });
+  });
+
+  it("writes the page in the rider's language, its numbers too", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "screen-trial-"));
+    setLanguage("fr");
+    try {
+      const trial = new ScreenTrial(root);
+      const atMs = new Date(2026, 11, 24, 21, 5, 0).getTime();
+      trial.add({ ...frame(atMs), jpeg: new Uint8Array([1, 2]) }, { distanceKm: { value: 27.5, decimals: 1 } }, { game: "mywhoosh", atMs, distanceM: 24_800, distanceDecimals: 1, cadence: 88 });
+      await trial.flush();
+      const page = fs.readFileSync(path.join(trial.folder, "index.html"), "utf8");
+      expect(page).toContain('<html lang="fr">');
+      expect(page).toContain("24,8 km<br><small>(27,5)</small>");
+      expect(page).toContain("88 tr/min");
+      expect(page).toContain("<td>21:05:00</td>");
+    } finally {
+      setLanguage("en");
+      fs.rmSync(root, { recursive: true });
+    }
   });
 });
 

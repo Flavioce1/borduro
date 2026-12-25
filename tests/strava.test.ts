@@ -3,7 +3,7 @@ import http from "node:http";
 import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeProfile } from "../app/main/history";
 import { setLanguage } from "../app/shared/i18n";
 import { connectStrava, refreshIfNeeded, revokeAccess, type StravaAccount } from "../app/main/stravaAuth";
@@ -181,6 +181,28 @@ describe("Strava sign-in", () => {
       await expect(connectStrava({ ...base, clientSecret: "wrong", open: browser().open })).rejects.toThrow(/client ID or secret/);
       await expect(connectStrava({ ...base, clientId: "abc", open: browser().open })).rejects.toThrow(/client ID/);
     } finally {
+      strava.close();
+    }
+  });
+
+  it("speaks the rider's language in the browser and when the browser does not open", async () => {
+    const strava = await fakeStrava();
+    const base = { clientId: "123", clientSecret: "s3cret", web: strava.web };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    setLanguage("fr");
+    try {
+      let page: Promise<string> | undefined;
+      const open = (url: string) => {
+        const query = new URL(url).searchParams;
+        page = fetch(`${query.get("redirect_uri")}?state=${query.get("state")}&error=access_denied`).then((res) => res.text());
+      };
+      await expect(connectStrava({ ...base, open })).rejects.toThrow("Accès Strava refusé.");
+      expect(await page).toContain('<html lang="fr">');
+      expect(await page).toContain("Tu peux fermer cet onglet.");
+      await expect(connectStrava({ ...base, open: () => Promise.reject(new Error("No application found")) })).rejects.toThrow(/^La page de connexion de Strava/);
+      expect(logged).toHaveBeenCalledOnce();
+    } finally {
+      logged.mockRestore();
       strava.close();
     }
   });

@@ -114,6 +114,7 @@ const api: CoachApi = {
     return result;
   },
   platform: process.platform,
+  language: ipcRenderer.sendSync("settings:language"),
 };
 
 contextBridge.exposeInMainWorld("coach", api);

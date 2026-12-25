@@ -26,7 +26,7 @@ export interface InProgressOffer {
   race: Extract<PendingRace, { kind: "resumable" }>;
   resuming: boolean;
   /** What went wrong with the last button pressed, or empty. */
-  error: string;
+  error?: string;
   onResume: () => void;
   onSave: () => void;
   onDiscard: () => void;

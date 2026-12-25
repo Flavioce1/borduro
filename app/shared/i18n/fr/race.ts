@@ -28,6 +28,16 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Volume down": "Volume −",
   "Volume mute": "Sourdine",
   "Space bar": "Barre d’espace",
+  "Enter": "Entrée",
+  "Backspace": "Retour arrière",
+  "Del": "Suppr",
+  "Insert": "Inser",
+  "Home": "Début",
+  "End": "Fin",
+  "Page up": "Page précédente",
+  "Page down": "Page suivante",
+  "Print screen": "Impr. écran",
+  "Numpad {key}": "Pavé numérique {key}",
   "The {key} key needs the Accessibility permission on macOS: allow it in Settings, Handlebar remote.":
     "La touche {key} demande l’autorisation Accessibilité de macOS : donne-la dans les réglages, section Télécommande au guidon.",
   "The {key} key is held by another app: choose another one in Settings.":

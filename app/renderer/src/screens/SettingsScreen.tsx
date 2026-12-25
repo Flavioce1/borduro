@@ -24,7 +24,8 @@ import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
-import { parsePositive } from "../format";
+import { fmtField, parsePositive } from "../format";
+import { useMessage } from "../lib/message";
 import type { SensorKind } from "../ble/sensors";
 import { configureSfx, playSfx } from "../sfx/sfx";
 
@@ -56,9 +57,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   }, []);
   const [profileDays, setProfileDays] = useState(settings.profileDays);
   const typedBests = useTypedBests(settings.typedBests);
-  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? String(settings.weightKg) : "");
+  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? fmtField(settings.weightKg) : "");
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
-  const [deltaText, setDeltaText] = useState(String(settings.attackDeltaW));
+  const [deltaText, setDeltaText] = useState(fmtField(settings.attackDeltaW));
   const [language, setLanguageChoice] = useState(settings.language);
   const [voiceEnabled, setVoiceEnabled] = useState(settings.voiceEnabled);
   const [voiceName, setVoiceName] = useState(settings.voiceName);
@@ -72,10 +73,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const screenReader = useScreenReader();
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
   const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
-  const [sauceMessage, setSauceMessage] = useState("");
+  const [sauceMessage, setSauceMessage] = useMessage();
   const voice = useWhisperStatus();
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useMessage();
   const [busy, setBusy] = useState(false);
   const leaveNotice = useRef<HTMLDivElement>(null);
 
@@ -115,7 +116,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   useEffect(() => () => onDirtyChange(false), []);
   // "Settings saved." no longer holds once something changes again.
   useEffect(() => {
-    if (dirty) setMessage((current) => (current === t("Settings saved.") ? "" : current));
+    if (dirty && message === t("Settings saved.")) setMessage();
   }, [dirty]);
   useEffect(() => {
     if (leaving) leaveNotice.current?.focus();
@@ -127,8 +128,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     const updated = await window.coach.setSettings({ ...form, safety: 1 - margin / 100 });
     setAi(aiFieldsOf(updated));
     setSauceUrl(updated.sauceUrl);
-    setWeightText(updated.weightKg !== undefined ? String(updated.weightKg) : "");
-    setDeltaText(String(updated.attackDeltaW));
+    setWeightText(updated.weightKg !== undefined ? fmtField(updated.weightKg) : "");
+    setDeltaText(fmtField(updated.attackDeltaW));
     onSaved(updated);
     return true;
   };
@@ -187,7 +188,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   };
 
   const applyStravaWeight = async (kg: number) => {
-    setWeightText(String(kg));
+    setWeightText(fmtField(kg));
     try {
       onSaved(await window.coach.setSettings({ weightKg: kg }));
     } catch {
@@ -217,7 +218,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   };
 
   return (
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    // The fields say what is wrong with them; the bubbles of the browser speak the system's language.
+    <form noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <PageHeading title={t("Settings")} actions={
         <>
           <Button type="button" variant="outline" className="min-h-11" onClick={onRunSetup}>{t("Run setup again")}</Button>
@@ -339,6 +341,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   onValueChange={(value) => {
                     if (isLanguage(value)) {
                       setLanguageChoice(value);
+                      if (weight !== undefined) setWeightText(fmtField(weight, value));
                       void window.coach.setSettings({ language: value }).then(onSaved, () => undefined);
                     }
                   }}

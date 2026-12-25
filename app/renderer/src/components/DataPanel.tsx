@@ -5,6 +5,7 @@ import { Field, FieldContent, FieldDescription, FieldGroup, FieldTitle } from "@
 import type { RestoreMessage } from "../../../shared/api";
 import { t, tn } from "../../../shared/i18n";
 import { useConfirm } from "../lib/confirm";
+import { useMessage } from "../lib/message";
 
 const racesAndRides = (races: number, rides: number) => ({
   races: tn(races, "{n} race", "{n} races"),
@@ -25,7 +26,7 @@ export function DataPanel({ unsaved, restored, onRestored }: {
   onRestored: (result: RestoreMessage & { ok: true }) => void;
 }) {
   const [busy, setBusy] = useState<"backup" | "restore" | "erase">();
-  const [result, setResult] = useState<{ ok: boolean; text: string } | undefined>(
+  const [result, setResult] = useMessage<{ ok: boolean; text: string }>(
     restored?.ok ? { ok: true, text: restoredText(restored) } : undefined,
   );
   const status = useRef<HTMLParagraphElement>(null);
@@ -42,7 +43,7 @@ export function DataPanel({ unsaved, restored, onRestored }: {
 
   const run = async (action: "backup" | "restore" | "erase", work: () => Promise<{ ok: boolean; text: string } | undefined>, failure: string) => {
     setBusy(action);
-    setResult(undefined);
+    setResult();
     try {
       setResult(await work());
     } catch {

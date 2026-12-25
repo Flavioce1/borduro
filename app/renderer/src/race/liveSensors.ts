@@ -107,8 +107,8 @@ export function endSearch(by: "rider" | "time" = "rider"): void {
 /** What to tell the rider when a sensor does not connect; nothing when they closed the list themselves. */
 function connectProblem(error: unknown): string | undefined {
   const message = error instanceof Error ? error.message : String(error);
-  // The browser's own errors (in English) are DOMExceptions; the others are already written for the rider.
-  if (!(error instanceof DOMException)) return message;
+  // The plain errors are written for the rider; the browser's own, in English, have a name (NotFoundError, TypeError).
+  if (error instanceof Error && error.name === "Error") return message;
   if (/chooser/i.test(message)) {
     if (searchEndedBy === "rider") return undefined;
     if (searchEndedBy === "time") return t("No sensor found. Wake it up, check that no other app, phone or bike computer is connected to it, then press Connect again.");
@@ -160,10 +160,9 @@ export async function connect(kind: SensorKind): Promise<void> {
     });
     links[kind] = { state: "connected", handle };
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    logLink(kind, { kind: "connect-failed", error });
-    note(t("Could not connect: {error}", { error }));
+    logLink(kind, { kind: "connect-failed", error: e instanceof Error ? e.message : String(e) });
     const problem = connectProblem(e);
+    if (problem) note(t("Could not connect: {error}", { error: problem }));
     links[kind] = { state: "idle", ...(problem && { problem }) };
   } finally {
     clearTimeout(timeUp);

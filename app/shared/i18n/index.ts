@@ -41,10 +41,14 @@ export function locale(language: Language = current): string {
 
 export type Params = Record<string, string | number>;
 
+/** A value put in a sentence: 7.5 is written "7,5" in French. */
+const written = (value: string | number | undefined, language: Language): string =>
+  typeof value === "number" && !Number.isInteger(value) ? value.toLocaleString(locale(language)) : String(value);
+
 /** Translates an English source string into the current language. */
 export function t(text: string, params?: Params, language: Language = current): string {
   const template = language === "fr" ? (FR[text] ?? text) : text;
-  return params ? template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match)) : template;
+  return params ? template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? written(params[name], language) : match)) : template;
 }
 
 /**

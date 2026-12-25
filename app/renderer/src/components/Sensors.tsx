@@ -95,7 +95,7 @@ function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; lin
         size="sm"
         disabled={link.state === "searching" || (!linked && searching)}
         onClick={() => (linked ? disconnect(kind) : void connect(kind))}
-        aria-label={`${action}: ${sensorTitle(kind)}`}
+        aria-label={t("{label}: {detail}", { label: action, detail: sensorTitle(kind) })}
         variant="outline"
         data-sfx="tap"
       >

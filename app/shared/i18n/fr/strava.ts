@@ -5,6 +5,7 @@ export const FR_STRAVA: Readonly<Record<string, string>> = {
   "Strava access was not granted.": "Accès Strava refusé.",
   "Borduro is connected to Strava. You can close this tab.": "Borduro est connecté à Strava. Tu peux fermer cet onglet.",
   "No answer from Strava within 5 minutes.": "Pas de réponse de Strava en 5 minutes.",
+  "The sign-in page of Strava could not be opened in your browser.": "La page de connexion de Strava n’a pas pu s’ouvrir dans ton navigateur.",
   "Strava rejected the client ID or secret.": "Strava a refusé le Client ID ou le Client Secret.",
   "Strava returned error {status}.": "Strava a renvoyé l’erreur {status}.",
   "Unexpected answer from Strava.": "Réponse inattendue de Strava.",

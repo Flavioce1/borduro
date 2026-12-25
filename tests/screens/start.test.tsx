@@ -1,7 +1,9 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { App } from "../../app/renderer/src/App";
 import type { PendingRace, ZwiftRouteInfo } from "../../app/shared/api";
-import { connectPower, later, openApp, race } from "./app";
+import { t } from "../../app/shared/i18n";
+import { connectPower, fakeDesktop, later, openApp, race } from "./app";
 import { bluetooth } from "./bluetooth";
 
 const start = () => screen.getByRole("button", { name: "Start the race" });
@@ -17,6 +19,20 @@ const riding = () => ({
   progress: { distanceM: 2000, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: Date.now() - 200_000 },
   fileMtimeMs: Date.now(),
   writeIntervalS: undefined,
+});
+
+describe("the first words", () => {
+  it("are in the rider's language, before the settings are read", async () => {
+    let read = true;
+    const { coach } = fakeDesktop({ language: "fr" }, { getSettings: () => (read ? new Promise(() => undefined) : Promise.reject(new Error("No settings"))) });
+    const { unmount } = render(<App />);
+    expect(screen.getByRole("status")).toHaveTextContent(t("Loading Borduro…", undefined, "fr"));
+    unmount();
+    read = false;
+    render(<App />);
+    expect(coach.language).toBe("fr");
+    expect(await screen.findByRole("alert")).toHaveTextContent(t("Could not load settings.", undefined, "fr"));
+  });
 });
 
 describe("start screen", () => {

@@ -228,6 +228,9 @@ function assertLinked(server: BluetoothRemoteGATTServer): void {
   if (server.connected === false) throw new Error(t("The sensor dropped the connection."));
 }
 
+/** Why a notification cannot be read. The parsers say which part is missing, but only in English. */
+const cutShort = () => t("message cut short");
+
 async function subscribeHeartRate(server: BluetoothRemoteGATTServer, events: SubscriptionEvents) {
   const service = await server.getPrimaryService("heart_rate");
   const ch = await service.getCharacteristic("heart_rate_measurement");
@@ -247,8 +250,8 @@ async function subscribeHeartRate(server: BluetoothRemoteGATTServer, events: Sub
       if (isFrozen && !wasFrozen) events.onLog(t("Heart rate monitor: same value repeated without skin contact, ignored"));
       wasFrozen = isFrozen;
       if (!isFrozen) events.onValue("hr", m.bpm);
-    } catch (e) {
-      events.onLog(t("Unreadable heart rate data: {error}", { error: String(e) }));
+    } catch {
+      events.onLog(t("Unreadable heart rate data: {error}", { error: cutShort() }));
     }
   });
   await ch.startNotifications();
@@ -270,8 +273,8 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: Subscri
       if (!ch.value || !events.onData()) return;
       try {
         send(sources.cyclingPower(parseCyclingPower(ch.value), performance.now()));
-      } catch (e) {
-        events.onLog(t("Unreadable power data: {error}", { error: String(e) }));
+      } catch {
+        events.onLog(t("Unreadable power data: {error}", { error: cutShort() }));
       }
     });
     await ch.startNotifications();
@@ -290,8 +293,8 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: Subscri
       if (!ch.value || !events.onData()) return;
       try {
         send(sources.indoorBike(parseIndoorBikeData(ch.value), performance.now()));
-      } catch (e) {
-        events.onLog(t("Unreadable trainer data: {error}", { error: String(e) }));
+      } catch {
+        events.onLog(t("Unreadable trainer data: {error}", { error: cutShort() }));
       }
     });
     await ch.startNotifications();
@@ -311,8 +314,8 @@ async function subscribePower(server: BluetoothRemoteGATTServer, events: Subscri
       if (!ch.value || !events.isCurrent()) return;
       try {
         events.onTrainerStatus(parseFitnessMachineStatus(ch.value));
-      } catch (e) {
-        events.onLog(t("Unreadable trainer status: {error}", { error: String(e) }));
+      } catch {
+        events.onLog(t("Unreadable trainer status: {error}", { error: cutShort() }));
       }
     });
     await ch.startNotifications();

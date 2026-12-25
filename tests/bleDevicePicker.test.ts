@@ -154,6 +154,16 @@ describe("BleDevicePicker", () => {
     expect(callback).not.toHaveBeenCalled();
   });
 
+  it("lists a sensor heard before its name in the app language, not with the words of the system", () => {
+    setLanguage("fr");
+    const result = new BleDevicePicker().select(
+      [{ deviceId: "24:0A:C4:00:11:22", deviceName: "Unknown or Unsupported Device (24:0A:C4:00:11:22)" }, { deviceId: "kickr", deviceName: "KICKR CORE (2)" }],
+      vi.fn(),
+      {},
+    );
+    expect(!result.matched && result.devices.map((device) => device.name)).toEqual(["Capteur sans nom (24:0A:C4:00:11:22)", "KICKR CORE (2)"]);
+  });
+
   it("treats whitespace-only advertised names as unnamed sensors", () => {
     const picker = new BleDevicePicker();
     const callback = vi.fn();

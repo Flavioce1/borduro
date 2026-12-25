@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseVoice, isRoboticVoice, rankVoices, type VoiceInfo } from "../app/renderer/src/race/voices";
+import { chooseVoice, isRoboticVoice, rankVoices, systemVoiceLabel, type VoiceInfo } from "../app/renderer/src/race/voices";
 import { DEFAULT_NEURAL_VOICE, NEURAL_VOICES, neuralUsable, neuralVoicesFor, statusFor, voiceForLanguage, type VoiceStatus } from "../app/shared/neuralVoice";
 
 const voice = (name: string, lang: string, extra: Partial<VoiceInfo> = {}): VoiceInfo => ({
@@ -51,6 +51,15 @@ describe("voice ranking", () => {
     for (const name of ["Thomas", "Florence", "Samantha", "Audrey (Premium)"]) {
       expect(isRoboticVoice(voice(name, "fr-FR")), name).toBe(false);
     }
+  });
+});
+
+describe("the name of a system voice", () => {
+  it("leaves out the language that Windows writes in English", () => {
+    expect(systemVoiceLabel("Microsoft Hortense - French (France)", "fr")).toBe("Microsoft Hortense");
+    expect(systemVoiceLabel("Microsoft Hortense Desktop - French", "fr")).toBe("Microsoft Hortense Desktop");
+    expect(systemVoiceLabel("Audrey (premium)", "fr")).toBe("Audrey (premium)");
+    expect(systemVoiceLabel("Microsoft David - English (United States)", "en")).toBe("Microsoft David - English (United States)");
   });
 });
 

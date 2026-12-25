@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NeuralVoiceService, type WorkerHandle } from "../app/main/neuralVoice";
 import type { WorkerReply, WorkerRequest } from "../app/main/neuralVoiceProtocol";
 import type { NeuralVoiceStatus } from "../app/shared/neuralVoice";
@@ -127,16 +127,35 @@ describe("neural voice service", () => {
   });
 
   it("marks the engine failed when the model cannot load, until the rider tries again", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { voice, workers } = service({ init: "error" });
     await voice.refresh();
     const result = await voice.synthesize(request);
-    expect(result).toEqual({ ok: false, error: "model failed to load" });
-    expect(voice.status()).toMatchObject({ engine: "failed", engineError: "model failed to load" });
+    expect(result).toEqual({ ok: false, error: "Its engine did not start." });
+    expect(voice.status()).toMatchObject({ engine: "failed", engineError: "Its engine did not start." });
+    expect(log).toHaveBeenCalledWith("Natural voice not started:", "model failed to load");
+    log.mockRestore();
     expect(workers[0]!.killed).toBe(true);
     // No new attempt on every sentence.
     await voice.synthesize(request);
     expect(workers).toHaveLength(1);
     expect(voice.resetEngine().engine).toBe("idle");
+  });
+
+  it("forgets what failed when the language changes, the reasons being in the former one", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { voice } = service({ init: "error" });
+    await voice.refresh();
+    await voice.synthesize(request);
+    expect(voice.status().engine).toBe("failed");
+    voice.forgetFailures();
+    expect(voice.status()).toEqual({ model: "ready", engine: "idle" });
+    log.mockRestore();
+
+    const cut = new NeuralVoiceService({ modelDir: "/models/test", addonPath: "/addon", fork: () => new FakeWorker({}), isInstalled: async () => false, download: async () => ({ ok: false, error: "The disk is full." }) });
+    await cut.download();
+    cut.forgetFailures();
+    expect(cut.status()).toEqual({ model: "missing", engine: "idle" });
   });
 
   it("gives up on a worker that never finishes loading", async () => {
@@ -220,7 +239,8 @@ describe("neural voice service", () => {
     expect(workers[0]!.killed).toBe(true);
   });
 
-  it("keeps the engine after one failed sentence, and shows why until a sentence succeeds", async () => {
+  it("keeps the engine after one failed sentence, and says so until a sentence succeeds", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     let fail = true;
     const { voice } = service({
       synth: (r, worker) =>
@@ -230,7 +250,9 @@ describe("neural voice service", () => {
     });
     await voice.refresh();
     expect(await voice.synthesize(request)).toEqual({ ok: false, error: "bad input" });
-    expect(voice.status()).toMatchObject({ engine: "ready", engineError: "bad input" });
+    expect(voice.status()).toMatchObject({ engine: "ready", engineError: "engine error" });
+    expect(log).toHaveBeenCalledWith("Natural voice, sentence not read:", "bad input");
+    log.mockRestore();
     fail = false;
     expect((await voice.synthesize(request)).ok).toBe(true);
     expect(voice.status().engineError).toBeUndefined();

@@ -12,7 +12,7 @@ const main = fs.readFileSync("app/main/index.ts", "utf8");
 const names = (source: string, pattern: RegExp) => [...new Set([...source.matchAll(pattern)].map((m) => m[1]!))].sort();
 
 const invoked = names(preload, /ipcRenderer\.invoke\("([^"]+)"/g);
-const sent = names(preload, /ipcRenderer\.send\("([^"]+)"/g);
+const sent = names(preload, /ipcRenderer\.send(?:Sync)?\("([^"]+)"/g);
 const listened = names(preload, /\blisten(?:<[^(]*>)?\("([^"]+)"/g);
 
 describe("channels between the page and the main process", () => {

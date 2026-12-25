@@ -17,7 +17,7 @@ import {
 } from "../../../shared/neuralVoice";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { onVoicesChanged, resolveVoice, speak, systemVoices, voicesFor } from "../race/speech";
-import { isHighQualityVoice } from "../race/voices";
+import { isHighQualityVoice, systemVoiceLabel } from "../race/voices";
 
 /**
  * What the rider can do about the system voices. macOS has better ones to download. Windows gives apps no better one, but
@@ -140,7 +140,7 @@ export function VoicePicker({ id, language, value, onChange }: {
 
   const current = resolveVoice(language, value);
   const auto = resolveVoice(language, "");
-  const autoName = auto.kind === "neural" ? neuralVoiceLabel(neuralVoice(auto.id)!, language) : auto.name;
+  const autoName = auto.kind === "neural" ? neuralVoiceLabel(neuralVoice(auto.id)!, language) : auto.name && systemVoiceLabel(auto.name, language);
   const currentSystem = current.kind === "system" ? voices.find((voice) => voice.name === current.name) : undefined;
   const hint = current.kind === "system" ? systemVoiceHint(window.coach.platform, currentSystem) : undefined;
   const known = value === "" || (isNeuralVoiceId(value) ? available.some(voice => voice.id === value) : voices.some((voice) => voice.name === value));
@@ -171,7 +171,7 @@ export function VoicePicker({ id, language, value, onChange }: {
           {voices.length > 0 && (
             <NativeSelectOptGroup label={t("System voices")}>
               {voices.map((voice) => (
-                <NativeSelectOption key={voice.voiceURI || voice.name} value={voice.name}>{voice.name}</NativeSelectOption>
+                <NativeSelectOption key={voice.voiceURI || voice.name} value={voice.name}>{systemVoiceLabel(voice.name, language)}</NativeSelectOption>
               ))}
             </NativeSelectOptGroup>
           )}

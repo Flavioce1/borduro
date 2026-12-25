@@ -59,6 +59,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
 
   const coach: CoachApi = {
     platform: "darwin",
+    language: settings.language,
     onBleDevices: listen("onBleDevices"),
     onShortcutAsk: listen("onShortcutAsk"),
     onShortcutVoice: listen("onShortcutVoice"),

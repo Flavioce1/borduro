@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SensorEvents } from "../app/renderer/src/ble/sensors";
-import { connect, disconnect, endSearch, links, liveReadings, onLinksChange, onPower, sensorsFound } from "../app/renderer/src/race/liveSensors";
+import { connect, disconnect, endSearch, links, liveReadings, onLinksChange, onPower, sensorLog, sensorsFound } from "../app/renderer/src/race/liveSensors";
 import type { BleDeviceChoice } from "../app/shared/api";
 
 const connectSensor = vi.hoisted(() => vi.fn());
@@ -116,11 +116,14 @@ describe("sensor links", () => {
     ["that Bluetooth is missing", new DOMException("Bluetooth adapter not available.", "NotFoundError"), "Bluetooth is off or missing"],
     ["that Bluetooth is refused", new DOMException("User denied the browser permission to scan for Bluetooth devices.", "NotFoundError"), "not allowed to use Bluetooth"],
     ["what to try when the sensor is silent", new DOMException("GATT operation failed.", "NetworkError"), "Wake it up"],
+    ["the same when the browser itself fails", new TypeError("Cannot read properties of undefined"), "Wake it up"],
     ["the app's own message as it is", new Error("This sensor does not accept connections."), "does not accept connections"],
   ])("tells the rider %s", async (_name, error, problem) => {
     connectSensor.mockRejectedValueOnce(error);
     await connect("hr");
     expect(links.hr.state).toBe("idle");
     expect(links.hr.problem).toContain(problem);
+    // The log on the screen says the same, never the browser's words.
+    expect(sensorLog[0]).toBe(`Could not connect: ${links.hr.problem}`);
   });
 });

@@ -189,5 +189,6 @@ export function microphoneProblem(error: unknown): string {
     }
     return t("Microphone unavailable.");
   }
-  return error instanceof Error ? error.message : t("Microphone unavailable.");
+  // The recorder's own errors are plain ones: a TypeError has the browser's words.
+  return error instanceof Error && error.name === "Error" ? error.message : t("Microphone unavailable.");
 }

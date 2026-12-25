@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
+import { t } from "../../app/shared/i18n";
 import { SAVED_KEY_MASK, type Settings } from "../../app/shared/settings";
 import { connectPower, openApp } from "./app";
 
@@ -123,6 +124,26 @@ describe("settings", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
     expect(app.settings).toMatchObject({ theme: "dark", language: "fr" });
   });
+
+  it("writes a weight in its field the way of the language", async () => {
+    const { rider } = await inSettings({ weightKg: 72.5 });
+    expect(field("Weight (optional)")).toHaveValue("72.5");
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    expect(screen.getByDisplayValue("72,5")).toBeVisible();
+    expect(screen.queryByText(t("Changes not saved yet.", undefined, "fr"))).toBeNull();
+  });
+
+  it("keeps nothing said in the former language", async () => {
+    const { rider, coach } = await inSettings({ rivalsEnabled: true }, { getProfile: vi.fn(async () => ({ ok: false as const, error: "No rides found." })) });
+    await rider.click(button("Test"));
+    expect(await screen.findByText("Sauce answers.")).toBeVisible();
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    expect(screen.queryByText("Sauce answers.")).toBeNull();
+    // The reason of the failure is asked for again.
+    expect(coach.getProfile).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("leaving the settings", () => {
@@ -203,6 +224,13 @@ describe("coach AI", () => {
     await rider.tab();
     expect(screen.getByText(/Start the address with https/)).toBeVisible();
     expect(button("Save")).toBeDisabled();
+  });
+
+  it("completes an address saved with the Enter key, without the browser's own bubble", async () => {
+    const app = await inSettings({ aiMode: "openai" });
+    await retype(app.rider, "API address", "api.mistral.ai/v1{Enter}");
+    expect(await screen.findByText("Settings saved.")).toBeVisible();
+    expect(app.settings.openaiBaseUrl).toBe("https://api.mistral.ai/v1");
   });
 
   it("asks for nothing once the rider goes without an AI", async () => {

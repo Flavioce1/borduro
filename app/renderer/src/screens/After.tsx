@@ -248,7 +248,7 @@ function AlertItem({ id, trace, alert, onJudge }: { id: string; trace: RaceTrace
       <div className="flex items-center gap-3">
         <time dateTime={`PT${alert.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(alert.atS)}</time>
         <span className="verdict-tag">{t("Alert")}</span>
-        <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert)}</span>
+        <span className="text-sm text-muted-foreground">{alertTitle(alert)}</span>
       </div>
       <p className="max-w-[72ch] text-base">{typeset(alert.text)}</p>
       {!/^(power|hr)-(lost|unread|back)$/.test(alert.rule) && <FollowUpLine trace={trace} atS={alert.atS} />}

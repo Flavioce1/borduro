@@ -93,7 +93,7 @@ export function Profile({
                 <ul className="grid min-w-0 text-sm">
                   {strava.recent.slice(0, 4).map((ride, idx) => (
                     <li key={`${ride.date}-${idx}`} className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border py-2 last:border-b-0">
-                      <span className="min-w-0 truncate" title={ride.name}>{ride.name}</span>
+                      <span className="min-w-0 truncate" title={ride.name}>{ride.name || t("Ride")}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         {fmtFixed(ride.distanceKm, 1)} km{ride.avgPowerW ? ` · ${ride.avgPowerW} W` : ""}
                       </span>

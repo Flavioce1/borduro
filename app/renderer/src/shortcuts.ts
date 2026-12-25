@@ -20,7 +20,23 @@ const KEY_NAMES: Readonly<Record<string, () => string>> = {
   Down: () => "↓",
   Left: () => "←",
   Right: () => "→",
+  Plus: () => "+",
+  Enter: () => t("Enter"),
+  Backspace: () => t("Backspace"),
+  Delete: () => t("Del"),
+  Insert: () => t("Insert"),
+  Home: () => t("Home"),
+  End: () => t("End"),
+  PageUp: () => t("Page up"),
+  PageDown: () => t("Page down"),
+  PrintScreen: () => t("Print screen"),
 };
+const NUMPAD_SIGNS: Readonly<Record<string, string>> = { dec: ".", add: "+", sub: "-", mult: "*", div: "/" };
+
+function keyName(key: string): string {
+  const pad = /^num(\d|dec|add|sub|mult|div)$/.exec(key)?.[1];
+  return pad ? t("Numpad {key}", { key: NUMPAD_SIGNS[pad] ?? pad }) : KEY_NAMES[key]?.() ?? key;
+}
 
 /** A key chosen for the remote, written for the rider ("⌘ ⇧ K", "Ctrl Shift K", "Play/Pause"). */
 export function keyLabel(accelerator: string): string {
@@ -30,7 +46,7 @@ export function keyLabel(accelerator: string): string {
     if (mac()) return ({ CommandOrControl: "⌘", Command: "⌘", Super: "⌘", Control: "⌃", Alt: "⌥", AltGr: "⌥", Shift: "⇧" } as Record<string, string>)[mod] ?? mod;
     return ({ CommandOrControl: "Ctrl", Control: "Ctrl", Super: "Win", Shift: t("Shift") } as Record<string, string>)[mod] ?? mod;
   });
-  return [...mods, KEY_NAMES[key]?.() ?? key].join(" ");
+  return [...mods, keyName(key)].join(" ");
 }
 
 /** Why a remote key does not work, and what to do about it. */

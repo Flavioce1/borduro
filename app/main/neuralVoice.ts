@@ -56,6 +56,12 @@ const MAX_TEXT = 1000;
 /** After this many consecutive crashes the neural voice stays off until the rider asks to try again. */
 const MAX_CRASHES = 2;
 
+/** The engine only has words of its own, in English: they go to the log. */
+const notStarted = (reason: unknown): string => {
+  console.error("Natural voice not started:", reason);
+  return t("Its engine did not start.");
+};
+
 interface Pending {
   resolve: (result: NeuralSynthesisResult) => void;
   chunk?: (samples: Float32Array) => void;
@@ -91,6 +97,10 @@ export class VoiceModel {
     if (installed) this.set({ model: "ready", percent: undefined, downloadError: undefined });
     else if (this.state.model === "ready") this.set({ model: "missing" });
     return this.status();
+  }
+
+  forgetFailure(): void {
+    if (this.state.model === "failed") this.set({ model: "missing", downloadError: undefined });
   }
 
   /** Downloads the model; a second call while one runs waits for the same download. */
@@ -179,6 +189,13 @@ export class NeuralVoiceService {
     return this.status();
   }
 
+  /** What failed was told in the language of the moment: with another one, it can be tried again. */
+  forgetFailures(): void {
+    for (const model of this.models.values()) model.forgetFailure();
+    if (this.state.engine === "failed") this.resetEngine();
+    else if (this.state.engineError) this.set({ engineError: undefined });
+  }
+
   private ensureStarted(voice: NeuralVoice): Promise<boolean> {
     if (this.modelStatus(voice.model).model !== "ready") return Promise.resolve(false);
     this.lastVoice = voice;
@@ -198,7 +215,7 @@ export class NeuralVoiceService {
         worker = this.options.fork();
       } catch (e) {
         this.stopWorker();
-        this.fail(e instanceof Error ? e.message : String(e));
+        this.fail(notStarted(e));
         resolve(false);
         return;
       }
@@ -217,7 +234,7 @@ export class NeuralVoiceService {
           resolve(true);
         } else {
           this.stopWorker();
-          this.fail(reply.type === "error" ? reply.message : t("Unexpected answer from the natural voice."));
+          this.fail(reply.type === "error" ? notStarted(reply.message) : t("Unexpected answer from the natural voice."));
           resolve(false);
         }
       };
@@ -262,8 +279,9 @@ export class NeuralVoiceService {
       if (reply.type === "end") pending.resolve({ ok: true, streamed: true });
       else pending.resolve({ ok: true, samples: reply.samples, sampleRate: reply.sampleRate, ms: reply.ms });
     } else {
-      // One sentence failed but the engine still runs: the system voice reads it, and the Settings say why.
-      this.set({ engineError: reply.message });
+      // One sentence failed but the engine still runs: the system voice reads it, and the Settings say so.
+      console.error("Natural voice, sentence not read:", reply.message);
+      this.set({ engineError: t("engine error") });
       pending.resolve({ ok: false, error: reply.message });
     }
   }
