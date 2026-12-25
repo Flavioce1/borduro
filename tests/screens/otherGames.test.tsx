@@ -145,6 +145,24 @@ describe("a race read on the screen of another game", () => {
     expect(top()).toHaveTextContent("Remaining19.4kmDistance0.64km");
   });
 
+  it("shows the same power and speed in the table as beside it", async () => {
+    const { rider, show, start } = await withGame();
+    await connectPower(rider);
+    await start();
+    await show();
+    await act(async () => sensors.power?.onValue("power", 240));
+    // In a descent, after five minutes on the flat.
+    await show({ speedKmh: 52, trendSpeedKmh: 33.4, powerW: 236 });
+    await rider.click(button(/Show the Nearby riders/));
+    const mine = () => within(screen.getByRole("table", { name: "My live data" })).getAllByRole("cell").map((cell) => cell.textContent);
+    expect(screen.getByRole("region", { name: "Key measures" })).toHaveTextContent("236 W now");
+    expect(live("Speed")).toHaveTextContent("52km/h");
+    expect(mine()).toEqual([expect.stringMatching(/^236 W/), expect.anything(), "150 bpm", "90 rpm", "52 km/h"]);
+    await wait(20);
+    expect(live("Speed")).toHaveTextContent("—km/h");
+    expect(mine().at(-1)).toBe("—");
+  });
+
   it("says the same in large letters, in the window and in the review", async () => {
     const { show, start, finish } = await withGame({ alertsEnabled: true });
     await show();

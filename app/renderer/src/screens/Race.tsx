@@ -554,10 +554,10 @@ export function Race({
               <TableBody>
                 <TableRow>
                   <TableCell className="font-[640]">
-                    {power.status === "ok" && power.value !== undefined ? `${fmtInt(power.value)} W` : "—"}
-                    {power.status === "ok" && power.value !== undefined && engine.myWeightKg && (
+                    {power.status === "ok" && powerNow !== undefined ? `${fmtInt(powerNow)} W` : "—"}
+                    {power.status === "ok" && powerNow !== undefined && engine.myWeightKg && (
                       <span className="ml-1 font-normal text-muted-foreground">
-                        ({fmtDecimal(power.value / engine.myWeightKg)})
+                        ({fmtDecimal(powerNow / engine.myWeightKg)})
                       </span>
                     )}
                   </TableCell>
@@ -567,7 +567,9 @@ export function Race({
                   <TableCell>{readingText(hr, "bpm")}</TableCell>
                   <TableCell>{readingText(cadence, t("rpm"))}</TableCell>
                   <TableCell className="text-right">
-                    {progress && progress.speedKmh > 0 ? `${fmtDecimal(progress.speedKmh)} km/h` : "—"}
+                    {otherGame
+                      ? screen?.speedKmh !== undefined ? `${fmtFixed(screen.speedKmh, screen.speedDecimals ?? 0)} km/h` : "—"
+                      : progress && progress.speedKmh > 0 ? `${fmtDecimal(progress.speedKmh)} km/h` : "—"}
                   </TableCell>
                 </TableRow>
               </TableBody>
