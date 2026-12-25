@@ -392,6 +392,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - MyWhoosh read on its screen: its five numbers could all go missing for 3 to 6 s at a time because one letter of "km/h" was
   lost, and the distance nearly all along in a window of 2560 x 1440. Each text of a line is now read by itself, and the
   unit is recognized with a letter missing. Checked on a drawing of the game, not on a ride.
+- Numbers read on a game's screen: MyWhoosh's "21.1 km" could be shown as 1 km, the distance now has to be read the same
+  two ways. A distance stuck to its "km", a heart rate such as 144, a power such as 171 and Rouvy's zeros in a descent
+  are no longer left out. Checked on drawings of the games, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
