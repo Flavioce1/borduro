@@ -60,6 +60,11 @@ Works with the rider's own trainer and sensors and nothing else
 ([`src/game/sensorsOnly.ts`](../src/game/sensorsOnly.ts)). The coach follows the power, the heart rate and the reserve.
 Nobody tells it the distance left, so *"Attack?"* needs a duration in the question: *"+80 W for 2 min?"*.
 
+As long as no game is seen, the race window, the review, the history and its export say **Sensors only**. A game seen
+later in the race gives it its name, even if it is closed before the end. Zwift is seen by its program, its ride file, its
+log or Sauce for Zwift. Ridden on a tablet, a phone, an Apple TV or another computer, without Sauce, it is not seen: such a
+race stays **Sensors only**.
+
 An estimate of the speed and distance is being tried out. It comes from the standard power-to-speed model
 ([`src/game/virtualSpeed.ts`](../src/game/virtualSpeed.ts)): gravity, rolling resistance and air drag, with the rider's
 weight from Settings (no weight, no estimate) and an 8 kg bike. The grade comes from the trainer's Fitness Machine Status

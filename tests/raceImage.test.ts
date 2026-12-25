@@ -52,6 +52,8 @@ describe("what the image of a race says", () => {
     // An older journal only knows the distance aimed for, which an interrupted race did not cover.
     expect(labels(old)).toEqual(["Race distance", "Time ridden"]);
     expect(labels({ ...old, interrupted: true })).toEqual(["Time ridden"]);
+    // Nor does anything say, without a game, that the distance typed was ridden.
+    expect(labels({ ...old, game: undefined, sensorsOnly: true })).toEqual(["Time ridden"]);
     expect(raceImage({ ...old, mode: "ride", raceDistanceM: 0 }, ALL)).toMatchObject({ kind: "Ride", title: "Indoor ride" });
   });
 

@@ -276,6 +276,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
+- A race with a home trainer and no game is no longer called "Zwift live": the race window, the review, the history and its
+  export say "Sensors only" as long as no game is seen. The distance typed for such a race, which nothing measured, no longer
+  shows on the image to share, nor counts in the usual race distance the coach knows.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
 - Windows: an update or an uninstall closes Borduro as its close button does, instead of ending it by force, and works
