@@ -50,7 +50,7 @@ export interface AlertInput {
 
 /** When the monitor must stay silent. */
 export interface AlertGate {
-  /** The coach is speaking, the rider is recording or a question is waiting for its answer. */
+  /** The coach is speaking, the rider is recording, a question is waiting for its answer, or the rider was told to stop. */
   busy: boolean;
   /** When the last answer to the rider's question arrived, on the same clock as AlertInput.nowS. */
   lastAnswerS?: number;
