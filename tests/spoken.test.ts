@@ -5,7 +5,7 @@ import { toSpokenText } from "../src/coach/spoken";
 describe("toSpokenText", () => {
   it("spells units out so voices do not read W as a letter", () => {
     expect(toSpokenText("Partly: 300 W for 2 min 30 s at most.")).toBe("Partly: 300 watts for 2 minutes 30 at most.");
-    expect(toSpokenText("Partiel : 300 W pendant 1 min maximum.", "fr")).toBe("Partiel : 300 watts pendant 1 minute maximum.");
+    expect(toSpokenText("Limite : 300 W pendant 1 min maximum.", "fr")).toBe("Limite : 300 watts pendant 1 minute maximum.");
     expect(toSpokenText("4.2 W/kg, 38 km/h, 12 km to go, 160 bpm")).toBe(
       "4.2 watts per kilo, 38 kilometers per hour, 12 kilometers to go, 160 beats per minute",
     );
@@ -36,7 +36,7 @@ describe("toSpokenText", () => {
   });
 
   it("says where the other rider is rather than a sign", () => {
-    expect(toSpokenText("À ta portée (-0,8 s · 260 W, cat. A+).", "fr")).toBe("À ta portée, 0,8 secondes derrière, 260 watts, catégorie A plus.");
+    expect(toSpokenText("À ta portée (-0,8 s · 260 W, cat. A+).", "fr")).toBe("À ta portée, 0,8 seconde derrière, 260 watts, catégorie A plus.");
     expect(toSpokenText("Gap: +4 s")).toBe("Gap: 4 seconds ahead");
     // Another signed figure keeps its sign, and a range is not a gap.
     expect(toSpokenText("+5 W, 10-20 s")).toBe("plus 5 watts, 10 to 20 seconds");
@@ -45,6 +45,20 @@ describe("toSpokenText", () => {
   it("reads the units a model writes its own way", () => {
     expect(toSpokenText("Vise 90 tr/min après 1h05.", "fr")).toBe("Vise 90 tours par minute après 1 heure 5 minutes.");
     expect(toSpokenText("Above your 20-min best, 2h00 in.")).toBe("Above your 20-minute best, 2 hours in.");
+    expect(toSpokenText("Encore 1 h 12 min, ou 1 h 30.", "fr")).toBe("Encore 1 heure 12 minutes, ou 1 heure 30.");
+    expect(toSpokenText("1 h 12 min to go.")).toBe("1 hour 12 minutes to go.");
+    expect(toSpokenText("Il reste 450 m D+, puis 300 D+.", "fr")).toBe("Il reste 450 mètres de dénivelé, puis 300 de dénivelé.");
+  });
+
+  it("puts a unit in the plural from two on in French, and drops an empty decimal", () => {
+    expect(toSpokenText("0 s, 0,8 s, 1 min, 1,9 km, 2 W, 21 s, 100 bpm", "fr")).toBe("0 seconde, 0,8 seconde, 1 minute, 1,9 kilomètre, 2 watts, 21 secondes, 100 pulsations");
+    expect(toSpokenText("1,0 W/kg, puis 4,0 W/kg et 4,05 W/kg", "fr")).toBe("1 watt par kilo, puis 4 watts par kilo et 4,05 watts par kilo");
+    expect(toSpokenText("0.8 s, 1.0 W/kg")).toBe("0.8 seconds, 1.0 watts per kilo");
+  });
+
+  it("reads the no-break spaces of the screen as spaces, and a quoted question without its quotes", () => {
+    expect(toSpokenText("Oui\u00a0: 1\u202f200\u00a0W, 80\u202f%\u202f!", "fr")).toBe(toSpokenText("Oui : 1 200 W, 80 % !", "fr"));
+    expect(toSpokenText("Demande-moi : « où j’en suis ? », « je peux attaquer ? ».", "fr")).toBe("Demande-moi : où j’en suis ? je peux attaquer ?");
   });
 
   it("elides before a French one", () => {
