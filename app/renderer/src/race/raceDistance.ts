@@ -198,9 +198,14 @@ export class RaceDistance {
     return { ...p, distanceM: p.distanceM - stillM, ...(still && { speedKmh: 0, trendSpeedKmh: 0 }) };
   }
 
+  /** The game's ride is over, and none was begun since. */
+  get rideOver(): boolean {
+    return this.game?.saved === true;
+  }
+
   /** The rider ended the game's ride themselves, saved or not, with some of the race still to go. */
   private leftBeforeFinish(): boolean {
-    return this.game?.saved === true && !this.game.cut && (this.progress()?.remainingM ?? 0) > 0;
+    return this.rideOver && !this.game?.cut && (this.progress()?.remainingM ?? 0) > 0;
   }
 
   /**

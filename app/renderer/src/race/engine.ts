@@ -590,6 +590,8 @@ export class RaceEngine {
     });
     const { pending, toldToStop, lastAnswerMs } = this.questions;
     const progress = this.progress();
+    // Past the finish, or before it: out of the game's ride, or with the game closed on it.
+    const over = this.finish !== undefined || this.distance.rideOver || (this.gameClosed && this.distance.lastSampleMs !== undefined);
     const course = this.courseContext();
     const alert = this.monitor.tick(
       {
@@ -602,6 +604,7 @@ export class RaceEngine {
         fileActive: { power: power.fileActive, hr: hr.fileActive },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
+        ...(over && { over }),
         ...(course && { course }),
       },
       {

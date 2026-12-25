@@ -35,6 +35,8 @@ interface Situation {
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
   course?: CourseContext;
+  /** Nobody rides the race any more. */
+  over?: boolean;
 }
 
 const freshPower: Partial<LiveFacts> = { powerW: 260, avg30sW: 260, avg3minW: 255, avg5minW: 250, hr: 150 };
@@ -67,6 +69,7 @@ class Ride {
           rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
           ...(s.course && { course: s.course }),
+          ...(s.over && { over: true }),
         },
         this.gate,
       );
@@ -161,6 +164,33 @@ describe("reserve back", () => {
     const warning = { powerW: 150, avg30sW: 150, avg3minW: 150, avg5minW: 150, hr: 170 };
     const said = r.ride(300, { pct: 70, live: warning });
     expect(rules(said)).toEqual(["caution-hr-high-for-power"]);
+  });
+});
+
+describe("a race nobody rides any more", () => {
+  const kmToGo = (km: number) => ({ remainingM: km * 1000, speedKmh: 36 });
+  const warning = { powerW: 150, avg30sW: 150, avg3minW: 150, avg5minW: 150, hr: 170 };
+
+  it.each([
+    ["past the finish line", { progress: kmToGo(0) }],
+    ["given up before it", { progress: kmToGo(4.9), over: true }],
+  ])("keeps to the warning signs %s", (_where, left) => {
+    const r = new Ride();
+    expect(rules(r.ride(10, { pct: 30, progress: kmToGo(5.1) }))).toEqual(["reserve-below-50"]);
+    // Neither the kilometres that were left, nor a reserve that empties or fills, nor a trainer that falls asleep.
+    expect(r.ride(200, { pct: 8, ...left })).toEqual([]);
+    expect(r.ride(200, { pct: 70, ...left })).toEqual([]);
+    expect(r.ride(600, { pct: 70, live: powerLost, ...left })).toEqual([]);
+    expect(rules(r.ride(60, { pct: 70, live: warning, ...left }))).toEqual(["caution-hr-high-for-power"]);
+  });
+
+  it("starts the next race without the news of the last one, and says a signal still lost then", () => {
+    const r = new Ride();
+    r.ride(10, { pct: 30, progress: kmToGo(5.1) });
+    r.ride(120, { pct: 95, progress: kmToGo(4.9), over: true });
+    expect(r.ride(100, { pct: 95, progress: kmToGo(11) })).toEqual([]);
+    r.ride(60, { pct: 95, live: powerLost, progress: kmToGo(10), over: true });
+    expect(rules(r.ride(10, { pct: 95, live: powerLost, progress: kmToGo(11) }))).toEqual(["power-lost"]);
   });
 });
 

@@ -412,6 +412,30 @@ describe("a game that falls silent, or starts another ride", () => {
     engine.stop();
   });
 
+  it.each([
+    { rider: "left the ride for the menu", inZwift: true, leave: (last: GameProgress) => onGame({ progress: { ...last, saved: true } }), said: [] },
+    { rider: "closed the game", inZwift: true, leave: () => onStatus({ state: "idle" }), said: [] },
+    { rider: "races in a game Borduro does not read, with Zwift closed", inZwift: false, leave: () => onStatus({ state: "idle" }), said: ["power-lost", "hr-lost"] },
+  ])("speaks of a trainer switched off only to a rider who still races: one who $rider", ({ inZwift, leave, said }) => {
+    const engine = new RaceEngine(model, 11_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", true);
+    engine.start();
+    onStatus({ state: "idle", game: "zwift" });
+    let last: GameProgress = { distanceM: 0, speedKmh: 36, trendSpeedKmh: 36, rideStartMs: START, lastSampleMs: START };
+    for (let s = 1; s <= 60; s++) {
+      vi.advanceTimersByTime(1000);
+      engine.readings.set("power", 230, Date.now());
+      engine.readings.set("hr", 150, Date.now());
+      onPower("power", 230, performance.now() / 1000);
+      last = { ...last, distanceM: 10 * s, lastSampleMs: Date.now() };
+      if (inZwift) onGame({ progress: last });
+    }
+    leave(last);
+    vi.advanceTimersByTime(600_000);
+    engine.stop();
+    for (const key of ["power", "hr"] as const) sensors.liveReadings.clear(key);
+    expect(engine.alerts.map((a) => a.rule)).toEqual(said);
+  });
+
   /** A race of 1 km ridden at 300 W, then `coolDownS` seconds at 100 W past the finish. */
   function raceWithCoolDown(coolDownS: number) {
     const engine = new RaceEngine(model, 1000, { kind: "sensors" }, () => undefined);

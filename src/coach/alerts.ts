@@ -40,6 +40,8 @@ export interface AlertInput {
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
+  /** Race only: nobody rides it any more, past the finish or before it (they left the ride, or closed the game). */
+  over?: boolean;
   /**
    * The known road and the rider's place on it. In a race, the power to hold to the finish is then worked out on the
    * profile, as for a question; without it (or on a low-confidence profile), from distance ÷ recent speed.
@@ -75,8 +77,8 @@ export interface AlertFrame extends AlertInput {
   /** True when power is fresh, so the balance and the power averages describe now. */
   powerFresh: boolean;
   balancePercent: number;
-  /** Race: the finish line is crossed. What is left of the reserve is then no longer the coach's business. */
-  arrived: boolean;
+  /** Race: the finish line is crossed, or the rider left before it. Only a warning sign is then the coach's business. */
+  over: boolean;
   /** A warning sign that overrides any push (see stopCaution): no alert may then encourage a harder effort. */
   caution?: Caution;
   /**
@@ -239,7 +241,7 @@ function toFrame(input: AlertInput): AlertFrame {
     ...input,
     powerFresh: input.live.powerW !== undefined,
     balancePercent: (input.balanceJ / input.model.wPrime) * 100,
-    arrived: input.mode === "race" && input.progress !== undefined && input.progress.remainingM <= 0,
+    over: input.mode === "race" && (input.over === true || (input.progress !== undefined && input.progress.remainingM <= 0)),
     ...(caution && { caution }),
     finishPowerW: () => (finish ??= { powerW: powerToFinish(input) }).powerW,
   };
@@ -279,7 +281,7 @@ export function reserveLowRule(levels: readonly number[] = RESERVE_LEVELS): Aler
   let percent = 100;
   return {
     check(f) {
-      if (!f.powerFresh || f.arrived) return undefined;
+      if (!f.powerFresh || f.over) return undefined;
       percent = f.balancePercent;
       for (const level of levels) if (percent >= level + RESERVE_REARM_POINTS) armed.set(level, true);
       const crossed = levels.filter((level) => armed.get(level) && percent < level);
@@ -324,9 +326,14 @@ export function reserveBackRule(): AlertRule {
   let dipped = false;
   return {
     check(f) {
-      if (!f.powerFresh || f.arrived) return undefined;
+      if (!f.powerFresh) return undefined;
       if (f.balancePercent < RESERVE_DIP) dipped = true;
       if (!dipped || f.balancePercent < RESERVE_BACK || f.caution) return undefined;
+      if (f.over) {
+        // Back while nobody was racing: no news for the start of the next race.
+        dipped = false;
+        return undefined;
+      }
       return {
         id: `reserve-back-${RESERVE_BACK}`,
         priority: PRIORITY.reserveBack,
@@ -404,7 +411,8 @@ const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back" | "fileBack", R
 
 /**
  * A signal that was there went stale or implausible, so the numbers built on it are paused; then it came back.
- * "Back" is only said after a "lost" that was said, and only shortly after the return.
+ * "Back" is only said after a "lost" that was said, and only shortly after the return. Once the race is over, a sensor
+ * that falls asleep is no news; one still silent when the rider goes again is said then.
  */
 export function signalRule(signal: "power" | "hr"): AlertRule {
   let lostSince: number | undefined;
@@ -413,6 +421,10 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
   let lostSaid = false;
   return {
     check(f) {
+      if (f.over) {
+        lostSince = undefined;
+        return undefined;
+      }
       const file = f.fileActive?.[signal];
       const lost = !file && f.live.lost?.includes(signal);
       const ok = signal === "power" ? f.live.powerW !== undefined : f.live.hr !== undefined;
@@ -472,7 +484,7 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
   let seen = false;
   return {
     check(f) {
-      if (f.mode !== "race" || !f.progress || f.progress.estimated) return undefined;
+      if (f.mode !== "race" || !f.progress || f.progress.estimated || f.over) return undefined;
       const km = f.progress.remainingM / 1000;
       if (!seen) {
         seen = true;
@@ -535,7 +547,7 @@ export function climbAheadRule(): AlertRule {
   return {
     check(f) {
       candidateM = undefined;
-      if (!trusted(f.course) || f.course.estimated) return undefined;
+      if (!trusted(f.course) || f.course.estimated || f.over) return undefined;
       const { positionM } = f.course;
       // The game started a new ride file: its distance is back to zero, and the climbs are ahead again.
       if (handledM !== undefined && positionM < handledM - CLIMB_FROM_M - MIN_LENGTH_M) handledM = undefined;

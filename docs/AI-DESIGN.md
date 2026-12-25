@@ -574,6 +574,9 @@ candidate that falls in its cooldown is dropped, not queued: an old alert is wor
 signal is the exception: left unsaid, it stays open, and is said after the cooldown if it is still true. An alert never encourages
 a harder effort when a warning sign is on.
 
+Once nobody rides the race any more, only a warning sign is still said: past the finish line, or before it when the
+rider left the game's ride or closed the game. A trainer that falls asleep is then no lost signal.
+
 In a race, the power to hold to the finish in the reserve and milestone alerts is worked out exactly as for a
 question: on a known, trusted course profile it is the highest power the rider can hold to the line ridden on the
 road ahead (`maxPowerOnCourse`, see [Time to the finish](#time-to-the-finish-srcracetimetofinishts)); otherwise it comes from distance ÷ recent
