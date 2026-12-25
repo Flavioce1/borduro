@@ -367,6 +367,16 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - One power gets one answer: the alert over critical power, "how long can I hold this?" and "should I bridge?" now count the
   rider's best short efforts and the limit of long ones, like the other answers. A power just over critical was promised for
   hours, and a bridge got a yes at a power the coach refused when asked about it.
+- "Can I hold this to the finish?" is judged against the finish, like "can I hold 320 W?": 500 m from the line, the coach
+  answered "Partly: 320 W for 2 min 9 s at most" instead of yes.
+- Told "267 W max to the finish", a rider who asks "can I hold 267 W?" gets a yes: the maximum is shown rounded, and nearly
+  one time in two the coach answered "Partly: 267 W for 14 min 42 s at most" with 15 minutes to go.
+- "300 watts, too much?" no longer gets a yes when the power holds, nor a no when it does not: the coach gives the figures
+  alone ("you can hold 250 W to the finish"). The same for "will I crack at this pace?" and "is it too early to attack?".
+- "Am I above threshold?" is no longer answered like "am I at threshold?": it got a yes just below it, and a no far above.
+  The coach says the zone and the power of the moment.
+- "How long can I hold 800 W?" is answered with the seconds, no longer with "800 W empties your reserve in 11 s": the best
+  efforts end that sprint with nearly half of the reserve left.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - The model is no longer given a finish that does not exist: asked "can I hold 400 watts for two minutes?" in a ride, it read
@@ -479,6 +489,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   before it holds the rider back; a second loss of power is announced too.
 - Strava: one ride in error no longer stops the synchronization of the older ones.
 - Race window: the answer is readable when only the race is in dark theme.
+- Race window: "Heart rate at your highest, ease off" stays on screen when it comes before the answer to "am I in zone 3?".
+  It was read aloud and cut from the text.
 - A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
 - The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
