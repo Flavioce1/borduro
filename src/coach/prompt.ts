@@ -267,7 +267,7 @@ export function buildHoldMessage(f: HoldFacts, balancePercent = 0): string {
   if (f.holdS === undefined) lines.push(`At ${f.powerW} W the reserve does not run down: the limit is fatigue and fueling, not the reserve`);
   // Above the best sprint, no reserve runs out: "empty in 0 seconds" would tell a rested rider that theirs is gone.
   else if (f.holdS === 0 && balancePercent > 0) lines.push(`${f.powerW} W is more than the rider can hold, even for a few seconds`);
-  else lines.push(`Time until the reserve is empty at ${f.powerW} W: ${fmtDuration(f.holdS)}`);
+  else lines.push(holdTime(`${f.powerW} W`, f.holdS));
   return lines.join("\n");
 }
 
@@ -299,6 +299,12 @@ export function buildAheadMessage(f: AheadFacts): string {
   return lines.join("\n");
 }
 
+/** How long an effort can last. The rider's best short efforts, or fatigue, can stop it with reserve left: "until the
+ * reserve is empty" is only said of a reserve that is. */
+function holdTime(effort: string, seconds: number): string {
+  return seconds === 0 ? `Time until the reserve is empty at ${effort}: 0 seconds` : `Longest time at ${effort} from now: ${fmtDuration(seconds)}`;
+}
+
 /** Message for a question the rules do not recognize: the rider's words, and numbers computed for any answer. */
 export function buildFreeMessage(f: FreeFacts): string {
   const lines = [
@@ -306,7 +312,7 @@ export function buildFreeMessage(f: FreeFacts): string {
     `Highest power from the current reserve: ${f.maxPower1minW} W for 1 min, ${f.maxPower5minW} W for 5 min, ${f.maxPower20minW} W for 20 min`,
   ];
   if (f.maxPowerToFinishW !== undefined) lines.push(`Maximum power sustainable to the finish: ${f.maxPowerToFinishW} W`);
-  if (f.holdCurrentS !== undefined) lines.push(`Time until the reserve is empty at the current effort: ${fmtDuration(f.holdCurrentS)}`);
+  if (f.holdCurrentS !== undefined) lines.push(holdTime("the current effort", f.holdCurrentS));
   return lines.join("\n");
 }
 

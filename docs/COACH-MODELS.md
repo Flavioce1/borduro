@@ -11,8 +11,9 @@ and what it does not prove.
 - **A model is only of use for free questions** ("should I eat something now?", "I want to give up"). The computed
   answer recites the state of the ride there, 0 usable answers out of 10. The six models reach 1 to 4 out of 10, and say
   something false in 2 to 5. On the 38 other situations the code wins: 32 usable answers, against 18 to 28.
-- **To use one anyway**, Gemma 4 E4B, SmolLM3 3B and Qwen3.5 4B come out best by reading, too close to be ranked, and
-  their licence allows any use. Llama 3.2 3B, the one the app suggests, is the worst of the six that were read.
+- **To use one anyway, the app now suggests Gemma 4 E4B** (`gemma4:e4b` in Ollama). With SmolLM3 3B and Qwen3.5 4B it
+  comes out best by reading, and the three are too close to be ranked. [Why this one](#the-model-the-app-suggests).
+  Llama 3.2 3B, which the app suggested before, is the worst of the six that were read.
 - The first grades came from a script, and **the script was too kind**: it caught 3 of the 41 false answers that two
   readers agreed on, and it put first a model that comes fifth out of six by reading.
 
@@ -114,6 +115,42 @@ There are 2 to 10 situations of each kind: read this table for its gaps, not for
 strong where a rule decides. Its weak spots are zones ("Partly: zone 3" when the answer is no), the riders around and
 free questions.
 
+## Speed
+
+Twelve questions of a race in French, one at a time, on a cloud machine with 4 cores and no graphics card, without a game
+beside. Median time, and the share of good answers for the script:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/coach-models-speed-dark.svg">
+  <img src="images/coach-models-speed-light.svg" alt="Share of good answers of six models against the median time to their first words" width="860">
+</picture>
+
+| Model | First words | Whole answer |
+| --- | --- | --- |
+| Gemma 4 E2B | 1.6 s | 3.8 s |
+| Qwen2.5 3B | 3.8 s | 6.9 s |
+| Llama 3.2 3B | 4.0 s | 9.8 s |
+| SmolLM3 3B | 4.6 s | 10.5 s |
+| Gemma 4 E4B | 4.8 s | 10.2 s |
+| Qwen3.5 4B | 8.2 s | 14.2 s |
+
+**Only the order is worth keeping, not the seconds.** A Mac or a gaming PC runs a model on its graphics chip, much
+faster: a 3B model [gave its first words in 0.14 s](EVALUATION.md#speed) on an Apple Silicon Mac, with a shorter prompt. A
+game beside it would slow it down, by how much was not measured.
+
+Without a model there is no wait: the computed answer is there at once.
+
+## The model the app suggests
+
+Gemma 4 E4B, for whoever wants a model in spite of the figures above:
+
+- by reading, it is among the three best, and has the most good answers (42 %);
+- its Apache 2.0 licence allows any use, unlike the one of Qwen2.5 3B, kept to research;
+- Ollama offers it by name, which it does not for SmolLM3 3B, and it answers before Qwen3.5 4B.
+
+It weighs 6.6 GB in Ollama. When memory is short, Gemma 4 E2B (4.6 GB) starts to speak three times sooner, with as many
+false answers (25 %) and more that miss the point.
+
 ## What this taught about judging a model
 
 **1. Measure doing nothing.** The question was "which model is best?". Grading the computed answers with the same rules
@@ -145,6 +182,11 @@ that write "two hundred watts". Counting them, and the "vous", took Qwen3.5 4B f
 situations, "tu peux continuer" in 54 % of Llama 3.2 3B's French ones. The prompt no longer holds [any
 example](EVALUATION.md#what-the-measures-changed), since they came back in most answers.
 
+**6. A fix made on one model has to be tried on others.** That wording was changed after reading Qwen2.5 3B alone. Asked
+the 24 French situations again with the older prompt, Gemma 4 E2B said the example word for "wheels" in 18 answers out
+of 72, and Llama 3.2 3B in 22. With the new prompt, neither says it once. The share of good answers barely moves: 50 to
+61 % for the first, 24 to 21 % for the second, within the luck of so few situations.
+
 Reading the answers also showed faults of the app, now fixed: models that think before they speak said nothing for two
 minutes, a rider with chest pain got a pacing tip, a question on the rider behind was answered about the one in front,
 "heart rate 207" passed when 207 was watts, and a ride without a finish line was given one.
@@ -152,10 +194,11 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
 ## Method
 
 - **Questions.** The 49 situations of [`scenarios.ts`](../scripts/coach-eval/scenarios.ts): four made-up riders, half in
-  a race, half in French. The model gets the app's own prompt and facts.
+  a race, half in French. The model gets the app's own prompt and facts. One line of the facts, on how long an effort can
+  last, was reworded after the measures.
 - **Models.** The files of [`models.json`](../scripts/coach-eval/models.json), 4 bits, temperature 0.3, thinking turned
   off, served by llama.cpp on a cloud machine with 4 cores and no graphics card. The app leaves the temperature to the
-  server.
+  server. Gemma 4 E2B was asked everything again that way: 48 % of good answers, against 46 %.
 - **No model.** Its answers are what the app computed on the day of the comparison, kept in
   [`computed.json`](../scripts/coach-eval/results/computed.json). The app can word them otherwise since without moving
   this page: `compare.ts` adds a line with the script's grades for the code of today, which nobody has read. What the
@@ -164,7 +207,7 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
   AI model" for a free question.
 - **Intervals.** The situations are drawn again at random 4,000 times, with their three answers kept together.
 - **Reading.** Two separate passes of a large language model, not people. After the 150 answers read twice, five of the
-  best models for the script, the one the app suggests and the computed answers were read on 48 situations. Each
+  best models for the script, the one the app suggested then and the computed answers were read on 48 situations. Each
   situation went to one reader, with all its answers. A blocked answer counts as the computed one, since that is what
   the rider hears.
 - **Correction.** Four computed answers were graded false for "2 minutes 3 seconds" where the facts say "about 2
@@ -178,10 +221,14 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
 - **Phi-4-mini was not read**, although the script puts it level with Qwen3.5 4B.
 - **The three answers to a question are close to each other**: nearly all runs used the same seed, and 63 to 95 % of the
   answers of a model are distinct. The intervals account for it, since they draw situations and not answers.
+  Two models were asked everything again with three different seeds: from 46 to 48 % of good answers for Gemma 4 E2B,
+  and from 25 to 29 % for Llama 3.2 3B.
 - **One prompt for all.** Another wording could suit another model better.
 - **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
 - **No cloud model was measured**, the one of the server included. They are much larger, and nothing here speaks about them.
-- **Speed is not in this page yet**, and a cloud machine would say little about a Mac.
+- **Speed was measured on six models only**, on a cloud machine that says little about a Mac or a gaming PC, and without a
+  game beside it.
+- **The suggested model was not tried in Ollama**, nor on a real computer: it was measured with llama.cpp.
 
 ## Do it again
 

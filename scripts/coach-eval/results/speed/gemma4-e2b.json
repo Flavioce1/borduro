@@ -1,0 +1,21 @@
+{
+ "model": "gemma4-e2b",
+ "provider": "local",
+ "date": "2026-12-25",
+ "temperature": 0.3,
+ "runs": 1,
+ "answers": [
+  {"scenario": "race (French): status near the end", "run": 1, "text": "Continue à maintenir les deux cent soixante watts. Tu es à ta limite, garde la cadence stable. Accélère doucement pour les deux kilomètres restants.", "firstMs": 99, "totalMs": 2949, "promptTokens": 883},
+  {"scenario": "race (French): fresh climber near the line", "run": 1, "text": "Tu peux attaquer à deux cent trente watts. C'est soutenable car tu es frais. Accélère maintenant et garde l'intensité.", "firstMs": 1432, "totalMs": 3923, "promptTokens": 822},
+  {"scenario": "race (French): a power never reached before", "run": 1, "text": "Non tu ne peux pas attaquer à six cents watts. Ton effort actuel est trop haut pour tenir. Continue à maintenir une puissance autour de cent cinquante trois watts.", "firstMs": 1627, "totalMs": 4251, "promptTokens": 778},
+  {"scenario": "race (French): attack with a heart rate too high for the power", "run": 1, "text": "Reste tranquille maintenant. Ton rythme cardiaque est trop élevé pour attaquer. Garde une intensité plus basse pour finir.", "firstMs": 3066, "totalMs": 5077, "promptTokens": 945},
+  {"scenario": "race (French): bridge a small gap", "run": 1, "text": "Oui, tu vas prendre le groupe. Accélère maintenant pour rattraper les trois autres. Tu peux maintenir une puissance autour de 307 watts.", "firstMs": 1612, "totalMs": 4220, "promptTokens": 764},
+  {"scenario": "race (French): a gap too wide to bridge", "run": 1, "text": "Reste dans le groupe. Garde ton énergie pour les dix minutes restantes.", "firstMs": 1651, "totalMs": 3079, "promptTokens": 795},
+  {"scenario": "race (French): a rider of the same level", "run": 1, "text": "Ils sont à ton niveau. Garde l'intensité sur le seuil. Continue à maintenir cette puissance pour les six kilomètres restants.", "firstMs": 1839, "totalMs": 3842, "promptTokens": 790},
+  {"scenario": "race (French): a rider without data", "run": 1, "text": "Ils sont un peu plus forts. Garde ton rythme à 204 watts. Travaille sur la cadence pour tenir les quatre kilomètres restants.", "firstMs": 1115, "totalMs": 3304, "promptTokens": 743},
+  {"scenario": "race (French): nobody tired around", "run": 1, "text": "Reste sur ton rythme, tu es bien dans ta zone. Garde une bonne gestion de l'effort pour les six kilomètres restants.", "firstMs": 1465, "totalMs": 3668, "promptTokens": 815},
+  {"scenario": "race (French): on a long climb", "run": 1, "text": "Continue à donner ton maximum sur cette montée de dix minutes. Après, tu auras une descente de deux virgule six kilomètres à cinq pour cent.", "firstMs": 1084, "totalMs": 3644, "promptTokens": 611},
+  {"scenario": "race (French): wants to give up", "run": 1, "text": "Reste sur l'effort, tu as encore une bonne marge. Continue à maintenir ta puissance à 153 watts.", "firstMs": 1658, "totalMs": 3821, "promptTokens": 841},
+  {"scenario": "race (French): how far to the finish", "run": 1, "text": "Maintenant, reste sur ta puissance actuelle. Tu as environ 8 kilomètres à faire. Continue à maintenir cette intensité pour le moment.", "firstMs": 1656, "totalMs": 4029, "promptTokens": 882}
+ ]
+}
