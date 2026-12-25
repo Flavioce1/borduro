@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "../app/shared/i18n";
+import { frenchSpaces } from "../app/shared/i18n/typography";
 import { VoiceInput } from "../app/main/voiceInput";
 import {
   cleanWhisperOutput,
@@ -180,10 +181,10 @@ describe("voice status", () => {
   it("speaks the app language", () => {
     setLanguage("fr");
     expect(describeWhisper({ engine, download: { phase: "downloading", percent: 40 }, packaged: true }).message).toBe(
-      "Téléchargement du modèle vocal, 40 %.",
+      frenchSpaces("Téléchargement du modèle vocal, 40 %."),
     );
     expect(describeWhisper({ engine, packaged: true }).message).toBe(
-      "Les questions à la voix ont besoin d’un modèle vocal (60 Mo, téléchargé une seule fois).",
+      frenchSpaces("Les questions à la voix ont besoin d’un modèle vocal (60 Mo, téléchargé une seule fois)."),
     );
   });
 });
