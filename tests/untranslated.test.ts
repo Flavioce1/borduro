@@ -5,8 +5,7 @@ import { FR } from "../app/shared/i18n/fr";
 
 /**
  * A rider who chose French reads no English: every text goes through t() or tn(), every number and date through the
- * format of the language. Read from the syntax tree of the app, so that a text added without them fails here. The
- * screens themselves are read in tests/screens/french.test.tsx.
+ * format of the language. Read from the syntax tree of the app, so that a text added without them fails here.
  */
 
 /** Written the same in both languages: units, keys, names and addresses. */
