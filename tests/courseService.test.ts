@@ -187,6 +187,133 @@ describe("CourseService", () => {
     expect(finish?.nominalM).toBe(LEADIN_M + LOOP_M);
   });
 
+  it("gives at every moment of an evening what it would give if it started there", async () => {
+    const { activities, logs, indexFile } = setup();
+    const hilly = rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 3000 });
+    const flat = rideOnRoad(() => 30, { distanceM: 9000, seed: 5 });
+    const first = new Date(2026, 2, 14, 19, 0, 0);
+    const second = new Date(2026, 2, 14, 20, 0, 0);
+    const third = new Date(2026, 2, 14, 21, 0, 0);
+    const checkpoints = (start: Date, count: number, name = "Test Loop") =>
+      Array.from({ length: count }, (_, i) => `[${clock(new Date(start.getTime() + (150 + 60 * i) * 1000))}] [Route] Hit checkpoint ${i + 1} out of 20 on route: "  ${name}"`);
+    const header = `[18:50:00] Log Time: 18:50:00 2026-03-14`;
+    const routeSet = (start: Date, name?: string) => logFor(start, name, start).split("\n").slice(1);
+
+    let nowMs = first.getTime() - 60_000;
+    let weightKg: number | undefined = 72;
+    let log: [string, number] | undefined;
+    let ride: Parameters<CourseService["onRide"]> | undefined;
+    const options = { activitiesDir: activities, indexFile, weightKg: () => weightKg, send: () => undefined, nowMs: () => nowMs };
+    const service = new CourseService(options);
+    const same = async (): Promise<CourseMessage | undefined> => {
+      await service.scan();
+      const starting = new CourseService(options);
+      if (log) starting.onLog(...log);
+      await starting.scan();
+      if (ride) starting.onRide(...ride);
+      expect(service.current()).toEqual(starting.current());
+      return service.current();
+    };
+    const onLog = (...lines: string[]) => {
+      nowMs += 2000;
+      log = [lines.join("\n"), nowMs];
+      service.onLog(...log);
+      return same();
+    };
+    const onRide = (start: Date, samples: readonly Sample[]) => {
+      nowMs = start.getTime() + (samples.at(-1) as Sample).t * 1000;
+      ride = [path.join(activities, fileName(start)), start.getTime(), samples];
+      service.onRide(...ride);
+      return same();
+    };
+
+    // The route is set, then ridden, the log ahead of the ride file.
+    expect((await onLog(header, ...routeSet(first)))?.profile).toBeUndefined();
+    for (const [seconds, hit] of [[300, 2], [900, 11], [hilly.length, 20]] as const) {
+      expect((await onRide(first, hilly.slice(0, seconds)))?.rideStartMs).toBe(first.getTime());
+      for (const more of [0, 1]) expect((await onLog(header, ...routeSet(first), ...checkpoints(first, hit - 1 + more)))?.finish?.checkpoint?.k).toBe(hit - 1 + more);
+    }
+    const lighter = (await same())?.road?.speedRatio;
+    weightKg = 90;
+    expect((await same())?.road?.speedRatio).not.toBe(lighter);
+    weightKg = undefined;
+    expect((await same())?.road).toBeUndefined();
+    weightKg = 72;
+
+    // The log is cut, then started again without the route, then says that the rider changes route on the way.
+    expect((await onLog(header, ...routeSet(first)))?.finish?.checkpoint).toBeUndefined();
+    expect(await onLog(header)).toBeUndefined();
+    expect((await onLog(header, ...routeSet(first), ...routeSet(new Date(first.getTime() + 600_000), "Elsewhere")))?.route.name).toBe("Elsewhere");
+    await onLog(header, ...routeSet(first), ...checkpoints(first, 20));
+    // An event gives the route its own lead-in.
+    expect((await onLog(header, ...routeSet(first).map((l) => l.replace(`${LEADIN_M * 100}cm leadin`, "120000cm leadin"))))?.profile?.route.leadinM).toBe(1200);
+    // The ride file is shorter, then another ride under the same name, then as it was.
+    expect((await onRide(first, hilly.slice(0, 700)))?.profile?.passes).toBe(1);
+    expect((await onRide(first, flat))?.profile?.lap.altM[200]).toBeCloseTo(30, 0);
+    await onRide(first, hilly);
+
+    // Saved, it is an earlier ride for the next one on the route.
+    fs.writeFileSync(path.join(activities, fileName(first)), fitFile(first.getTime(), hilly));
+    fs.writeFileSync(path.join(logs, "Log.txt"), log?.[0] ?? "");
+    service.onRide(path.join(activities, fileName(first)), first.getTime(), hilly, false);
+    ride = undefined;
+    expect(await same()).toMatchObject({ route: { name: "Test Loop" }, profile: { rides: 1 } });
+    const ridden = [header, ...routeSet(first), ...checkpoints(first, 20)];
+    expect((await onLog(...ridden, ...routeSet(new Date(second.getTime() - 600_000), "Elsewhere")))?.profile).toBeUndefined();
+    const both = [...ridden, ...routeSet(second)];
+    expect((await onLog(...both))?.profile?.rides).toBe(1);
+    expect((await onRide(second, hilly.slice(0, 300)))?.profile?.rides).toBe(2);
+    await onLog(...both, ...checkpoints(second, 3));
+    // A ride of another day turns up in the folder, is written again shorter, and goes away.
+    const day = new Date(2026, 2, 10, 18, 0, 0);
+    const older = path.join(activities, fileName(day));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(day));
+    for (const [seconds, passes] of [[hilly.length, 5], [800, 4]] as const) {
+      fs.writeFileSync(older, fitFile(day.getTime(), hilly.slice(0, seconds)));
+      service.onNewRide();
+      expect((await same())?.profile).toMatchObject({ rides: 3, passes });
+    }
+    fs.rmSync(older);
+    service.onNewRide();
+    expect((await same())?.profile?.rides).toBe(2);
+    // The computer's clock is set back by an hour, then a third ride goes on another route.
+    nowMs -= 3_600_000;
+    await same();
+    nowMs += 3_600_000;
+    await onLog(...both, ...routeSet(third, "Elsewhere"));
+    expect((await onRide(third, flat))?.profile?.rides).toBe(1);
+  });
+
+  it("goes over the whole ride and the earlier ones when the ride file is read, not each time the log changes", async () => {
+    const { activities, logs, indexFile } = setup();
+    const past = new Date(2026, 2, 10, 18, 0, 0);
+    fs.writeFileSync(path.join(activities, fileName(past)), fitFile(past.getTime(), rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + LOOP_M + 200 })));
+    fs.writeFileSync(path.join(logs, "Log (old 1).txt"), logFor(past));
+    const start = new Date(2026, 2, 14, 21, 0, 0);
+    let read = 0;
+    const samples = rideOnRoad((d) => loopRideAltitude(d), { distanceM: LEADIN_M + 5000, seed: 4 }).map(({ altitudeM, ...s }): Sample => ({
+      ...s, get altitudeM() { read += 1; return altitudeM; },
+    }));
+    const service = new CourseService({ activitiesDir: activities, indexFile, weightKg: () => 72, send: () => undefined, nowMs: () => start.getTime() + 900_000 });
+    service.onLog(logFor(start, "Test Loop", start), start.getTime());
+    await service.scan();
+
+    service.onRide(path.join(activities, fileName(start)), start.getTime(), samples);
+    const once = read;
+    const profile = service.current()?.profile;
+    expect(profile).toMatchObject({ rides: 2, confidence: "high" });
+    let log = logFor(start, "Test Loop", start);
+    for (let k = 1; k <= 20; k++) {
+      log += `\n[21:10:${two(k)}] [Route] Hit checkpoint ${k} out of 90 on route: "  Test Loop"`;
+      service.onLog(log, start.getTime() + k * 1000);
+      expect(service.current()?.finish?.checkpoint).toEqual({ k, n: 90 });
+      expect(service.current()?.profile).toBe(profile);
+    }
+    expect(read).toBe(once);
+    service.onRide(path.join(activities, fileName(start)), start.getTime(), [...samples]);
+    expect(read).toBe(2 * once);
+  });
+
   it("runs scans one at a time and runs one more scan when rides arrive during a scan", async () => {
     const { activities, logs, indexFile } = setup();
     const firstRide = new Date(2026, 2, 10, 18, 0, 0);

@@ -406,6 +406,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
   the rider goes on in another game.
+- On a route ridden before, Borduro builds the course profile when the ride has moved on, about every 40 s, no longer
+  each time Zwift writes in its log. With ten earlier rides of 150 km, it stopped for 0.1 s every few seconds.
 - The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
   change ignored the power until the clock caught up.
 - MyWhoosh read on its screen: its five numbers could all go missing for 3 to 6 s at a time because one letter of "km/h" was
