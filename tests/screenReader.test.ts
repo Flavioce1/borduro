@@ -75,8 +75,10 @@ describe("reading a game's display", () => {
     expect(coasting).toMatchObject({ cadence: { value: 0 }, powerW: { value: 0 } });
   });
 
-  it("leaves MyWhoosh's speed out when its two readings differ", () => {
+  it("leaves MyWhoosh's speed or distance out when its two readings differ", () => {
     expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "23", "23 0.99 369,174 14x32", "28 0.99 366,174 47x32 speedKmh"))).speedKmh).toBeUndefined();
+    // Only the end of "21.1" was located.
+    expect(readDisplay("mywhoosh", tokens(...without(MYWHOOSH, "0.4", "21.1 0.99 500,175 26x31", "1 0.99 518,175 10x31 distanceKm"))).distanceKm).toBeUndefined();
   });
 
   it("never takes MyWhoosh's average speed for the speed", () => {
@@ -86,8 +88,8 @@ describe("reading a game's display", () => {
 
 describe("locating the values of MyWhoosh", () => {
   /** The layout measured on the game: a white bar with an icon against each value, a dark strip under it. */
-  function picture(options: { icons?: number; iconGap?: number; landscape?: number } = {}) {
-    const { icons = 3, iconGap = 4, landscape = 120 } = options;
+  function picture(options: { icons?: number; iconGap?: number; landscape?: number; distance?: [number, number][] } = {}) {
+    const { icons = 3, iconGap = 4, landscape = 120, distance = [[290, 13], [311, 10], [323, 10], [342, 24]] } = options;
     const image: Bitmap = { width: 480, height: 120, data: new Uint8Array(480 * 120 * 4).fill(landscape), order: "rgba" };
     const fill = (x: number, y: number, w: number, h: number, level: number) => {
       for (let row = y; row < y + h; row++) image.data.fill(level, (row * 480 + x) * 4, (row * 480 + x + w) * 4);
@@ -100,7 +102,7 @@ describe("locating the values of MyWhoosh", () => {
       return { from: x + 27 + iconGap, to: x + 27 + iconGap + 30 };
     });
     fill(110, 82, 270, 28, 50);
-    for (const [x, w] of [[120, 14], [142, 10], [156, 34], [230, 40], [290, 13], [311, 10], [323, 10], [342, 24]] as const) fill(x, 89, w, 14, 255);
+    for (const [x, w] of [[120, 14], [142, 10], [156, 34], [230, 40], ...distance] as const) fill(x, 89, w, 14, 255);
     return { image, digits };
   }
   const unit: Box = { x: 156, y: 83, w: 34, h: 26 };
@@ -129,6 +131,16 @@ describe("locating the values of MyWhoosh", () => {
       holds(speedText(image, unit), 142, 190, 134);
       holds(distanceText(image, unit, { x: 341, y: 83, w: 26, h: 26 }), 311, 333, 303);
     }
+  });
+
+  it("finds a distance stuck to its unit, and no wider than it", () => {
+    holds(distanceText(picture({ distance: [[290, 13], [311, 10], [323, 10], [336, 24]] }).image, unit, { x: 333, y: 83, w: 28, h: 26 }), 311, 333, 303);
+  });
+
+  it("finds the whole distance in spite of the wide blanks around a 1", () => {
+    // "21.1", then "11.1" with the point too pale to be seen.
+    holds(distanceText(picture({ distance: [[290, 13], [311, 9], [323, 4], [329, 2], [336, 4], [350, 24]] }).image, unit, { x: 348, y: 83, w: 28, h: 26 }), 311, 340, 303);
+    holds(distanceText(picture({ distance: [[290, 13], [313, 4], [323, 4], [336, 4], [350, 24]] }).image, unit, { x: 348, y: 83, w: 28, h: 26 }), 313, 340, 303);
   });
 
   it("finds the unit of the speed when the average power is glued to it", () => {
@@ -280,6 +292,22 @@ describe("text reader", () => {
     expect(b).toMatchObject({ text: "7", score: 1 });
   });
 
+  it("judges a character on the step where it is the surest, not on the first one", () => {
+    expect(line(20, ["1", 2], ["4", 5, 0.77], ["4", 6], ["9", 9, 0.95])[0]).toMatchObject({ text: "149", score: expect.closeTo(0.95, 5) });
+    const steps = [[0, 1, 0], [0.23, 0, 0.77], [0, 0, 1]];
+    expect(decodeNumber(Float32Array.from(steps.flat()), 3, 3, ["1", "4"])).toEqual({ text: "14", score: 1 });
+  });
+
+  it("is sure of a lone zero when it hesitates between round letters only", () => {
+    const characters = ["0", "O", "1"];
+    const score = (...step: number[]) => decodeText(Float32Array.from([...step, 1, 0, 0, 0]), 2, 4, characters)[0]?.score;
+    expect(score(0, 0.55, 0.43, 0)).toBeCloseTo(0.98, 5);
+    expect(score(0, 0.4, 0.55, 0)).toBeCloseTo(0.95, 5);
+    expect(score(0, 0.55, 0, 0.43)).toBeCloseTo(0.55, 5);
+    // In a word or a longer number, what stands beside it tells a zero from a letter.
+    expect(decodeText(Float32Array.from([0, 0, 0, 1, 1, 0, 0, 0, 0, 0.55, 0.43, 0]), 3, 4, characters)).toMatchObject([{ text: "10", score: expect.closeTo(0.55, 5) }]);
+  });
+
   it("separates an icon read as a digit from the value next to it", () => {
     expect(line(30, ["2", 3, 0.7], ["5", 9], ["5", 12])).toMatchObject([{ text: "2" }, { text: "55", cut: true }]);
     // Too uncertain for a digit, or a zero no number starts with.
@@ -297,6 +325,18 @@ describe("text reader", () => {
     const out = new Float32Array(32 * classes);
     for (const [step, digit] of [[5, 2], [19, 5], [25, 6]] as const) out[step * classes + digit + 1] = 1;
     expect(decodeText(out, 32, classes, CHARACTERS, blanks).map((p) => [p.text, p.cut])).toEqual([["2", undefined], ["56", true]]);
+  });
+
+  it("sees the foot of a 1, which fills most of the blank before the next digit", () => {
+    // "16" in white on black, in a box 40 pixels high: a stem with its foot, then a wide digit.
+    const data = new Uint8Array(44 * 40 * 4);
+    const fill = (x: number, y: number, w: number, h: number) => {
+      for (let row = y; row < y + h; row++) data.fill(255, (row * 44 + x) * 4, (row * 44 + x + w) * 4);
+    };
+    fill(10, 9, 5, 23);
+    fill(4, 31, 17, 1);
+    for (const x of [27, 35]) fill(x, 9, 5, 23);
+    expect(wideBlanks({ data, width: 44, height: 40, order: "rgba" }, { x: 0, y: 0, w: 44, h: 40 })).toEqual([]);
   });
 
   it("keeps the size of the text on a wide window", async () => {

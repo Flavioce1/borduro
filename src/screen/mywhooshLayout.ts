@@ -23,6 +23,8 @@ const DARK = 190;
 const BAR_ICON: [number, number] = [0.42, 0.72];
 /** The icon of the distance stands this close to it at most, in heights of a digit: any other text is further. */
 const ICON_GAP = 0.9;
+/** Its width, in the same unit: a "1" or a point is narrower, several digits are wider. */
+const ICON_WIDTH: [number, number] = [0.6, 1.35];
 
 /** Height of a digit of the strip, in heights of the "km/h" box. */
 const DIGIT_HEIGHT = 0.52;
@@ -132,7 +134,9 @@ function stripText(image: Bitmap, speedUnit: Box, from: number, to: number) {
   // The strip lets the landscape through: white text is what stands out from most of it.
   const behind: number[] = [];
   for (let y = near.from; y < near.to; y++) for (let x = left; x < right; x++) behind.push(channel(image, x, y));
-  const limit = ((behind.sort((a, b) => a - b)[behind.length >> 1] ?? 255) + 255) / 2;
+  const level = behind.sort((a, b) => a - b)[behind.length >> 1] ?? 255;
+  // A decimal point is so small that it is never fully white.
+  const limit = level + (255 - level) * 0.4;
   const light = (x: number, y: number) => channel(image, x, y) > limit;
   const digitHeight = speedUnit.h * DIGIT_HEIGHT;
   const texts = spans(left, right, (x) => some(near.from, near.to, (y) => light(x, y)), Math.max(2, digitHeight * 0.3));
@@ -155,8 +159,15 @@ export function speedText(image: Bitmap, speedUnit: Box): Box | undefined {
 /** The distance: the number between its icon and its unit, with the unit when they are too close to be told apart. */
 export function distanceText(image: Bitmap, speedUnit: Box, distanceUnit: Box): Box | undefined {
   const { texts, box, digitHeight } = stripText(image, speedUnit, speedUnit.x + speedUnit.w, distanceUnit.x + distanceUnit.w);
-  const i = texts.findLastIndex((t) => (t.from + t.to) / 2 < distanceUnit.x);
-  const [icon, text] = [texts[i - 1], texts[i]];
+  // Its middle does not say it: "0.4km" may be one text, half of it unit.
+  const last = texts.findLastIndex((t) => t.from < distanceUnit.x - digitHeight / 4);
+  const beside = (i: number) => i > 0 && texts[i]!.from - texts[i - 1]!.to < ICON_GAP * digitHeight;
+  const icon = (i: number) => beside(i + 1) && within((texts[i]!.to - texts[i]!.from) / digitHeight, ICON_WIDTH);
+  // A "1" has blanks around it as wide as the one after the icon: from the unit leftwards, the number goes on until a
+  // text that has the shape of the icon, with no other beside it. Failing that, the icon is the last text but one.
+  let first = last;
+  while (beside(first) && !(icon(first - 1) && !icon(first - 2))) first--;
+  if (!icon(first - 1)) first = last;
   // Nothing that close: the icon was taken for the start of the number ("2.0" for "0").
-  return icon && text && text.from - icon.to < ICON_GAP * digitHeight ? box(text, icon.to) : undefined;
+  return beside(first) ? box({ from: texts[first]!.from, to: texts[last]!.to }, texts[first - 1]!.to) : undefined;
 }

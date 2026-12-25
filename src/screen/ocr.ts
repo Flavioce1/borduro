@@ -180,8 +180,11 @@ const BLANK_WIDTH = 0.26;
 /** A column whose contrast is under this share of the text's own holds no text. */
 const BLANK_CONTRAST = 0.35;
 
-/** The blanks of a line of text at least this wide, measured on its pixels: what separates an icon from the value next to it. */
-export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH): Blank[] {
+/**
+ * The blanks of a line of text at least this wide, measured on its pixels: what separates an icon from the value next to
+ * it. The rows nearer to the edges of the box than `margin` are not looked at.
+ */
+export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH, margin = 0.22): Blank[] {
   const x0 = Math.max(0, Math.floor(box.x));
   const x1 = Math.min(image.width, Math.ceil(box.x + box.w));
   const row = (share: number) => Math.min(image.height - 1, Math.max(0, Math.round(box.y + box.h * share)));
@@ -194,7 +197,7 @@ export function wideBlanks(image: Bitmap, box: Box, width = BLANK_WIDTH): Blank[
   const levels: number[] = [];
   for (let y = row(0); y <= row(1); y++) for (let x = x0; x < x1; x++) levels.push(light(x, y));
   const behind = Float32Array.from(levels).sort()[levels.length >> 1] ?? 0;
-  const [from, to] = [row(0.25), row(0.75)];
+  const [from, to] = [row(margin), row(1 - margin)];
   const contrast: number[] = [];
   for (let x = x0; x < x1; x++) {
     let ink = 0;
@@ -217,13 +220,20 @@ const SPACE_WIDTH = 0.6;
 
 /** The texts of a line, each in its own box: read whole, a long line loses letters. */
 export function textsOf(image: Bitmap, box: Box): Box[] {
-  const spaces = wideBlanks(image, box, SPACE_WIDTH).filter((b) => b.from > 0 && b.to < 1);
+  // Clear of the foot of the letters, where the panel may already end.
+  const spaces = wideBlanks(image, box, SPACE_WIDTH, 0.25).filter((b) => b.from > 0 && b.to < 1);
   const air = (SPACE_WIDTH / 4) * box.h;
   return [...spaces, undefined].map((space, i) => {
     const x = i > 0 ? box.x + spaces[i - 1]!.to * box.w - air : box.x;
     return { ...box, x, w: (space ? box.x + space.from * box.w + air : box.x + box.w) - x };
   });
 }
+
+/** Letters a lone zero is taken for: with no other digit beside it, nothing tells them apart but the context. */
+const ZERO_LIKE = ["0", "O", "o", "D", "Q"];
+
+/** Classes of the letters a lone zero is taken for. */
+const roundClasses = (characters: readonly string[]) => ZERO_LIKE.map((c) => characters.indexOf(c) + 1).filter((c) => c > 0);
 
 /**
  * Greedy CTC decoding: the best class at each step, repeats merged, blanks (class 0) dropped. The line is cut at
@@ -232,7 +242,8 @@ export function textsOf(image: Bitmap, box: Box): Box[] {
  * the rest is marked as cut: a "1" leaves a wide blank after it too.
  */
 export function decodeText(output: Float32Array, steps: number, classes: number, characters: readonly string[], blanks: readonly Blank[] = []): TextPiece[] {
-  const read: { character: string; score: number; step: number }[] = [];
+  const read: { character: string; score: number; round: number; step: number }[] = [];
+  const zeroLike = roundClasses(characters);
   let previous = 0;
   for (let step = 0; step < steps; step++) {
     let best = 0;
@@ -244,8 +255,12 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
         best = c;
       }
     }
+    const round = zeroLike.reduce((sum, c) => sum + output[step * classes + c]!, 0);
+    const last = read.at(-1);
     // The class after the last character is the space.
-    if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value, step });
+    if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value, round, step });
+    // A character may last two steps, the reader being sure of it on the second one only.
+    else if (best !== 0) Object.assign(last!, { score: Math.max(last!.score, value), round: Math.max(last!.round, round) });
     previous = best;
   }
   const digit = (i: number) => /\d/.test(read[i]?.character ?? "");
@@ -253,15 +268,16 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
   const closest = Math.min(...gaps);
 
   const pieces: TextPiece[] = [];
-  let current: { text: string; score: number; first: number; last: number; cut: boolean } | undefined;
+  let current: { text: string; score: number; round: number; first: number; last: number; cut: boolean } | undefined;
   const close = () => {
     if (current) {
-      const { text, score, first, last, cut } = current;
-      pieces.push({ text, score, from: Math.max(0, (first - 1) / steps), to: Math.min(1, (last + 2) / steps), ...(cut && { cut }) });
+      const { text, score, round, first, last, cut } = current;
+      // Alone, a zero shares its score with the letters as round as it is.
+      pieces.push({ text, score: ZERO_LIKE.includes(text) ? round : score, from: Math.max(0, (first - 1) / steps), to: Math.min(1, (last + 2) / steps), ...(cut && { cut }) });
     }
     current = undefined;
   };
-  read.forEach(({ character, score, step }, i) => {
+  read.forEach(({ character, score, round, step }, i) => {
     if (character === " ") return close();
     let cut = false;
     if (current && digit(i - 1)) {
@@ -278,7 +294,7 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
     }
     current = current
       ? { ...current, text: current.text + character, score: Math.min(current.score, score), last: step }
-      : { text: character, score, first: step, last: step, cut };
+      : { text: character, score, round, first: step, last: step, cut };
   });
   close();
   return pieces;
@@ -297,15 +313,11 @@ export function toTokens(pieces: readonly TextPiece[], box: Box, image: { width:
   }));
 }
 
-/** Letters a lone zero is taken for: with no other digit beside it, nothing tells them apart but the context. */
-const ZERO_LIKE = ["0", "O", "o", "D", "Q"];
-
 /** Same as `decodeText` for a box known to hold one number, with or without its unit: a round letter is a zero, nothing is cut, and the score is the number's. */
 export function decodeNumber(output: Float32Array, steps: number, classes: number, characters: readonly string[]): { text: string; score: number } {
   const zero = characters.indexOf("0") + 1;
-  const zeroLike = ZERO_LIKE.map((c) => characters.indexOf(c) + 1).filter((c) => c > 0);
-  let text = "";
-  let score = 1;
+  const zeroLike = roundClasses(characters);
+  const read: { character: string; score: number }[] = [];
   let previous = 0;
   for (let step = 0; step < steps; step++) {
     const at = (c: number) => output[step * classes + c]!;
@@ -317,11 +329,10 @@ export function decodeNumber(output: Float32Array, steps: number, classes: numbe
       best = zero;
       value = round;
     }
-    if (best !== 0 && best !== previous) {
-      text += characters[best - 1] ?? " ";
-      if (/[\d.,]/.test(characters[best - 1] ?? "")) score = Math.min(score, value);
-    }
+    if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value });
+    else if (best !== 0) read.at(-1)!.score = Math.max(read.at(-1)!.score, value);
     previous = best;
   }
-  return { text: text.trim(), score: text ? score : 0 };
+  const number = read.filter((c) => /[\d.,]/.test(c.character));
+  return { text: read.map((c) => c.character).join("").trim(), score: read.length ? Math.min(1, ...number.map((c) => c.score)) : 0 };
 }
