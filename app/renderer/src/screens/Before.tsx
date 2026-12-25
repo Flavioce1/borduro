@@ -118,6 +118,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
       ? Math.round(course.finish.finishM)
       : undefined;
   const routeTotalM = learnedFinishM ?? freshLogRoute?.totalDistanceM;
+  // Reopened during the cool-down, Borduro finds a ride past its finish: that race is over, only the rider starts
+  // another one in it.
+  const rideFinishM = (course?.rideStartMs !== undefined && course.rideStartMs === freshFit?.rideStartMs ? course.finish?.finishM : undefined) ?? routeTotalM;
+  const raceOver = mode === "race" && !freshSauceSelf?.remainingM && freshFit !== undefined && rideFinishM !== undefined && freshFit.distanceM >= rideFinishM;
 
   useEffect(() => {
     if (userEditedKm) return;
@@ -160,13 +164,13 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   useEffect(() => {
     // A race left by the last session waits for the rider's choice: a new one never starts over it by itself.
     if (!autoStartRace || autoStarted.current || inProgress) return;
-    if (ready && riding && newRide) {
+    if (ready && riding && newRide && !raceOver) {
       autoStarted.current = true;
       // A distance filled in from the route counts from the start of the ride, already under way.
       const fromRoute = !userEditedKm && !freshSauceSelf?.remainingM && routeTotalM !== undefined;
       onStart({ kind: "sensors", ...(mode === "race" && fromRoute && { fromRideStart: true }) }, meters, mode);
     }
-  }, [autoStartRace, ready, riding, newRide, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
+  }, [autoStartRace, ready, riding, newRide, raceOver, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
 
   const reason = !profile ? t("Computing your profile…")
     : !profile.ok ? t("Check your rides folder in Settings.")
