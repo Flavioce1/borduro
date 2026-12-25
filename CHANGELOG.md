@@ -387,6 +387,13 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
   the rider goes on in another game.
+- Several games open: with Rouvy and MyWhoosh, or with a Zwift left in its menu, Borduro reads the one being ridden, and
+  no longer takes an old ride left open in another game for the race. Sauce and a Zwift left open have no part in a
+  race ridden elsewhere.
+- Going on in another game during a race keeps the distance to go, also when Borduro was closed in between: 0.6 km was
+  shown instead of 2.7. When the game is closed or crashes, the distance stays where the rider was instead of moving on
+  at the last speed. A race that starts from zero after a warm-up counts from its start, even with its first kilometres
+  unread. Tried with the built app next to drawn games, not on a ride.
 - The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
   change ignored the power until the clock caught up.
 - MyWhoosh read on its screen: its five numbers could all go missing for 3 to 6 s at a time because one letter of "km/h" was

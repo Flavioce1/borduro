@@ -333,6 +333,8 @@ give them all but 10 distances, 12 heart rates, 1 power and 1 speed. No wrong nu
    a menu opened and closed, the window minimized for 30 seconds (its last numbers must not stay as if they were
    current), and the game in full screen then in a window.
 4. Look at the two distances at the same moment five times, and note any difference and the delay.
+   Then close the game and go on in the other one, and quit Zwift in the middle of a race: the distance to go must stay
+   where it was, then count down again in the new game.
 5. Afterwards, **Open the tests**: on each line, compare the picture with the numbers next to it. A "?" is a number
    left out; a wrong number is the thing to report, with its picture.
 6. In a race or an event, note whether the distance starts again from zero at the start, and whether Rouvy's first
