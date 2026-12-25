@@ -3,7 +3,11 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - not published yet
+
+The first version to be published. "Changed", "Fixed" and "Removed" are about the development since the first working
+version, on 2026-11-30, which was never released: Bluetooth sensors, power profile from FIT files, critical power and W′
+balance, attack decisions, coach server with fact validation, replay mode, sensor test bench.
 
 ### Added
 
@@ -105,7 +109,6 @@ All notable changes to this project are documented here. The format follows
   ([scripts/screenshots](scripts/screenshots)), and its `film` set films the demo.
 - A shorter README. The details moved to a [user guide](docs/USER-GUIDE.md), a page on [each game](docs/GAMES.md) and an
   [evaluation page](docs/EVALUATION.md) that says how each part is measured, and what the result does not prove.
-
 - Live distance between two writes of the game's activity file, from the rider positions the game logs
   about every 8 seconds; the activity file stays the exact reference.
 - Race clock aligned on the start of the game ride when joining a ride in progress.
@@ -141,7 +144,6 @@ All notable changes to this project are documented here. The format follows
   charts.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
-
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
   history), each with a quality (exact, estimated, none) and a typical lag. Zwift now sits behind it, with the same
   behaviour.
@@ -223,12 +225,10 @@ All notable changes to this project are documented here. The format follows
   WebGL. Quiet interface sounds, synthesized in the app, mark buttons, sensor connections, the start of a race and
   each verdict; they stop when the coach speaks and can be turned off or adjusted in Settings. Behavior is
   unchanged. See [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
-
 - The Strava access token pasted by hand is replaced by the Strava sign-in; the old token is ignored.
 - The coach no longer receives the Strava distance of the last 7 days on its own: the week's totals from every
   source are part of the rider context. The system prompt has no example answer any more (small local models
   copied it).
-
 - The app UI, the coach and the documentation are now in English: question parsing, spoken answers, the model
   prompt, speech recognition (whisper.cpp with `-l en`) and the text-to-speech voice.
 - A more natural coach voice: the model speaks like a coach on the team radio (decision first, short sentences,
@@ -420,6 +420,23 @@ All notable changes to this project are documented here. The format follows
 - Close to the line on a known route, the power to the finish was too high: the rider's best short efforts were read for
   the time of a faster ride than the one they allow. In the last 300 m at 8 %, one profile was told 617 W, a power the
   coach answers "no" to when asked; it is now 472 W.
+- Windows: find the Zwift rides and log folders in `%LOCALAPPDATA%\Zwift`, where Zwift keeps them since
+  February 2026; older installs in Documents or OneDrive still work. Settings shows the folder really used.
+- Live race: Bluetooth power samples were discarded after a fallback sample used a different clock,
+  which froze the W′ reserve at 100 % and left the 30 s average empty.
+- Live race: recalibrating the remaining distance relied on a stale game file and showed no distance.
+- Live distance: position lines with space-padded coordinates were skipped, leaving gaps of several minutes;
+  the distance now uses the dated activity file the game rewrites every ~40 s, corrects for corners, keeps moving
+  through gaps (shown with "≈") and is refreshed every second. Median error 108 m → 2 m on a replayed ride.
+- Live speed reacts faster: last ~16 s of positions instead of 30 s.
+- Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
+- Route length: a "Route stats" line written with a comma before the ascent was skipped.
+- Race on a route: the finish is no longer taken as lead-in + route length alone, which the game does not always
+  follow (Douce France ends 525 m earlier). Borduro reads the route checkpoints and "Route complete" from Log.txt,
+  keeps where each saved ride's route ended, and lays that finish on the checkpoints of the next ride on the route,
+  moving the remaining distance by 25 m/s at most and never after a manual correction. The race window says the
+  finish line is crossed when the game logs the last lap complete. Replayed on 8 saved rides: off by 15 to 524 m
+  at 5, 2 and 1 km to go before, 0 to 1 m on a route ridden before (climb portals excepted).
 
 ### Security
 
@@ -463,6 +480,9 @@ All notable changes to this project are documented here. The format follows
 - An answer from a model or a coach server is limited in size: past it, the computed answer is given. The Anthropic key
   no longer follows a redirect to another host.
 - Erasing one's data also removes the settings the app could not read and had kept aside: a key can be in them.
+- Secrets are encrypted with Electron's asynchronous keychain API, which replaces the deprecated synchronous one;
+  existing values still decrypt, plain-text or rotated ones are encrypted again at launch.
+- `.dockerignore` keeps `server/.env` and local data out of Docker images; `.gitignore` excludes `.fit` files.
 
 ### Removed
 
@@ -475,36 +495,3 @@ All notable changes to this project are documented here. The format follows
 - FIT replay mode: the start screen only offers live races and the history only keeps races ridden with Borduro.
   Journals saved by the replay mode stay on disk but no longer appear. The automated UI test still plays back a
   recorded ride through a hidden demo source (`COACH_DEMO_RIDE`).
-
-### Security
-
-- Secrets are encrypted with Electron's asynchronous keychain API, which replaces the deprecated synchronous one;
-  existing values still decrypt, plain-text or rotated ones are encrypted again at launch.
-- `.dockerignore` keeps `server/.env` and local data out of Docker images; `.gitignore` excludes `.fit` files.
-
-### Fixed
-
-- Windows: find the Zwift rides and log folders in `%LOCALAPPDATA%\Zwift`, where Zwift keeps them since
-  February 2026; older installs in Documents or OneDrive still work. Settings shows the folder really used.
-- Live race: Bluetooth power samples were discarded after a fallback sample used a different clock,
-  which froze the W′ reserve at 100 % and left the 30 s average empty.
-- Live race: recalibrating the remaining distance relied on a stale game file and showed no distance.
-- Live distance: position lines with space-padded coordinates were skipped, leaving gaps of several minutes;
-  the distance now uses the dated activity file the game rewrites every ~40 s, corrects for corners, keeps moving
-  through gaps (shown with "≈") and is refreshed every second. Median error 108 m → 2 m on a replayed ride.
-- Live speed reacts faster: last ~16 s of positions instead of 30 s.
-- Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
-- Route length: a "Route stats" line written with a comma before the ascent was skipped.
-- Race on a route: the finish is no longer taken as lead-in + route length alone, which the game does not always
-  follow (Douce France ends 525 m earlier). Borduro reads the route checkpoints and "Route complete" from Log.txt,
-  keeps where each saved ride's route ended, and lays that finish on the checkpoints of the next ride on the route,
-  moving the remaining distance by 25 m/s at most and never after a manual correction. The race window says the
-  finish line is crossed when the game logs the last lap complete. Replayed on 8 saved rides: off by 15 to 524 m
-  at 5, 2 and 1 km to go before, 0 to 1 m on a route ridden before (climb portals excepted).
-
-## [0.1.0] - 2026-11-30
-
-### Added
-
-- First working version: Bluetooth sensors, power profile from FIT files, critical power and W′ balance,
-  attack decisions, coach server with fact validation, replay mode, phase 0 sensor bench.
