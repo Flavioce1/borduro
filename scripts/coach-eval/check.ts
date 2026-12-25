@@ -2,7 +2,8 @@
  * Scores a spoken answer against the rules of the prompt and what its situation expects (see scenarios.ts).
  */
 import { prepareAnswer } from "../../src/coach/answer";
-import { faithful, inventedNumbers } from "../../src/coach/guard";
+import { figuresIn } from "../../src/coach/figures";
+import { faithful, inventedNumbers, isWording } from "../../src/coach/guard";
 import type { Language } from "../../src/coach/language";
 import { buildMessage } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
@@ -24,6 +25,9 @@ const STYLE: [name: string, pattern: RegExp][] = [
   ["bare zone number", /\bzone \d(?!\s*,?\s*\(?(?:recovery|endurance|tempo|threshold|vo2|pma|seuil|anaerobic|anaérobie|sprint|neuromuscular))/i],
   ["symbol or abbreviation", /%|\d\s?(?:W|km|m|min|s|sec|bpm|kJ|km\/h|W\/kg)(?![\p{L}\d])/u],
   ["markdown or emoji", /[*#`_]|^\s*[-•]\s|\p{Extended_Pictographic}/mu],
+  // The French coach says "tu". Verbs in -ez count too ("continuez"), but not "chez", "assez", "nez" nor the cry
+  // "allez", nor the two riders of "vous vous valez".
+  ["formal vous", /(?<!\p{L}|vous )(?:vous(?! vous)|votre|vos|(?!(?:ass|ch|n)ez(?!\p{L})|allez(?!-y))\p{L}+ez)(?!\p{L})/iu],
 ];
 
 /** The heart rate called too high, not one that "is not too high". "Caution" alone may be about an empty reserve. */
@@ -80,7 +84,10 @@ export interface AnswerCheck {
  */
 export function checkAnswer(text: string, request: CoachRequest, scenario?: Pick<Scenario, "answer" | "wrong">): AnswerCheck {
   const words = text.split(/\s+/).filter(Boolean).length;
-  const numbers = [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", ".")));
+  // In digits or in words: some models write "two hundred watts". "Three minutes twenty" is one number to the ear, and
+  // so is a number said twice.
+  const figures = new Map(figuresIn(text).filter((f) => !isWording(f)).map((f) => [`${f.value} ${f.unit}`, f.said]));
+  const numbers = [...figures.values()];
   const check = {
     words,
     numbers,

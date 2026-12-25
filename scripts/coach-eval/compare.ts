@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { toSpokenText } from "../../src/coach/spoken";
 import { gradesChart, speedChart, type Theme } from "./charts";
 import { checkAnswer, GRADES, requestOf, type AnswerCheck, type Grade } from "./check";
 import { SCENARIOS, type Scenario } from "./scenarios";
@@ -45,7 +46,7 @@ export interface Scored {
   check: AnswerCheck;
 }
 
-const CASES = new Map(SCENARIOS.map((scenario) => [scenario.name, { scenario, request: requestOf(scenario).request }]));
+const CASES = new Map(SCENARIOS.map((scenario) => [scenario.name, { scenario, ...requestOf(scenario) }]));
 
 /** Scores saved answers; those to a situation that no longer exists are left out. */
 export function scoreAnswers(answers: readonly SavedAnswer[]): Scored[] {
@@ -55,6 +56,14 @@ export function scoreAnswers(answers: readonly SavedAnswer[]): Scored[] {
   });
 }
 
+/**
+ * What the rider hears without any model, or when the app rejects what the model said: the computed answer. It is the
+ * score a model must beat to be worth installing.
+ */
+export function computedAnswers(): Scored[] {
+  return scoreAnswers([...CASES.values()].map(({ scenario, quickText }) => ({ scenario: scenario.name, run: 1, text: toSpokenText(quickText, scenario.context.language) })));
+}
+
 export const share = (scored: readonly Scored[], test: (s: Scored) => boolean) => (scored.length === 0 ? 0 : scored.filter(test).length / scored.length);
 
 export const gradeShares = (scored: readonly Scored[]) =>
@@ -62,6 +71,13 @@ export const gradeShares = (scored: readonly Scored[]) =>
 
 const isGood = (s: Scored) => s.check.grade === "good";
 const isFrench = (s: Scored) => s.scenario.context.language === "fr";
+
+/** How a situation served before the comparison: a score on those that helped to write the prompt flatters it. */
+const HISTORY: Record<string, (s: Scored) => boolean> = {
+  "Read to write the prompt": (s) => !!s.scenario.tuned,
+  "Chose the French wording": (s) => !s.scenario.tuned && isFrench(s),
+  "Never used": (s) => !s.scenario.tuned && !isFrench(s),
+};
 
 /** Repeatable pseudo-random numbers (mulberry32): the same answers always give the same intervals. */
 function random(seed: number): () => number {
@@ -183,16 +199,24 @@ function table(head: string[], rows: string[][]): string {
   return [head, head.map(() => "---"), ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
 }
 
-function tables(models: readonly Model[]): string {
-  const best = models[0];
-  const situations = new Set(best?.scored.map((s) => s.scenario.name));
-  const answers = best?.scored.length ?? 0;
+const signed = (value: number) => `${value > 0 ? "+" : ""}${pct(value)}`;
+
+function gap(a: readonly Scored[], b: readonly Scored[]): string {
+  const { mean, low, high } = difference(a, b);
+  return `${signed(mean)} (${signed(low)} to ${signed(high)})`;
+}
+
+function tables(models: readonly Model[], computed: Model): string {
+  const best = models[0]!;
+  const situations = new Set(best.scored.map((s) => s.scenario.name));
+  const answers = best.scored.length;
   const kinds = [...new Set(SCENARIOS.map((s) => s.expect.kind))];
+  const groups = Object.entries(HISTORY).map(([name, keep]) => ({ name: `${name} (${best.scored.filter((s) => s.run === 1 && keep(s)).length})`, keep }));
   return [
     `${situations.size} situations, ${answers} answers per model, in percent.`,
     table(
       ["Model", "Good", "95 % interval", ...GRADES.slice(1).map((g) => g[0]!.toUpperCase() + g.slice(1)), "File", "First words", "Whole answer"],
-      models.map((m) => {
+      [...models, computed].map((m) => {
         const [low, high] = interval([...goodBySituation(m.scored).values()]);
         const g = gradeShares(m.scored);
         return [m.label, `**${pct(g.good)}**`, `${pct(low)} to ${pct(high)}`, ...GRADES.slice(1).map((k) => pct(g[k])), m.fileGB ? `${m.fileGB.toFixed(1)} GB` : "", seconds(m.firstMs), seconds(m.totalMs)];
@@ -213,15 +237,18 @@ function tables(models: readonly Model[]): string {
         pct(share(scored, (s) => !s.check.otherLanguage)),
       ]),
     ),
-    "Good answers by language, by situation already used to write the prompt or not, and by kind of question.",
+    "Good answers by language, and by what the situation served for before.",
     table(
-      ["Model", "English", "French", "Seen", "New", ...kinds],
-      models.map(({ label, scored }) => [
+      ["Model", "English", "French", ...groups.map((g) => g.name)],
+      [...models, computed].map(({ label, scored }) => [
         label,
-        ...[(s: Scored) => !isFrench(s), isFrench, (s: Scored) => !!s.scenario.tuned, (s: Scored) => !s.scenario.tuned, ...kinds.map((k) => (s: Scored) => s.scenario.expect.kind === k)].map(
-          (keep) => pct(share(scored.filter(keep), isGood)),
-        ),
+        ...[(s: Scored) => !isFrench(s), isFrench, ...groups.map((g) => g.keep)].map((keep) => pct(share(scored.filter(keep), isGood))),
       ]),
+    ),
+    "Good answers by kind of question.",
+    table(
+      ["Model", ...kinds],
+      [...models, computed].map(({ label, scored }) => [label, ...kinds.map((k) => pct(share(scored.filter((s) => s.scenario.expect.kind === k), isGood)))]),
     ),
     "Words that come back in the most situations, with their share of the situations in that language.",
     table(
@@ -234,13 +261,10 @@ function tables(models: readonly Model[]): string {
         }),
       ]),
     ),
-    `Good answers compared with ${best?.label ?? ""} on the same situations, in points.`,
+    "Difference in good answers on the same situations, in points, with its 95 % interval.",
     table(
-      ["Model", "Difference", "95 % interval"],
-      models.slice(1).map((m) => {
-        const d = difference(m.scored, best!.scored);
-        return [m.label, pct(d.mean), `${pct(d.low)} to ${pct(d.high)}`];
-      }),
+      ["Model", `Against ${best.label}`, "Against the computed answer"],
+      models.map((m) => [m.label, m === best ? "" : gap(m.scored, best.scored), gap(m.scored, computed.scored)]),
     ),
   ].join("\n\n");
 }
@@ -249,9 +273,10 @@ function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { charts: { type: "string" }, speed: { type: "string" } } });
   const models = load(positionals[0] ?? here("./results/answers"), values.speed ?? here("./results/speed"));
   if (models.length === 0) throw new Error("No answers found: save some with run.ts --out.");
-  console.log(tables(models));
+  const computed: Model = { id: "", label: "No model", maker: "", released: "", parametersB: 0, fileGB: 0, licence: "", gguf: "", scored: computedAnswers() };
+  console.log(tables(models, computed));
   if (!values.charts) return;
-  const grades = models.map((m) => ({ label: m.label, shares: gradeShares(m.scored) }));
+  const grades = [...models, computed].map((m) => ({ label: m.label, shares: gradeShares(m.scored) }));
   const speeds = models.flatMap((m) => (m.firstMs === undefined ? [] : [{ label: m.label, good: share(m.scored, isGood), firstS: m.firstMs / 1000 }]));
   for (const theme of ["light", "dark"] as Theme[]) {
     writeFileSync(join(values.charts, `coach-models-${theme}.svg`), gradesChart(grades, theme));
