@@ -115,6 +115,23 @@ describe("RaceEngine.ask repeat guard", () => {
     expect(answer.ms).toBeDefined();
   });
 
+  it("does not take back \"stop riding now\" when the rider asks to push within the next minutes", async () => {
+    phrase.mockResolvedValue({ error: "No model in this test", ms: 1 });
+    const { engine } = makeEngine();
+    const askLater = (minutes: number, question: string) => {
+      vi.advanceTimersByTime(minutes * 60_000);
+      engine.readings.set("power", 250, Date.now());
+      return engine.ask(question);
+    };
+    await engine.ask("my chest hurts");
+    // The reserve is full: "Yes: 200 W doesn't drain your reserve." was the answer.
+    expect((await askLater(1, "can I hold 200 W?")).quickText).toMatch(/^Stop riding now/);
+    expect((await askLater(1, "how am I doing?")).quickText).toMatch(/^Reserve/);
+    expect((await askLater(1, "can I attack?")).quickText).toMatch(/^Stop riding now/);
+    // Five minutes after the rider's words, not after the last question.
+    expect((await askLater(2, "can I hold 200 W?")).verdict).toBe("go");
+  });
+
   it("sends a different question while the first answer is still pending", async () => {
     const first = deferred<PhraseMessage>();
     const second = deferred<PhraseMessage>();

@@ -350,8 +350,9 @@ rejects a question that this cleaning would change.
 before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
 chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
 has a part in it. After it, the coach says nothing by itself until the rider asks again: an alert such as "you can hold
-350 W" would take the place of that text. A phrase the list does not know still goes to the rules or the model: the
-coach is no medical device.
+350 W" would take the place of that text. A question about pushing gets the same text again for five minutes: the full
+reserve would answer it with a yes. A phrase the list does not know still goes to the rules or the model: the coach is no
+medical device.
 
 ### Grounding the language model
 
