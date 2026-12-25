@@ -282,6 +282,14 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
   line"), nor a plain yes when the answer is "only for two minutes", "wait" or "you are not in that zone".
+- That check no longer takes "jusqu'à l'arrivée", "until the finish" or "below your best minute" for the limit of a yes:
+  "Oui, tu peux tenir 362 watts jusqu'à l'arrivée" could be read aloud when the power holds for two minutes only.
+- "You can hold 362 watts to the finish" is checked like "Yes, you can hold 362 watts to the finish": without the word yes, it
+  went through when the power holds for two minutes, or not at all.
+- "Not now" and "pas encore" are refused when the computed answer is a yes, like "no".
+- "Il te reste moins de 12 %" is refused when the reserve is 12 % below zero: "moins" alone was taken for the minus sign.
+- "Yes, bridge now and recover in the group" is refused when the answer is to wait for the reserve to refill first, and
+  "saute maintenant" when it is to stay.
 - "Should I bridge?" close to the finish no longer says to wait for a better moment when there is not enough road left to
   close the gap: the answer is no, with that reason.
 - The alert over critical power says how long the rider can hold, no longer "your reserve lasts about 60 min more" when the
@@ -436,6 +444,13 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - In a race of many short laps, the distance to go no longer drifts by 50 m or more after the second lap.
 - The relief kept with a race goes up to the finish on a road never ridden before: its last 40 seconds were missing, and
   the highest point of the image to share was too low after a finish at a summit.
+- Two races in a row on the same Zwift route: the second one no longer ends as soon as it starts, and it knows the finish
+  seen in the first ride, even when that ride was not saved.
+- A race started in Borduro during the cool-down of the one before, or begun again after giving up, counts from the start
+  of its own ride to its own finish. It was up to 690 m short in the simulated races.
+- When Zwift crashes or is closed during a race, the distance to go stops with the rider instead of running down to the
+  finish, and the first metres of the ride that follows are counted.
+- The automatic start no longer opens a race in the cool-down of the one just finished.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when

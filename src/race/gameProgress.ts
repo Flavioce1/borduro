@@ -35,6 +35,8 @@ export interface GameProgress {
   fileSampleMs?: number;
   /** The game has saved this ride: it is over, and says nothing of the next one. */
   saved?: boolean;
+  /** The rider did not end this ride: the game was closed or crashed in the middle of it. */
+  cut?: boolean;
   /** New FIT records on a file write only. Distance ticks carry just the latest readings. */
   fileRecords?: TimedPower[];
 }
