@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { aheadText, prepareAnswer, type AnswerContext } from "../src/coach/answer";
-import { buildAheadFacts, MAX_FEATURES, nextClimb, type CourseContext } from "../src/coach/ahead";
+import { buildAheadFacts, MAX_FEATURES, nextClimb, topClock, type CourseContext } from "../src/coach/ahead";
 import { buildContext, buildMessage } from "../src/coach/prompt";
 import { parseQuestion } from "../src/coach/questions";
 import { validateCoachRequest, type CoachRequest } from "../src/coach/request";
 import { buildCourse, type AltitudeTrack, type CourseProfile, type RouteKey } from "../src/race/course";
+import { courseSeconds } from "../src/race/timeToFinish";
 import { DEFAULT_RIDE_PARAMS } from "../src/game/virtualSpeed";
 import { finishAltitude, FINISH_ROUTE_M, LEADIN_M, LOOP_M, loopRideAltitude } from "./fixtures/syntheticCourse";
 
@@ -28,6 +29,20 @@ describe("coach facts", () => {
     expect(facts).toEqual({ withinKm: 1, features: [{ kind: "climb", inKm: 0, lengthKm: 1, gradePct: 4, estS: expect.any(Number) }], finishInKm: 1, powerW: 260 });
     const many = buildAheadFacts(at(0), {});
     expect(many?.features.length).toBeLessThanOrEqual(MAX_FEATURES);
+  });
+
+  it("gives a climb of more than 10 km its whole length, and its whole time to the top", () => {
+    // 2 km on the flat, then 14 km at 6 %.
+    const route: RouteKey = { name: "Long Climb", routeM: 16_000, leadinM: 0 };
+    const altitude = (m: number) => (m < 2000 ? 0 : 0.06 * (m - 2000));
+    const profile = buildCourse({ route }, [{ route, track: track(altitude, 16_000) }]) as CourseProfile;
+    const facts = buildAheadFacts(at(1000, profile), { finishM: 16_000, powerW: 250 });
+    expect(facts).toMatchObject({ withinKm: 10, features: [{ kind: "climb", inKm: 1, lengthKm: 14, gradePct: 6 }] });
+    expect(facts?.finishInKm).toBeUndefined();
+    expect(nextClimb(at(3000, profile), 16_000)).toMatchObject({ inKm: 0, lengthKm: 13, gradePct: 6 });
+    expect(topClock(at(3000, profile))?.(250)).toBeCloseTo(courseSeconds(profile, 3000, 16_000, 250, road) as number, 0);
+    // A climb that starts further than 10 km is still too far to be said.
+    expect(nextClimb(at(1000, buildCourse({ route: finishRoute }, [{ route: finishRoute, track: track((m) => finishAltitude(m - 1500), FINISH_ROUTE_M) }]) as CourseProfile))).toBeUndefined();
   });
 
   it("gives the next climb for the context, before the finish in a race", () => {

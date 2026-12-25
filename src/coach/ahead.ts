@@ -20,6 +20,8 @@ export interface CourseContext {
 
 /** How far ahead the coach looks in a ride, or in a race whose finish is further. */
 export const AHEAD_M = 10_000;
+/** Read far enough to hold the longest climbs whole: the length said is never cut short by the reading distance. */
+export const CLIMB_READ_M = 30_000;
 /** At most this many climbs and descents are sent. */
 export const MAX_FEATURES = 3;
 
@@ -58,9 +60,15 @@ function toFacts(f: FeatureAhead): AheadFeatureFacts {
   };
 }
 
+/** The climbs and descents that start within AHEAD_M, each to its own end. */
+function startingAhead(c: CourseContext, options: Parameters<typeof featuresAhead>[3] = {}): ReturnType<typeof featuresAhead> {
+  const { features, knownToM } = featuresAhead(c.profile, c.positionM, CLIMB_READ_M, options);
+  return { features: features.filter((f) => f.inM <= AHEAD_M), knownToM: Math.min(knownToM, c.positionM + AHEAD_M) };
+}
+
 /** Facts for "what's ahead?", or undefined when nothing ahead is known. */
 export function buildAheadFacts(c: CourseContext, options: { finishM?: number; powerW?: number }): AheadFacts | undefined {
-  const { features, knownToM } = featuresAhead(c.profile, c.positionM, AHEAD_M, {
+  const { features, knownToM } = startingAhead(c, {
     ...(options.finishM !== undefined && { untilM: options.finishM }),
     ...(options.powerW !== undefined && c.road && { powerW: options.powerW, road: c.road }),
   });
@@ -78,13 +86,13 @@ export function buildAheadFacts(c: CourseContext, options: { finishM?: number; p
 
 /** The time to the top of the climb underway, or of the next one, as a function of the power held. */
 export function topClock(c: CourseContext): FinishClock | undefined {
-  const climb = featuresAhead(c.profile, c.positionM, AHEAD_M).features.find((f) => f.kind === "climb");
+  const climb = startingAhead(c).features.find((f) => f.kind === "climb");
   return climb && finishClock(c.profile, c.positionM, climb.endM, c.road);
 }
 
 /** The next climb within AHEAD_M (or before the finish), for the context of any question. */
 export function nextClimb(c: CourseContext, finishM?: number): AheadFeatureFacts | undefined {
-  const { features } = featuresAhead(c.profile, c.positionM, AHEAD_M, finishM !== undefined ? { untilM: finishM } : {});
+  const { features } = startingAhead(c, finishM !== undefined ? { untilM: finishM } : {});
   const climb = features.find((f) => f.kind === "climb");
   return climb && toFacts(climb);
 }

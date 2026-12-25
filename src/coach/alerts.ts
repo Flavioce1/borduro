@@ -3,7 +3,7 @@ import { maxPowerFor } from "../engine/shortEfforts";
 import { featuresAhead, MIN_LENGTH_M, type FeatureAhead } from "../race/ahead";
 import { STEP_M } from "../race/course";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
-import { trusted, type CourseContext } from "./ahead";
+import { CLIMB_READ_M, trusted, type CourseContext } from "./ahead";
 import { cautionText } from "./answer";
 import { holdSeconds, RIDE_HORIZON_S } from "./hold";
 import type { Language } from "./language";
@@ -163,8 +163,6 @@ const FINALE_KM = 2;
 /** A climb is announced from this far; closer than the second distance it is no longer news. */
 export const CLIMB_FROM_M = 800;
 export const CLIMB_UNTIL_M = 150;
-/** Read far enough to hold the longest climbs whole: the length said is never cut short by the reading distance. */
-const CLIMB_READ_M = 30_000;
 /** Share of W′ (percent) still there at the top of a climb ridden at the power given, unless the finish is up there. */
 export const CLIMB_KEEP_PERCENT = 25;
 /** A climb that ends this close to the finish line is the finish. */
