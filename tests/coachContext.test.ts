@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { toSpokenText } from "../src/coach/spoken";
 import { prepareAnswer, type AnswerContext } from "../src/coach/answer";
 import { buildFreeFacts, cleanQuestion, MAX_QUESTION_LENGTH, withoutNames } from "../src/coach/free";
 import { decideHold, decideHorizon, holdSeconds } from "../src/coach/hold";
@@ -398,6 +399,10 @@ describe("prepareAnswer with the rider and the ride", () => {
       expect(ask(en), en).toEqual({ text: answerEn, unanswered: undefined });
       expect(ask(fr, { language: "fr" }), fr).toEqual({ text: answerFr, unanswered: undefined });
     }
+    const longRide = ask("how long have I been riding?", { elapsedS: 4320 }).text;
+    expect(longRide).toBe("You've been riding for 1 h 12.");
+    expect(toSpokenText(longRide)).toBe("You've been riding for 1 hour 12 minutes.");
+    expect(ask("how long have I been riding?", { elapsedS: 3900 }).text).toBe("You've been riding for 1 h 05.");
     // Lost, or never known: said as such.
     expect(ask("what's my heart rate?", { hr: { status: "stale", lastRaw: 150, ageMs: 9000 } }).text).toBe("Heart rate signal lost.");
     expect(ask("how many watts am I doing?", { power: { status: "stale", lastRaw: 200, ageMs: 9000 } }).text).toBe("Power signal lost.");
