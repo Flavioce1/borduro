@@ -238,8 +238,10 @@ on the flat, so in a group the estimate stays a little optimistic on a climbing 
 The decision needs the time at the power considered, and the highest power that lasts to the finish depends on
 the time it takes: `P = CP + W′bal / time(P)`, solved by bisection. The attack verdict compares the target power's
 hold time with the time to the finish at that power. This replaces distance ÷ speed when the profile is trusted
-and known all the way to the finish and the ride is calibrated; otherwise the old estimate stays. Either way the
-facts say which (`finishBasis`), and the answer says "about".
+and known all the way to the finish and the ride is calibrated; otherwise the old estimate stays. A finish up to
+200 m past the known road counts as known (the distance on screen is rounded to 100 m, and the game's finish can fall
+past the route's length): the road goes on there at the grade of its last 100 m. Either way the facts say which
+(`finishBasis`), and the answer says "about".
 
 **Measured.** [`scripts/course-benchmark.ts`](../scripts/course-benchmark.ts) times the finish from 10, 5, 3, 2 and
 1 km out and compares it with the time actually taken. On synthetic rides (a 10 km loop with a 5 % climb and a
