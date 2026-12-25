@@ -319,6 +319,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   check the Internet connection, in the language of the rider, instead of "fetch failed" or "terminated".
 - A natural voice or a larger speech model that does not fit on the disk no longer leaves it full, which also kept the
   settings and the race from being saved: the part downloaded is removed, and the message gives the size of the model.
+- When the number reader or the speech model cannot be downloaded, the message gives the reason in plain words and what
+  works in the meantime, instead of "Download failed." or the words of the system.
 - Windows: a voice question no longer waits behind a game that keeps the processor busy (up to 38 s, now 2 to 3 s on the
   same 4 cores).
 - Windows: with the microphone turned off in the privacy settings, Borduro says where to allow it instead of recording
@@ -389,6 +391,16 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
   Borduro.
+- A climb ridden once is announced at its foot, with its whole length. The road was unknown again when that ride had gone on
+  past the summit, a false flat kilometres before the foot passed for its start, the answers stopped at 10 km, and a climb
+  to the finish that starts early in the ride could go unannounced. When the earlier ride stopped halfway up, the end of
+  the known road no longer passes for the summit: "how hard can I go to the top?" got 504 W for a minute, with half an
+  hour to climb.
+- The time and the power to the finish follow the road when the finish falls up to 200 m past the end of the route, as the
+  game or a rounded distance can put it. At the foot of a simulated climb of 54 minutes, the answer counted 20.
+- In a race of many short laps, the distance to go no longer drifts by 50 m or more after the second lap.
+- The relief kept with a race goes up to the finish on a road never ridden before: its last 40 seconds were missing, and
+  the highest point of the image to share was too low after a finish at a summit.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
@@ -442,6 +454,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
 - A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
+- Without an AI, a double click on a question button no longer asks twice, says the answer twice and saves both.
+- Setup: the summary no longer shows the test of one AI beside another, chosen since.
 - Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.
 - The reason is given when a sensor does not connect, when the microphone cannot be used, when the log file cannot be
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.
