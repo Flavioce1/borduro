@@ -62,8 +62,8 @@ export interface AnswerContext {
   gradePct?: number;
   /** Increase for "can I attack?" without a number (setting). Defaults to DEFAULT_ATTACK_DELTA_W. */
   defaultDeltaW?: number;
-  /** Known race progress (game data or replay). */
-  progress?: { remainingM: number; speedKmh: number };
+  /** Known race progress (game data or replay). `still`: a distance the rider typed, that no speed moves on. */
+  progress?: { remainingM: number; speedKmh: number; still?: boolean };
   /** The course profile of the route ridden and the rider's position on it, when the route is known. */
   course?: CourseContext;
   /** Nearby riders read live (Sauce or replay), kept in memory only. */
@@ -187,8 +187,9 @@ type Finish = Pick<Situation, "remainingM" | "remainingS" | "finishBasis" | "spe
 
 /** Distance and time left, and the road to the finish when the route is known. */
 function readFinish(q: ParsedQuestion, ctx: AnswerContext, mode: Mode): Finish {
-  // In a ride there is no finish line: only a distance the rider states in the question counts.
-  const remainingM = q.remainingKm !== undefined ? q.remainingKm * 1000 : mode === "race" ? ctx.progress?.remainingM : undefined;
+  // In a ride there is no finish line: only a distance the rider states in the question counts. In a race, one typed
+  // earlier that no speed has moved on since is no longer the distance to go.
+  const remainingM = q.remainingKm !== undefined ? q.remainingKm * 1000 : mode === "race" && !ctx.progress?.still ? ctx.progress?.remainingM : undefined;
   const speedKmh = ctx.progress?.speedKmh ?? ctx.speedKmh;
   // On a known road, the time to the finish is ridden on the profile at the highest power the rider can hold to it;
   // otherwise it is distance ÷ recent speed, and the facts say which.
@@ -231,11 +232,12 @@ function liveFactsOf(ctx: AnswerContext, mode: Mode, { remainingM, remainingS, f
 
 const refuse = (text: string): Prepared => ({ kind: "refuse", text });
 
-function ready(s: Situation, request: CoachRequest, quickText: string): Prepared {
+function ready(s: Situation, request: CoachRequest, quickText: string, finishNote?: string): Prepared {
   const { language, mode, rider, live, powerAgeS } = s;
   const context = { language, mode, ...(rider && { rider }), live };
   const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
-  const note = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
+  const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
+  const note = [finishNote, powerNote].filter(Boolean).join(" ");
   return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
 }
 
@@ -243,8 +245,8 @@ function ready(s: Situation, request: CoachRequest, quickText: string): Prepared
  * A decision to push (attack, bridge, hold a power). A warning sign overrides it: the code turns the verdict into
  * a no and the answer into the reason to ease off, whatever the reserve says.
  */
-function push(s: Situation, request: Extract<CoachRequest, { kind: "attack" | "bridge" | "hold" }>, text: string): Prepared {
-  if (!s.stop) return ready(s, request, text);
+function push(s: Situation, request: Extract<CoachRequest, { kind: "attack" | "bridge" | "hold" }>, text: string, finishNote?: string): Prepared {
+  if (!s.stop) return ready(s, request, text, finishNote);
   if (request.kind === "bridge") request.facts.verdict = "stay";
   else request.facts.verdict = "no";
   return ready(s, request, `${s.fr ? "Non :" : "No:"} ${cautionText(s.stop, s.language)}`);
@@ -387,21 +389,11 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
   const durationS = q.durationS ?? (topS && Math.min(Math.max(1, Math.round(topS)), MAX_DURATION_S));
   if (durationS !== undefined) return answerTimedAttack(s, targetPower, durationS);
 
-  // A ride has no finish to attack to, and the top of an unknown climb is not the finish: "can I attack?" becomes "how
-  // long can I hold that power?".
-  if (q.toTop || ((remainingM === undefined || remainingM <= 0) && s.mode === "ride")) {
+  // Nothing to attack to: a ride has no finish, the top of an unknown climb is not the finish, and without the distance
+  // left or a speed nobody knows how far it is. "Can I attack?" becomes "how long can I hold that power?".
+  if (q.toTop || remainingM === undefined || remainingM <= 0 || (!clock && !(speedKmh !== undefined && speedKmh > 0))) {
     const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
-    return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
-  }
-  if (remainingM === undefined || remainingM <= 0) {
-    return refuse(
-      s.fr
-        ? "Pas de réponse : distance restante inconnue. Dis par exemple « il reste 5 km »."
-        : "No answer: remaining distance unknown. Say, for example, “5 km to go”.",
-    );
-  }
-  if (!clock && (speedKmh === undefined || !(speedKmh > 0))) {
-    return refuse(s.fr ? "Pas de réponse : vitesse dans le jeu inconnue." : "No answer: in-game speed unknown.");
+    return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent), q.toTop ? undefined : finishLeftOut(s));
   }
   const facts = decide(
     ctx.model,
@@ -414,6 +406,14 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
   facts.attackSeconds = Math.min(Math.round(facts.attackSeconds), MAX_DURATION_S);
   facts.remainingS = Math.min(facts.remainingS, MAX_DURATION_S);
   return push(s, { kind: "attack", facts }, attackText(facts, s.language));
+}
+
+/** Said after an answer that could not count the finish; undefined when there is none, or none left. */
+function finishLeftOut({ ctx, mode, fr, remainingM }: Situation): string | undefined {
+  if (remainingM === undefined ? mode === "ride" : remainingM <= 0) return undefined;
+  const distanceKnown = remainingM !== undefined || ctx.progress?.still === true;
+  if (fr) return `Sans ${distanceKnown ? "vitesse" : "la distance restante"}, je ne tiens pas compte de l'arrivée.`;
+  return `Without your ${distanceKnown ? "speed" : "distance to go"}, this ignores the finish.`;
 }
 
 /** "Can I do 300 W for 2 minutes?": judged over that duration, finish known or not. */

@@ -189,7 +189,7 @@ export class NeuralVoiceService {
     return this.status();
   }
 
-  /** Their reasons are in the language of the moment: with another one, what failed can be tried again. */
+  /** What failed was told in the language of the moment: with another one, it can be tried again. */
   forgetFailures(): void {
     for (const model of this.models.values()) model.forgetFailure();
     if (this.state.engine === "failed") this.resetEngine();

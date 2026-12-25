@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLanguage } from "../app/shared/i18n";
 import type { NeuralModelSpec } from "../app/shared/neuralVoice";
 import { downloadModel, isModelInstalled, type FetchLike } from "../app/main/voiceModel";
-import { setLanguage } from "../app/shared/i18n";
 
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 const bytes = (n: number, seed: number) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31 + seed) % 256));
@@ -110,6 +110,42 @@ describe("neural voice download", () => {
     expect(await downloadModel(dir, SPEC, { ...fast, fetch: flaky })).toEqual({ ok: true });
   });
 
+  it("points to the connection when it is missing or keeps being cut, in the app language", async () => {
+    const offline: FetchLike = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const cut: FetchLike = async () =>
+      new Response(new ReadableStream({
+        start: (body) => body.enqueue(new Uint8Array(100)),
+        pull: (body) => body.error(new TypeError("terminated")),
+      }));
+    for (const fetch of [offline, cut]) {
+      setLanguage("en");
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Check your Internet connection." });
+      setLanguage("fr");
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Vérifie ta connexion Internet." });
+    }
+  });
+
+  it("gives the space back when the disk is full, and says so", async () => {
+    // Resumed at 2000 bytes, on a disk with no room for the rest.
+    fs.writeFileSync(path.join(dir, "a.onnx.part"), FILES["a.onnx"]!.subarray(0, 2000));
+    const open = fs.createWriteStream;
+    const full = vi.spyOn(fs, "createWriteStream").mockImplementation((file, options) => {
+      const out = open(file, options);
+      out._write = (_chunk, _encoding, done) => done(Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }));
+      return out;
+    });
+    try {
+      const result = await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch });
+      expect(!result.ok && result.error).toMatch(/^There is not enough space on the disk/);
+      expect(fs.readdirSync(dir)).toEqual([]);
+      expect(full).toHaveBeenCalledTimes(1);
+    } finally {
+      full.mockRestore();
+    }
+  });
+
   it("refuses a damaged file: retried, then reported, and the model is not installed", async () => {
     const server = fakeServer({ respond: (name) => (name === "b.bin" ? new Response(new Uint8Array(bytes(1200, 9)), { status: 200 }) : undefined) });
     const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });
@@ -127,15 +163,11 @@ describe("neural voice download", () => {
     expect(server.calls).toHaveLength(1);
   });
 
-  it("says why in the language of the rider, not with the words of the system", async () => {
+  it("says in the app language that the system refuses the file, not with the words of the system", async () => {
     setLanguage("fr");
-    const cut = () => new Response(new ReadableStream({ pull: (body) => body.error(new TypeError("terminated")) }));
-    for (const fetch of [async () => Promise.reject(new TypeError("fetch failed")), async () => cut()]) {
-      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Vérifie ta connexion Internet." });
-    }
-    const full = vi.spyOn(fs.promises, "mkdir").mockRejectedValueOnce(Object.assign(new Error("ENOSPC: no space left on device, mkdir"), { code: "ENOSPC" }));
-    expect(await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch })).toEqual({ ok: false, error: "Le disque est plein." });
-    full.mockRestore();
+    const mkdir = vi.spyOn(fs.promises, "mkdir").mockRejectedValueOnce(Object.assign(new Error("EACCES: permission denied, mkdir"), { code: "EACCES" }));
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch })).toEqual({ ok: false, error: "Le système refuse l’accès au fichier." });
+    mkdir.mockRestore();
   });
 
   it("refuses a file larger than announced", async () => {

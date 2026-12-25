@@ -18,6 +18,7 @@ import { RemoteKeys } from "../components/RemoteKeys";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { useSavedDevices } from "../components/Sensors";
 import { StravaPanel } from "../components/StravaPanel";
+import { TypedBestsField, useTypedBests } from "../components/TypedBests";
 import { VoicePicker } from "../components/VoicePicker";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
@@ -55,6 +56,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     window.coach.setupStatus().then((status) => setDefaultDir(status.activitiesDir), () => undefined);
   }, []);
   const [profileDays, setProfileDays] = useState(settings.profileDays);
+  const typedBests = useTypedBests(settings.typedBests);
   const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? fmtField(settings.weightKg) : "");
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
   const [deltaText, setDeltaText] = useState(fmtField(settings.attackDeltaW));
@@ -85,12 +87,13 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const invalidWeight = !weightEmpty && (weight === undefined || weight < 30 || weight > 200);
   const invalidMargin = margin === undefined || margin > 20;
   const invalidDelta = delta === undefined || delta < 10 || delta > 500;
-  const valid = !invalidMargin && !invalidDelta && !invalidWeight && aiAddressValid(ai) && (!rivalsEnabled || validAddress(sauceUrl));
+  const valid = !invalidMargin && !invalidDelta && !invalidWeight && !typedBests.problem && aiAddressValid(ai) && (!rivalsEnabled || validAddress(sauceUrl));
 
   /** What the Save button saves. The theme, the language, the alerts and the sounds are saved as they change. */
   const form = {
     activitiesDir: dir,
     profileDays,
+    typedBests: typedBests.value,
     weightKg: weight,
     attackDeltaW: delta,
     voiceEnabled,
@@ -257,6 +260,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                 </FieldContent>
                 <Button type="button" variant="outline" onClick={() => void importFits()}>{t("Import")}</Button>
               </Field>
+              <TypedBestsField id="bests" typed={typedBests} safety={invalidMargin ? settings.safety : 1 - margin / 100} checked />
               <Field className="gap-2">
                 <FieldTitle id="profile-window-label">{t("Profile period")}</FieldTitle>
                 <ToggleGroup
@@ -428,7 +432,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               </Field>
               {voice.status && (
                 <div className="grid gap-2">
-                  <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
+                  <p className="text-sm font-[580]">{t("Voice input")}</p>
                   <VoiceInputPanel status={voice.status} onDownload={() => void voice.download()} onRecheck={() => void voice.recheck()} />
                 </div>
               )}

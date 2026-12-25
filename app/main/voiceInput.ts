@@ -1,6 +1,6 @@
 import path from "node:path";
 import { t } from "../shared/i18n";
-import { PARAKEET_MB, StillLoading, type Parakeet } from "./parakeet";
+import { NotLoaded, PARAKEET_MB, type Parakeet } from "./parakeet";
 import {
   cleanWhisperOutput,
   describeWhisper,
@@ -46,6 +46,7 @@ export class VoiceInput {
   private warmedFor = "";
   /** Seen on a real run (the warm-up or a question): the processor cannot run the engine. */
   private unsupported = false;
+  private racing = false;
 
   constructor(private readonly deps: VoiceInputDeps) {}
 
@@ -76,7 +77,7 @@ export class VoiceInput {
     if (whisper.state !== "ready" || action) return whisper;
     if (model === "downloading") return { ...rest, state: "downloading", percent, message: t("Downloading the speech model, {percent}%.", { percent }) };
     const message = downloadError
-      ? t("The speech model could not be downloaded: {error}.", { error: downloadError.replace(/\.$/, "") })
+      ? t("The speech model could not be downloaded. {error}", { error: downloadError })
       : t("Voice questions ready. A more accurate speech model is available ({size}).", { size: t("{n} MB", { n: PARAKEET_MB }) });
     return { ...rest, action: "upgrade", message };
   }
@@ -85,12 +86,11 @@ export class VoiceInput {
     void this.status().then(this.deps.broadcast, () => undefined);
   }
 
-  /** Tells the status again in the language just chosen; what failed was told in the former one, and can be tried again. */
-  changeLanguage(): void {
+  /** What failed was told in the language of the moment: with another one, it can be tried again. */
+  forgetFailures(): void {
     resetWhisperProbes();
     if (this.downloadState?.phase === "failed") this.downloadState = undefined;
     this.deps.parakeet?.model.forgetFailure();
-    this.publish();
   }
 
   /** Starts the model download, or joins the one running: whisper's model first, then the larger one. */
@@ -147,6 +147,7 @@ export class VoiceInput {
 
   /** Loads the larger model for a race, and gives its memory back afterwards. */
   race(on: boolean): void {
+    this.racing = on;
     const { parakeet } = this.deps;
     if (!on) return parakeet?.stop();
     try {
@@ -158,20 +159,23 @@ export class VoiceInput {
 
   async transcribe(wav: Uint8Array): Promise<TranscribeResult> {
     const started = Date.now();
-    if (this.deps.parakeet?.usable && wav.byteLength > 100) {
-      const whisper = await this.whisperStatus();
+    const { parakeet } = this.deps;
+    const status = await this.whisperStatus();
+    if (parakeet?.usable && wav.byteLength > 100) {
       try {
-        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav, !whisper.ready));
+        const text = cleanWhisperOutput(await parakeet.transcribe(wav, !status.ready || !this.racing));
         const ms = Date.now() - started;
         if (!text) return { ok: false, error: t("No speech detected."), ms };
         if (!OTHER_ALPHABET.test(text)) return { ok: true, text, ms };
         // It guesses the language, and got it wrong: whisper, which is told the language, answers this question.
       } catch (e) {
         // Whisper answers this question instead.
-        if (!(e instanceof StillLoading)) console.error("Parakeet failed:", e);
+        if (!(e instanceof NotLoaded)) console.error("Parakeet failed:", e);
+      } finally {
+        // Loaded for this recording alone, such as a question that comes as the race ends: nothing else would stop it.
+        if (!this.racing) parakeet.stop();
       }
     }
-    const status = await this.whisperStatus();
     if (!status.ready || !status.binaryPath || !status.modelPath) {
       // No model yet: say its size and where to get it, never download it unasked.
       if (status.state === "needs-model") {

@@ -91,7 +91,7 @@ Each request comes when Borduro needs it. You can change your answer in **Privac
 | --- | --- | --- |
 | Documents folder, listed in **Files & Folders** (*Fichiers et dossiers*) | First start | Reading the rides that Zwift keeps there |
 | **Bluetooth** | You connect the first sensor | Power, heart rate, cadence |
-| **Microphone** | Your first question out loud | The question, transcribed on your Mac |
+| **Microphone** | You press **Test the microphone** in the setup, or ask your first question out loud | The question, transcribed on your Mac |
 | **Screen & System Audio Recording** (*Enregistrement de l'écran et des sons du système*) | Only if you turn on **Show the same numbers as the game** for Rouvy or MyWhoosh | Reading the numbers in the game's window |
 | **Accessibility** (*Accessibilité*) | Only if you give a media key of a handlebar remote to Borduro | Receiving that key |
 
@@ -129,12 +129,12 @@ On a computer managed by a company or a school, the administrator may also have 
 
 1. **Try the demo first.** On the first screen, press **Try a demo**: a made-up race of about 8 minutes. It needs no
    trainer, no game and no AI key, and nothing of it is saved.
-2. **Then follow the setup**, nine short steps. Only one thing is required: rides with power, to compute your profile.
-   They can come from:
-   - Zwift: the folder is found by itself;
-   - [Strava](USER-GUIDE.md#connect-strava): optional, a few steps to connect it;
-   - neither? In the step **Zwift rides**, press **Import .fit** and choose your files, for example exported from Garmin
-     Connect.
+2. **Then follow the setup**, nine short steps. Only one thing is required: what Borduro computes your profile from. One of
+   these is enough:
+   - rides in Zwift: the folder is found by itself;
+   - rides with power on [Strava](USER-GUIDE.md#connect-strava): a few steps to connect it;
+   - `.fit` files, for example exported from Garmin Connect: in the step **Zwift rides**, press **Import .fit**;
+   - none of these? In the step **Your profile**, type your best average power over 5 and over 20 minutes.
 3. **Coach AI: you can press Continue.** Without any AI key, your computer works out every figure, decision and alert,
    and the coach says them. An AI model only puts the answers into more natural words, and answers free questions such
    as *"should I eat now?"*. Add your own key or a local model whenever you like in **Settings → Coach AI**.
@@ -188,8 +188,8 @@ below: it still holds the voices and the speech model.
 | --- | --- |
 | macOS: no **Open Anyway** button | Open Borduro once more, press **Done**, then look again in Privacy & Security |
 | "Borduro is not allowed to read this folder" (macOS) | Allow the Documents folder for Borduro in **Privacy & Security → Files & Folders**, then restart Borduro |
-| **Build my profile** cannot be pressed | Borduro has no ride yet: connect Strava, or import `.fit` files in the step **Zwift rides** |
-| "Server unreachable" after **Save and test** | Normal: "Borduro server" is for people who run their own. Continue without it, or choose another line in **Who phrases the answers** |
+| **Build my profile** cannot be pressed | Borduro has nothing to compute your profile from yet: import `.fit` files in the step **Zwift rides**, connect Strava, or type your best 5 and 20-minute powers in the step **Your profile** |
+| "No server answered at this address" after **Save and test** | "Borduro server" is for people who run their own. Choose **No AI** in **Who phrases the answers**: the coach works without one |
 | "No sensor found" or "The sensor did not answer" | Turn the pedals or put the strap on. Check that no other app, phone or bike computer is connected to the sensor: some accept one connection only. Then press **Connect** again |
 | "Borduro is not allowed to use Bluetooth" (macOS) | Allow Borduro in **Privacy & Security → Bluetooth**, then restart Borduro |
 | Rouvy or MyWhoosh numbers gone after an update (macOS) | See [Update](#update): remove Borduro from the list, add it again, restart |

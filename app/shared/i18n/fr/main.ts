@@ -19,7 +19,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Server reachable, token accepted.": "Serveur joignable, jeton reconnu.",
   "Server reachable, but the access token was rejected.": "Serveur joignable, mais jeton d'accès refusé.",
   "The server returned error {status}.": "Le serveur répond avec l'erreur {status}.",
-  "Server unreachable. Is it running (npm run server)?": "Serveur injoignable. Est-il lancé (npm run server) ?",
+  "No server answered at this address. If you do not run a Borduro server yourself, choose “No AI” above: the coach does not need one. If you do, check the address and that it is started (npm run server).":
+    "Aucun serveur n’a répondu à cette adresse. Si tu n’héberges pas ton propre serveur Borduro, choisis « Sans IA » plus haut : le coach n’en a pas besoin. Sinon, vérifie l’adresse et que le serveur est lancé (npm run server).",
 
   // Sauce for Zwift (app/main/rivalsClient.ts)
   Rider: "Coureur",
@@ -35,8 +36,6 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Borduro is not allowed to read {dir}.": "Borduro n’a pas l’autorisation de lire {dir}.",
   "No usable rides in {dir} ({n} unreadable file).": "Aucune sortie exploitable dans {dir} ({n} fichier illisible).",
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
-  "Your rides do not give your critical power yet: ride for 20 minutes or more, with 5 minutes as hard as you can.":
-    "Tes sorties ne donnent pas encore ta puissance critique : roule 20 minutes ou plus, dont 5 minutes à fond.",
 
   // Local speech recognition (app/main/whisper.ts, app/renderer/src/race/recorder.ts)
   "Voice questions ready. Speech stays on this computer.": "Questions à la voix prêtes. La parole reste sur cet ordinateur.",
@@ -48,6 +47,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Checking the speech model…": "Vérification du modèle vocal…",
   "Download it in Settings.": "Télécharge-le dans les Réglages.",
   "The speech model could not be downloaded: {error}.": "Le modèle vocal n’a pas pu être téléchargé : {error}.",
+  "The speech model could not be downloaded. {error}": "Le modèle vocal n’a pas pu être téléchargé. {error}",
   "the download stalled": "le téléchargement s’est bloqué",
   "check your Internet connection": "vérifie ta connexion Internet",
   "the server answered {status}": "le serveur a répondu {status}",
@@ -102,6 +102,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Text too long for one sentence.": "Texte trop long pour une phrase.",
   "The natural voice is not ready.": "La voix naturelle n’est pas prête.",
   "The natural voice stopped answering.": "La voix naturelle ne répond plus.",
+  "Check your Internet connection.": "Vérifie ta connexion Internet.",
+  "There is not enough space on the disk: the model takes {mb} MB.": "Il n’y a pas assez de place sur le disque : le modèle prend {mb} Mo.",
   "{file} is larger than expected.": "{file} est plus gros que prévu.",
   "{file} was cut short.": "{file} est incomplet.",
   "{file} stalled.": "{file} s’est bloqué.",

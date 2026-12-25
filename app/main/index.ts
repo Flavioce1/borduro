@@ -261,7 +261,11 @@ function createWindow(): BrowserWindow {
   // Windows and Linux would give the menu a bar of its own, even in the small race window.
   if (!devEnv.ELECTRON_RENDERER_URL) win.setMenuBarVisibility(false);
   const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
-  guardWindow(win.webContents, win.webContents.session, appUrl, () => process.platform === "win32" && systemPreferences.getMediaAccessStatus("microphone") === "denied");
+  guardWindow(win.webContents, win.webContents.session, appUrl, async () =>
+    process.platform === "darwin"
+      ? systemPreferences.askForMediaAccess("microphone")
+      : process.platform !== "win32" || systemPreferences.getMediaAccessStatus("microphone") !== "denied",
+  );
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
@@ -376,6 +380,7 @@ ipcMain.handle("profile:get", () => {
         extraDirs: [importedFitsDir()],
         cacheFile: profileCacheFile(),
         stravaRides: getStravaStore().get().rides,
+        typedBests: current.typedBests,
       }),
       // The journal only adds the race summary: an unreadable journal must not block the profile.
       listRaces(raceDir()).catch(() => []),
@@ -409,6 +414,8 @@ ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
 ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const settings = getSettingsStore().get();
+  // Without an AI, the race window keeps the computed answer and does not ask: nothing may leave from here either.
+  if (settings.aiMode === "none") return { error: "No AI", ms: 0 };
   const valid = validateCoachRequest(request);
   const onDelta =
     requestId && win
@@ -443,7 +450,7 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   if (before.language !== after.language) {
     setMenu();
     // What already failed was told in the former language.
-    voiceInput.changeLanguage();
+    voiceInput.forgetFailures();
     neuralVoice.forgetFailures();
     pocket.forgetFailures();
     profileCache = undefined;
@@ -451,7 +458,8 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
-    before.profileDays !== after.profileDays
+    before.profileDays !== after.profileDays ||
+    before.typedBests?.typedAtMs !== after.typedBests?.typedAtMs
   ) {
     profileCache = undefined;
   }
@@ -645,7 +653,7 @@ ipcMain.handle("data:erase", async () => {
 ipcMain.handle("coach:check", () => checkCoach(getSettingsStore().get()));
 ipcMain.handle("ai:models", async () => {
   const current = getSettingsStore().get();
-  return current.aiMode === "server" ? [] : (await listModels(current.aiMode, current)).models;
+  return current.aiMode === "none" || current.aiMode === "server" ? [] : (await listModels(current.aiMode, current)).models;
 });
 ipcMain.handle("sauce:check", () => checkSauceServer(getSettingsStore().get().sauceUrl));
 

@@ -10,6 +10,8 @@ const step = (name: string) => screen.findByRole("heading", { level: 2, name });
 const jump = (name: string) => within(screen.getByRole("navigation", { name: "Setup steps" })).getByRole("button", { name: new RegExp(name) });
 const firstLaunch = (saved: Partial<Settings> = {}, answers: Partial<CoachApi> = {}) => openApp({ setupDone: false, ...saved }, answers);
 const failing: Partial<CoachApi> = { setSettings: async () => { throw new Error("disk full"); } };
+const noRide: Partial<CoachApi> = { setupStatus: async () => ({ activitiesDir: "/none", exists: false, refused: false, rides: 0 }) };
+const box = (name: string) => screen.getByRole("textbox", { name });
 const summaryOf = (name: string) => screen.getByText(name, { selector: "li span" }).closest("li") as HTMLElement;
 
 describe("first-time setup", () => {
@@ -94,12 +96,57 @@ describe("first-time setup", () => {
     expect(app.settings.weightKg).toBeUndefined();
   });
 
-  it("cannot finish without any ride, and says what to add", async () => {
-    const { rider } = await firstLaunch({}, { setupStatus: async () => ({ activitiesDir: "/none", exists: false, refused: false, rides: 0 }) });
+  it("cannot finish without any ride or power, and says what to add", async () => {
+    const { rider } = await firstLaunch({}, noRide);
     await rider.click(jump("Summary"));
     await step("Summary");
-    expect(screen.getByText("Add Zwift rides, import .fit files or connect Strava to build your profile.")).toBeVisible();
+    expect(screen.getByText(/^To build your profile, add Zwift rides, .* or type your best 5 and 20-minute powers/)).toBeVisible();
     expect(button("Build my profile")).toBeDisabled();
+  });
+
+  it("starts without any ride, from the two best powers typed by the rider", async () => {
+    const app = await firstLaunch({}, noRide);
+    await app.rider.click(jump("Zwift rides"));
+    expect(await screen.findByText("No Zwift folder found")).toBeVisible();
+    expect(screen.getByText(/^No Zwift, or no rides yet\? You can still start: .* in the next step\.$/)).toBeVisible();
+    await app.rider.click(button("Continue"));
+    await step("Your profile");
+    await app.rider.type(box("Best 5 minutes"), "300");
+    await app.rider.type(box("Best 20 minutes"), "250");
+    expect(screen.getByText("With your safety margin: critical power 222 W, W′ reserve 19.0 kJ.")).toBeVisible();
+    await app.rider.click(jump("Summary"));
+    await step("Summary");
+    expect(summaryOf("Your profile")).toHaveTextContent("you typed 300 W over 5 min, 250 W over 20 min");
+    await app.rider.click(button("Build my profile"));
+    expect(await screen.findByRole("button", { name: "Start the race" })).toBeVisible();
+    expect(app.settings).toMatchObject({ setupDone: true, typedBests: { best5min: 300, best20min: 250 } });
+    expect(Date.now() - (app.settings.typedBests?.typedAtMs ?? 0)).toBeLessThan(60_000);
+  });
+
+  it.each([
+    ["300", "", "Enter both powers, or leave both empty."],
+    ["300", "2500", "Enter powers between 50 and 700 W."],
+    ["250", "300", /^Your best 5 minutes must be higher than your best 20/],
+  ])("does not save best powers that say nothing: %s and %s", async (best5, best20, problem) => {
+    const app = await firstLaunch({}, noRide);
+    await app.rider.click(jump("Your profile"));
+    await step("Your profile");
+    await app.rider.type(box("Best 5 minutes"), best5);
+    if (best20) await app.rider.type(box("Best 20 minutes"), best20);
+    expect(screen.queryByText(problem)).toBeNull();
+    await app.rider.click(button("Continue"));
+    expect(await screen.findByText(problem)).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "Your profile" })).toBeVisible();
+    expect(app.settings.typedBests).toBeUndefined();
+  });
+
+  it("doubts two powers that do not fit together, while they are typed", async () => {
+    const { rider } = await firstLaunch({}, noRide);
+    await rider.click(jump("Your profile"));
+    await step("Your profile");
+    await rider.type(box("Best 5 minutes"), "260");
+    await rider.type(box("Best 20 minutes"), "255");
+    expect(screen.getByText(/^Your best 5 minutes barely beat your best 20/)).toBeVisible();
   });
 
   it("builds a profile from imported files, without Zwift or Strava", async () => {
@@ -109,7 +156,7 @@ describe("first-time setup", () => {
       importFitFiles: async () => ({ imported: (rides = 3) }),
     });
     await rider.click(jump("Zwift rides"));
-    expect(await screen.findByText("Folder not found")).toBeVisible();
+    expect(await screen.findByText("No Zwift folder found")).toBeVisible();
     await rider.click(button("Import .fit (Garmin / Strava)"));
     expect(await screen.findByText("3 FIT rides")).toBeVisible();
     await rider.click(jump("Summary"));
@@ -126,6 +173,20 @@ describe("first-time setup", () => {
     expect(await screen.findByText(/^Borduro is not allowed to read this folder/)).toBeVisible();
     await rider.click(button("Import .fit (Garmin / Strava)"));
     expect(await screen.findByText("Could not import these .fit files.")).toBeVisible();
+  });
+
+  it("needs no AI: nothing to fill in, nothing to test, and the summary says so", async () => {
+    const { rider, coach } = await firstLaunch();
+    await rider.click(jump("Coach AI"));
+    await step("Coach AI");
+    expect(screen.getByRole("combobox", { name: "Who phrases the answers" })).toHaveDisplayValue("No AI: computed answers");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByLabelText("Access token")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save and/ })).toBeNull();
+    await rider.click(jump("Summary"));
+    await step("Summary");
+    expect(summaryOf("Coach AI")).toHaveTextContent("No AI: computed answers");
+    expect(coach.checkCoach).not.toHaveBeenCalled();
   });
 
   it("shows in the summary the sensor just connected", async () => {

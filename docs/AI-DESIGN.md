@@ -40,8 +40,9 @@ raw data. So the system is hybrid.
 The two-parameter critical power model links power and time to exhaustion: `P = CP + W′ / t`.
 CP (critical power) is the border between a steady effort and one that drains W′, a finite energy reserve. How each
 formula compares with published studies, and its limits, are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
-Both are fitted from the best 5-minute and 20-minute efforts found in the rider's FIT files over a recent window
-([`criticalPower.ts`](../src/engine/criticalPower.ts)). A configurable safety margin lowers the profile.
+Both are fitted from the best 5-minute and 20-minute efforts found in the rider's FIT files over a recent window, or
+typed by the rider ([`criticalPower.ts`](../src/engine/criticalPower.ts)). A configurable safety margin lowers the
+profile.
 
 During the race, W′ balance is updated at every power sample with Skiba's differential model
 ([`wBalance.ts`](../src/engine/wBalance.ts)): the reserve drains above CP and recovers below it. A negative
@@ -58,7 +59,8 @@ No power is ever invented for them.
 Given a target power, the engine computes how long that power can be held before W′ is empty, compares it with
 the estimated time to the finish (or the duration asked for; see [The road ahead](#the-road-ahead) for how that
 time is estimated). No power is promised above what the rider's best 5 seconds and best minute allow, plus 5 %
-([`shortEfforts.ts`](../src/engine/shortEfforts.ts)). It returns:
+([`shortEfforts.ts`](../src/engine/shortEfforts.ts)). When no ride gives these two, the maximum announced stays at the
+2-minute power, and none is given to a nearer finish when the rider asks how they are doing. It returns:
 
 - `go`: the effort can be held to the finish;
 - `partial`: it can be held for a limited time, at least 30 seconds (or, when the question names a duration under a
@@ -80,7 +82,8 @@ The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)
   (recovery under 55 %, endurance to 75 %, tempo to 90 %, threshold to 105 %, VO2 max to 120 %, anaerobic above).
   With a zone named in the question: `go` in it, `partial` one zone off, `no` further.
 
-In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to.
+In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to. So it does
+in a race when the distance left or the speed is unknown, as without a game: the code then adds that the finish is left out.
 
 **Warning signs override a decision to push.** If the heart rate is at least the rider's usual heart rate at CP
 while the last 5 minutes and 30 seconds are well under CP (under 80 % and 85 %), the rider is working far harder
@@ -104,7 +107,7 @@ the race journal.
 | --- | --- | --- |
 | `cpW`, `wPrimeKJ` | Profile: critical power and W′ | 1–1000 W, 0.1–100 kJ |
 | `weightKg` | For W/kg (from Settings) | 25–250 kg |
-| `best5sW`, `best1minW`, `best5minW`, `best20minW` | Best efforts in the profile window | 0–3000 W |
+| `best5sW`, `best1minW`, `best5minW`, `best20minW` | Best efforts ridden in the profile window, left out when the rider typed higher powers | 0–3000 W |
 | `profileRides`, `newestRideDays` | How complete and how recent the profile is | 0–100000, 0–36500 days |
 | `weekRides`, `weekHours`, `weekKm` | Last 7 days | 0–100, 0–168 h, 0–10000 km |
 | `monthHours`, `monthKm` | Last 28 days | 0–672 h, 0–40000 km |
@@ -373,12 +376,13 @@ The rider chooses who phrases the answers, in Settings and in the first-launch s
 
 | Mode | Where the facts go | Key |
 | --- | --- | --- |
+| No AI (the default) | Nowhere: the instant answer (step 6) is the answer, and no call is made | None |
 | Borduro server | The coach server, which calls Claude | On the server only |
 | Claude, own key | Anthropic's Messages API, streamed | Rider's, encrypted with the system keychain |
 | OpenAI-compatible | Any `/chat/completions` API (OpenAI, Mistral, Groq, OpenRouter…), streamed | Rider's, encrypted |
 | Local AI | Ollama, LM Studio or llama.cpp on `127.0.0.1` | None; nothing leaves the computer |
 
-All four paths share the system prompt and the validated facts: the main process re-validates the request before
+The four others share the system prompt and the validated facts: the main process re-validates the request before
 any call. API keys are never sent back to the interface (it sees a mask, and sending the mask back keeps the key).
 Reasoning models served locally write their thinking between `<think>` tags: it is stripped from the stream, so
 the rider only hears the answer. The test button asks a sample question, shows the latency and the answer, and

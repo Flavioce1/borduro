@@ -11,7 +11,7 @@ import type { PhraseResult } from "./coachClient";
  * (or nowhere, with a local model).
  */
 
-export type DirectMode = Exclude<AiMode, "server">;
+export type DirectMode = Exclude<AiMode, "none" | "server">;
 
 interface Endpoint {
   protocol: "anthropic" | "openai";

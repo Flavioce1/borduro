@@ -15,8 +15,9 @@ function installCoachStub() {
   return { autosaveRace, phrase };
 }
 
-function makeDemoEngine(onChange: () => void) {
-  return new RaceEngine(model, 1000, { kind: "demo", file: "demo.fit", samples: [], speed: 1 }, onChange);
+function makeDemoEngine(onChange: () => void, phrased = true) {
+  const source = { kind: "demo" as const, file: "demo.fit", samples: [], speed: 1 };
+  return new RaceEngine(model, 1000, source, onChange, undefined, undefined, undefined, "race", false, undefined, phrased);
 }
 
 afterEach(() => {
@@ -150,6 +151,24 @@ describe("answers written by the model", () => {
   });
 });
 
+describe("answers without an AI", () => {
+  it("are the computed text, at once: nobody is asked, nothing waits and nothing failed", async () => {
+    const { phrase } = installCoachStub();
+    const waiting: boolean[] = [];
+    const engine: RaceEngine = makeDemoEngine(() => waiting.push(engine.exchanges[0]?.ms === undefined), false);
+    engine.readings.set("power", 240, Date.now());
+    vi.spyOn(engine, "progress").mockReturnValue({ remainingM: 5000, speedKmh: 40, lagS: 0 });
+
+    const ex = await engine.ask("can I do 280 W?");
+    expect(phrase).not.toHaveBeenCalled();
+    expect(waiting).toEqual([false]);
+    expect(ex.verdict).toBe("go");
+    expect(ex.quickText).toContain("280 W");
+    expect(ex.error).toBeUndefined();
+    expect(engine.journal().exchanges).toEqual([expect.objectContaining({ question: "can I do 280 W?", verdict: "go", quickText: ex.quickText })]);
+  });
+});
+
 describe("distance to go corrected by the rider", () => {
   const START = Date.UTC(2026, 11, 6, 9, 0, 0);
   let onGame: (m: { progress: GameProgress }) => void;
@@ -254,13 +273,18 @@ describe("distance to go corrected by the rider", () => {
     engine.stop();
   });
 
-  it("catches up once a speed is known", () => {
+  it("stays as typed without a speed, then catches up once one is known", () => {
     const engine = raceEngine();
     engine.calibrateRemainingKm(8);
     vi.advanceTimersByTime(30_000);
-    expect(remainingKm(engine)).toBeCloseTo(8);
+    expect(engine.progress()).toMatchObject({ remainingM: 8000, still: true });
+    // Not where the rider is: a race resumed later would offer it as the distance to go.
+    expect(engine.inProgress().resume).toMatchObject({ manualRemainingM: 8000 });
+    expect(engine.inProgress().resume).not.toHaveProperty("remainingM");
     onGame({ progress: game(5000) });
     expect(remainingKm(engine)).toBeCloseTo(7.7);
+    expect(engine.progress()).not.toHaveProperty("still");
+    expect(engine.inProgress().resume.remainingM).toBeCloseTo(7700);
     engine.stop();
   });
 });

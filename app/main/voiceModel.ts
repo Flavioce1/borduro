@@ -66,8 +66,8 @@ const sizeOf = async (file: string) => (await fsp.stat(file).catch(() => undefin
 class DownloadError extends Error {}
 class RetryableError extends DownloadError {}
 
-/** `fetch` only has its own words ("fetch failed", "terminated"), whatever cut the connection. */
-const connectionLost = () => new RetryableError(asSentence(t("check your Internet connection")));
+/** The rider reads why a download failed: the program's own words ("fetch failed", "terminated") would not help them. */
+const cutOff = (e: unknown) => (e instanceof RetryableError ? e : new RetryableError(t("Check your Internet connection.")));
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -141,7 +141,7 @@ async function fetchFile(
         );
       } catch (e) {
         if (signal?.aborted) throw e;
-        throw e instanceof RetryableError ? e : connectionLost();
+        throw cutOff(e);
       }
       if (res.status >= 500 || res.status === 429) throw new RetryableError(t("Download refused ({status}).", { status: res.status }));
       if (!res.ok || !res.body) throw new DownloadError(t("Download refused ({status}).", { status: res.status }));
@@ -177,7 +177,7 @@ async function fetchFile(
         if (writeError) throw writeError;
         if (!retryable) throw e;
         // A connection cut or stalled mid-file keeps what arrived: the next attempt resumes from there.
-        throw e instanceof RetryableError ? e : connectionLost();
+        throw cutOff(e);
       } finally {
         void reader.cancel().catch(() => undefined);
       }
@@ -243,6 +243,11 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
     options.onProgress?.(100);
     return { ok: true };
   } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOSPC") {
+      // Left full, the disk could not save the settings nor the race in progress either.
+      await Promise.all(spec.files.map((file) => fsp.rm(path.join(dir, `${file.name}.part`), { force: true }).catch(() => undefined)));
+      return { ok: false, error: t("There is not enough space on the disk: the model takes {mb} MB.", { mb: Math.round(total / 1e6) }) };
+    }
     return { ok: false, error: e instanceof DownloadError ? e.message : asSentence(fileProblem(e) ?? t("unknown error")) };
   }
 }

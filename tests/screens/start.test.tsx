@@ -65,6 +65,28 @@ describe("start screen", () => {
     expect(screen.queryByText("Remaining")).toBeNull();
   });
 
+  it("says that the distance will not count down with a sensor and no game, without holding the race back", async () => {
+    const { rider, send } = await openApp({ recentKm: [20] });
+    const warned = () => screen.queryByText("No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.") !== null;
+    expect(warned()).toBe(false);
+    await connectPower(rider);
+    expect(warned()).toBe(true);
+    expect(start()).toBeEnabled();
+    await rider.click(screen.getByRole("radio", { name: "Ride" }));
+    expect(warned()).toBe(false);
+    await rider.click(screen.getByRole("radio", { name: "Race" }));
+
+    for (const game of ["zwift", "rouvy"] as const) {
+      await send("onScreenStatus", { state: "idle", game });
+      expect(warned()).toBe(false);
+      await send("onScreenStatus", { state: "idle" });
+      expect(warned()).toBe(true);
+    }
+    // Zwift tells it by its log too, even when its program is not seen.
+    await send("onZwiftRoute", route());
+    expect(warned()).toBe(false);
+  });
+
   it("offers the last distances", async () => {
     const { rider } = await openApp({ recentKm: [42, 23.5] });
     expect(distance()).toHaveValue("42.0");

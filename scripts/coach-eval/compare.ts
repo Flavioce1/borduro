@@ -280,7 +280,7 @@ function main() {
   const speeds = models.flatMap((m) => (m.firstMs === undefined ? [] : [{ label: m.label, good: share(m.scored, isGood), firstS: m.firstMs / 1000 }]));
   for (const theme of ["light", "dark"] as Theme[]) {
     writeFileSync(join(values.charts, `coach-models-${theme}.svg`), gradesChart(grades, theme));
-    writeFileSync(join(values.charts, `coach-models-speed-${theme}.svg`), speedChart(speeds, theme));
+    if (speeds.length > 0) writeFileSync(join(values.charts, `coach-models-speed-${theme}.svg`), speedChart(speeds, theme));
   }
 }
 

@@ -23,12 +23,12 @@ the code; with one, the model phrases them. Nothing of it is saved, neither in t
 <img src="images/setup.jpg" alt="First-time setup: the During the race step, with the switch that lets the coach speak first" width="560">
 
 Nine short steps: language, Zwift rides folder (found automatically), weight and safety margin, Strava (optional),
-sensors, coach AI with a test question, voice, race options, then a summary. Everything can be changed later in
+sensors, coach AI (optional), voice, race options, then a summary. Everything can be changed later in
 **Settings**, and **Settings → Run setup again** reopens it.
 
-A race needs a power profile, so the setup asks for at least one ride with power: from Zwift, from Strava, or `.fit`
-files you import in the step **Zwift rides**. It then needs a source of power to start: a sensor, a ride open in Zwift, or
-a game read on screen.
+A race needs a power profile. It comes from your rides with power: from Zwift, from Strava, or `.fit` files you import in
+the step **Zwift rides**. No ride to give? Type your best average power over 5 and over 20 minutes in the step **Your
+profile**. A race then needs a source of power to start: a sensor, a ride open in Zwift, or a game read on screen.
 
 Sensors use the standard Bluetooth profiles: Cycling Power, Fitness Machine (read only: Borduro never controls the
 trainer) and Heart Rate. A sensor that drops out is reconnected by itself.
@@ -47,12 +47,19 @@ choose how far back), with a safety margin. They are read in your rides: the Zwi
 also shows the load of the last 12 weeks, fitness, fatigue, freshness and recent records. The formulas, the studies
 behind them and their limits are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
 
+You can also type these two powers, in the setup or in **Settings → Profile and effort**. They count like a ride of the
+day you type them: the better of the two is kept, typed or ridden, and once out of the period your newer rides take over.
+The profile says which powers you typed, and its curve only shows what you rode. If you do not know them, ride 5 minutes
+flat out, then 20 minutes flat out on another day or after a real rest.
+
 ## Race or ride
 
 <img src="images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, the Zwift route, the sensors, race or ride, and the target distance" width="560">
 
 A **race** has a finish line and a target distance. A **ride** has neither, and its own questions: *"how hard can I keep
-going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*.
+going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*. With a home trainer and no game on this computer,
+nothing counts the distance down: the start screen says so, and a ride suits better
+([sensors only](GAMES.md#sensors-only)).
 
 On a Zwift route you have ridden before, the start screen sums up the course and proposes a **pace plan**: watts for
 each climb, descent and flat stretch, an estimated time, and the reserve expected along the way. It is computed without
@@ -89,6 +96,9 @@ strong?"*, *"who is around me?"*), the road (*"what's ahead?"*, on a route ridde
 Speech is transcribed on your computer by `whisper.cpp`. The installers contain it; from the source code, build it once
 with `npm run whisper:build` (it needs git, CMake and a C++ compiler). Its speech model (60 MB) downloads once, when you accept it.
 Settings then offers a larger one (672 MB) that hears questions better, above all in French.
+
+Before your first race, press **Test the microphone** in the voice step of the setup (also in **Settings**): Borduro
+listens for five seconds and says whether it hears you. macOS asks for its permission then, not on the bike.
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
@@ -129,6 +139,7 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 
 | Choice | What you need | Where the facts go |
 | --- | --- | --- |
+| **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
@@ -136,6 +147,9 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 
 The facts are rounded figures, never a name, a date or a place. When no rule understands your question, its words are sent
 too, without addresses, long numbers and the names of the riders nearby.
+
+The computed answers are drier, and silent on anything but the ride. They also hold fewer mistakes than those of the small
+local models [that were compared](COACH-MODELS.md).
 
 For a local model: install Ollama, run `ollama pull llama3.2`, choose it in Settings, then **Save and ask a test
 question**. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway is slower, and

@@ -3,6 +3,7 @@
  * The access token authorizes the app with the Borduro server; it is NOT the model key (which stays on the server).
  * A rider can instead bring their own AI: a model provider's API key, or a model running on this computer.
  */
+import type { AthleteProfile } from "../../src/types";
 import { readAddress } from "./address";
 import { isLanguage, type Language } from "./i18n";
 import { canonicalAccelerator, sameShortcut } from "./shortcuts";
@@ -11,13 +12,14 @@ export type ThemeMode = "system" | "light" | "dark";
 
 /**
  * Who phrases the coach's answer:
+ * - `none`: nobody, the text computed by the code is the answer and nothing leaves the computer (the default);
  * - `server`: the Borduro coach server (it holds the model key);
  * - `anthropic`: Claude, with the rider's own Anthropic API key;
  * - `openai`: any OpenAI-compatible API (OpenAI, Mistral, Groq, OpenRouter…) with the rider's own key;
  * - `local`: a model running on this computer (Ollama, LM Studio, llama.cpp server), nothing leaves it.
  */
-export type AiMode = "server" | "anthropic" | "openai" | "local";
-export const AI_MODES: readonly AiMode[] = ["server", "anthropic", "openai", "local"];
+export type AiMode = "none" | "server" | "anthropic" | "openai" | "local";
+export const AI_MODES: readonly AiMode[] = ["none", "server", "anthropic", "openai", "local"];
 
 /** Shown instead of a saved API key or access token: they never go back to the interface. */
 export const SAVED_KEY_MASK = "••••••••";
@@ -31,6 +33,8 @@ export interface Settings {
   safety: number;
   /** Profile window in days (90 by default; 0 = full history). */
   profileDays: number;
+  /** Best 5 and 20-minute powers typed by the rider, for a profile without the rides that show them. */
+  typedBests?: TypedBests;
   /** Rider weight in kg (optional, only used to show W/kg in the profile). */
   weightKg?: number;
   /** Power delta for "can I attack?" without a number, in watts. */
@@ -108,6 +112,12 @@ export interface RememberedDevice {
   name: string;
 }
 
+/** The rider's word, not a measure: the screens say so. */
+export interface TypedBests extends AthleteProfile {
+  /** They count like a ride of that day, and leave the profile period the same way. */
+  typedAtMs: number;
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: "en",
   activitiesDir: "",
@@ -131,7 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   readGameScreen: false,
   screenTrial: false,
   startMode: "race",
-  aiMode: "server",
+  aiMode: "none",
   serverUrl: "http://127.0.0.1:8787",
   token: "dev-token",
   anthropicKey: "",
@@ -156,6 +166,7 @@ const IN_BACKUP: Readonly<Record<keyof Settings, boolean>> = {
   activitiesDir: false,
   safety: true,
   profileDays: true,
+  typedBests: true,
   weightKg: true,
   attackDeltaW: true,
   theme: true,
@@ -214,15 +225,34 @@ function readDevice(v: unknown): RememberedDevice | undefined {
 export const LIMITS = {
   safety: { min: 0.8, max: 1 },
   attackDeltaW: { min: 10, max: 500 },
+  typedBestW: { min: 50, max: 700 },
   weightKg: { min: 30, max: 200 },
   sfxVolume: { min: 0, max: 1 },
 } as const;
 
+/** The last day a Date can hold. */
+const MAX_DATE_MS = 8.64e15;
 const PROFILE_WINDOWS = [0, 90] as const;
 const THEME_MODES: readonly ThemeMode[] = ["system", "light", "dark"];
 
 const inRange = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+
+/** The best 5 and 20-minute powers typed by the rider, in whole watts, or what is wrong with them. */
+export function readBests(best5min: unknown, best20min: unknown): { bests: AthleteProfile } | { problem: "range" | "order" } {
+  const { min, max } = LIMITS.typedBestW;
+  if (!inRange(best5min, min, max) || !inRange(best20min, min, max)) return { problem: "range" };
+  const bests = { best5min: Math.round(best5min), best20min: Math.round(best20min) };
+  // Twice the best 20 minutes or more is a slip of the keyboard, not a best 5 minutes.
+  return bests.best5min > bests.best20min && bests.best5min < 2 * bests.best20min ? { bests } : { problem: "order" };
+}
+
+function readTypedBests(v: unknown): TypedBests | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const { best5min, best20min, typedAtMs } = v as Record<string, unknown>;
+  const read = readBests(best5min, best20min);
+  return "bests" in read && inRange(typedAtMs, 1, MAX_DATE_MS) ? { ...read.bests, typedAtMs } : undefined;
+}
 
 /**
  * Reads a settings file (possibly old or corrupted) and returns safe settings.
@@ -243,6 +273,7 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
   const weightKg = inRange(r.weightKg, LIMITS.weightKg.min, LIMITS.weightKg.max)
     ? Math.round(r.weightKg * 10) / 10
     : undefined;
+  const typedBests = readTypedBests(r.typedBests);
   // A key that is not a valid accelerator is dropped; the status key cannot repeat the voice key.
   const remoteVoiceKey = canonicalAccelerator(r.remoteVoiceKey) ?? "";
   const statusKey = canonicalAccelerator(r.remoteStatusKey) ?? "";
@@ -257,6 +288,7 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     activitiesDir: str("activitiesDir", DEFAULT_SETTINGS.activitiesDir),
     safety: inRange(r.safety, LIMITS.safety.min, LIMITS.safety.max) ? r.safety : DEFAULT_SETTINGS.safety,
     profileDays,
+    ...(typedBests && { typedBests }),
     ...(weightKg !== undefined && { weightKg }),
     attackDeltaW: inRange(r.attackDeltaW, LIMITS.attackDeltaW.min, LIMITS.attackDeltaW.max)
       ? Math.round(r.attackDeltaW)

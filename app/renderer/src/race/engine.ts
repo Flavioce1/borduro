@@ -13,6 +13,7 @@ import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type Gap
 import { isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
 import { RideClock } from "../../../../src/race/rideClock";
 import { GAME_NAMES, isGameApp, type GameApp } from "../../../../src/game/running";
+import { ZWIFT_LOG_FRESH_MS } from "../../../../src/game/zwift";
 import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
@@ -102,7 +103,7 @@ export class RaceEngine {
   private lastBleHrMs = 0;
   private lastScreenPowerMs = 0;
   private lastScreen: ScreenReading | undefined;
-  /** The app detected on this computer. */
+  /** The game seen so far; undefined as long as there is none, with sensors only. */
   game: GameApp | undefined;
   private lastFileRecordMs: number;
   private readonly monitor: AlertMonitor | undefined;
@@ -136,6 +137,8 @@ export class RaceEngine {
     alerts = false,
     /** A race saved before a restart, carried on from where it was (see restore). */
     resume?: ResumeMessage,
+    /** An AI phrases the answers (setting); without one, they are the text computed by the code. */
+    phrased = true,
   ) {
     if (alerts) this.monitor = new AlertMonitor();
     this.session = new RaceSession(model);
@@ -157,6 +160,7 @@ export class RaceEngine {
       elapsedS: () => this.elapsedS(),
       onChange,
       save: () => this.autosave("event"),
+      phrased,
     });
     this.exchanges = this.questions.exchanges;
     this.resumed = resume && this.restore(resume);
@@ -184,7 +188,7 @@ export class RaceEngine {
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     // Closed after the finish: the cool-down is still not part of the race.
     this.arrived = this.savedRoad !== undefined && r.remainingM !== undefined && r.remainingM <= 0;
-    if (isGameApp(journal.game)) this.game = journal.game;
+    this.game = isGameApp(journal.game) ? journal.game : journal.sensorsOnly ? undefined : "zwift";
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
     // Race times count from the race clock, which starts with the game ride when it was joined under way.
@@ -249,12 +253,13 @@ export class RaceEngine {
     return this.weightKg;
   }
 
-  /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). */
+  /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). A game that was not seen is never named. */
   sourceLabel(): string {
     if (this.isTour) return t("Demo · made-up race");
     if (this.source.kind === "demo") return t("Demo ×{speed}", { speed: this.source.speed });
+    if (!this.game) return t("Sensors only");
     const now = Date.now();
-    if (this.game && this.game !== "zwift") {
+    if (this.game !== "zwift") {
       const game = GAME_NAMES[this.game];
       return this.onScreen(now) ? t("{game} live · screen", { game }) : t("{game} live", { game });
     }
@@ -331,10 +336,12 @@ export class RaceEngine {
     this.stops.push(window.coach.onRivals((snap) => this.onRivals(snap)));
     this.stops.push(window.coach.onCourse((c) => (this.distance.course = c)));
     void window.coach.getLiveGame().then(
-      ({ game, rivals, course }) => {
+      ({ game, rivals, route, course }) => {
         if (game?.progress) this.onGame(game.progress);
         if (rivals) this.onRivals(rivals);
         if (course) this.distance.course ??= course;
+        // A ride open in Zwift, not pedalled yet: the log tells it, as on the start screen.
+        if (route?.riding && Date.now() - route.logMtimeMs < ZWIFT_LOG_FRESH_MS) this.seenInZwift();
       },
       () => undefined,
     );
@@ -358,6 +365,8 @@ export class RaceEngine {
     if (this.lastScreen) return;
     this.rivalsSnapshot = snap;
     const self = snap.self;
+    // Sauce also answers when nobody is in Zwift: an empty list says nothing.
+    if (self || snap.nearby.length > 0) this.seenInZwift();
     if (!self) return;
     const now = Date.now();
     // Automatic fallback: if no Bluetooth sensor has sent power for 5 s, read it from Sauce.
@@ -376,7 +385,14 @@ export class RaceEngine {
 
   /** A game closed before the rider ends the race is still the one it was ridden in; so is one read on screen while another opens. */
   private onRunningGame(game: GameApp | undefined): void {
-    if (game && !this.lastScreen) this.game = game;
+    if (!game || this.lastScreen || game === this.game) return;
+    this.game = game;
+    this.onChange();
+  }
+
+  /** Its ride file, its log or Sauce tells Zwift too: the list of programs can be refused, or Sauce run on another computer. */
+  private seenInZwift(): void {
+    if (!this.game) this.onRunningGame("zwift");
   }
 
   private onGame(p: GameProgress | undefined) {
@@ -390,6 +406,7 @@ export class RaceEngine {
       this.lastScreen = undefined;
       this.game = "zwift";
     }
+    this.seenInZwift();
     this.addFilePower(p, now);
   }
 
@@ -587,7 +604,9 @@ export class RaceEngine {
   inProgress(nowMs = Date.now()): RaceInProgress {
     const session = this.session.snapshot();
     const finishLine = this.distance.finishSnapshot();
-    const remainingM = this.progress()?.remainingM;
+    const progress = this.progress();
+    // A distance typed that no speed moves on would be offered as the distance to go when the race is resumed.
+    const remainingM = progress?.still ? undefined : progress?.remainingM;
     const doneM = this.doneM();
     const demo = this.source.kind === "demo" ? this.source : undefined;
     return {
@@ -636,6 +655,7 @@ export class RaceEngine {
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
       ...(this.game && this.game !== "zwift" && { game: this.game }),
+      ...(!this.game && this.source.kind === "sensors" && { sensorsOnly: true }),
       ...(this.mode === "ride" && { mode: "ride" as const }),
       summary: roundSummary(this.session.summary()),
       ...(this.bonked !== undefined && { bonked: this.bonked }),

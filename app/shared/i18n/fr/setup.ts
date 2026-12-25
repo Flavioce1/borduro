@@ -11,8 +11,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "done": "terminé",
   "Setup steps": "Étapes de configuration",
   "Step {n} of {total}": "Étape {n} sur {total}",
-  "Add Zwift rides, import .fit files or connect Strava to build your profile.":
-    "Ajoute des sorties Zwift, importe des fichiers .fit ou connecte Strava pour calculer ton profil.",
+  "To build your profile, add Zwift rides, import .fit files, connect Strava, or type your best 5 and 20-minute powers in the step “Your profile”.":
+    "Pour calculer ton profil, ajoute des sorties Zwift, importe des fichiers .fit, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes à l’étape « Ton profil ».",
   "Back": "Retour",
   "Continue": "Continuer",
   "Edit": "Modifier",
@@ -22,8 +22,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "La langue des écrans, des réponses du coach et des questions à la voix.",
   "Borduro builds your power profile from the rides Zwift saves on this computer. The folder is found automatically when Zwift is installed in the usual place.":
     "Borduro calcule ton profil de puissance à partir des sorties que Zwift enregistre sur cet ordinateur. Le dossier est trouvé tout seul quand Zwift est installé à l’emplacement habituel.",
-  "No Zwift rides yet? Import .fit files, exported from Garmin for example, or continue and connect Strava.":
-    "Pas encore de sortie Zwift ? Importe des fichiers .fit, exportés de Garmin par exemple, ou continue et connecte Strava.",
+  "No Zwift, or no rides yet? You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.":
+    "Pas de Zwift, ou pas encore de sortie ? Tu peux démarrer quand même : importe des fichiers .fit, exportés de Garmin par exemple, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes à l’étape suivante.",
   "Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.":
     "Borduro n’a pas l’autorisation de lire ce dossier. Sur un Mac, autorise-le dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis relance Borduro.",
   "Optional": "Facultatif",
@@ -33,6 +33,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "Facultatif : connecte ton capteur de puissance ou ton home trainer, et ta ceinture cardio. Borduro les lit seulement, en parallèle de Zwift.",
   "The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.":
     "Le serveur du coach transforme les chiffres calculés en une phrase courte. Sans lui, le coach répond quand même avec les chiffres.",
+  "The coach computes each answer on this computer: nothing to set up, nothing sent. An AI would say the same in more natural words and take freer questions, such as “should I eat now?”.":
+    "Le coach calcule chaque réponse sur cet ordinateur : rien à régler, rien n’est envoyé. Une IA dirait la même chose avec des phrases plus naturelles et répondrait aux questions plus libres, comme « je mange maintenant ? ».",
   "You've still got 80 percent in the tank. Go now, but keep it to two minutes.": "Il te reste 80 pour cent de réserve. Tu peux y aller, mais pas plus de deux minutes.",
   "Automatic ({voice})": "Automatique ({voice})",
   "Automatic": "Automatique",
@@ -47,6 +49,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
 
   // Summary
   "No weight": "Pas de poids",
+  "you typed {best5} W over 5 min, {best20} W over 20 min": "tu as saisi {best5} W sur 5 min, {best20} W sur 20 min",
   "Connected, {n} ride with power": "Connecté, {n} sortie avec puissance",
   "Connected, {n} rides with power": "Connecté, {n} sorties avec puissance",
   "Server reachable": "Serveur joignable",
@@ -61,6 +64,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Auto-start off": "Démarrage auto désactivé",
   "Nearby riders on": "Coureurs autour activés",
   "Nearby riders off": "Coureurs autour désactivés",
+  "No AI: computed answers": "Sans IA : réponses calculées",
   "Borduro server": "Serveur Borduro",
   "Claude, with your API key": "Claude, avec ta clé API",
   "OpenAI-compatible API, with your key": "API compatible OpenAI, avec ta clé",
@@ -106,8 +110,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Downloading the natural voice": "Téléchargement de la voix naturelle",
   "The natural voice is not downloaded yet: a system voice speaks.": "La voix naturelle n’est pas encore téléchargée : une voix du système parle.",
   "Download the natural voice ({mb} MB)": "Télécharger la voix naturelle ({mb} Mo)",
-  "The download of the natural voice failed: {error} A system voice speaks.":
-    "Le téléchargement de la voix naturelle a échoué : {error} Une voix du système parle.",
+  "The download of the natural voice failed. {error} A system voice speaks.":
+    "Le téléchargement de la voix naturelle a échoué. {error} Une voix du système parle.",
   "Two one-time downloads": "Deux téléchargements, une seule fois",
   "The coach's natural voice ({voice} MB) and the speech model for voice questions ({speech} MB). Both then work without the network. You can also do it later in Settings.":
     "La voix naturelle du coach ({voice} Mo) et le modèle vocal pour poser tes questions à la voix ({speech} Mo). Les deux marchent ensuite sans réseau. Tu peux aussi le faire plus tard dans les Réglages.",

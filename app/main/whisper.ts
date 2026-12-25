@@ -322,7 +322,7 @@ export function describeWhisper(facts: WhisperFacts): WhisperStatus {
         state: "download-failed",
         action: "retry",
         ...paths,
-        message: t("The speech model could not be downloaded: {error}.", { error: download.error.replace(/\.$/, "") }),
+        message: t("The speech model could not be downloaded: {error}.", { error: download.error }),
       };
     }
     return {

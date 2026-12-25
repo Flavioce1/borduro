@@ -373,11 +373,10 @@ describe("voice input in the main process", () => {
     expect(published.map((s) => s.state)).toContain("downloading");
     expect(published.some((s) => s.percent === 40)).toBe(true);
 
-    // The rider chooses French: every window hears it again, without what failed in English.
+    // The rider chooses French: why it failed was told in English.
     setLanguage("fr");
-    voice.changeLanguage();
-    await vi.waitFor(() => expect(published.at(-1)?.message).toMatch(/^Les questions à la voix ont besoin d’un modèle vocal/));
-    expect(published.at(-1)?.state).toBe("needs-model");
+    voice.forgetFailures();
+    expect((await voice.status()).message).toMatch(/^Les questions à la voix ont besoin d’un modèle vocal/);
   });
 
   it.skipIf(process.platform === "win32")("says that the processor is too old, in the answer then in the status, once the engine was stopped by it", async () => {

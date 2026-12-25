@@ -63,6 +63,11 @@ describe("settings", () => {
     expect(coach.showLicenses).toHaveBeenCalledOnce();
   });
 
+  it("does not say that Whisper hears the questions: the larger model may", async () => {
+    await inSettings();
+    expect(screen.getByText("Voice input")).toBeVisible();
+  });
+
   it("computes the profile again when the period changes, not when the weight does", async () => {
     const { rider, coach } = await inSettings();
     vi.mocked(coach.getProfile).mockClear();
@@ -73,6 +78,42 @@ describe("settings", () => {
     await rider.click(screen.getByRole("radio", { name: "All time" }));
     await rider.click(button("Save"));
     await waitFor(() => expect(coach.getProfile).toHaveBeenCalledOnce());
+  });
+
+  it("dates the best powers typed by the rider, and computes the profile again with them", async () => {
+    const app = await inSettings();
+    vi.mocked(app.coach.getProfile).mockClear();
+    await retype(app.rider, "Best 5 minutes", "300");
+    expect(screen.getByText("Enter both powers, or leave both empty.")).toBeVisible();
+    expect(button("Save")).toBeDisabled();
+    await retype(app.rider, "Best 20 minutes", "250");
+    await app.rider.click(button("Save"));
+    await screen.findByText("Settings saved.");
+    expect(app.settings.typedBests).toMatchObject({ best5min: 300, best20min: 250 });
+    expect(app.coach.getProfile).toHaveBeenCalledOnce();
+
+    await retype(app.rider, "Best 5 minutes", " ");
+    await retype(app.rider, "Best 20 minutes", " ");
+    await app.rider.click(button("Save"));
+    await waitFor(() => expect(app.settings.typedBests).toBeUndefined());
+    expect(app.coach.getProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it("changes the day the best powers were typed only when they are typed again", async () => {
+    const typedBests = { best5min: 300, best20min: 250, typedAtMs: Date.UTC(2026, 2, 14, 12) };
+    const app = await inSettings({ typedBests });
+    expect(screen.getByText(/^Typed on March 14, 2026, they count like a ride of that day/)).toBeVisible();
+    expect(screen.queryByText("Changes not saved yet.")).toBeNull();
+    await retype(app.rider, "Weight (optional)", "68");
+    await app.rider.click(button("Save"));
+    await screen.findByText("Settings saved.");
+    expect(app.settings.typedBests).toEqual(typedBests);
+
+    await retype(app.rider, "Best 5 minutes", "300");
+    await app.rider.click(button("Save"));
+    await screen.findByText("Settings saved.");
+    expect(app.settings.typedBests?.typedAtMs).toBeGreaterThan(typedBests.typedAtMs);
+    expect(screen.queryByText("Changes not saved yet.")).toBeNull();
   });
 
   it("applies the language and the theme at once", async () => {
@@ -190,6 +231,19 @@ describe("coach AI", () => {
     await retype(app.rider, "API address", "api.mistral.ai/v1{Enter}");
     expect(await screen.findByText("Settings saved.")).toBeVisible();
     expect(app.settings.openaiBaseUrl).toBe("https://api.mistral.ai/v1");
+  });
+
+  it("asks for nothing once the rider goes without an AI", async () => {
+    const app = await inSettings({ aiMode: "openai" });
+    await retype(app.rider, "API address", "http://example.org/v1");
+    expect(button("Save")).toBeDisabled();
+    await app.rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "none");
+    expect(screen.queryByRole("textbox", { name: "API address" })).toBeNull();
+    expect(screen.queryByLabelText("API key")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save and/ })).toBeNull();
+    await app.rider.click(button("Save"));
+    expect(await screen.findByText("Settings saved.")).toBeVisible();
+    expect(app.settings.aiMode).toBe("none");
   });
 
   it("saves the choice, then shows the answer of the test", async () => {

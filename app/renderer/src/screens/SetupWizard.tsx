@@ -16,11 +16,12 @@ import { TrainerHero } from "../components/TrainerHero";
 import { AddressField, validAddress } from "../components/AddressField";
 import { aiAddressValid, aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
+import { TypedBestsField, useTypedBests } from "../components/TypedBests";
 import { VoicePicker } from "../components/VoicePicker";
 import { DEFAULT_NEURAL_VOICE, modelMB, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
-import { fmtDecimal, fmtField, parsePositive } from "../format";
+import { fmtDecimal, fmtField, fmtInt, parsePositive } from "../format";
 import { playSfx } from "../sfx/sfx";
 
 type StepId = "language" | "zwift" | "profile" | "strava" | "sensors" | "coach" | "voice" | "race" | "summary";
@@ -130,7 +131,7 @@ export function SetupWizard({
     setIndex(target);
   };
 
-  const canFinish = (status?.rides ?? 0) > 0 || (strava?.ridesWithPower ?? 0) > 0;
+  const canFinish = (status?.rides ?? 0) > 0 || (strava?.ridesWithPower ?? 0) > 0 || settings.typedBests !== undefined;
   const finish = async () => {
     setBusy(true);
     setError("");
@@ -210,7 +211,7 @@ export function SetupWizard({
 
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {step === "summary" && !canFinish && (
-            <p className="text-sm text-muted-foreground" role="status">{t("Add Zwift rides, import .fit files or connect Strava to build your profile.")}</p>
+            <p className="text-sm text-muted-foreground" role="status">{t("To build your profile, add Zwift rides, import .fit files, connect Strava, or type your best 5 and 20-minute powers in the step “Your profile”.")}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
             {index > 0 && (
@@ -288,7 +289,7 @@ function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () 
         <ZwiftMark />
         {!status ? t("Looking for the folder…")
           : found ? tn(status.rides, "{n} FIT ride", "{n} FIT rides")
-          : !status.exists ? t("Folder not found")
+          : !status.exists ? t("No Zwift folder found")
           : t("No FIT rides found")}
       </p>
       {status && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
@@ -298,7 +299,7 @@ function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () 
         <Button type="button" variant="outline" onClick={() => void importFits()}>{t("Import .fit (Garmin / Strava)")}</Button>
       </div>
       {status?.refused ? <Hint>{t("Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.")}</Hint>
-        : status && !found && <Hint>{t("No Zwift rides yet? Import .fit files, exported from Garmin for example, or continue and connect Strava.")}</Hint>}
+        : status && !found && <Hint>{t("No Zwift, or no rides yet? You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.")}</Hint>}
     </div>
   );
 }
@@ -307,6 +308,7 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
   const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? fmtField(settings.weightKg) : "");
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
   const [profileDays, setProfileDays] = useState(settings.profileDays);
+  const typedBests = useTypedBests(settings.typedBests);
   const [checked, setChecked] = useState(false);
 
   const margin = marginText.trim() === "0" ? 0 : parsePositive(marginText);
@@ -318,8 +320,8 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
   useEffect(() => {
     onSaver(async () => {
       setChecked(true);
-      if (invalidWeight || invalidMargin) return false;
-      await save({ weightKg: weight, safety: 1 - (margin as number) / 100, profileDays });
+      if (invalidWeight || invalidMargin || typedBests.problem) return false;
+      await save({ weightKg: weight, safety: 1 - (margin as number) / 100, profileDays, typedBests: typedBests.value });
       return true;
     });
   });
@@ -359,6 +361,7 @@ function ProfileStep({ settings, save, onSaver }: StepProps) {
         </ToggleGroup>
         <FieldDescription>{t("The last 90 days better reflect your current form.")}</FieldDescription>
       </Field>
+      <TypedBestsField id="setup-bests" typed={typedBests} safety={invalidMargin ? settings.safety : 1 - margin / 100} checked={checked} />
     </FieldGroup>
   );
 }
@@ -459,7 +462,7 @@ function VoiceStep({ settings, change, voice }: StepProps & { voice: ReturnType<
         <Switch id="setup-sfx" checked={settings.sfxEnabled} onCheckedChange={(on) => change({ sfxEnabled: on })} />
       </Field>
       <div className="grid gap-2">
-        <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
+        <p className="text-sm font-[580]">{t("Voice input")}</p>
         <Hint>{t("Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.")}</Hint>
         <VoiceInputPanel status={voice.status} onDownload={() => void voice.download()} onRecheck={() => void voice.recheck()} />
       </div>
@@ -570,7 +573,11 @@ function SummaryStep({
         settings.weightKg !== undefined ? `${fmtDecimal(settings.weightKg)} kg` : t("No weight"),
         t("{percent}% margin", { percent: Math.round((1 - settings.safety) * 100) }),
         settings.profileDays > 0 ? t("90 days") : t("All time"),
-      ].join(" · "),
+        settings.typedBests && t("you typed {best5} W over 5 min, {best20} W over 20 min", {
+          best5: fmtInt(settings.typedBests.best5min),
+          best20: fmtInt(settings.typedBests.best20min),
+        }),
+      ].filter(Boolean).join(" · "),
       ok: true,
     },
     {
@@ -583,11 +590,11 @@ function SummaryStep({
     { step: "sensors", value: sensors || t("Not connected"), ok: sensors.length > 0 },
     {
       step: "coach",
-      value:
-        settings.aiMode === "server"
+      value: settings.aiMode === "none" ? t("No AI: computed answers")
+        : settings.aiMode === "server"
           ? serverOk === true ? t("Server reachable") : serverOk === false ? t("Server not reachable") : t("Not tested")
           : serverOk === true ? t("Your model answers") : serverOk === false ? t("Your model did not answer") : t("Not tested"),
-      ok: serverOk === true,
+      ok: settings.aiMode === "none" || serverOk === true,
     },
     {
       step: "voice",

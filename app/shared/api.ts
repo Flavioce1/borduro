@@ -20,7 +20,7 @@ import type { FinishEstimate, FinishLineSnapshot } from "../../src/race/routeFin
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { SensorLogEvent } from "../../src/sensors/sensorLog";
-import type { Sample } from "../../src/types";
+import type { AthleteProfile, Sample } from "../../src/types";
 import type { Language } from "./i18n";
 import type { NeuralSynthesisRequest, NeuralSynthesisResult, VoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
@@ -46,6 +46,8 @@ export type ProfileMessage =
       ok: true;
       curve: PowerCurvePoint[];
       model: CriticalPowerModel;
+      /** Which of the two powers behind the model were typed by the rider, above anything ridden: never in `curve`. */
+      typed?: Partial<AthleteProfile> & { typedAtMs: number };
       safety: number;
       rides: number;
       importedRides: number;
@@ -93,6 +95,8 @@ export interface RaceJournal {
   source: string;
   /** The app ridden in, when it was not Zwift. */
   game?: GameApp;
+  /** No game was seen during the race. Absent from older journals: they read as Zwift. */
+  sensorsOnly?: boolean;
   /** Absent from journals saved before rides were coached: those are races. */
   mode?: RideMode;
   /** Target distance of a race; 0 for a ride. */
@@ -431,7 +435,7 @@ export interface CoachApi {
    * which answers a sample question; `models` lists the models the provider offers, when it says.
    */
   checkCoach(): Promise<{ ok: boolean; message: string; models?: string[] }>;
-  /** Models offered by the rider's own provider or local server (empty with the Borduro server). */
+  /** Models offered by the rider's own provider or local server (empty with the Borduro server, or without an AI). */
   listAiModels(): Promise<string[]>;
   checkSauce(): Promise<{ ok: boolean; count?: number; message: string }>;
   stravaStatus(): Promise<StravaStatusMessage>;
