@@ -480,6 +480,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the game stayed open overnight.
 - Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
   hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
+- Heart-rate drift: a strap that loses its signal for more than ten seconds between the fifth and the tenth minute no
+  longer leaves the rest of the ride without its drift and its warning.
 - Close to the line on a known route, the power to the finish was too high: the rider's best short efforts were read for
   the time of a faster ride than the one they allow. In the last 300 m at 8 %, one profile was told 617 W, a power the
   coach answers "no" to when asked; it is now 472 W.
