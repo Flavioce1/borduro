@@ -19,9 +19,8 @@ const SAME_IN_BOTH = [
 const NEVER_SHOWN = new Set([
   // Why the model did not phrase an answer: the computed one is shown (race/questions.ts).
   "The model's sentence did not match the facts", "The model was too slow a moment ago", "No response from the server",
-  // What happened to the clock and to the distance (race/engine.ts, race/raceDistance.ts).
-  "Resumed after a restart.", "Remaining distance set to … km.", "The game started another ride: distance anchored again.",
-  "Start aligned with the distance on the game's screen.", "Start aligned with the Zwift odometer.",
+  // A note of the race, like the ones given to note() (race/engine.ts).
+  "Resumed after a restart.",
   // Nothing was asked, the sentence was dropped, and a menu without a bar (index.ts, neuralVoice.ts, platform.ts).
   "No AI", "Cancelled", "Zoom",
 ]);
@@ -67,7 +66,8 @@ const hasWords = (text: string) => /\p{L}/u.test(text.replace(KNOWN, ""));
 /** A capital then a small letter, two words in a row, or a text that has its French already ("rpm"): the names in the code are none of these. */
 const readsAsText = (text: string) => /^\P{L}*\p{Lu}\p{Ll}|\p{L}{2,} \p{L}{2,}/u.test(text.replace(KNOWN, "")) || (FR[text] ?? text) !== text;
 
-const CODE_CALLS = /^(?:tn?|cn|cva|Error|DOMException|(?:console|document)\..+|.+\.(?:includes|startsWith|has|get|set))$/;
+/** The notes of a race say what happened to its clock and to its distance: they are kept for a bug report. */
+const CODE_CALLS = /^(?:tn?|cn|cva|Error|DOMException|(?:console|document)\..+|.+\.(?:includes|startsWith|has|get|set|note|notes\.push))$/;
 const CODE_ATTRIBUTES = /^(?:className|d|transform|preserveAspectRatio|aria-(?:labelledby|describedby|controls)|data-.+)$/;
 const TEXT_ATTRIBUTES = /^(?:aria-(?:label|description|valuetext|roledescription)|title|placeholder|alt|label|unit)$/;
 const COMPARISONS = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken]);
