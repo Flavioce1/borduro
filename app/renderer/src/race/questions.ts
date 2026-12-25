@@ -20,6 +20,9 @@ const SLOW_FAILURE_MS = 3000;
 const SLOW_FAILURES = 2;
 const MODEL_PAUSE_MS = 60_000;
 
+/** "Stop riding now", and call for help if it does not pass within a few minutes: for that long, nothing takes it back. */
+const STOP_HOLDS_MS = 5 * 60_000;
+
 export interface Exchange {
   /** When the question was asked, in race time (s). */
   at: number;
@@ -34,6 +37,8 @@ export interface Exchange {
   quickText: string;
   verdict?: Verdict;
   refused?: boolean;
+  /** `quickText` only says that the code cannot answer: not shown while the model is about to. */
+  unanswered?: true;
   /** The coach's sentence (Haiku), updated while streaming, then final. */
   text?: string;
   error?: string;
@@ -75,12 +80,15 @@ export class Questions {
   private lastTargetRiderId: string | undefined;
   private slowFailures = 0;
   private modelPausedAtMs: number | undefined;
+  /** The last time the rider said they feel unwell, and what they were told. */
+  private stopSaid: { atMs: number; text: string } | undefined;
 
   constructor(private readonly o: QuestionsOptions) {}
 
   /** Puts back the questions of a race saved before a restart; its race clock started at `clockStartMs`. */
   restore(saved: RaceJournal["exchanges"], clockStartMs: number): void {
     for (const e of saved) {
+      if (isUnwellText(e.quickText)) this.stopSaid = { atMs: clockStartMs + e.atS * 1000, text: e.quickText };
       this.exchanges.unshift({
         at: e.atS,
         atMs: clockStartMs + e.atS * 1000,
@@ -163,12 +171,14 @@ export class Questions {
     this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") ex.refused = true;
     else if (prepared.kind === "ready") {
-      const verdict = verdictOf(prepared.request);
-      if (verdict) ex.verdict = verdict;
+      if (prepared.verdict) ex.verdict = prepared.verdict;
+      if (prepared.unanswered) ex.unanswered = true;
       if (this.o.phrased) {
         this.o.save();
         this.o.onChange();
         await this.phrase(ex, prepared.request, prepared.note);
+        // The model has answered what the code could not: there is no computed answer left to show under its own.
+        if (ex.unanswered && ex.text !== undefined) ex.quickText = ex.text;
       }
     }
     ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
@@ -194,11 +204,23 @@ export class Questions {
 
   private prepare(question: string, now: number, targetRiderId: string | undefined): Prepared {
     try {
-      return this.o.prepare(question, now, targetRiderId);
+      return this.afterStop(this.o.prepare(question, now, targetRiderId), now);
     } catch (e) {
       console.error("Could not prepare answer:", e);
       return { kind: "refuse", text: t("Could not compute an answer.") };
     }
+  }
+
+  /** The reserve knows nothing of a chest that hurts: soon after "stop riding now", a question about pushing gets it again. */
+  private afterStop(prepared: Prepared, nowMs: number): Prepared {
+    if (prepared.kind !== "ready") {
+      if (isUnwellText(prepared.text)) this.stopSaid = { atMs: nowMs, text: prepared.text };
+      return prepared;
+    }
+    const { kind } = prepared.request;
+    const pushing = kind === "attack" || kind === "bridge" || kind === "hold";
+    if (!pushing || !this.stopSaid || nowMs - this.stopSaid.atMs >= STOP_HOLDS_MS) return prepared;
+    return { kind: "alone", text: this.stopSaid.text };
   }
 
   /** Has the model phrase the answer; the text computed by the code stays when it fails. */
@@ -245,14 +267,6 @@ export class Questions {
     if (answered) this.slowFailures = 0;
     else if (tookMs >= SLOW_FAILURE_MS && ++this.slowFailures >= SLOW_FAILURES) this.modelPausedAtMs = Date.now();
   }
-}
-
-/** The headline of an answer that carries a decision. */
-function verdictOf(request: CoachRequest): Verdict | undefined {
-  if (request.kind === "attack" || request.kind === "hold" || request.kind === "zone") return request.facts.verdict;
-  if (request.kind !== "bridge") return undefined;
-  const v = request.facts.verdict;
-  return v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
 }
 
 export const isVerdict = (value: string | undefined): value is Verdict => value === "go" || value === "partial" || value === "no";
