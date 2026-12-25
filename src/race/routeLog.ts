@@ -141,14 +141,17 @@ function routeProgressOf(line: string, atMs: number): RouteProgressEvent | undef
 }
 
 /**
- * The progress events of a ride on `route` (as routeOfRide gives it): from the route being set to the end of the
- * ride, stopping at another route set. Events naming another route are left out.
+ * The progress events of a ride on `route` (as routeOfRide gives it): from the start of the ride, by its file's name or
+ * its first record, or from the route being set, to the end of the ride, stopping at another route set. Events naming
+ * another route are left out. Ridden twice in a row, a route may have been set once only: the first ride's "Route
+ * complete" says nothing of the second.
  */
-export function progressOfRide(log: RouteLog, route: RouteEvent, endMs: number): RouteProgressEvent[] {
+export function progressOfRide(log: RouteLog, route: RouteEvent, startMs: number, endMs: number): RouteProgressEvent[] {
   const next = log.events.find((e) => e.atMs > route.atMs + 10_000 && e.name.trim() !== route.name.trim());
+  const from = Math.max(startMs, route.atMs);
   const until = Math.min(endMs, next?.atMs ?? Infinity);
   const name = route.name.trim();
-  return log.progress.filter((p) => p.atMs >= route.atMs && p.atMs <= until && (p.name === undefined || p.name === name));
+  return log.progress.filter((p) => p.atMs >= from && p.atMs <= until && (p.name === undefined || p.name === name));
 }
 
 /** Tolerance between the ride file's name time and the route being set, both written at the start of the ride. */
@@ -191,7 +194,7 @@ export function rideOnLog(
 ): { route: RouteEvent; progress: RouteProgressEvent[] } | undefined {
   const log = logOfRide(logs, startMs);
   const route = log && routeOfRide([log], startMs, endMs);
-  return log && route ? { route, progress: progressOfRide(log, route, Math.max(endMs, progressEndMs)) } : undefined;
+  return log && route ? { route, progress: progressOfRide(log, route, startMs, Math.max(endMs, progressEndMs)) } : undefined;
 }
 
 /** Local start time from a Zwift activity file name such as 2026-03-14-21-55-30.fit. */

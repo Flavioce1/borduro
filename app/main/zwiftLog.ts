@@ -48,6 +48,10 @@ function rideState(content: string): { riding: boolean; atStart: boolean } {
 /** The rider went back to the menu: the last ride is over, whether the game saves it or not. */
 export const rideClosed = (content: string): boolean => lastMatch(content, GAME_STATE_RE)?.[1] === "ZSF_DROPIN_SCREEN";
 
+/** The game is on its menu and had no ride open yet: a ride under way before was cut short, not ended by the rider. */
+export const gameJustOpened = (content: string): boolean =>
+  rideClosed(content) && ![...content.matchAll(GAME_STATE_RE)].some(([states]) => states.includes("ZSF_RIDE"));
+
 /** Parses the last "Route stats" line of a Zwift Log.txt file. */
 export function parseZwiftLogRoute(content: string, logMtimeMs: number): ZwiftLogRoute | undefined {
   let last: RegExpExecArray | null = null;
