@@ -23,6 +23,18 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     await expect(computeProfile(dir)).rejects.toThrow(`Aucune sortie trouvée dans ${dir}.`);
   });
 
+  it("says in the app language what the rides lack for a critical power", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-short-"));
+    dirs.push(dir);
+    const short: StravaRide = {
+      id: "1", name: "Sprint", startMs: Date.now(), startLocalMs: Date.now(), distanceKm: 5, movingMin: 10, virtual: false, measuredPower: true,
+      curve: [{ windowS: 300, watts: 300 }], complete: true,
+    };
+    await expect(computeProfile(dir, { stravaRides: [short] })).rejects.toThrow(/^Your rides do not give your critical power yet/);
+    setLanguage("fr");
+    await expect(computeProfile(dir, { stravaRides: [short] })).rejects.toThrow(/^Tes sorties ne donnent pas encore ta puissance critique/);
+  });
+
   it("skips a corrupt FIT file when other rides are cached and reports how many were skipped", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "coach-history-"));
     dirs.push(dir);

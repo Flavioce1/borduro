@@ -35,6 +35,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Borduro is not allowed to read {dir}.": "Borduro n’a pas l’autorisation de lire {dir}.",
   "No usable rides in {dir} ({n} unreadable file).": "Aucune sortie exploitable dans {dir} ({n} fichier illisible).",
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
+  "Your rides do not give your critical power yet: ride for 20 minutes or more, with 5 minutes as hard as you can.":
+    "Tes sorties ne donnent pas encore ta puissance critique : roule 20 minutes ou plus, dont 5 minutes à fond.",
 
   // Local speech recognition (app/main/whisper.ts, app/renderer/src/race/recorder.ts)
   "Voice questions ready. Speech stays on this computer.": "Questions à la voix prêtes. La parole reste sur cet ordinateur.",

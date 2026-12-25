@@ -164,6 +164,15 @@ function rideStartMs(ride: RideInfo, imported: boolean, recordedMs: number | und
   return imported && recordedMs !== undefined ? recordedMs : rideTimestampMs(ride);
 }
 
+/** The model behind the best efforts, or what the rides lack, in the rider's language. */
+function modelOf(curve: readonly PowerCurvePoint[], safety: number): CriticalPowerModel {
+  try {
+    return fitCriticalPower(profileFromCurve(curve, { safety }));
+  } catch {
+    throw new Error(t("Your rides do not give your critical power yet: ride for 20 minutes or more, with 5 minutes as hard as you can."));
+  }
+}
+
 /** Computes the profile (best efforts and critical power) from local rides, with caching and error tolerance. */
 export async function computeProfile(
   dir: string,
@@ -258,7 +267,7 @@ export async function computeProfile(
 
   const buildFrom = (subset: typeof parsed) => {
     const curve = mergeCurves(subset.map((item) => item.curve));
-    const model = fitCriticalPower(profileFromCurve(curve, { safety }));
+    const model = modelOf(curve, safety);
     const importedRides = subset.filter((item) => item.source === "imported").length;
     const stravaRides = subset.filter((item) => item.source === "strava").length;
     return { curve, model, rides: subset.length, importedRides, stravaRides };
