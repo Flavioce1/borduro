@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decide } from "../src/coach/decide";
+import { attackText } from "../src/coach/answer";
+import { decide, decideForDuration } from "../src/coach/decide";
 import { buildUserMessage } from "../src/coach/prompt";
 import { askCoach, type Llm } from "../src/coach/coach";
 
@@ -37,6 +38,17 @@ describe("decide", () => {
     const f = decide(model, { ...base, balanceJ: -500 }, 300);
     expect(f.verdict).toBe("no");
     expect(f.profileLikelyLow).toBe(true);
+  });
+
+  it("judges an effort longer than what is left of the race to the line", () => {
+    // 100 W over CP empties 9000 J in 90 s: too short for the 2 minutes asked about, enough for the last 80 s.
+    const f = decideForDuration(model, { balanceJ: 9000, remainingS: 80 }, 300, 120);
+    expect(f).toMatchObject({ verdict: "go", attackSeconds: 80, remainingS: 80 });
+    expect(attackText(f)).toBe("Yes: you can hold 300 W to the finish.");
+    // "No: 400 W for 2 min is too much (442 W max to the finish)" was said with 5 s to go.
+    expect(decideForDuration(model, { balanceJ: 1100, remainingS: 5 }, 400, 120).verdict).toBe("go");
+    // The finish is further: the two minutes are what counts.
+    expect(attackText(decideForDuration(model, { balanceJ: 9000, remainingS: 300 }, 300, 120))).toBe("Partly: 300 W for 1 min 30 s at most.");
   });
 
   it("rejects a zero speed", () => {
