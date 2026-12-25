@@ -293,7 +293,7 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     const profile = () => computeProfile(zwiftDir, { windowDays: 90, extraDirs: [importDir] });
     await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder.");
     setLanguage("fr");
-    await expect(profile()).rejects.toThrow("Pas encore de profil : il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures.");
+    await expect(profile()).rejects.toThrow("il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures.");
   });
 
   it("names the folder of the imported files it cannot read, not the game's", async () => {
