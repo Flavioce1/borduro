@@ -11,8 +11,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "done": "terminé",
   "Setup steps": "Étapes de configuration",
   "Step {n} of {total}": "Étape {n} sur {total}",
-  "Add Zwift rides, import .fit files or connect Strava to build your profile.":
-    "Ajoute des sorties Zwift, importe des fichiers .fit ou connecte Strava pour calculer ton profil.",
+  "To build your profile, add Zwift rides, import .fit files, connect Strava, or type your best 5 and 20-minute powers in the step “Your profile”.":
+    "Pour calculer ton profil, ajoute des sorties Zwift, importe des fichiers .fit, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes à l’étape « Ton profil ».",
   "Back": "Retour",
   "Continue": "Continuer",
   "Edit": "Modifier",
@@ -22,8 +22,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "La langue des écrans, des réponses du coach et des questions à la voix.",
   "Borduro builds your power profile from the rides Zwift saves on this computer. The folder is found automatically when Zwift is installed in the usual place.":
     "Borduro calcule ton profil de puissance à partir des sorties que Zwift enregistre sur cet ordinateur. Le dossier est trouvé tout seul quand Zwift est installé à l’emplacement habituel.",
-  "No Zwift rides yet? Import .fit files, exported from Garmin for example, or continue and connect Strava.":
-    "Pas encore de sortie Zwift ? Importe des fichiers .fit, exportés de Garmin par exemple, ou continue et connecte Strava.",
+  "No Zwift, or no rides yet? You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.":
+    "Pas de Zwift, ou pas encore de sortie ? Tu peux démarrer quand même : importe des fichiers .fit, exportés de Garmin par exemple, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes à l’étape suivante.",
   "Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.":
     "Borduro n’a pas l’autorisation de lire ce dossier. Sur un Mac, autorise-le dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis relance Borduro.",
   "Optional": "Facultatif",
@@ -49,6 +49,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
 
   // Summary
   "No weight": "Pas de poids",
+  "you typed {best5} W over 5 min, {best20} W over 20 min": "tu as saisi {best5} W sur 5 min, {best20} W sur 20 min",
   "Connected, {n} ride with power": "Connecté, {n} sortie avec puissance",
   "Connected, {n} rides with power": "Connecté, {n} sorties avec puissance",
   "Server reachable": "Serveur joignable",

@@ -265,6 +265,8 @@ function createWindow(): BrowserWindow {
       ? systemPreferences.askForMediaAccess("microphone")
       : process.platform !== "win32" || systemPreferences.getMediaAccessStatus("microphone") !== "denied",
   );
+  // No spelling dictionary: Chromium would fetch one from Google as the app starts, and nothing is downloaded unasked.
+  win.webContents.session.setSpellCheckerLanguages([]);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
@@ -379,6 +381,7 @@ ipcMain.handle("profile:get", () => {
         extraDirs: [importedFitsDir()],
         cacheFile: profileCacheFile(),
         stravaRides: getStravaStore().get().rides,
+        typedBests: current.typedBests,
       }),
       // The journal only adds the race summary: an unreadable journal must not block the profile.
       listRaces(raceDir()).catch(() => []),
@@ -441,7 +444,8 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
-    before.profileDays !== after.profileDays
+    before.profileDays !== after.profileDays ||
+    before.typedBests?.typedAtMs !== after.typedBests?.typedAtMs
   ) {
     profileCache = undefined;
   }

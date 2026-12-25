@@ -291,9 +291,9 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     await fs.writeFile(file, rideFile(Date.now() - 86_400_000, 0xffff, 0xffff));
     expect(await importFitFiles([file], importDir)).toBe(1);
     const profile = () => computeProfile(zwiftDir, { windowDays: 90, extraDirs: [importDir] });
-    await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder.");
+    await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder, or your best powers typed in Settings.");
     setLanguage("fr");
-    await expect(profile()).rejects.toThrow("il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures.");
+    await expect(profile()).rejects.toThrow("il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures, ou tes meilleures puissances saisies dans les réglages.");
   });
 
   it("names the folder of the imported files it cannot read, not the game's", async () => {
@@ -346,6 +346,80 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     expect(await importFitFiles(paths, importDir)).toBe(2);
     expect((await fs.readdir(importDir)).sort()).toEqual(["activity (2).fit", "activity.fit"]);
     expect((await computeProfile(zwiftDir, { extraDirs: [importDir] })).rides).toBe(2);
+  });
+
+  describe("with powers typed by the rider", () => {
+    const now = Date.UTC(2026, 11, 1);
+    const typed = (daysAgo: number, best5min = 320, best20min = 270) => ({ best5min, best20min, typedAtMs: now - daysAgo * 86_400_000 });
+    const options = { safety: 1, windowDays: 90, nowMs: now };
+    const saveRide = (dir: string, daysAgo: number, hard: number, steady: number) => {
+      const start = now - daysAgo * 86_400_000;
+      return fs.writeFile(path.join(dir, `${new Date(start).toISOString().slice(0, 10)}-10-00-00.fit`), rideFile(start, hard, steady));
+    };
+
+    it("makes a profile without any ride, and draws nothing that was not ridden", async () => {
+      const { zwiftDir } = await setup();
+      const res = await computeProfile(zwiftDir, { ...options, safety: 0.95, typedBests: typed(0) });
+      expect(res).toMatchObject({ curve: [], rides: 0, usedAllHistory: false, rideStats: [], typed: typed(0) });
+      // The same safety margin as on a ride: 304 and 256.5 W.
+      expect(res.model.cp).toBeCloseTo(256.5 - (304 - 256.5) / 3, 5);
+      expect(res.model.wPrime).toBeCloseTo((304 - 256.5) * 400, 5);
+      // A folder with nothing readable in it is no obstacle either.
+      await fs.writeFile(path.join(zwiftDir, "2026-11-20-18-00-00.fit"), Buffer.alloc(12_000, 0x42));
+      expect(await computeProfile(zwiftDir, { ...options, typedBests: typed(0) })).toMatchObject({ rides: 0, skipped: 1 });
+    });
+
+    it("makes the profile when the rides cannot give one: no power meter, or too short", async () => {
+      const { zwiftDir, downloads, importDir } = await setup();
+      const start = now - 5 * 86_400_000;
+      const profile = (typedBests?: ReturnType<typeof typed>) => computeProfile(zwiftDir, { ...options, extraDirs: [importDir], typedBests });
+      const add = async (name: string, content: Buffer) => {
+        await fs.writeFile(path.join(downloads, name), content);
+        expect(await importFitFiles([path.join(downloads, name)], importDir)).toBe(1);
+        await expect(profile()).rejects.toThrow();
+      };
+      // What a bike computer writes without a power meter.
+      await add("outdoor.fit", rideFile(start, 0xffff, 0xffff));
+      const alone = await profile(typed(0));
+      expect(alone).toMatchObject({ curve: [], typed: typed(0), usedAllHistory: false });
+      // 17 minutes on a trainer, under the powers typed.
+      await add("short.fit", fitFile(Array.from({ length: 1020 }, (_, i) => ({ atS: Math.floor(start / 1000) + i, distanceM: i * 10, power: 220 })), false));
+      const both = await profile(typed(0));
+      expect(both).toMatchObject({ model: alone.model, typed: typed(0), usedAllHistory: false });
+      expect(both.curve.map((point) => point.windowS)).toEqual([5, 60, 300]);
+    });
+
+    it("keeps the better of each power, and says which ones were typed", async () => {
+      const { zwiftDir } = await setup();
+      await saveRide(zwiftDir, 5, 340, 240);
+      const alone = await computeProfile(zwiftDir, options);
+      const best20 = alone.curve.find((point) => point.windowS === 1200)?.watts as number;
+      expect(alone).not.toHaveProperty("typed");
+
+      const both = await computeProfile(zwiftDir, { ...options, typedBests: typed(10, 320, 300) });
+      expect(both.typed).toEqual({ best20min: 300, typedAtMs: typed(10).typedAtMs });
+      expect(both.model.wPrime).toBeCloseTo(40 * 400, 5);
+      expect(both.curve).toEqual(alone.curve);
+      expect(both.rides).toBe(1);
+      // Typed under what was ridden: they change nothing.
+      const under = await computeProfile(zwiftDir, { ...options, typedBests: typed(10, 339, best20 - 1) });
+      expect(under).not.toHaveProperty("typed");
+      expect(under.model).toEqual(alone.model);
+    });
+
+    it("lets them leave the period like a ride of the day they were typed", async () => {
+      const { zwiftDir } = await setup();
+      const last = await computeProfile(zwiftDir, { ...options, typedBests: typed(91) });
+      // Nothing more recent: like old rides, they still count.
+      expect(last).toMatchObject({ typed: typed(91), usedAllHistory: true });
+      await saveRide(zwiftDir, 5, 300, 240);
+      expect((await computeProfile(zwiftDir, { ...options, typedBests: typed(89) })).typed).toEqual(typed(89));
+      const after = await computeProfile(zwiftDir, { ...options, typedBests: typed(91) });
+      expect(after).not.toHaveProperty("typed");
+      expect(after).toMatchObject({ rides: 1, usedAllHistory: false });
+      // The whole history was asked for: they stay.
+      expect((await computeProfile(zwiftDir, { ...options, windowDays: 0, typedBests: typed(400) })).typed).toEqual(typed(400));
+    });
   });
 
   it("reads a ride whose first record was written before the device knew the date", async () => {
