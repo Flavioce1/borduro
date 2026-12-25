@@ -100,7 +100,12 @@ export class CourseService {
       this.onNewRide();
       return;
     }
-    this.ride = { file: path.basename(file), ...(startMs !== undefined && { startMs }), samples };
+    const name = path.basename(file);
+    // The ride before this one was never saved (left without saving, or cut short by a crash): its file says no more,
+    // its road and its finish are known from now on.
+    const unsaved = this.ride !== undefined && this.ride.file !== name;
+    this.ride = { file: name, ...(startMs !== undefined && { startMs }), samples };
+    if (unsaved) this.onNewRide();
     this.update();
   }
 
