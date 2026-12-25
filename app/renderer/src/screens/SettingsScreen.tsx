@@ -214,7 +214,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   };
 
   return (
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    // The fields say what is wrong with them; the bubbles of the browser speak the system's language.
+    <form noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <PageHeading title={t("Settings")} actions={
         <>
           <Button type="button" variant="outline" className="min-h-11" onClick={onRunSetup}>{t("Run setup again")}</Button>

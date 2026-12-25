@@ -164,6 +164,13 @@ describe("coach AI", () => {
     expect(button("Save")).toBeDisabled();
   });
 
+  it("completes an address saved with the Enter key, without the browser's own bubble", async () => {
+    const app = await inSettings({ aiMode: "openai" });
+    await retype(app.rider, "API address", "api.mistral.ai/v1{Enter}");
+    expect(await screen.findByText("Settings saved.")).toBeVisible();
+    expect(app.settings.openaiBaseUrl).toBe("https://api.mistral.ai/v1");
+  });
+
   it("saves the choice, then shows the answer of the test", async () => {
     const app = await inSettings({ aiMode: "server" }, { checkCoach: async () => ({ ok: false, message: "The model did not answer." }) });
     await app.rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "local");
