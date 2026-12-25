@@ -505,7 +505,8 @@ export class RaceEngine {
 
   /**
    * Lets the alert rules look at the ride. They read the same live facts as a question (a lost signal has no value),
-   * and stay silent while the coach speaks, the rider asks or records, or an answer has just come.
+   * and stay silent while the coach speaks, the rider asks or records, or an answer has just come. After "stop riding
+   * now", they stay silent until the rider asks again: "you can hold 350 W" would take its place, aloud and on screen.
    */
   private checkAlerts(): void {
     // Past the finish line of the demo, the made-up rider has no more signal to lose.
@@ -522,7 +523,7 @@ export class RaceEngine {
       avg5min: this.session.average(300),
       hrDriftPct: this.session.hrDriftPercent(),
     });
-    const { pending, lastAnswerMs } = this.questions;
+    const { pending, toldToStop, lastAnswerMs } = this.questions;
     const progress = this.progress();
     const course = this.courseContext();
     const alert = this.monitor.tick(
@@ -539,7 +540,7 @@ export class RaceEngine {
         ...(course && { course }),
       },
       {
-        busy: pending || this.listening || isSpeaking(),
+        busy: pending || toldToStop || this.listening || isSpeaking(),
         ...(lastAnswerMs !== undefined && { lastAnswerS: lastAnswerMs / 1000 }),
       },
     );

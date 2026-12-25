@@ -292,7 +292,8 @@ All notable changes to this project are documented here. The format follows
   clock counts, 64 s.
 - A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
   when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
-  answer is fixed: no figure and no language model has a part in it.
+  answer is fixed: no figure and no language model has a part in it. The coach then says nothing by itself
+  until the rider asks again: "2 km to go: you can hold 351 W to the line" could follow, and take its place on screen.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.

@@ -328,7 +328,9 @@ rejects a question that this cleaning would change.
 (dizziness, faintness, nausea, chest or left arm pain, trouble breathing, in English and French) are now looked for
 before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
 chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
-has a part in it. A phrase the list does not know still goes to the rules or the model: the coach is no medical device.
+has a part in it. After it, the coach says nothing by itself until the rider asks again: an alert such as "you can hold
+350 W" would take the place of that text. A phrase the list does not know still goes to the rules or the model: the
+coach is no medical device.
 
 ### Grounding the language model
 
@@ -543,8 +545,9 @@ urgent candidate and applies the limits:
 
 Global limits: at most one alert every 90 s unless a more urgent one comes up (or the one that closes the last,
 like "power is back"), never two within 20 s, never while the coach is answering or speaking, while the rider
-records a question, or in the 15 s after an answer. A candidate that falls in its cooldown is dropped, not queued:
-an old alert is worse than none. An alert never encourages a harder effort when a warning sign is on.
+records a question, in the 15 s after an answer, or after a rider was told to stop riding, until they ask again. A
+candidate that falls in its cooldown is dropped, not queued: an old alert is worse than none. An alert never encourages
+a harder effort when a warning sign is on.
 
 In a race, the power to hold to the finish in the reserve and milestone alerts is worked out exactly as for a
 question: on a known, trusted course profile it is the highest power the rider can hold to the line ridden on the

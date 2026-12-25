@@ -95,6 +95,37 @@ describe("a race followed live", () => {
     expect(live.engine?.alerts.map((a) => a.rule)).toEqual(["to-go-5km", "to-go-2km", "to-go-1km"]);
   });
 
+  it("says nothing more to a rider told to stop, until they ask again", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(2200));
+    const engine = live.engine as RaceEngine;
+    const said = engine.alerts.length;
+    expect((await engine.ask("my chest hurts")).quickText).toMatch(/^Stop riding now/);
+    // "2 km to go: you can hold 351 W to the line" was heard, and shown in place of "Stop riding now".
+    await live.ride(untilToGo(1400));
+    expect(engine.alerts.slice(said).map((a) => a.text)).toEqual([]);
+    await engine.ask("how am I doing?");
+    await live.ride(untilToGo(900));
+    expect(engine.alerts.slice(said).map((a) => a.rule)).toEqual(["to-go-1km"]);
+  });
+
+  it("still says nothing to them once the app is reopened", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(2200));
+    await live.engine?.ask("my chest hurts");
+    await live.kill();
+    await live.launch();
+    await live.connectSensors();
+    const engine = await live.resume();
+    const said = engine.alerts.length;
+    await live.ride(untilToGo(1400));
+    expect(engine.alerts.slice(said).map((a) => a.text)).toEqual([]);
+  });
+
   it("agrees with it when Start is pressed before the game has written its ride file", async () => {
     await ready(PLAIN_LOOP);
     live.zwift.startRide(live.nowMs);
