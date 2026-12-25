@@ -55,9 +55,11 @@ interface Options {
   addon?: boolean;
   /** Whisper's model on disk ("none" by default). */
   whisper?: "none" | "tiny" | "base";
+  /** Why the download fails; it succeeds by default. */
+  downloadError?: string;
   loadTimeoutMs?: number;
 }
-async function voice({ behaviour = {}, installed = true, addon = true, whisper = "none", loadTimeoutMs = 30 }: Options = {}) {
+async function voice({ behaviour = {}, installed = true, addon = true, whisper = "none", downloadError, loadTimeoutMs = 30 }: Options = {}) {
   const workers: FakeWorker[] = [];
   const published: WhisperStatus[] = [];
   let whisperDownloads = 0;
@@ -74,7 +76,7 @@ async function voice({ behaviour = {}, installed = true, addon = true, whisper =
     download: async (_dir, _spec, { onProgress }) => {
       onProgress?.(40);
       await new Promise((resolve) => setTimeout(resolve, 5));
-      return { ok: true };
+      return downloadError ? { ok: false, error: downloadError } : { ok: true };
     },
     timeoutMs: 40,
     loadWaitMs: 40,
@@ -156,6 +158,11 @@ describe("Parakeet, the larger speech model", () => {
     expect(after).toMatchObject({ ready: true, state: "ready" });
     await vi.waitFor(() => expect(published.some((s) => s.state === "downloading" && s.ready && s.percent === 40)).toBe(true));
     expect(whisperDownloads()).toBe(0);
+  });
+
+  it("says why its download failed, and offers it again while whisper goes on", async () => {
+    const { input } = await voice({ installed: false, whisper: "base", downloadError: "encoder.int8.onnx stalled." });
+    expect(await input.download()).toMatchObject({ ready: true, action: "upgrade", message: "The speech model could not be downloaded. encoder.int8.onnx stalled." });
   });
 
   it("leaves whisper's own steps first, and is not offered where it cannot run", async () => {

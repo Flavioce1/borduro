@@ -80,7 +80,7 @@ function NeuralVoiceState({ status, voice, usingNeural }: { status: NeuralVoiceS
     return (
       <div className="grid gap-1.5">
         <FieldDescription role="status">
-          {t("The download of the natural voice failed: {error} A system voice speaks.", { error: status.downloadError ?? "" })}
+          {t("The download of the natural voice failed. {error} A system voice speaks.", { error: status.downloadError ?? "" })}
         </FieldDescription>
         <Button type="button" variant="outline" size="sm" className="w-fit" onClick={download}>{t("Retry the download")}</Button>
       </div>

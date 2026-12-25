@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLanguage } from "../app/shared/i18n";
 import type { NeuralModelSpec } from "../app/shared/neuralVoice";
 import { downloadModel, isModelInstalled, type FetchLike } from "../app/main/voiceModel";
 
@@ -38,6 +39,7 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-voice-"));
 });
 afterEach(() => {
+  setLanguage("en");
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -106,6 +108,42 @@ describe("neural voice download", () => {
       return server.fetch(url, init);
     };
     expect(await downloadModel(dir, SPEC, { ...fast, fetch: flaky })).toEqual({ ok: true });
+  });
+
+  it("points to the connection when it is missing or keeps being cut, in the app language", async () => {
+    const offline: FetchLike = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const cut: FetchLike = async () =>
+      new Response(new ReadableStream({
+        start: (body) => body.enqueue(new Uint8Array(100)),
+        pull: (body) => body.error(new TypeError("terminated")),
+      }));
+    for (const fetch of [offline, cut]) {
+      setLanguage("en");
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Check your Internet connection." });
+      setLanguage("fr");
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Vérifie ta connexion Internet." });
+    }
+  });
+
+  it("gives the space back when the disk is full, and says so", async () => {
+    // Resumed at 2000 bytes, on a disk with no room for the rest.
+    fs.writeFileSync(path.join(dir, "a.onnx.part"), FILES["a.onnx"]!.subarray(0, 2000));
+    const open = fs.createWriteStream;
+    const full = vi.spyOn(fs, "createWriteStream").mockImplementation((file, options) => {
+      const out = open(file, options);
+      out._write = (_chunk, _encoding, done) => done(Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }));
+      return out;
+    });
+    try {
+      const result = await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch });
+      expect(!result.ok && result.error).toMatch(/^There is not enough space on the disk/);
+      expect(fs.readdirSync(dir)).toEqual([]);
+      expect(full).toHaveBeenCalledTimes(1);
+    } finally {
+      full.mockRestore();
+    }
   });
 
   it("refuses a damaged file: retried, then reported, and the model is not installed", async () => {
