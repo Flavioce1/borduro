@@ -627,6 +627,19 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    questions are synthetic, not recorded from riders: they say how the rules do on wordings they have not seen,
    not how often a real rider is understood. Twice as many questions get a computed answer, and the share taken for
    another question has not moved: it is the next thing to improve.
+
+   Spoken, a question also loses words. [`scripts/hearing-eval`](../scripts/hearing-eval) has the same 300 questions
+   read by synthetic voices, adds breathing and trainer noise, plays the 800 clips to the app's own recorder and
+   transcribes them:
+
+   | 800 clips of the 300 questions | Right | Free | Wrong |
+   | --- | --- | --- | --- |
+   | whisper `base`, the first rules | 28 % | 60 % | 12 % |
+   | whisper `base`, the rules above | 53 % | 29 % | 18 % |
+
+   In a quiet room 64 % are read right, in race noise 44 %. Reading more questions has a price here: a garbled
+   transcript is also taken for another question more often. The mistakes that whisper repeats ("320 mois" for "320
+   watts", a short question cut in two by a full stop) are repaired in [`heard.ts`](../src/coach/heard.ts).
 4. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
 
    ```sh

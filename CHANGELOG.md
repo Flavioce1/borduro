@@ -173,6 +173,10 @@ All notable changes to this project are documented here. The format follows
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
   few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
   profile.
+- Voice questions: more of the recognizer's mistakes are repaired ("320 mois" for "320 watts", a short question cut in
+  two), and a noise it describes ("*bruit de la pause*") counts as no speech instead of a question. On 800 synthetic
+  recordings with breathing and trainer noise, 53 % of the questions are read right instead of 28 %; not yet tried with
+  a real rider. `scripts/hearing-eval` makes the recordings and the measure.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
