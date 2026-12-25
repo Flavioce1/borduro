@@ -282,6 +282,15 @@ describe("a race without a game", () => {
 });
 
 describe("history", () => {
+  it("counts the races and the rides, without a goal", async () => {
+    const { rider, races } = await openApp();
+    races.push(race({ exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Reserve at 60%.", ms: 300 }] }), race({ date: "2026-03-01T18:00:00.000Z", mode: "ride" }));
+    await rider.click(button("History"));
+    const summary = await screen.findByRole("region", { name: "History summary" });
+    expect(summary).toHaveTextContent(/^Races and rides2Useful tips/);
+    expect(within(summary).getByText("Slowest response")).toBeVisible();
+  });
+
   it("opens a race, and deletes it only once confirmed", async () => {
     const { rider, races, coach } = await openApp();
     races.push(race({ exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Reserve at 60%.", useful: true }] }), race({ date: "2026-03-01T18:00:00.000Z" }));

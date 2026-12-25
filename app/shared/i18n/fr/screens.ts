@@ -261,10 +261,9 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Leave the demo": "Quitter la démo",
   "A made-up rider in a made-up race. Nothing of it is saved: neither in the history, nor in your profile. After a real race, you rate each piece of advice here.":
     "Un cycliste inventé dans une course inventée. Rien n’en est enregistré, ni dans le journal, ni dans ton profil. Après une vraie course, tu notes ici chaque conseil.",
-  "Validation summary": "Bilan de validation",
-  "Races": "Courses",
+  "History summary": "Résumé du journal",
+  "Races and rides": "Courses et sorties",
   "Useful tips": "Conseils utiles",
-  "Slowest answer": "Délai max",
   "Blow-ups": "Cramés",
   "Saved races": "Courses enregistrées",
   "Race": "Course",
