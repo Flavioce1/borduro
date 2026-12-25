@@ -7,6 +7,8 @@
  * to a question the rider never asked.
  */
 
+import { GAP } from "./intentWords";
+
 /** "4.5" or "4,5" (French decimal comma). */
 const decimal = (text: string) => Number(text.replace(",", "."));
 const NUMBER = String.raw`(?<![\d.,])(\d+(?:[.,]\d+)?)`;
@@ -20,8 +22,8 @@ const LEFT_BEFORE = String.raw`(?:last|final|finish(?: line)? (?:is )?in|remaini
 const REMAINING: readonly RegExp[] = [
   new RegExp(String.raw`${DISTANCE} (?:to (?:go|ride|the ${END})|left|remaining|out\b|(?:from|before|until|till) (?:the )?${END}|restants?|(?:avant|jusqu'a|de|pour) (?:l'|la |le )?${END})`),
   new RegExp(String.raw`\b${LEFT_BEFORE} ${DISTANCE}${OF_A_FEATURE}`),
-  // Said first, on its own: "600 m, start the sprint?".
-  new RegExp(String.raw`^${DISTANCE}(?=[,.;:])`),
+  // Said first, on its own: "600 m, start the sprint?", "5 km quelle puissance ?".
+  new RegExp(String.raw`^${DISTANCE}(?=[,.;:]| (?:how|what|quel\w*|combien)\b)`),
 ];
 const LAST_ONES = /(?<![\d.,])(\d+(?:[.,]\d+)?) (?:derniers|last|final) (km|k|kilomet(?:er|re)s|bornes|miles|met(?:er|re)s)\b/;
 const LAST_ONE = /\b(?:(?:last|final) (?:km?|kilomet(?:er|re))|derniere? (?:km|kilometre|borne)|flamme rouge)\b(?! (?:of|de) (?:the )?(?:climb|mont|bosse|cote|col))/;
@@ -48,7 +50,7 @@ const LESS = String.raw`(?:less|fewer|lower|easier|de moins|en moins)`;
 const WHAT = String.raw`(?: (?:(?:my|the|ma|la|mon|le) |l')(?:power|output|effort|pace|watts?|puissance|allure|rythme))?`;
 const RAISE = String.raw`(?:another|an extra|extra|(?<!\bau )(?<!\bau)plus|add(?:ing)?|up(?: by)?|(?:increase|raise|go up|lift)(?:${WHAT}| \w+) by|r?ajout\w*|(?:mont|augment|accel|remont)\w*${WHAT} de|(?:en )?remet\w*|(?:en )?rajout\w*)`;
 // Not "drop to 200 W": that is the power to come down to.
-const CUT = String.raw`(?:minus|moins|down(?: by)?|(?:drop|lower|reduce|cut|ease off|back off|shave|take off|knock off)(?: (?!to\b)\w+|${WHAT} by)?(?: by)?|(?:baiss|descend|redui|diminu|retir|enlev|lach|perd)\w*(?:${WHAT} de|(?: un peu)?(?:,? (?:genre|disons|de))?)|lever le pied de)`;
+const CUT = String.raw`(?:minus|moins|down(?: by)?|(?:drop|lower|reduce|cut|ease (?:off|up)|back off|dial (?:it )?back|shave|take off|knock off)(?: (?!to\b)\w+|${WHAT} by)?(?: by)?|(?:baiss|descend|redui|diminu|retir|enlev|lach|relach|ralenti|perd)\w*(?:${WHAT} de|(?: un peu)?(?:,? (?:genre|disons|de))?)|lev\w+(?: un peu)? le pied de)`;
 const MORE_POWER: readonly RegExp[] = [
   new RegExp(String.raw`\+ ?${WATTS}`),
   new RegExp(String.raw`${WATTS} ${MORE}\b`),
@@ -78,11 +80,13 @@ const SCENE = [
 const OTHER_NUMBERS =
   /\b(?:heart(?: ?rate)?(?:'s)?|hr|pulse|cardio|coeur|fc|pouls|cadence|speed|vitesse)(?: (?:is|est|at|a|of|de|now|monte|=|:|\w+ing))* \d+|\d+ (?:au |de )(?:cardio|coeur|pouls)\b|\d+ ?(?:bpm|rpm|tr\/min|tours|beats|battements|puls\w*|%|pour 100|per ?cent|kcal|calories|grams?|grammes?|kg|kilos?|ans|years)\b|\d+(?:[.,]\d+)? ?(?:km ?\/ ?h|k?mph|kph|km ?h\b|kilometres? ?(?:a l'|\/ ?|par )heure|a l'heure)/g;
 
+/** What riders ask of a bare number that can only be a power: "280, too much?". Not "too early", said of a distance. */
+const HOLDABLE = String.raw`ok|okay|doable|sustainable|alright|too (?:much|hard)|trop(?! t(?:ot|ard))|jouable|faisable|tenable|ca (?:passe|tient)`;
 /** A power without its unit: "can I hold 320?", "300 for 2 min". Three digits, after a verb of effort or before a duration. */
 const BARE_POWER: readonly RegExp[] = [
-  /\b(?:at|hold|holding|do|doing|push|pushing|to|go|ride|keep|sustain|a|tenir|tiens|faire|fais|pousser|pousse|passer|mettre|garder|envoyer)(?: at| a)? ([1-9]\d\d|1[0-4]\d\d)(?![\d.,]*\d)(?! ?(?:k|km|m|min|mn|s|sec|h|met|minutes?|seconde?s?|heures?|hours?|miles?|bornes?|of|de)\b)/,
+  /\b(?:at|hold|holding|do|doing|push|pushing|to|go|ride|keep|sustain|a|tenir|tiens|faire|fais|pousser|pousse|passer|mettre|garder|envoyer|(?:trop(?: dur)?|too (?:much|hard)),?)(?: at| a)? ([1-9]\d\d|1[0-4]\d\d)(?![\d.,]*\d)(?! ?(?:k|km|m|min|mn|s|sec|h|met|minutes?|seconde?s?|heures?|hours?|miles?|bornes?|of|de)\b)/,
   /(?<![\d.,])([1-9]\d\d)(?= (?:for|pendant|sur|pour|during) \d)/,
-  /(?<![\d.,])([1-9]\d\d)(?= (?:ok|okay|doable|alright|jouable|faisable|is|seems|c'est|avant|before)\b)/,
+  new RegExp(String.raw`(?<![\d.,])([1-9]\d\d)(?= (?:is|seems|c'est|avant|before)\b|,? (?:(?:is (?:it|that)|c'est) )?(?:${HOLDABLE})\b)`),
   /\b(?:min(?:ute)?s? (?:of|at|a|de)|would|will) ([1-9]\d\d)\b/,
 ];
 
@@ -116,12 +120,8 @@ const SPAN = String.raw`(?<![\d.,])\d+(?:[.,]\d+)? ?(?:min(?:ute)?s?|mn|s(?:ec(?
 const NOT_AN_EFFORT =
   /\b(?:in|dans|after|apres|depuis|since|ca fait|il y a|y a|every|toutes les|been(?: \w+){0,5}|(?:roul|tien|pedal)\w* depuis) (?:about |environ |the last |les )?\d+(?:[.,]\d+)? ?(?:min(?:ute)?s?|mn|h(?:eure|our)?s?|s(?:ec(?:onde?)?s?)?)\b(?: ?\d{1,2}\b(?! ?(?:k|w|m)))?/g;
 
-/** A gap to other riders, or a wait: "8 s ahead", "a gap of 8 s", "now or wait 2 min". Not an effort either. */
-const GAP_OR_WAIT = new RegExp(
-  String.raw`\b(?:gap|ecart) (?:of |is |est |de |est de |a )*${SPAN}\b|${SPAN} (?:gap|d'ecart|de trou|ahead|in front|up the road|behind|devant|derriere|d'avance|de retard)\b` +
-    String.raw`|\b(?:wait|attend|patient)\w*(?: for| another| encore)? ${SPAN}\b`,
-  "g",
-);
+/** A gap to other riders, or a wait: "8 s ahead", "now or wait 2 min". Not an effort either. */
+const GAP_OR_WAIT = new RegExp(String.raw`${GAP.source}|\b(?:wait|attend|patient)\w*(?: for| another| encore)? ${SPAN}\b`, "g");
 
 /** Length of the effort asked about, in seconds: "for 2 min", "90 s", "2 min 30", "for 2:30". */
 export function readDurationS(question: string): number | undefined {

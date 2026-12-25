@@ -46,6 +46,7 @@ const HOW_MUCH_TIME = oneOf(w`how (?:much )?long(?:er)?|how much time|how many (
 const COMBIEN_DE_TEMPS = oneOf(w`(?<!(?:tiens|tenir|tient|garde|garder|durer|rouler) )combien de (?:temps|minutes?)(?: (?:il|me|nous|faut|reste))*`);
 
 const A_TIME = w`\d+(?:[.,]\d+)? ?(?:min(?:ute)?s?|mn|sec(?:onde?)?s?|s)`;
+const FROM_NOW = w`(?:${A_TIME}|\d+(?:[.,]\d+)? ?(?:k|km|kilomet(?:er|re)s?|bornes?|miles?|m|met(?:er|re)s?))`;
 
 /** The state of a rider. */
 const TIRED = oneOf(w`
@@ -128,8 +129,10 @@ export const OTHER: Rule = ["unknown", words(w`
   ${HOW_MUCH_TIME}(?: is| are)? (?:left|remaining|to go)(?=\W*$| in (?:the|this) (?:race|ride))
   ${COMBIEN_DE_TEMPS} (?:avant|jusqu'a|d'ici) (?:l'|la |le )?(?:arrivee|ligne|fin|bout)(?! (?:de |du )(?:la |cette |ce |l')?${BOSSE})
   (?:(?<!(?:me|en) )reste (?:encore )?combien de (?:temps|minutes?)|combien de (?:temps|minutes?)(?: il)? reste(?:-t-il)?)(?=\W*$)
-  ${HOW_MUCH_TIME} (?:to|until|till|before)(?: \w+){0,4} (?:recover\w*|recharged?|refill\w*|full|fresh)
+  ${HOW_MUCH_TIME}(?: (?:do|will|would) (?:i|it) (?:need|take)(?: me)?)? (?:to|until|till|before)(?: \w+){0,4} (?:recover\w*|recharged?|refill\w*|full|fresh)
   ${COMBIEN_DE_TEMPS} (?:pour|avant)(?: \w+){0,3} (?:recuper\w*|recharg\w*|rempli\w*)
+  # Resting before something is for later: the reserve of the moment does not tell, nor the watts of an attack.
+  (?:recover|rest|recuperer?|reposer?|souffler?)(?: \w+)? (?:before|avant)
   how long have i been|how many watts am i|what (?:power|watts?) am i
   (?<!(?:elle|il|ca) (?:fait|dure|monte) )combien de (?:km|kilometres?|bornes|tours|metres)(?! (?:de )?(?:${BOSSE}))
   (?:je|on) (?:roule|suis|tourne|pedale) a combien|combien de watts (?:je|j'|on) (?:fais|suis|developpe|sors|pousse|envoie)
@@ -139,8 +142,8 @@ export const OTHER: Rule = ["unknown", words(w`
   comment (?:est |va )?(?:la )?(?:cadence|vitesse)|elle est comment ma (?:cadence|vitesse|puissance)
   (?:pedal\w*|spinning) too (?:slow\w*|fast|quick\w*)|(?:mouline|pedale|tourne les jambes) (?:trop|pas assez) (?:vite|lentement)
   # An attack for later: the coach only judges the one made now.
-  ${CAN_I} (?:\w+ )?(?:attack|go|push|sprint|jump|launch|kick)(?: (?!now|or|for|at)\w+)? in ${A_TIME}(?! or now)
-  (?:${JE_PEUX} (?:\w+ )?(?:attaquer|partir|sprinter|accelerer|y aller|lancer)|j'attaque|j'y vais|je pars)(?: (?!maintenant|ou|pendant|a)\w+)? dans ${A_TIME}(?! ou maintenant)
+  (?:${CAN_I} (?:\w+ )?|^)(?:attack|go|push|sprint|jump|launch|kick)(?: (?!now|or|for|at)\w+)? in ${FROM_NOW}(?! or now)
+  (?:${JE_PEUX} (?:\w+ )?(?:attaquer|partir|sprinter|accelerer|y aller|lancer)|(?:j'|on |^)attaque|(?:j'|on )y va(?:is)?|je (?:pars|sprinte|lance)|j'accelere)(?: (?!maintenant|ou|pendant|a)\w+)? dans ${FROM_NOW}(?! ou maintenant)
 `)];
 
 /** A named climb, or what comes next on the road. */
@@ -204,13 +207,26 @@ export const WAIT_TO_ATTACK: Rule = ["attack", words(w`
   attend(?:s|re)? (?:le |la |l'|les |cette |ce )?(?:derniere?s? |prochaine? )?(?:sprint|arrivee|fin|km|kilometres?|borne|${BOSSE})
 `)];
 
-/** A gap to riders ahead, in seconds: "8 seconds, do I go?" is about closing it, not about an effort of 8 s. */
-export const GAP_AHEAD = words(w`
-  (?:gap|ecart) (?:of |is |est |de |est de |a )*\d+ ?(?:sec(?:onde?)?s?|s|min(?:ute)?s?)
-  \d+ ?(?:sec(?:onde?)?s?|s|min(?:ute)?s?) (?:gap|d'ecart|de trou|ahead|in front|up the road|devant)
+/** Not riders: "the top is 2 minutes away" gives no gap to close. */
+const PLACE = oneOf(w`${CLIMB}|${BOSSE}|finish|line|end|sprint|it|this|that|arrivee|ligne|fin`);
+const FROM_PLACE = w` (?:from |de |du |d')?(?:the |this |l'|la |le |cette )?${PLACE}\b`;
+/** A gap in seconds between riders: "8 seconds, do I go?" is about closing it, not about an effort of 8 s. */
+export const GAP = words(w`
+  (?:gap|ecart) (?:of |is |est |de |est de |a )*${A_TIME}
+  ${A_TIME} (?:gap|ahead|in front|up the road|behind|on (?:me|us|them|him|her|the (?:group|bunch|pack|field)))
+  ${A_TIME} (?:d'ecart|de trou|devant|derriere|d'avance|de retard|sur (?:moi|nous|eux|lui|le (?:groupe|peloton))|a (?:combler|boucher|reprendre))
+  (?!${PLACE}\b)[a-z]+(?:'?re|'s|'?m| is| are| am) (?:at ${A_TIME}|${A_TIME} (?:up|down|back|off|away|clear))(?!${FROM_PLACE})
+  (?:(?:they|guys|riders|leaders)(?:'ve| have)|(?!${PLACE}\b)[a-z]+(?:'s(?= got)| has))(?: got)? ${A_TIME}
+  (?:(?:ils|elles) ont|(?:il|elle|groupe|peloton|echappee|devant) a)(?: pris)? ${A_TIME}
+  (?!${PLACE}\b)[a-z]+ (?:est|sont|suis) a ${A_TIME}(?!${FROM_PLACE})
 `);
 /** The rider holds the gap, or it is behind them. */
-export const MY_GAP = words(w`i(?:'?ve)?(?: have| got)|we(?:'?ve)?(?: have| got)|j'ai|on a|behind|derriere|d'avance`);
+export const MY_GAP = words(w`
+  i(?:'?ve)?(?: have| got)|we(?:'?ve)?(?: have| got)|(?:j'ai|on a)(?! ${A_TIME} (?:de retard|a (?:combler|boucher|reprendre)))
+  (?:i'?m|we'?re|i am|we are|je suis|on est)(?: a)? ${A_TIME} (?:ahead|up|clear|devant)|on (?:them|him|her)|sur (?:eux|lui)
+  (?<!(?:ils|elles) ont .*|(?:il|elle|groupe|peloton|echappee|devant) a .*)d'avance
+  (?<!(?:i'?m|we'?re|i am|we are|je suis|on est) .*)(?:behind|derriere|${A_TIME} (?:back|down))
+`);
 
 /** Going with the others or not, in the first person: it wins over what the question says they do ("they're off, do I follow?"). */
 export const I_FOLLOW: Rule = ["bridge", words(w`
@@ -230,6 +246,8 @@ export const I_FOLLOW: Rule = ["bridge", words(w`
   no man'?s land|(?:been|got|get|getting|i'?m) dropped|in the (?:draft|wheels?|slipstream)|catchable
   on my own|by myself|between (?:two )?(?:the )?groups|seconds? (?:down|back|behind)
   je (?:les|le|la) (?:suis|chasse|rejoins|reprends|laisse)
+  (?:faut|je (?:dois|devrais|peux|vais)|on (?:doit|peut)|dois-je)(?: que je| qu'on)?(?: les?| la)? (?:suivre|suive)(?=\W*$)
+  on (?:les? |la )?suit(?=\W*$)|(?:y (?:vais|va|aller)|je (?:vais|pars)|on part|partir) avec (?:eux|elles?|lui)
   (?<!(?:comment|ou|que) )je (?:suis|chasse|rentre|recolle|reviens|me releve|temporise|m'accroche)(?=\W*$| ou\b)
   (?:je m'|m'|s')accroch\w*
   (?:je |j')?(?:laisse|laisser|lache|abandonne) (?:le |la |les |leurs? |cette |ce )(?:wagon|groupe|roues?|paquet|peloton|
@@ -445,7 +463,7 @@ export const ZONE: Rule = ["zone", words(w`
 `)];
 
 export const ATTACK: Rule = ["attack", words(w`
-  lift it|(?:might|could|should|shall) (?:just )?go|everything(?=\W*$)|try something|(?:je |j')?(?:demarre|tente|essaie|debranche|deboite|m'en vais|me barre)(?: \w+)?
+  lift it|(?:might|could|should|shall) (?:just )?go|(?<!is |'s )everything(?=\W*$)|try something|(?:je |j')?(?:demarre|tente|essaie|debranche|deboite|m'en vais|me barre)(?: \w+)?
   counter\w*|empty (?:the|my) (?:legs|tank|lot)|start (?:the|my) (?:sprint|attack|effort)|full beans
   (?:go|went|going) (?:hard|deep|big|early|now)|open(?:ing)? (?:it )?up|gambl\w*|(?:turn|tighten) the screw|get stuck in
   pedal harder|(?:have|take) a (?:go|dig|crack|punt)|(?:animate|liven) (?:it|things)|go again
@@ -515,6 +533,7 @@ export const STATUS: Rule = ["status", words(w`
   (?:je |j')?(?:suis|ch?ui[st]?|vais|me sens|sens)(?: \w+)? (?:${FATIGUE}|exploser|craquer|bien|mal|peter|sauter|au bout|
     vide|sec)
   bilan|(?:il )?(?:me |m'en |m')reste (?:quoi|combien|du|de la|encore|quelque\w*|un peu)|tout va bien
+  how(?:'?s| is) everything|(?:everything|all)(?:'?s| is| looks?)? (?:ok|okay|good|fine|alright|all right|well)(?=\W*$)|tout (?:est|roule|se passe)(?: (?:bien|bon|ok|normal))?(?=\W*$)
 `)];
 /** Too loose to win over anything else in the question. */
 export const LAST_RESORT: Rule = ["status", words(w`reste combien|how much(?: is)? left`)];

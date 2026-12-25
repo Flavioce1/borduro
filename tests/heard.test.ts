@@ -31,8 +31,16 @@ describe("readable", () => {
 
   it("joins a short question cut in two by a breath", () => {
     expect(readableQuestion("La montée dure. Combien de temps ?")).toBe("la montee dure combien de temps ?");
+    expect(readableQuestion("How hard. Can I go for 5 minutes?")).toBe("how hard can i go for 5 minutes?");
+    expect(readableQuestion("Il reste. 3 km, j'attaque ?")).toBe("il reste 3 km, j'attaque ?");
     expect(readableQuestion("They look really tired over there. Do I go now?")).toContain("there. do");
     expect(readable("He looks fine. Chest hurts.")).toBe("he looks fine. chest hurts.");
+  });
+
+  it("keeps a scene apart from the question that follows it", () => {
+    for (const text of ["They look tired. Do I go?", "He's fading. Time to go?", "Ils sont cuits. On y va ?", "C'est plat. J'attaque ?"]) {
+      expect(readableQuestion(text), text).toContain(". ");
+    }
   });
 
   it("leaves the same words alone where they make sense", () => {
