@@ -470,6 +470,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A race followed on the game's screen or with Sauce keeps its distance to go when Borduro restarts. After a crash, the
   automatic start waits until Borduro knows whether a race is left to resume, instead of starting another one over it.
 - Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
+- Race review: on a long ride, "Over the next 2 min" is about the two minutes that follow the advice. Past four
+  hours the curves have steps of 40 s: the two minutes could start 40 s late, and the reserve at the advice could be the
+  one left after the attack that followed.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
