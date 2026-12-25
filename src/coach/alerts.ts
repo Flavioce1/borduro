@@ -701,7 +701,7 @@ function overCpText(f: AlertFrame, holdS: number): string {
   const minutes = OVER_CP_AFTER_S / 60;
   const lasts = holdS < 60
     ? fr ? "moins d’une minute" : "less than a minute"
-    : fr ? `environ ${fmtDuration(Math.round(holdS / 60) * 60, "fr")}` : `about ${Math.round(holdS / 60)} min`;
+    : `${fr ? "environ" : "about"} ${fmtDuration(Math.round(holdS / 60) * 60)}`;
   return fr
     ? `Au-dessus de ton seuil depuis ${minutes} min : à ce rythme, tu tiens encore ${lasts}.`
     : `Above your critical power for ${minutes} minutes: at this pace you can hold ${lasts} more.`;

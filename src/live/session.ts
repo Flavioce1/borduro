@@ -63,6 +63,8 @@ const DRIFT_BASELINE_FROM_S = 300;
 const HR_POWER_EXPONENT = 0.5;
 /** Longest gap between two heart-rate readings inside an averaging window. */
 const MAX_HR_GAP_S = 10;
+/** Minutes 5 to 10 are read once, for the whole ride: a sensor may miss up to one of those five minutes. */
+const BASELINE_MISSING_S = 0.2 * DRIFT_WINDOW_S;
 
 export class RaceSession {
   /** The whole ride in coarse steps, for the race review; its clock starts at the first power sample (see startT). */
@@ -198,19 +200,21 @@ export class RaceSession {
     return last ? this.hrBetween(last.t - windowS, last.t) : undefined;
   }
 
-  private hrBetween(fromT: number, toT: number): number | undefined {
+  /** Average heart rate between two times, or undefined when gaps longer than MAX_HR_GAP_S add up to over `missingS`. */
+  private hrBetween(fromT: number, toT: number, missingS = 0): number | undefined {
     let previous = fromT;
+    let missing = 0;
     let sum = 0;
     let count = 0;
     for (const p of this.hrPoints) {
       if (p.t <= fromT || p.t > toT) continue;
-      if (p.t - previous > MAX_HR_GAP_S) return undefined;
+      if (p.t - previous > MAX_HR_GAP_S) missing += p.t - previous;
       previous = p.t;
       sum += p.hr;
       count += 1;
     }
-    if (count === 0 || toT - previous > MAX_HR_GAP_S) return undefined;
-    return sum / count;
+    if (toT - previous > MAX_HR_GAP_S) missing += toT - previous;
+    return count > 0 && missing <= missingS ? sum / count : undefined;
   }
 
   /** Average power between two times, or undefined when samples cover less than 80 % of the span. */
@@ -234,7 +238,7 @@ export class RaceSession {
     if (this.lastT < end || lastHr === undefined || lastHr < end) return;
     this.baselineTried = true;
     const power = this.averageBetween(end - DRIFT_WINDOW_S, end);
-    const hr = this.hrBetween(end - DRIFT_WINDOW_S, end);
+    const hr = this.hrBetween(end - DRIFT_WINDOW_S, end, BASELINE_MISSING_S);
     if (power !== undefined && hr !== undefined) this.baseline = { power, hr };
   }
 

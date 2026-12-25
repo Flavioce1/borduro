@@ -415,6 +415,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   turned back on.
 - Figures read aloud: "45–61 W" is a range, no longer two figures; "1:30" is a duration; "1 200 m" is one number; and
   French says "une minute". With an empty reserve, the coach says so instead of "in 0 s".
+- A long ride: from an hour on, durations are given in hours. The coach says "214 watts for 4 hours 7 minutes" instead of
+  "247 minutes 30", and the screens write "4 h 7 min".
 - Spoken alerts: a sensor that drops twice within two minutes is announced as back when it is, instead of leaving
   "signal lost" as the last word; and a heart rate too high again less than five minutes after the first warning is
   said once those five minutes are over, if it is still too high.
@@ -594,6 +596,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the game stayed open overnight.
 - Heart-rate drift: riding a little easier than at the start no longer reads as a drift, and riding harder no longer
   hides one. At 17 % less power the old formula showed about +10 %, the level of the warning, without any drift.
+- Heart-rate drift: a strap that loses its signal for more than ten seconds between the fifth and the tenth minute no
+  longer leaves the rest of the ride without its drift and its warning.
 - Close to the line on a known route, the power to the finish was too high: the rider's best short efforts were read for
   the time of a faster ride than the one they allow. In the last 300 m at 8 %, one profile was told 617 W, a power the
   coach answers "no" to when asked; it is now 472 W.

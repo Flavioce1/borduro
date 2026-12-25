@@ -216,6 +216,23 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(over.kind === "ready" && over.quickText).toBe("267 W maximum jusqu’à l’arrivée, lève le pied.");
   });
 
+  it("counts the time of a long ride in hours", () => {
+    // 148.5 km at 36 km/h: 4 h 7 min 30 s to the finish.
+    const farFrom = { ...base, avg30s: 185, progress: { remainingM: 148_500, speedKmh: 36 } };
+    const texts = (["en", "fr"] as const).flatMap((language) =>
+      (language === "en" ? ["how long can I hold 251 watts?", "can I hold 230 watts for 3 hours?"] : ["combien de temps je peux tenir 251 watts ?", "je peux tenir 230 watts pendant 3 heures ?"]).map((question) => {
+        const r = prepareAnswer(question, { ...farFrom, language });
+        return r.kind === "ready" ? r.quickText : r.text;
+      }),
+    );
+    expect(texts).toEqual([
+      "About 1 h 10 min at 251 W.",
+      "Partly: 230 W for 2 h 20 min at most.",
+      "Environ 1 h 10 min à 251 W.",
+      "Limite : 230 W pendant 2 h 20 min maximum.",
+    ]);
+  });
+
   it("falls back to the 20-minute horizon when remaining distance is zero or negative", () => {
     for (const [question, ctx] of [
       ["what power can I hold?", { ...base, progress: { remainingM: 0, speedKmh: 36 } }],
@@ -411,9 +428,9 @@ describe("prepareAnswer with the rider and the ride", () => {
       expect(ask(fr, { language: "fr" }), fr).toEqual({ text: answerFr, unanswered: undefined });
     }
     const longRide = ask("how long have I been riding?", { elapsedS: 4320 }).text;
-    expect(longRide).toBe("You've been riding for 1 h 12.");
+    expect(longRide).toBe("You've been riding for 1 h 12 min.");
     expect(toSpokenText(longRide)).toBe("You've been riding for 1 hour 12 minutes.");
-    expect(ask("how long have I been riding?", { elapsedS: 3900 }).text).toBe("You've been riding for 1 h 05.");
+    expect(ask("how long have I been riding?", { elapsedS: 3900 }).text).toBe("You've been riding for 1 h 5 min.");
     // Lost, or never known: said as such.
     expect(ask("what's my heart rate?", { hr: { status: "stale", lastRaw: 150, ageMs: 9000 } }).text).toBe("Heart rate signal lost.");
     expect(ask("how many watts am I doing?", { power: { status: "stale", lastRaw: 200, ageMs: 9000 } }).text).toBe("Power signal lost.");

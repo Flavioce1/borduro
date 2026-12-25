@@ -76,6 +76,20 @@ describe("RaceSession: heart rate and reserve trend", () => {
     expect(noHr.hrDriftPercent()).toBeUndefined();
   });
 
+  it("keeps the drift of the whole ride when the strap drops out in minutes 5 to 10", () => {
+    const driftWithout = (seconds: number) => {
+      const s = new RaceSession(model);
+      ride(s, 0, 420, 200, 140);
+      ride(s, 420, seconds, 200);
+      ride(s, 420 + seconds, 900 - 420 - seconds, 200, 140);
+      ride(s, 900, 300, 200, 154);
+      return s.hrDriftPercent();
+    };
+    expect(driftWithout(40)).toBeCloseTo(10);
+    // More than a minute of the five: they do not say what the heart rate was.
+    expect(driftWithout(90)).toBeUndefined();
+  });
+
   it("reports how fast the reserve drains or refills", () => {
     const s = new RaceSession(model);
     ride(s, 0, 30, 200);

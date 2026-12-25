@@ -67,7 +67,8 @@ The drift compares the heart rate of the last 5 minutes with minutes 5 to 10 of 
 along a line that does not start at zero, about `80 + 0.37 × watts` in 14 track cyclists [8]. Dividing one by the other
 would therefore read a drop in power as a drift: riding 17 % easier would show +10 % with no drift at all. The code
 compares with the heart rate expected at the current power, taken as following its square root. For power within 20 %,
-this stays within 2 points of that line.
+this stays within 2 points of that line. A sensor may miss up to one minute of minutes 5 to 10: on made-up rides, this
+moves the drift by about 3 points at worst.
 
 The alert at 10 % is a choice. In 82,303 marathon runners, 10 % is where the drift stopped being called low [9]. The
 drift says that something costs more than at the start; it does not say what (heat, thirst, fatigue).

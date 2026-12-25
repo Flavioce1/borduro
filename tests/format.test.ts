@@ -19,6 +19,10 @@ describe("numbers on screen", () => {
     expect([8.2, 59.6, 75, 120].map(fmtDuration)).toEqual(["8 s", "1 min 0 s", "1 min 15 s", "2 min 0 s"]);
     expect([5, 65.9, 3600, 3725].map(fmtClock)).toEqual(["0:05", "1:05", "1:00:00", "1:02:05"]);
   });
+
+  it("gives an hour or more in hours and minutes", () => {
+    expect([3599, 3599.6, 3661, 14_850, 21_600].map(fmtDuration)).toEqual(["59 min 59 s", "1 h", "1 h 1 min", "4 h 7 min", "6 h"]);
+  });
 });
 
 describe("a number typed by the rider", () => {

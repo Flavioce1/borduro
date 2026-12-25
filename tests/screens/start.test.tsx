@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../../app/renderer/src/App";
+import { PacePlanPanel } from "../../app/renderer/src/components/PacePlan";
 import type { PendingRace, ZwiftRouteInfo } from "../../app/shared/api";
 import { t } from "../../app/shared/i18n";
 import { connectPower, fakeDesktop, later, openApp, race } from "./app";
@@ -224,6 +225,11 @@ describe("a race left by the last session", () => {
     await waitFor(() => expect(screen.queryByTestId("race-in-progress")).toBeNull());
   });
 
+  it("says how long ago it was saved, in hours when the game went on recording", async () => {
+    await openApp({}, { pendingRace: async () => ({ ...left(), reason: "game-file-growing", savedAtMs: Date.now() - 11_530_000 }) });
+    expect(screen.getByTestId("race-in-progress")).toHaveTextContent("saved 3 h 12 min ago · the game is still recording this ride");
+  });
+
   it.each([
     ["as interrupted, when it stopped on the way", { ...race(), interrupted: true }, /^The race of .* stopped when Borduro closed\. It is saved in the history as interrupted\.$/],
     ["as any other, when its finish was crossed", race(), /^The race of .* is saved in the history\.$/],
@@ -290,5 +296,21 @@ describe("a race left by the last session", () => {
     await rider.click(screen.getByRole("button", { name: "Confirm" }));
     await rider.click(await screen.findByRole("button", { name: "Open history" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Race history");
+  });
+});
+
+describe("pace plan", () => {
+  it("gives the time of a long race in hours and minutes", () => {
+    const stretch = { finale: false, gradePct: 0, powerW: 200, reserveEndPct: 100 };
+    render(
+      <PacePlanPanel
+        plan={{
+          startM: 0, endM: 60_000, seconds: 7500, averageW: 200, finishReservePct: 100,
+          sections: [{ ...stretch, kind: "flat", startM: 0, endM: 40_000, seconds: 4140 }, { ...stretch, kind: "climb", startM: 40_000, endM: 60_000, seconds: 3360 }],
+          points: [{ m: 0, altM: 10, reservePct: 100 }, { m: 60_000, altM: 300, reservePct: 100 }],
+        }}
+      />,
+    );
+    expect(screen.getByText("≈ 2 h 5 min")).toBeVisible();
   });
 });

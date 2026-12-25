@@ -559,9 +559,16 @@ describe("ride: above critical power", () => {
     const live = { powerW: 252, avg30sW: 252, hr: 150 };
     const [said] = r.ride(301, { mode: "ride", progress: null, pct: 100, live });
     // 20 kJ at 2 W over CP would last 167 minutes: nobody holds critical power that long.
-    const minutes = Number(/about (\d+) min more/.exec(said!.text)?.[1]);
-    expect(minutes).toBeLessThan(90);
+    const [, hours, minutes] = /about (\d+) h (\d+) min more/.exec(said!.text) ?? [];
+    expect(Number(hours) * 60 + Number(minutes)).toBeLessThan(90);
     expect(said!.text).not.toMatch(/reserve/);
+  });
+
+  it("counts an effort of more than an hour in hours", () => {
+    const barelyOver = { powerW: 252, avg30sW: 252, avg3minW: 252, avg5minW: 252, hr: 150 };
+    const said = (language: "en" | "fr") => new Ride().ride(301, { mode: "ride", progress: null, live: barelyOver, language }).map((a) => a.text);
+    expect(said("en")).toEqual(["Above your critical power for 5 minutes: at this pace you can hold about 1 h 7 min more."]);
+    expect(said("fr")).toEqual(["Au-dessus de ton seuil depuis 5 min : à ce rythme, tu tiens encore environ 1 h 7 min."]);
   });
 
   it("gives the same time as the answer to a question, the rider's best efforts included", () => {
