@@ -1,4 +1,5 @@
 import { FR } from "./fr";
+import { frenchSpaces } from "./typography";
 
 /**
  * Two languages, English (the source) and French.
@@ -53,4 +54,9 @@ export function t(text: string, params?: Params, language: Language = current): 
 export function tn(count: number, one: string, other: string, params?: Params, language: Language = current): string {
   const form = new Intl.PluralRules(locale(language)).select(count) === "one" ? one : other;
   return t(form, { n: count, ...params }, language);
+}
+
+/** A sentence of the coach as the screen shows it: in French, a figure stays with its unit and "?" with its word. */
+export function typeset(sentence: string, language: Language = current): string {
+  return language === "fr" ? frenchSpaces(sentence) : sentence;
 }

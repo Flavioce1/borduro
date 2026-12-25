@@ -17,13 +17,13 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Server reachable, token accepted ({remaining}/{perHour} questions left this hour).":
     "Serveur joignable, jeton reconnu ({remaining}/{perHour} questions restantes cette heure).",
   "Server reachable, token accepted.": "Serveur joignable, jeton reconnu.",
-  "Server reachable, but the access token was rejected.": "Serveur joignable, mais jeton d'accès refusé.",
-  "The server returned error {status}.": "Le serveur répond avec l'erreur {status}.",
+  "Server reachable, but the access token was rejected.": "Serveur joignable, mais jeton d’accès refusé.",
+  "The server returned error {status}.": "Le serveur répond avec l’erreur {status}.",
   "Server unreachable. Is it running (npm run server)?": "Serveur injoignable. Est-il lancé (npm run server) ?",
 
   // Sauce for Zwift (app/main/rivalsClient.ts)
   Rider: "Coureur",
-  "Sauce returned error {status}.": "Sauce répond avec l'erreur {status}.",
+  "Sauce returned error {status}.": "Sauce répond avec l’erreur {status}.",
   "Sauce connected ({n} nearby rider · {km} km to go).": "Sauce connecté ({n} coureur proche · {km} km restants).",
   "Sauce connected ({n} nearby riders · {km} km to go).": "Sauce connecté ({n} coureurs proches · {km} km restants).",
   "Sauce connected ({n} nearby rider).": "Sauce connecté ({n} coureur proche).",

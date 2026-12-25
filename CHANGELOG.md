@@ -339,6 +339,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
   riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
   refused these requests, and only the computed text was given.
+- French text follows French typography, in the interface and in the coach's sentences: at the end of a line, a figure
+  no longer parts from its unit, nor a question mark or a colon from its word.
 - In French, a small local model (measured with Qwen2.5 3B) no longer says "reste dans les roues" whatever the question,
   to a rider alone on the road too: it repeated the racing words given as examples in its instructions. They give none
   any more.
