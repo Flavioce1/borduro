@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   ALERT_CAP_S,
   AlertMonitor,
@@ -9,6 +9,8 @@ import {
   type AlertInput,
   type CoachAlert,
 } from "../src/coach/alerts";
+import { alertTitle } from "../app/renderer/src/screens/Race";
+import { setLanguage } from "../app/shared/i18n";
 import type { CourseContext } from "../src/coach/ahead";
 import { prepareAnswer } from "../src/coach/answer";
 import type { LiveFacts } from "../src/coach/live";
@@ -319,6 +321,7 @@ describe("a second loss of the signal", () => {
 });
 
 describe("race milestones", () => {
+  afterEach(() => setLanguage("en"));
   const at = (km: number) => ({ remainingM: km * 1000, speedKmh: 36 });
 
   it("says 5, 2 and 1 km to go with the power to hold to the line", () => {
@@ -327,6 +330,7 @@ describe("race milestones", () => {
     const five = r.ride(1, { pct: 80, progress: at(4.95) });
     // 250 W + 16 kJ over 495 s.
     expect(five.map((a) => a.text)).toEqual(["5 km to go: you can hold 282 W to the line."]);
+    expect(five.map(alertTitle)).toEqual(["5 km to go"]);
     r.ride(100, { pct: 80, progress: at(3) });
     expect(rules(r.ride(1, { pct: 80, progress: at(1.98) }))).toEqual(["to-go-2km"]);
     r.ride(100, { pct: 80, progress: at(1.4) });
@@ -441,6 +445,21 @@ describe("race milestones", () => {
     const heard = rideFrom(2100, 60, 60, (remainingM) => (remainingM <= 2010 ? 24 : 80));
     expect(rules(heard)).toEqual(["reserve-below-25", "to-go-2km"]);
     expect(heard[1]!.atS - heard[0]!.atS).toBeGreaterThanOrEqual(20);
+  });
+
+  it.each([
+    ["en", "4.2 km to go: you can hold 273 W to the line.", "4.2 km to go"],
+    ["fr", "Plus que 4,2 km : tu peux tenir 273 W jusqu’à la ligne.", "4,2 km restants"],
+  ] as const)("gives the distance there is by then when another alert held it back (%s)", (language, sentence, title) => {
+    const r = new Ride();
+    for (let remainingM = 5200; remainingM > 4000; remainingM -= 5) {
+      r.ride(0.5, { pct: remainingM > 5100 ? 80 : 49, language, progress: { remainingM, speedKmh: 36 } });
+    }
+    // 50 % passed at 5.1 km: the milestone waits for the cap, 900 m.
+    expect(rules(r.heard)).toEqual(["reserve-below-50", "to-go-5km"]);
+    const late = r.heard[1] as CoachAlert;
+    setLanguage(language);
+    expect([late.text, alertTitle(late)]).toEqual([sentence, title]);
   });
 
   it("still drops 1 km to go if it would be far too late", () => {

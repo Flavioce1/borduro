@@ -54,10 +54,10 @@ export function resumeText(report: ResumeReport, ride: boolean): string {
   })}`;
 }
 
-/** The headline of an alert, from the rule that spoke. */
-export function alertTitle(rule: string): string {
+/** The headline of an alert, from the rule that spoke; a milestone said late counts the distance its sentence gives. */
+export function alertTitle({ rule, text }: { rule: string; text: string }): string {
   const toGo = /^to-go-([\d.]+)km$/.exec(rule);
-  if (toGo) return t("{km} km to go", { km: toGo[1] ?? "" });
+  if (toGo) return t("{km} km to go", { km: /[\d.,]+(?= km)/.exec(text)?.[0] ?? toGo[1] ?? "" });
   if (rule.startsWith("reserve-back")) return t("Reserve back");
   if (rule.startsWith("reserve")) return t("Reserve");
   if (rule.startsWith("caution")) return t("Heart rate");
@@ -250,7 +250,7 @@ export function Race({
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
   const reserve = engine.session.balancePercent;
-  const title = alert ? alertTitle(alert.rule)
+  const title = alert ? alertTitle(alert)
     : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
   const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
   const verdict = alert ? undefined : last?.verdict;

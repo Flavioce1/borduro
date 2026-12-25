@@ -166,8 +166,12 @@ const CAUTION_COOLDOWN_S = 300;
 export const SIGNAL_CONFIRM_S = 5;
 const SIGNAL_BACK_WINDOW_S = 30;
 const SIGNAL_COOLDOWN_S = 120;
-/** Race milestones, in km to go. A milestone seen more than 25 % past its distance is no longer news; that far before it, it is again. */
+/**
+ * Race milestones, in km to go. One said more than 5 % past its distance, behind another alert, gives the distance
+ * there is by then; more than 25 % past, it is no longer news. That far before it, it is again.
+ */
 export const MILESTONES_KM = [5, 2, 1] as const;
+const MILESTONE_ROUND_SHARE = 0.05;
 const MILESTONE_LATE_SHARE = 0.25;
 const FINALE_KM = 2;
 /** A climb is announced from this far; closer than the second distance it is no longer news. */
@@ -522,7 +526,7 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
         id: `to-go-${level}km`,
         priority: PRIORITY.milestone,
         cooldownS: 0,
-        text: milestoneText(f, level),
+        text: milestoneText(f, km < level * (1 - MILESTONE_ROUND_SHARE) ? km : level),
         ...(level <= FINALE_KM && { ignoresCap: true }),
       };
     },
@@ -543,9 +547,14 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
   };
 }
 
+function oneDecimal(value: number, fr: boolean): string {
+  const text = String(Math.round(value * 10) / 10);
+  return fr ? text.replace(".", ",") : text;
+}
+
 function milestoneText(f: AlertFrame, km: number): string {
   const fr = f.language === "fr";
-  const head = fr ? `Plus que ${km} km` : `${km} km to go`;
+  const head = fr ? `Plus que ${oneDecimal(km, fr)} km` : `${oneDecimal(km, fr)} km to go`;
   // The power to the line needs a current reserve, and is never offered while a warning sign says to ease off.
   const watts = f.powerFresh && !f.caution ? f.finishPowerW() : undefined;
   if (watts === undefined) return `${head}.`;
@@ -594,16 +603,12 @@ function climbToAnnounce({ profile, positionM }: CourseContext, finishM: number 
 
 function climbText(f: AlertFrame, climb: FeatureAhead, finishM: number | undefined): string {
   const fr = f.language === "fr";
-  const one = (value: number) => {
-    const text = String(Math.round(value * 10) / 10);
-    return fr ? text.replace(".", ",") : text;
-  };
   const inM = Math.round(climb.inM / 50) * 50;
   const metres = Math.round(climb.lengthM / 50) * 50;
-  const length = metres < 1000 ? `${metres} m` : `${one(climb.lengthM / 1000)} km`;
+  const length = metres < 1000 ? `${metres} m` : `${oneDecimal(climb.lengthM / 1000, fr)} km`;
   const head = fr
-    ? `Montée dans ${inM} m : ${length} à ${one(climb.gradePct)} %.`
-    : `Climb in ${inM} m: ${length} at ${one(climb.gradePct)}%.`;
+    ? `Montée dans ${inM} m : ${length} à ${oneDecimal(climb.gradePct, fr)} %.`
+    : `Climb in ${inM} m: ${length} at ${oneDecimal(climb.gradePct, fr)}%.`;
   const atFinish = finishM !== undefined && climb.endM >= finishM - FINISH_CLIMB_M;
   const watts = climbPower(f, climb, atFinish);
   if (watts === undefined) return head;
