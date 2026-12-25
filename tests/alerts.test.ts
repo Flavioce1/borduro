@@ -299,6 +299,18 @@ describe("race milestones", () => {
     expect(rules(r.ride(1, { progress: at(1.9) }))).toEqual(["to-go-2km"]);
   });
 
+  it("says them again when the race starts again from the beginning", () => {
+    const r = new Ride();
+    r.ride(1, { progress: at(6) });
+    expect(rules(r.ride(1, { progress: at(4.95) }))).toEqual(["to-go-5km"]);
+    // The finish moves by a few hundred metres: the same 5 km.
+    r.ride(100, { progress: at(5.4) });
+    expect(r.ride(1, { progress: at(4.95) })).toEqual([]);
+    // Given up, and begun again in another ride.
+    r.ride(100, { progress: at(11) });
+    expect(rules(r.ride(1, { progress: at(4.95) }))).toEqual(["to-go-5km"]);
+  });
+
   it("drops a milestone that comes too late, and says only the nearest of several", () => {
     const r = new Ride();
     r.ride(1, { progress: at(6) });

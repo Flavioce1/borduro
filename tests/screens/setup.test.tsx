@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
 import { t } from "../../app/shared/i18n";
 import type { Settings } from "../../app/shared/settings";
@@ -168,11 +168,37 @@ describe("first-time setup", () => {
     });
     await rider.click(jump("Zwift rides"));
     expect(await screen.findByText("No Zwift folder found")).toBeVisible();
+    expect(screen.getByText("/none")).toBeVisible();
     await rider.click(button("Import .fit (Garmin / Strava)"));
     expect(await screen.findByText("3 FIT rides")).toBeVisible();
+    // They do not come from the folder of a game.
+    expect(screen.queryByText("/none")).toBeNull();
     await rider.click(jump("Summary"));
     await step("Summary");
     expect(button("Build my profile")).toBeEnabled();
+  });
+
+  it("promises no profile from rides that cannot give one, and takes the powers typed instead", async () => {
+    const app = await firstLaunch();
+    const getProfile = vi.mocked(app.coach.getProfile);
+    const computed = await getProfile();
+    getProfile.mockImplementation(async () => (app.settings.typedBests ? computed : { ok: false, error: "Rides too short." }));
+    await app.rider.click(jump("Zwift rides"));
+    expect(await screen.findByText("12 FIT rides")).toBeVisible();
+    expect(await screen.findByText(/^Rides too short\. You can still start: /)).toBeVisible();
+    await app.rider.click(jump("Summary"));
+    expect(await screen.findByText(/^Rides too short\. To build your profile, /)).toBeVisible();
+    expect(button("Build my profile")).toBeDisabled();
+
+    await app.rider.click(jump("Your profile"));
+    await step("Your profile");
+    await app.rider.type(box("Best 5 minutes"), "300");
+    await app.rider.type(box("Best 20 minutes"), "250");
+    await app.rider.click(jump("Summary"));
+    await step("Summary");
+    expect(screen.queryByText(/Rides too short/)).toBeNull();
+    await app.rider.click(button("Build my profile"));
+    expect(await screen.findByRole("button", { name: "Start the race" })).toBeVisible();
   });
 
   it("says when the system keeps Borduro out of the rides folder, and when files could not be imported", async () => {
@@ -198,6 +224,26 @@ describe("first-time setup", () => {
     await step("Summary");
     expect(summaryOf("Coach AI")).toHaveTextContent("No AI: computed answers");
     expect(coach.checkCoach).not.toHaveBeenCalled();
+  });
+
+  it("forgets the test of an AI once another is chosen", async () => {
+    const { rider } = await firstLaunch();
+    const inSummary = async () => {
+      await rider.click(jump("Summary"));
+      await step("Summary");
+      return summaryOf("Coach AI");
+    };
+    await rider.click(jump("Coach AI"));
+    await step("Coach AI");
+    const choice = () => screen.getByRole("combobox", { name: "Who phrases the answers" });
+    await rider.selectOptions(choice(), "server");
+    await rider.click(button("Save and test"));
+    expect(await screen.findByText("Server reachable, token accepted.")).toBeVisible();
+    expect(await inSummary()).toHaveTextContent("Server reachable");
+    await rider.click(jump("Coach AI"));
+    await step("Coach AI");
+    await rider.selectOptions(choice(), "local");
+    expect(await inSummary()).toHaveTextContent("Not tested");
   });
 
   it("shows in the summary the sensor just connected", async () => {

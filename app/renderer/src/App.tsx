@@ -325,7 +325,8 @@ export function App() {
       settings?.activitiesDir !== updated.activitiesDir ||
       settings?.safety !== updated.safety ||
       settings?.profileDays !== updated.profileDays ||
-      settings?.typedBests?.typedAtMs !== updated.typedBests?.typedAtMs
+      settings?.typedBests?.typedAtMs !== updated.typedBests?.typedAtMs ||
+      settings?.language !== updated.language
     ) {
       loadProfile();
     }
@@ -422,6 +423,7 @@ export function App() {
           onStart={start}
           onDemo={startDemo}
           onProfile={() => setScreen("profile")}
+          onSettings={() => setScreen("settings")}
           inProgress={pending?.kind === "resumable" ? {
             race: pending,
             resuming,
