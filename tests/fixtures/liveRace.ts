@@ -270,7 +270,8 @@ export class LiveRace {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    fs.rmSync(this.dir, { recursive: true, force: true });
+    // On Windows, a file just written may still be held for a moment by another program (an antivirus, for example).
+    fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 
   private async second(): Promise<void> {
