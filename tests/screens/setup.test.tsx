@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
 import type { Settings } from "../../app/shared/settings";
 import { connectPower, openApp } from "./app";
+import { bluetooth } from "./bluetooth";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const step = (name: string) => screen.findByRole("heading", { level: 2, name });
@@ -49,6 +50,28 @@ describe("first-time setup", () => {
     expect(await screen.findByText("Enter a weight between 30 and 200 kg.")).toBeVisible();
     expect(screen.getByRole("heading", { level: 2, name: "Your profile" })).toBeVisible();
     expect(app.settings.weightKg).toBeUndefined();
+  });
+
+  it("keeps the search for a sensor at hand when the rider goes on with the setup", async () => {
+    const { rider, send } = await firstLaunch();
+    bluetooth.asleep = true;
+    await rider.click(jump("Sensors"));
+    await step("Sensors");
+    await rider.click(button("Connect: Heart rate monitor"));
+    await send("onBleDevices", []);
+    const list = () => screen.getByRole("region", { name: "No sensor found yet" });
+    expect(list()).toHaveTextContent("Moisten the strap");
+    expect(list()).not.toHaveTextContent("Pedal");
+
+    // Both sensors wait for this search: without its list, neither could be connected any more.
+    await rider.click(button("Continue"));
+    await step("Coach AI");
+    await rider.click(button("Back"));
+    await step("Sensors");
+    expect(button("Connect: Power meter")).toBeDisabled();
+    await rider.click(within(list()).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(button("Connect: Power meter")).toBeEnabled());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps the values typed when going back", async () => {

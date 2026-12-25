@@ -190,7 +190,8 @@ below: it still holds the voices and the speech model.
 | "Borduro is not allowed to read this folder" (macOS) | Allow the Documents folder for Borduro in **Privacy & Security → Files & Folders**, then restart Borduro |
 | **Build my profile** cannot be pressed | Borduro has no ride yet: connect Strava, or import `.fit` files in the step **Zwift rides** |
 | "Server unreachable" after **Save and test** | Normal: "Borduro server" is for people who run their own. Continue without it, or choose another line in **Who phrases the answers** |
-| "The sensor did not answer" | Turn the pedals or put the strap on, close the other apps that use the sensor, check the Bluetooth permission (macOS) |
+| "No sensor found" or "The sensor did not answer" | Turn the pedals or put the strap on. Check that no other app, phone or bike computer is connected to the sensor: some accept one connection only. Then press **Connect** again |
+| "Borduro is not allowed to use Bluetooth" (macOS) | Allow Borduro in **Privacy & Security → Bluetooth**, then restart Borduro |
 | Rouvy or MyWhoosh numbers gone after an update (macOS) | See [Update](#update): remove Borduro from the list, add it again, restart |
 | "The speech engine could not start" | Install Borduro again. On Windows, check that your antivirus does not block `whisper-cli.exe` |
 | "This computer's processor is too old for voice questions" | It has no AVX2. Ask with the buttons or the keyboard |

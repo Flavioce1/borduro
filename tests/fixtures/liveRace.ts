@@ -339,6 +339,7 @@ export class LiveRace {
     const on = <T>(listeners: Set<T>) => (cb: T) => (listeners.add(cb), () => listeners.delete(cb));
     return {
       expectBle: () => undefined,
+      onBleDevices: () => () => undefined,
       logSensorEvent: () => undefined,
       onCoachDelta: () => () => undefined,
       onRivals: on(this.rivalsListeners),

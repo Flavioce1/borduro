@@ -34,8 +34,11 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Disconnect": "Déconnecter",
   "Connect": "Connecter",
   "Sensors found": "Capteurs trouvés",
+  "No sensor found yet": "Aucun capteur pour l’instant",
   "Cancel": "Annuler",
   "Pedal to wake up your sensor.": "Pédale pour réveiller ton capteur.",
+  "Still nothing? Some sensors accept one connection only: another app, a phone or a bike computer may be using it.":
+    "Toujours rien ? Certains capteurs n’acceptent qu’une connexion : une autre application, un téléphone ou un compteur l’utilise peut-être.",
 
   // Bluetooth
   "Unnamed sensor": "Capteur sans nom",

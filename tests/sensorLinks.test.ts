@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SensorEvents } from "../app/renderer/src/ble/sensors";
-import { connect, disconnect, links, liveReadings, onLinksChange, onPower } from "../app/renderer/src/race/liveSensors";
+import { connect, disconnect, endSearch, links, liveReadings, onLinksChange, onPower, sensorsFound } from "../app/renderer/src/race/liveSensors";
+import type { BleDeviceChoice } from "../app/shared/api";
 
 const connectSensor = vi.hoisted(() => vi.fn());
 vi.mock("../app/renderer/src/ble/sensors", () => ({ connectSensor }));
@@ -8,10 +9,16 @@ vi.mock("../app/renderer/src/ble/sensors", () => ({ connectSensor }));
 /** The state of each sensor as the start screen shows it, and what the rider reads when a connection fails. */
 describe("sensor links", () => {
   const expectBle = vi.fn();
+  const chooseBleDevice = vi.fn();
+  let list: ((devices: BleDeviceChoice[]) => void) | undefined;
+  const onBleDevices = (callback: typeof list) => {
+    list = callback;
+    return () => (list = undefined);
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal("window", { coach: { expectBle, logSensorEvent: vi.fn() }, addEventListener: vi.fn() });
+    vi.stubGlobal("window", { coach: { expectBle, onBleDevices, chooseBleDevice, logSensorEvent: vi.fn() }, addEventListener: vi.fn() });
   });
   afterEach(() => {
     disconnect("power");
@@ -63,16 +70,57 @@ describe("sensor links", () => {
     await first;
   });
 
+  /** A search that lasts until something closes it, as in the browser. */
+  const cancelled = () => new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError");
+  function search(kind: "power" | "hr") {
+    connectSensor.mockImplementationOnce(() => new Promise((_resolve, reject) => chooseBleDevice.mockImplementationOnce(() => reject(cancelled()))));
+    const done = connect(kind);
+    list!([]);
+    return done;
+  }
+
+  it("says nothing when the rider closed the list", async () => {
+    const done = search("power");
+    expect(sensorsFound).toEqual([]);
+    endSearch();
+    await done;
+    expect(chooseBleDevice).toHaveBeenCalledWith("");
+    expect(links.power).toEqual({ state: "idle" });
+    expect(sensorsFound).toBeUndefined();
+    expect(list).toBeUndefined();
+  });
+
+  it("ends a search that found nothing in a minute, and says what to try", async () => {
+    const done = search("hr");
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(links.hr.state).toBe("searching");
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(links.hr.state).toBe("idle");
+    expect(links.hr.problem).toContain("No sensor found");
+  });
+
+  it("leaves the list open when it holds a sensor", async () => {
+    const done = search("power");
+    list!([{ id: "1", name: "KICKR" }]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(chooseBleDevice).not.toHaveBeenCalled();
+    expect(sensorsFound).toEqual([{ id: "1", name: "KICKR" }]);
+    endSearch();
+    await done;
+  });
+
   it.each([
-    ["nothing when they closed the list", new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError"), undefined],
-    ["that Bluetooth is off", new DOMException("Bluetooth adapter not available.", "NotFoundError"), "Bluetooth is off"],
+    // Electron's own answer when the computer's Bluetooth is switched off: no list ever opened.
+    ["that Bluetooth is off", cancelled(), "Bluetooth is off"],
+    ["that Bluetooth is missing", new DOMException("Bluetooth adapter not available.", "NotFoundError"), "Bluetooth is off or missing"],
+    ["that Bluetooth is refused", new DOMException("User denied the browser permission to scan for Bluetooth devices.", "NotFoundError"), "not allowed to use Bluetooth"],
     ["what to try when the sensor is silent", new DOMException("GATT operation failed.", "NetworkError"), "Wake it up"],
     ["the app's own message as it is", new Error("This sensor does not accept connections."), "does not accept connections"],
   ])("tells the rider %s", async (_name, error, problem) => {
     connectSensor.mockRejectedValueOnce(error);
     await connect("hr");
     expect(links.hr.state).toBe("idle");
-    if (problem) expect(links.hr.problem).toContain(problem);
-    else expect(links.hr.problem).toBeUndefined();
+    expect(links.hr.problem).toContain(problem);
   });
 });

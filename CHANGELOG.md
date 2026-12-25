@@ -307,6 +307,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Bluetooth sensors: a link that drops while it is being set up again, or an attempt that never answers, no longer
   leaves the sensor shown as connected (or searching) with no data. A connected sensor that sends nothing says so after
   10 s, with what to do, and is connected again once after 30 s. Covered by tests with simulated sensors only.
+- Connecting a sensor: with the computer's Bluetooth switched off, **Connect** did nothing and said nothing. A search
+  that finds nothing ends after a minute, when the system stops looking, and says what to try; before, it seemed to go on
+  for ever, and going on with the setup meanwhile left no way to connect a sensor without restarting Borduro.
 - Cadence: no false value after a stop of more than a minute or when the sensor restarts its counters, and the
   trainer's own cadence is used when its crank counter never moves. Power falls back on the Fitness Machine profile
   while the Cycling Power profile is silent.
