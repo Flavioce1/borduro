@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 
 /** What macOS shows when Borduro asks for a permission: English in the packaging, French in the folder macOS reads. */
 
-const packaging = fs.readFileSync("electron-builder.yml", "utf8");
+/** Git on Windows may end the lines with \r\n. */
+const read = (file: string) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+const packaging = read("electron-builder.yml");
 const english = new Map([...packaging.matchAll(/^ +(NS\w+UsageDescription): (.+)$/gm)].map(([, key, text]) => [key, text]));
-const french = new Map(
-  [...fs.readFileSync("build/fr.lproj/InfoPlist.strings", "utf8").matchAll(/^"(\w+)" = "([^"\\]+)";$/gm)].map(([, key, text]) => [key, text]),
-);
+const french = new Map([...read("build/fr.lproj/InfoPlist.strings").matchAll(/^"(\w+)" = "([^"\\]+)";$/gm)].map(([, key, text]) => [key, text]));
 
 describe("macOS permission requests", () => {
   it("give the same reasons in French as in English", () => {
