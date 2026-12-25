@@ -37,6 +37,7 @@ class FakeWorker implements ParakeetWorker {
   }
   kill(): void {
     this.killed = true;
+    setTimeout(() => this.exit(0));
   }
 }
 
@@ -55,9 +56,11 @@ interface Options {
   addon?: boolean;
   /** Whisper's model on disk ("none" by default). */
   whisper?: "none" | "tiny" | "base";
+  /** Why the download fails; it succeeds by default. */
+  downloadError?: string;
   loadTimeoutMs?: number;
 }
-async function voice({ behaviour = {}, installed = true, addon = true, whisper = "none", loadTimeoutMs = 30 }: Options = {}) {
+async function voice({ behaviour = {}, installed = true, addon = true, whisper = "none", downloadError, loadTimeoutMs = 30 }: Options = {}) {
   const workers: FakeWorker[] = [];
   const published: WhisperStatus[] = [];
   let whisperDownloads = 0;
@@ -74,7 +77,7 @@ async function voice({ behaviour = {}, installed = true, addon = true, whisper =
     download: async (_dir, _spec, { onProgress }) => {
       onProgress?.(40);
       await new Promise((resolve) => setTimeout(resolve, 5));
-      return { ok: true };
+      return downloadError ? { ok: false, error: downloadError } : { ok: true };
     },
     timeoutMs: 40,
     loadWaitMs: 40,
@@ -102,6 +105,8 @@ async function voice({ behaviour = {}, installed = true, addon = true, whisper =
     },
     parakeet,
   });
+  // Questions are asked in a race; it begins before the model is found, so that each test starts its own worker.
+  input.race(true);
   await parakeet.model.refresh();
   return { input, parakeet, workers, published, whisperDownloads: () => whisperDownloads };
 }
@@ -148,6 +153,32 @@ describe("Parakeet, the larger speech model", () => {
     expect(missing.workers).toHaveLength(0);
   });
 
+  it("gives its memory back after a recording made outside a race", async () => {
+    const { input, workers } = await voice({ behaviour: { load: 60 }, whisper: "base", loadTimeoutMs: 1000 });
+    input.race(false);
+    // Nobody waits on the bike: it has the time to load, and the rider reads what it will hear in a race.
+    expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "Can I attack?" });
+    expect(workers.map((worker) => worker.killed)).toEqual([true]);
+    const asked = input.transcribe(silentWav16k(200));
+    input.race(true);
+    await asked;
+    expect(workers.map((worker) => worker.killed)).toEqual([true, false]);
+  });
+
+  it("is still there for the next races when a race ends during a question", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { input, workers } = await voice({ behaviour: { answer: "silent" } });
+    for (let race = 1; race <= 3; race++) {
+      input.race(true);
+      const asked = input.transcribe(silentWav16k(200));
+      await vi.waitFor(() => expect(workers.at(-1)!.received).toHaveLength(1), { interval: 1 });
+      input.race(false);
+      await asked;
+    }
+    expect(workers).toHaveLength(3);
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it("is offered once whisper is ready, and downloaded only when asked", async () => {
     const { input, published, whisperDownloads } = await voice({ installed: false, whisper: "base" });
     expect(await input.status()).toMatchObject({ ready: true, action: "upgrade", message: expect.stringContaining("672 MB") as string });
@@ -156,6 +187,11 @@ describe("Parakeet, the larger speech model", () => {
     expect(after).toMatchObject({ ready: true, state: "ready" });
     await vi.waitFor(() => expect(published.some((s) => s.state === "downloading" && s.ready && s.percent === 40)).toBe(true));
     expect(whisperDownloads()).toBe(0);
+  });
+
+  it("says why its download failed, and offers it again while whisper goes on", async () => {
+    const { input } = await voice({ installed: false, whisper: "base", downloadError: "encoder.int8.onnx stalled." });
+    expect(await input.download()).toMatchObject({ ready: true, action: "upgrade", message: "The speech model could not be downloaded. encoder.int8.onnx stalled." });
   });
 
   it("leaves whisper's own steps first, and is not offered where it cannot run", async () => {

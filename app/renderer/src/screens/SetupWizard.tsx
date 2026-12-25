@@ -459,7 +459,7 @@ function VoiceStep({ settings, change, voice }: StepProps & { voice: ReturnType<
         <Switch id="setup-sfx" checked={settings.sfxEnabled} onCheckedChange={(on) => change({ sfxEnabled: on })} />
       </Field>
       <div className="grid gap-2">
-        <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
+        <p className="text-sm font-[580]">{t("Voice input")}</p>
         <Hint>{t("Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.")}</Hint>
         <VoiceInputPanel status={voice.status} onDownload={() => void voice.download()} onRecheck={() => void voice.recheck()} />
       </div>
