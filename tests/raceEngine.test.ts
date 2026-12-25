@@ -15,8 +15,9 @@ function installCoachStub() {
   return { autosaveRace, phrase };
 }
 
-function makeDemoEngine(onChange: () => void) {
-  return new RaceEngine(model, 1000, { kind: "demo", file: "demo.fit", samples: [], speed: 1 }, onChange);
+function makeDemoEngine(onChange: () => void, phrased = true) {
+  const source = { kind: "demo" as const, file: "demo.fit", samples: [], speed: 1 };
+  return new RaceEngine(model, 1000, source, onChange, undefined, undefined, undefined, "race", false, undefined, phrased);
 }
 
 afterEach(() => {
@@ -147,6 +148,24 @@ describe("answers written by the model", () => {
     engine.stop();
     expect(ex.verdict).toBe("no");
     expect(ex.text).toBeUndefined();
+  });
+});
+
+describe("answers without an AI", () => {
+  it("are the computed text, at once: nobody is asked, nothing waits and nothing failed", async () => {
+    const { phrase } = installCoachStub();
+    const waiting: boolean[] = [];
+    const engine: RaceEngine = makeDemoEngine(() => waiting.push(engine.exchanges[0]?.ms === undefined), false);
+    engine.readings.set("power", 240, Date.now());
+    vi.spyOn(engine, "progress").mockReturnValue({ remainingM: 5000, speedKmh: 40, lagS: 0 });
+
+    const ex = await engine.ask("can I do 280 W?");
+    expect(phrase).not.toHaveBeenCalled();
+    expect(waiting).toEqual([false]);
+    expect(ex.verdict).toBe("go");
+    expect(ex.quickText).toContain("280 W");
+    expect(ex.error).toBeUndefined();
+    expect(engine.journal().exchanges).toEqual([expect.objectContaining({ question: "can I do 280 W?", verdict: "go", quickText: ex.quickText })]);
   });
 });
 

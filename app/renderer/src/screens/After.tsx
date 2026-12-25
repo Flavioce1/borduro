@@ -79,7 +79,8 @@ export function After({ engine, onNew, onDemo, onJournal, save }: {
 
 export function raceLabel(race: RaceJournal) {
   const target = race.mode === "ride" ? t("Ride, no finish line") : t("{km} km target", { km: fmtKm(race.raceDistanceM) });
-  return `${isReplaySource(race.source) ? t("Demo") : race.game ? t("{game} live", { game: GAME_NAMES[race.game] }) : t("Zwift live")} · ${target}${race.interrupted ? ` · ${t("Interrupted")}` : ""}`;
+  const game = race.game ? t("{game} live", { game: GAME_NAMES[race.game] }) : race.sensorsOnly ? t("Sensors only") : t("Zwift live");
+  return `${isReplaySource(race.source) ? t("Demo") : game} · ${target}${race.interrupted ? ` · ${t("Interrupted")}` : ""}`;
 }
 
 export const raceDate = (race: RaceJournal) =>

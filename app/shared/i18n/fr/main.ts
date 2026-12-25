@@ -19,7 +19,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Server reachable, token accepted.": "Serveur joignable, jeton reconnu.",
   "Server reachable, but the access token was rejected.": "Serveur joignable, mais jeton d’accès refusé.",
   "The server returned error {status}.": "Le serveur répond avec l’erreur {status}.",
-  "Server unreachable. Is it running (npm run server)?": "Serveur injoignable. Est-il lancé (npm run server) ?",
+  "No server answered at this address. If you do not run a Borduro server yourself, choose “No AI” above: the coach does not need one. If you do, check the address and that it is started (npm run server).":
+    "Aucun serveur n’a répondu à cette adresse. Si tu n’héberges pas ton propre serveur Borduro, choisis « Sans IA » plus haut : le coach n’en a pas besoin. Sinon, vérifie l’adresse et que le serveur est lancé (npm run server).",
 
   // Sauce for Zwift (app/main/rivalsClient.ts)
   Rider: "Coureur",

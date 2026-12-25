@@ -164,6 +164,19 @@ describe("coach AI", () => {
     expect(button("Save")).toBeDisabled();
   });
 
+  it("asks for nothing once the rider goes without an AI", async () => {
+    const app = await inSettings({ aiMode: "openai" });
+    await retype(app.rider, "API address", "http://example.org/v1");
+    expect(button("Save")).toBeDisabled();
+    await app.rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "none");
+    expect(screen.queryByRole("textbox", { name: "API address" })).toBeNull();
+    expect(screen.queryByLabelText("API key")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save and/ })).toBeNull();
+    await app.rider.click(button("Save"));
+    expect(await screen.findByText("Settings saved.")).toBeVisible();
+    expect(app.settings.aiMode).toBe("none");
+  });
+
   it("saves the choice, then shows the answer of the test", async () => {
     const app = await inSettings({ aiMode: "server" }, { checkCoach: async () => ({ ok: false, message: "The model did not answer." }) });
     await app.rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "local");
