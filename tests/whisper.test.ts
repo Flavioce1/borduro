@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
+import disk from "node:fs";
 import fs from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { Writable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "../app/shared/i18n";
 import { frenchSpaces } from "../app/shared/i18n/typography";
@@ -143,8 +145,10 @@ describe("voice status", () => {
     expect(downloading).toMatchObject({ ready: false, percent: 40 });
     expect(downloading.action).toBeUndefined();
     expect(describeWhisper({ engine, download: { phase: "verifying", percent: 99 }, packaged: true }).message).toBe("Checking the speech model…");
-    const failed = describeWhisper({ engine, download: { phase: "failed", error: "check your Internet connection" }, packaged: true });
-    expect(all(failed)).toBe("download-failed: The speech model could not be downloaded: check your Internet connection.");
+    const failed = describeWhisper({ engine, download: { phase: "failed", error: "Check your Internet connection." }, packaged: true });
+    expect(all(failed)).toBe(
+      "download-failed: The speech model could not be downloaded. Check your Internet connection. In the meantime, ask with the buttons or the keyboard.",
+    );
     expect(failed.action).toBe("retry");
     const old = describeWhisper({ engine, modelPath: "/data/models/ggml-tiny.bin", packaged: true });
     expect(old).toMatchObject({ ready: true, action: "upgrade" });
@@ -270,7 +274,7 @@ describe("speech model download", () => {
     const server = await serve((_n, res) => res.end(payload));
     try {
       const res = await downloadWhisperModel(dir, spec(server.url, "0".repeat(64)), { ...fast, attempts: 3 });
-      expect(res).toEqual({ ok: false, error: "the file arrived damaged" });
+      expect(res).toEqual({ ok: false, error: "The file arrived damaged." });
       expect(server.requests()).toBe(3);
       expect(await fs.readdir(path.join(dir, "models"))).toEqual([]);
     } finally {
@@ -296,27 +300,32 @@ describe("speech model download", () => {
       res.end();
     });
     try {
-      expect(await downloadWhisperModel(path.join(dir, "other"), spec(gone.url), fast)).toEqual({ ok: false, error: "the server answered 404" });
+      expect(await downloadWhisperModel(path.join(dir, "other"), spec(gone.url), fast)).toEqual({ ok: false, error: "Download refused (404)." });
       expect(gone.requests()).toBe(1);
     } finally {
       await gone.close();
     }
   });
-});
 
-describe("a disk that refuses the speech model", () => {
-  it("is explained in the language of the rider, not with the words of the system", async () => {
-    setLanguage("fr");
-    const mkdir = vi.spyOn(fs, "mkdir").mockRejectedValue(Object.assign(new Error("EACCES: permission denied, mkdir"), { code: "EACCES" }));
-    expect(await downloadWhisperModel(dir)).toEqual({ ok: false, error: "le système refuse l’accès au fichier" });
-    mkdir.mockRestore();
-
-    // The file cannot be created: its folder is a file.
-    await touch(path.join(dir, "models", "ggml-base-q5_1.bin.part"));
-    const spec = { ...WHISPER_MODELS.base, file: "ggml-base-q5_1.bin.part/model" };
-    const fetchImpl = async () => new Response("x");
-    // ENOTDIR, or ENOENT on Windows.
-    expect((await downloadWhisperModel(dir, spec, { fetchImpl, retryDelayMs: 1 })).error).toMatch(/^erreur ENO[A-Z]+$/);
+  it("says that the disk is full, or that its folder cannot be written, not the words of the system", async () => {
+    const options = { ...fast, fetchImpl: async () => new Response(new Uint8Array(payload)) };
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const full = vi.spyOn(disk, "createWriteStream").mockImplementation(
+      () => new Writable({ write: (_data, _encoding, done) => done(Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" })) }) as disk.WriteStream,
+    );
+    try {
+      expect(await downloadWhisperModel(dir, WHISPER_MODELS.base, options)).toEqual({
+        ok: false,
+        error: "There is not enough space on the disk: the model takes 60 MB.",
+      });
+      expect(full).toHaveBeenCalledTimes(1);
+      const file = await touch(path.join(dir, "file"));
+      expect(await downloadWhisperModel(file, WHISPER_MODELS.base, options)).toEqual({ ok: false, error: "Borduro cannot write in its data folder." });
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      full.mockRestore();
+      log.mockRestore();
+    }
   });
 });
 
@@ -357,7 +366,7 @@ describe("voice input in the main process", () => {
         downloads++;
         options?.onProgress?.({ phase: "downloading", percent: 40 });
         await new Promise((resolve) => setTimeout(resolve, 20));
-        return { ok: false, error: "check your Internet connection" };
+        return { ok: false, error: "Check your Internet connection." };
       },
     });
     const first = await voice.transcribe(silentWav16k());

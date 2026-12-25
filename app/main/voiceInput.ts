@@ -112,7 +112,7 @@ export class VoiceInput {
       },
     })
       .then(async (res) => {
-        this.downloadState = res.ok ? undefined : { phase: "failed", error: res.error ?? t("unknown error") };
+        this.downloadState = res.ok ? undefined : { phase: "failed", error: res.error ?? "" };
         const status = await this.status();
         this.deps.broadcast(status);
         if (res.ok) void this.warmUp();

@@ -163,6 +163,15 @@ describe("start screen with a game", () => {
     expect(screen.getByTestId("screen-state")).toHaveTextContent("1.20 km · 31 km/h · 210 W");
     expect(start()).toBeEnabled();
   });
+
+  it("says what still works when the number reader cannot be downloaded", async () => {
+    const { send } = await openApp({ recentKm: [20], readGameScreen: true });
+    await send("onScreenStatus", { game: "rouvy", state: "download-failed", downloadError: "Check your Internet connection." });
+    expect(screen.getByTestId("screen-state")).toHaveTextContent(
+      "The number reader could not be downloaded. Check your Internet connection. In the meantime, the coach works from your sensors, without the game's distance.",
+    );
+    expect(screen.getByRole("button", { name: "Download the number reader (13 MB)" })).toBeEnabled();
+  });
 });
 
 describe("a race left by the last session", () => {

@@ -4,7 +4,6 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import type { NeuralModelSpec } from "../shared/neuralVoice";
 import { t } from "../shared/i18n";
-import { asSentence, fileProblem } from "./fileProblem";
 import { MODEL_RENAME_WAITS_MS, renameWithRetry } from "./raceJournal";
 
 /**
@@ -62,12 +61,20 @@ export async function sha256File(file: string): Promise<string> {
 
 const sizeOf = async (file: string) => (await fsp.stat(file).catch(() => undefined))?.size ?? 0;
 
-/** Its message is for the rider; any other error only has the system's own words, in English. */
-class DownloadError extends Error {}
-class RetryableError extends DownloadError {}
+class RetryableError extends Error {}
 
 /** The rider reads why a download failed: the program's own words ("fetch failed", "terminated") would not help them. */
 const cutOff = (e: unknown) => (e instanceof RetryableError ? e : new RetryableError(t("Check your Internet connection.")));
+
+/** Why a download failed, for the rider: what the system says of its files ("EACCES: permission denied") goes to the console. */
+export function downloadProblem(e: unknown, bytes: number): string {
+  const { code, message } = e as NodeJS.ErrnoException;
+  if (code === "ENOSPC") return t("There is not enough space on the disk: the model takes {mb} MB.", { mb: Math.round(bytes / 1e6) });
+  // Only the system gives a code: what the download itself finds wrong is already in plain words.
+  if (!code) return message;
+  console.error("Model not written:", e);
+  return t("Borduro cannot write in its data folder.");
+}
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -144,7 +151,7 @@ async function fetchFile(
         throw cutOff(e);
       }
       if (res.status >= 500 || res.status === 429) throw new RetryableError(t("Download refused ({status}).", { status: res.status }));
-      if (!res.ok || !res.body) throw new DownloadError(t("Download refused ({status}).", { status: res.status }));
+      if (!res.ok || !res.body) throw new Error(t("Download refused ({status}).", { status: res.status }));
       // A server that ignores the range sends the whole file again: start over.
       if (have > 0 && res.status !== 206) {
         onBytes(-have);
@@ -164,7 +171,7 @@ async function fetchFile(
           const { done, value } = await withStallTimeout(reader.read(), stallTimeoutMs, controller, file.name);
           if (done) break;
           received += value.byteLength;
-          if (received > file.size) throw new DownloadError(t("{file} is larger than expected.", { file: file.name }));
+          if (received > file.size) throw new Error(t("{file} is larger than expected.", { file: file.name }));
           if (writeError) throw writeError;
           if (!out.write(value)) await Promise.race([new Promise<void>((resolve) => out.once("drain", () => resolve())), closed]);
           onBytes(value.byteLength);
@@ -246,8 +253,7 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
     if ((e as NodeJS.ErrnoException).code === "ENOSPC") {
       // Left full, the disk could not save the settings nor the race in progress either.
       await Promise.all(spec.files.map((file) => fsp.rm(path.join(dir, `${file.name}.part`), { force: true }).catch(() => undefined)));
-      return { ok: false, error: t("There is not enough space on the disk: the model takes {mb} MB.", { mb: Math.round(total / 1e6) }) };
     }
-    return { ok: false, error: e instanceof DownloadError ? e.message : asSentence(fileProblem(e) ?? t("unknown error")) };
+    return { ok: false, error: downloadProblem(e, total) };
   }
 }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parsePrograms, windowsProgram } from "../app/main/gameProcess";
 import { ScreenReader, type ScreenReaderDeps, type ScreenWorkerReply } from "../app/main/screenReader";
 import { ScreenTrial } from "../app/main/screenTrial";
+import type { DownloadResult } from "../app/main/voiceModel";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import type { RaceInProgress } from "../app/shared/api";
 import type { ScreenCaptureRequest, ScreenStatus } from "../app/shared/screen";
@@ -173,6 +174,15 @@ describe("reading the screen of the running game", () => {
       expect(s.reader.status().state).toBe(state);
       expect(s.captures).toEqual([]);
     }
+  });
+
+  it("says why its download failed, until another one succeeds", async () => {
+    const results: DownloadResult[] = [{ ok: false, error: "Check your Internet connection." }, { ok: true }];
+    const s = setup({ installed: async () => false, download: async () => results.shift()! });
+    await s.reader.download();
+    await s.reader.tick();
+    expect(s.statuses.at(-1)).toEqual({ game: "mywhoosh", state: "download-failed", downloadError: "Check your Internet connection." });
+    expect(await s.reader.download()).toEqual({ game: "mywhoosh", state: "searching" });
   });
 
   it("drops the pictures that come while one is being read", async () => {

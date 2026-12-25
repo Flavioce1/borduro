@@ -256,14 +256,21 @@ export async function computeProfile(
   }
 
   if (parsed.length === 0 && !opts.typedBests) {
+    // The game's rides come first: another folder holds the files only when the game has none.
+    const from = allEntries[0]?.dir ?? dir;
     throw new Error(
-      tn(skipped, "No usable rides in {dir} ({n} unreadable file).", "No usable rides in {dir} ({n} unreadable files).", { dir }),
+      tn(skipped, "No usable rides in {dir} ({n} unreadable file).", "No usable rides in {dir} ({n} unreadable files).", { dir: from }),
     );
   }
 
   const buildFrom = (subset: typeof parsed, bests?: TypedBests) => {
     const curve = mergeCurves(subset.map((item) => item.curve));
-    const model = fitCriticalPower(profileFromCurve(curve, { safety, extra: bests }));
+    let model: CriticalPowerModel;
+    try {
+      model = fitCriticalPower(profileFromCurve(curve, { safety, extra: bests }));
+    } catch {
+      throw new Error(t("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder."));
+    }
     const importedRides = subset.filter((item) => item.source === "imported").length;
     const stravaRides = subset.filter((item) => item.source === "strava").length;
     const ridden = (windowS: number) => curve.find((point) => point.windowS === windowS)?.watts ?? 0;

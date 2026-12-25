@@ -36,6 +36,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Borduro is not allowed to read {dir}.": "Borduro n’a pas l’autorisation de lire {dir}.",
   "No usable rides in {dir} ({n} unreadable file).": "Aucune sortie exploitable dans {dir} ({n} fichier illisible).",
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
+  "No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder.":
+    "Pas encore de profil : il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures.",
 
   // Local speech recognition (app/main/whisper.ts, app/renderer/src/race/recorder.ts)
   "Voice questions ready. Speech stays on this computer.": "Questions à la voix prêtes. Ta voix reste sur cet ordinateur.",
@@ -46,17 +48,10 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Downloading the speech model, {percent}%.": "Téléchargement du modèle vocal, {percent} %.",
   "Checking the speech model…": "Vérification du modèle vocal…",
   "Download it in Settings.": "Télécharge-le dans les réglages.",
-  "The speech model could not be downloaded: {error}.": "Le modèle vocal n’a pas pu être téléchargé : {error}.",
   "The speech model could not be downloaded. {error}": "Le modèle vocal n’a pas pu être téléchargé. {error}",
-  "the download stalled": "le téléchargement s’est bloqué",
-  "check your Internet connection": "vérifie ta connexion Internet",
-  "the server answered {status}": "le serveur a répondu {status}",
-  "the file arrived damaged": "le fichier est arrivé abîmé",
-  "unknown error": "erreur inconnue",
-  "the disk is full": "le disque est plein",
-  "the system refuses access to the file": "le système refuse l’accès au fichier",
-  "another program is using the file": "un autre programme utilise le fichier",
-  "error {code}": "erreur {code}",
+  "The speech model could not be downloaded. {error} In the meantime, ask with the buttons or the keyboard.":
+    "Le modèle vocal n’a pas pu être téléchargé. {error} En attendant, pose tes questions avec les boutons ou le clavier.",
+  "The file arrived damaged.": "Le fichier est arrivé abîmé.",
   "{n} MB": "{n} Mo",
   "The speech engine is missing from this copy of Borduro. Reinstall Borduro to ask by voice.":
     "Le moteur vocal manque dans cette copie de Borduro. Réinstalle Borduro pour poser tes questions à la voix.",
@@ -104,6 +99,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The natural voice stopped answering.": "La voix naturelle ne répond plus.",
   "Check your Internet connection.": "Vérifie ta connexion Internet.",
   "There is not enough space on the disk: the model takes {mb} MB.": "Il n’y a pas assez de place sur le disque : le modèle prend {mb} Mo.",
+  "Borduro cannot write in its data folder.": "Borduro ne peut pas écrire dans son dossier de données.",
   "{file} is larger than expected.": "{file} est plus gros que prévu.",
   "{file} was cut short.": "{file} est incomplet.",
   "{file} stalled.": "Le téléchargement de {file} s’est bloqué.",
@@ -148,4 +144,9 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   // Start-up and checks
   "Enter the address first.": "Saisis d’abord l’adresse.",
   "Borduro could not read its settings: {error}": "Borduro n’a pas pu lire ses réglages : {error}",
+  "unknown error": "erreur inconnue",
+  "the disk is full": "le disque est plein",
+  "the system refuses access to the file": "le système refuse l’accès au fichier",
+  "another program is using the file": "un autre programme utilise le fichier",
+  "error {code}": "erreur {code}",
 };
