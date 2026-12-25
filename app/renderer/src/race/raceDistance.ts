@@ -291,15 +291,18 @@ export class RaceDistance {
    * naming the route once the ride is saved: what was known of the same game ride is kept.
    */
   ridden(): RiddenStretch | undefined {
-    const distanceM = this.doneM();
+    const doneM = this.doneM();
     const g = this.game;
-    if (distanceM === undefined || !g) return undefined;
+    if (doneM === undefined || !g || this.startDistanceM === undefined) return undefined;
+    // On screen, the distance done is that of the whole ride, warm-up included.
+    if (g.screen) return { distanceM: Math.max(0, doneM - this.startDistanceM) };
     const c = this.course;
     if (c && c.rideStartMs !== undefined && c.rideStartMs === g.rideStartMs) this.riddenCourse = c;
     const known = this.riddenCourse;
-    if (g.screen || !known || known.rideStartMs !== g.rideStartMs || this.startDistanceM === undefined) return { distanceM };
-    const fromM = Math.max(0, this.startDistanceM);
-    return { distanceM, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: this.startDistanceM + distanceM }) };
+    if (!known || known.rideStartMs !== g.rideStartMs) return { distanceM: doneM };
+    // Below zero when the race began in an earlier game ride: that part of the road is not on this one, and stays blank.
+    const fromM = this.startDistanceM;
+    return { distanceM: doneM, route: known.route.name, ...(known.profile && { profile: known.profile, fromM, toM: fromM + doneM }) };
   }
 
   /**

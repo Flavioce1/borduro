@@ -306,6 +306,8 @@ All notable changes to this project are documented here. The format follows
   change ignored the power until the clock caught up.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
+- Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
+  whole ride with its warm-up. After a crash of the game, the relief leaves blank the part ridden before it.
 - A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
   when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
   answer is fixed: no figure and no language model has a part in it.

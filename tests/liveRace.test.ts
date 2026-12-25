@@ -202,6 +202,23 @@ describe("a route ridden twice", () => {
     expect(Math.max(...alt) - Math.min(...alt)).toBeGreaterThan(65);
   }, 30_000);
 
+  it("leaves blank the road ridden before the game started another ride", async () => {
+    await second();
+    live.start(10_500);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 3000);
+    // The game crashed: the rider comes back in a ride that counts from zero, with 7.5 km to go.
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 7600);
+    const engine = live.engine as RaceEngine;
+    engine.stop();
+    const { road } = engine.journal();
+    expect(Math.abs((road?.distanceM ?? 0) - 10_500)).toBeLessThan(2 * HUD_TOLERANCE_M);
+    const known = (road?.altM ?? []).map((v) => v !== null);
+    expect(known.indexOf(true) / known.length).toBeCloseTo(3000 / 10_500, 1);
+    expect(known.slice(known.indexOf(true)).every(Boolean)).toBe(true);
+  }, 30_000);
+
   it("announces the climb ahead", async () => {
     await second();
     live.start(10_500);

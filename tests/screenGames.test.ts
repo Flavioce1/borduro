@@ -389,6 +389,15 @@ describe("a race followed on the game's screen", () => {
     engine.stop();
   });
 
+  it("leaves the warm-up out of the road kept with the race", () => {
+    const engine = race();
+    onScreen(reading());
+    onScreen(reading({ distanceM: 25_800 }));
+    engine.stop();
+    expect(engine.doneM()).toBe(25_800);
+    expect(engine.journal().road?.distanceM).toBe(1000);
+  });
+
   it("forgets the file of another game", () => {
     const engine = race();
     const zwift = (distanceM: number) => onGame({ progress: { distanceM, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: 1 } });
