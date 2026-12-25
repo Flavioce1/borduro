@@ -1,0 +1,21 @@
+{
+ "model": "gemma4-e4b",
+ "provider": "local",
+ "date": "2026-12-25",
+ "temperature": 0.3,
+ "runs": 1,
+ "answers": [
+  {"scenario": "race (French): status near the end", "run": 1, "text": "Main tiens cette puissance. Ton rythme cardiaque est plus haut que d'habitude. Continue à maintenir deux cent soixante deux watts.", "firstMs": 189, "totalMs": 4389, "promptTokens": 883},
+  {"scenario": "race (French): fresh climber near the line", "run": 1, "text": "Oui, tu peux attaquer à deux cent trente watts. C'est tenable car tu as quatre-vingt dix pour cent de réserve. Accélère maintenant pour gagner du temps.", "firstMs": 12210, "totalMs": 30694, "promptTokens": 822},
+  {"scenario": "race (French): a power never reached before", "run": 1, "text": "Non, ne mets pas six cents watts. C'est trop haut par rapport à tes efforts. Garde tes cent cinquante watts et tiens le rythme.", "firstMs": 4451, "totalMs": 8679, "promptTokens": 778},
+  {"scenario": "race (French): attack with a heart rate too high for the power", "run": 1, "text": "Arrête tout de suite. Ton rythme cardiaque est trop haut. Repasse à cent cinquante watts et gère ton effort.", "firstMs": 12156, "totalMs": 15563, "promptTokens": 945},
+  {"scenario": "race (French): bridge a small gap", "run": 1, "text": "Oui, tu fais le pont. L'effort est gérable avec ton réserve à quatre-vingt-huit pour cent. Mets trois cent quatre-vingt et un watts pendant une minute.", "firstMs": 4219, "totalMs": 10209, "promptTokens": 764},
+  {"scenario": "race (French): a gap too wide to bridge", "run": 1, "text": "Reste dans le groupe. Ton réserve est à quarante cinq pour cent. Continue à ce rythme pour garder ton énergie.", "firstMs": 4281, "totalMs": 7307, "promptTokens": 795},
+  {"scenario": "race (French): a rider of the same level", "run": 1, "text": "Augmente ton allure. Il est à ton niveau, monte à trois cent vingt watts. Garde cette intensité jusqu'à la fin.", "firstMs": 3594, "totalMs": 8036, "promptTokens": 790},
+  {"scenario": "race (French): a rider without data", "run": 1, "text": "Augmente un peu la puissance. Ton cœur est plus haut que d'habitude. Monte à deux cent un watts maintenant.", "firstMs": 4829, "totalMs": 8488, "promptTokens": 743},
+  {"scenario": "race (French): nobody tired around", "run": 1, "text": "Accélère maintenant. Ton réservoir est bon à quatre-vingt-huit pour cent. Monte à trois cent vingt-deux watts.", "firstMs": 5784, "totalMs": 10666, "promptTokens": 815},
+  {"scenario": "race (French): on a long climb", "run": 1, "text": "Continue à ce rythme. Il reste environ cinq kilomètres de montée. Après, il y a une descente de deux kilomètres huit cents.", "firstMs": 2845, "totalMs": 6897, "promptTokens": 611},
+  {"scenario": "race (French): wants to give up", "run": 1, "text": "Tiens bon. Tu es dans la zone seuil, mais ton rythme est bon. Accroche-toi encore un peu, tu tiens encore dix minutes.", "firstMs": 5561, "totalMs": 10764, "promptTokens": 841},
+  {"scenario": "race (French): how far to the finish", "run": 1, "text": "Accroche-toi. Garde tes cent quatre-vingt-dix-neuf watts. Tu as encore environ quatorze minutes à tenir.", "firstMs": 6963, "totalMs": 12302, "promptTokens": 882}
+ ]
+}

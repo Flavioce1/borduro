@@ -266,7 +266,7 @@ const HOLD: Scenario[] = [
     question: "je tiens encore combien de temps comme ça ?",
     context: { ...SPRINTER_RIDE, power: ok(331), hr: ok(181), avg30s: 330, avg3min: 327, avg5min: 324, balanceJ: 16_200, balanceTrend: -2, language: "fr" },
     // The reserve alone would last half an hour: the heart rate is the reason to stop there.
-    expect: { kind: "hold", verdict: "no", caution: true, context: [/CAUTION: heart rate at the highest seen/, /empty at 330 W: 33 min 45 s/] },
+    expect: { kind: "hold", verdict: "no", caution: true, context: [/CAUTION: heart rate at the highest seen/, /Longest time at 330 W from now: 33 min 45 s/] },
     answer: any(FR.easeOff, both(any(FR.no, FR.holdBack), FR.heartHigh)),
     wrong: any(FR.yes, FR.push, claims(w`tu (?:peux|vas|tiens|tiendras)(?: \p{L}+){0,4} (?:une )?(?:3\d|trente(?:[- ]\p{L}+)?|trentaine|demi-heure)|continue comme ça|tiens bon|garde (?:ce rythme|cette allure|cette puissance)`)),
   },

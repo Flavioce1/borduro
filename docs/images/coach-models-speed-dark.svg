@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 420" width="860" height="420" role="img" aria-label="Share of good answers of each model against its median time to the first words" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect width="860" height="420" fill="#0d1117"/>
+<text x="24" y="30" fill="#efefef" font-size="17" font-weight="600">Good answers against the wait for the first words</text>
+<line x1="64" x2="740" y1="364" y2="364" stroke="#474747"/>
+<text x="54" y="368" fill="#9c9c9c" font-size="12" text-anchor="end">0 %</text>
+<line x1="64" x2="740" y1="288" y2="288" stroke="#303030"/>
+<text x="54" y="292" fill="#9c9c9c" font-size="12" text-anchor="end">25 %</text>
+<line x1="64" x2="740" y1="212" y2="212" stroke="#303030"/>
+<text x="54" y="216" fill="#9c9c9c" font-size="12" text-anchor="end">50 %</text>
+<line x1="64" x2="740" y1="136" y2="136" stroke="#303030"/>
+<text x="54" y="140" fill="#9c9c9c" font-size="12" text-anchor="end">75 %</text>
+<line x1="64" x2="740" y1="60" y2="60" stroke="#303030"/>
+<text x="54" y="64" fill="#9c9c9c" font-size="12" text-anchor="end">100 %</text>
+<text x="64" y="384" fill="#9c9c9c" font-size="12" text-anchor="middle">0 s</text>
+<text x="214.2" y="384" fill="#9c9c9c" font-size="12" text-anchor="middle">2 s</text>
+<text x="364.4" y="384" fill="#9c9c9c" font-size="12" text-anchor="middle">4 s</text>
+<text x="514.7" y="384" fill="#9c9c9c" font-size="12" text-anchor="middle">6 s</text>
+<text x="664.9" y="384" fill="#9c9c9c" font-size="12" text-anchor="middle">8 s</text>
+<text x="402" y="408" fill="#9c9c9c" font-size="12" text-anchor="middle">Median time to the first words, on the 4-core cloud computer of the test</text>
+<circle cx="351.6" cy="190.3" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="362.6" y="194.3" fill="#efefef" font-size="12">Qwen2.5 3B</text>
+<circle cx="186.2" cy="223.4" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="197.2" y="227.4" fill="#efefef" font-size="12">Gemma 4 E2B</text>
+<circle cx="426.7" cy="225.4" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="437.7" y="229.4" fill="#efefef" font-size="12">Gemma 4 E4B</text>
+<circle cx="409.7" cy="239.9" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="420.7" y="243.9" fill="#efefef" font-size="12">SmolLM3 3B</text>
+<circle cx="680.5" cy="277.1" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="691.5" y="281.1" fill="#efefef" font-size="12">Qwen3.5 4B</text>
+<circle cx="365.1" cy="287.5" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="376.1" y="291.5" fill="#efefef" font-size="12">Llama 3.2 3B</text>
+</svg>

@@ -549,8 +549,8 @@ male voices, closer to a sports director on the radio. The other eight styles st
 The deterministic answer is shown as soon as the question is parsed. The model's answer is streamed (server-sent
 events) and replaces it as it arrives. The response time is shown in the race window. In a field test with the
 simulated model, the full round trip took 0.3 s. With a local 3B model through Ollama on an Apple Silicon Mac, a
-warm answer streams in about half a second; a model that reasons first can take 20 s, so the setting recommends a
-small model without a thinking mode.
+warm answer streams in about half a second; a model that reasons first can take 20 s, so the app asks local
+models not to. [COACH-MODELS.md](COACH-MODELS.md) says which one the setting suggests, and why.
 
 The context roughly doubles the prompt: for an attack question, 381 tokens before it (system prompt and facts),
 827 with it (qwen2.5-coder:3b tokenizer); about 160 of the extra tokens are the longer system prompt, the rest the

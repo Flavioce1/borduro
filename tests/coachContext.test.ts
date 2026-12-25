@@ -276,6 +276,16 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(facts(0)).toContain("Time until the reserve is empty at 1000 watts: 0 seconds");
   });
 
+  it("does not say the reserve will be empty when a short record stops the effort first", () => {
+    for (const question of ["how long can I hold 700 watts?", "should I eat now?"]) {
+      const r = prepareAnswer(question, { ...base, mode: "ride", progress: undefined, balanceJ: 8_000 });
+      if (r.kind !== "ready") throw new Error(r.kind);
+      const { user } = buildPrompt(r.request);
+      expect(user).not.toContain("empty");
+      if (r.request.kind === "hold") expect(user).toMatch(/Longest time at 700 watts from now: \d+ seconds/);
+    }
+  });
+
   it("ignores the race distance in a ride", () => {
     const r = prepareAnswer("how am I doing?", { ...base, mode: "ride" });
     if (r.kind !== "ready" || r.request.kind !== "status") throw new Error();

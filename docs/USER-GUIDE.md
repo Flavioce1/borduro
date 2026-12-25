@@ -153,9 +153,11 @@ too, without addresses, long numbers and the names of the riders nearby.
 The computed answers are drier, and silent on anything but the ride. They also hold fewer mistakes than those of the small
 local models [that were compared](COACH-MODELS.md).
 
-For a local model: install Ollama, run `ollama pull llama3.2`, choose it in Settings, then **Save and ask a test
-question**. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway is slower, and
-only its answer is read aloud. Keys are encrypted with the system keychain and never shown again.
+For a local model: install a recent Ollama, run `ollama pull gemma4:e4b` (6.6 GB, and about as much memory while it runs,
+next to the game), choose it in Settings, then **Save and ask a test question**. If memory is short, `gemma4:e2b` is
+smaller and faster, and weaker on free questions. Borduro asks a local model to answer at once, without thinking first.
+One that thinks anyway is slower, and only its answer is read aloud. Keys are encrypted with the system keychain and
+never shown again.
 
 ## Voices
 

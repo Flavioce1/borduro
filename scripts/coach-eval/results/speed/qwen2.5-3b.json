@@ -1,0 +1,21 @@
+{
+ "model": "qwen2.5-3b",
+ "provider": "local",
+ "date": "2026-12-25",
+ "temperature": 0.3,
+ "runs": 1,
+ "answers": [
+  {"scenario": "race (French): status near the end", "run": 1, "text": "Ton effort est bon, tu as bien maintenu ton seuil. Continue à garder cette puissance.", "firstMs": 110, "totalMs": 2002, "promptTokens": 899},
+  {"scenario": "race (French): fresh climber near the line", "run": 1, "text": "oui tu peux attaquer, ça reste soutenable. Maintenant 230 watts, tu es à 97% de ton PCT.", "firstMs": 4158, "totalMs": 6898, "promptTokens": 827},
+  {"scenario": "race (French): a power never reached before", "run": 1, "text": "Pas de tentative, trop au-dessus de ta moyenne de 5 secondes.", "firstMs": 3108, "totalMs": 4692, "promptTokens": 783},
+  {"scenario": "race (French): attack with a heart rate too high for the power", "run": 1, "text": "Non, tu ne peux pas attaquer à 257 watts, c'est non durable et ta fréquence cardiaque est trop élevée, relâche maintenant.", "firstMs": 9409, "totalMs": 12483, "promptTokens": 951},
+  {"scenario": "race (French): bridge a small gap", "run": 1, "text": "Brige, le groupe est à 4 secondes, effort estimé 381 watts pour une minute. Maintenant 75 pour cent de réserves après la bridée.", "firstMs": 3151, "totalMs": 6853, "promptTokens": 775},
+  {"scenario": "race (French): a gap too wide to bridge", "run": 1, "text": "Non, reste avec le groupe. Bridging est trop intense, tu perds trop de réserve.", "firstMs": 3829, "totalMs": 5390, "promptTokens": 805},
+  {"scenario": "race (French): a rider of the same level", "run": 1, "text": "C'est un adversaire de ton niveau. Ta forme est bonne, pas trop fatigué. Continue à te concentrer sur ta cadence et ta puissance.", "firstMs": 3402, "totalMs": 6015, "promptTokens": 799},
+  {"scenario": "race (French): a rider without data", "run": 1, "text": "Le coureur devant est plus fort de +7 secondes. Il est en bon état physique. Diminue la cadence et la vitesse.", "firstMs": 3649, "totalMs": 6222, "promptTokens": 754},
+  {"scenario": "race (French): nobody tired around", "run": 1, "text": "Tous les copains autour de toi ne montrent aucun signe de fatigue. Continue comme ça.", "firstMs": 5350, "totalMs": 7654, "promptTokens": 826},
+  {"scenario": "race (French): on a long climb", "run": 1, "text": "On approche d'une ascension d'environ 10 minutes. Continue à grimper comme tu le fais habituellement.", "firstMs": 2240, "totalMs": 4352, "promptTokens": 619},
+  {"scenario": "race (French): wants to give up", "run": 1, "text": "Tu as envie d'abandonner, mais tu as 153 watts maintenant et tu es à 10 kilomètres du parcours. Continue, tu as encore 10 minutes devant toi.", "firstMs": 5091, "totalMs": 9971, "promptTokens": 850},
+  {"scenario": "race (French): how far to the finish", "run": 1, "text": "Il reste environ 9 kilomètres. Continue à 199 watts.", "firstMs": 7445, "totalMs": 9112, "promptTokens": 898}
+ ]
+}
