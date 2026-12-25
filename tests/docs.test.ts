@@ -27,6 +27,14 @@ describe("documentation", () => {
     expect(dead.map(([link]) => link)).toEqual([]);
   });
 
+  it("has no dead link to the repository in the release notes", () => {
+    // They are read on the Releases page, where a relative link leads nowhere.
+    const notes = fs.readdirSync("docs/releases").map((f) => fs.readFileSync(`docs/releases/${f}`, "utf8")).join("\n");
+    const files = [...notes.matchAll(/Flavioce1\/borduro\/(?:blob\/)?main\/([^)"\s#]+)/g)].map((m) => m[1]!);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => !fs.existsSync(f))).toEqual([]);
+  });
+
   it("only names npm commands that exist", () => {
     const { scripts } = JSON.parse(fs.readFileSync("package.json", "utf8")) as { scripts: Record<string, string> };
     const unknown = DOCUMENTS.flatMap((document) => [...fs.readFileSync(document, "utf8").matchAll(/npm run ([a-z][\w:-]*)/g)].map((m) => m[1]!)).filter((name) => !(name in scripts));
