@@ -35,7 +35,7 @@ export const FR_DATA: Record<string, string> = {
   "Borduro backup": "Sauvegarde Borduro",
   "There is too much data for one backup.": "Il y a trop de données pour une seule sauvegarde.",
   "Could not write the backup. Check the free space and that this folder can be written to.":
-    "Impossible d’écrire la sauvegarde. Vérifie l’espace libre et que ce dossier accepte l’écriture.",
+    "Impossible d’écrire la sauvegarde. Vérifie qu’il reste de la place et que Borduro a le droit d’écrire dans ce dossier.",
   "The backup could not be read, or the disk is full. Some races may be missing: restore it again.":
     "La sauvegarde n’a pas pu être lue, ou le disque est plein. Il peut manquer des courses : restaure-la à nouveau.",
   "This backup comes from a newer Borduro. Update Borduro, then restore it. Nothing was changed.":

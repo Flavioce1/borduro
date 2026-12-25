@@ -30,7 +30,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Connect once; later, “Update from Strava” in Settings or Profile reads only the new rides.":
     "Connecte-toi une fois ; ensuite, « Mettre à jour depuis Strava » dans les réglages ou le profil ne lit que les nouvelles sorties.",
   "Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, alongside Zwift.":
-    "Facultatif : connecte ton capteur de puissance ou ton home trainer, et ta ceinture cardio. Borduro les lit seulement, en parallèle de Zwift.",
+    "Facultatif : connecte ton capteur de puissance ou ton home-trainer, et ta ceinture cardio. Borduro les lit seulement, en parallèle de Zwift.",
   "The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.":
     "Le serveur du coach transforme les chiffres calculés en une phrase courte. Sans lui, le coach répond quand même avec les chiffres.",
   "The coach computes each answer on this computer: nothing to set up, nothing sent. An AI would say the same in more natural words and take freer questions, such as “should I eat now?”.":
@@ -62,15 +62,15 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "speech model downloading ({percent}%)": "modèle vocal en téléchargement ({percent} %)",
   "Auto-start on": "Démarrage auto activé",
   "Auto-start off": "Démarrage auto désactivé",
-  "Nearby riders on": "Coureurs autour activés",
-  "Nearby riders off": "Coureurs autour désactivés",
+  "Nearby riders on": "Suivi des coureurs proches activé",
+  "Nearby riders off": "Suivi des coureurs proches désactivé",
   "No AI: computed answers": "Sans IA : réponses calculées",
   "Borduro server": "Serveur Borduro",
   "Claude, with your API key": "Claude, avec ta clé API",
   "OpenAI-compatible API, with your key": "API compatible OpenAI, avec ta clé",
   "Local AI (Ollama, LM Studio)": "IA locale (Ollama, LM Studio)",
-  "Your key stays on this computer, encrypted, and only goes to Anthropic. Create one in the Claude Console (console.anthropic.com).": "Ta clé reste sur cet ordinateur, chiffrée, et ne part que chez Anthropic. Crées-en une dans la Claude Console (console.anthropic.com).",
-  "For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address.": "Pour OpenAI, Mistral, Groq, OpenRouter ou toute API au format OpenAI. Ta clé reste sur cet ordinateur, chiffrée, et ne part qu’à cette adresse.",
+  "Your key stays on this computer, encrypted, and only goes to Anthropic. Create one in the Claude Console (console.anthropic.com).": "Ta clé reste sur cet ordinateur, chiffrée, et n’est envoyée qu’à Anthropic. Crées-en une dans la Claude Console (console.anthropic.com).",
+  "For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address.": "Pour OpenAI, Mistral, Groq, OpenRouter ou toute API au format OpenAI. Ta clé reste sur cet ordinateur, chiffrée, et n’est envoyée qu’à cette adresse.",
   "The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model without a thinking mode (such as llama3.2): it answers in about a second.": "Le modèle tourne sur cet ordinateur et rien n’en sort. Ollama écoute sur http://127.0.0.1:11434/v1, LM Studio sur http://127.0.0.1:1234/v1. Choisis un petit modèle sans mode réflexion (comme llama3.2) : il répond en une seconde environ.",
   "Asking the model a sample question…": "Question test envoyée au modèle…",
   "Could not run the test.": "Impossible de lancer le test.",
@@ -114,7 +114,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "Le téléchargement de la voix naturelle a échoué. {error} Une voix du système parle.",
   "Two one-time downloads": "Deux téléchargements, une seule fois",
   "The coach's natural voice ({voice} MB) and the speech model for voice questions ({speech} MB). Both then work without the network. You can also do it later in Settings.":
-    "La voix naturelle du coach ({voice} Mo) et le modèle vocal pour poser tes questions à la voix ({speech} Mo). Les deux marchent ensuite sans réseau. Tu peux aussi le faire plus tard dans les Réglages.",
+    "La voix naturelle du coach ({voice} Mo) et le modèle vocal pour poser tes questions à la voix ({speech} Mo). Les deux marchent ensuite sans réseau. Tu peux aussi le faire plus tard dans les réglages.",
   "Download both ({mb} MB)": "Télécharger les deux ({mb} Mo)",
   "Retry the download": "Relancer le téléchargement",
   "The natural voice stopped working: {error} A system voice speaks.": "La voix naturelle ne fonctionne plus : {error} Une voix du système parle.",

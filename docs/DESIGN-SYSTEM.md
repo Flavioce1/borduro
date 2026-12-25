@@ -24,6 +24,10 @@ Borduro is a tool you read mid-effort, so the interface is calm and the figures 
   `#EEF1D6` tip). Its four colors (forest `#0E2F1E`, moss, gold, lichen) are the base of the palette below.
 - **Voice:** plain verbs, sentence case, numbers with their unit. The coach speaks like a sports director on the
   radio: one or two sentences, the verdict first.
+- **French:** the rider is *tu*, and one thing has one name, the one cyclists use: *réserve* (W′), *aspiration* (draft),
+  *faire la jonction* (bridge), *exploser* and *une défaillance* (blow up, bonk), *coureurs proches* (nearby riders),
+  *condition physique* (fitness), *home-trainer*. Texts are typed with ordinary spaces:
+  [`typography.ts`](../app/shared/i18n/typography.ts) adds the no-break ones, and `tests/frenchText.test.ts` checks both.
 
 ## Principles
 
