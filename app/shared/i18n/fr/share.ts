@@ -2,9 +2,9 @@
 export const FR_SHARE: Record<string, string> = {
   "Image to share": "Image à partager",
   "A picture of this race with its course, figures and power curve. It is made on this computer and nothing is sent.":
-    "Une image de cette course avec son parcours, ses chiffres et sa courbe de puissance. Elle est fabriquée sur cet ordinateur et rien n’est envoyé.",
+    "Une image de cette course avec son parcours, ses chiffres et sa courbe de puissance. Elle est créée sur cet ordinateur et rien n’est envoyé.",
   "A picture of this ride with its course, figures and power curve. It is made on this computer and nothing is sent.":
-    "Une image de cette sortie avec son parcours, ses chiffres et sa courbe de puissance. Elle est fabriquée sur cet ordinateur et rien n’est envoyé.",
+    "Une image de cette sortie avec son parcours, ses chiffres et sa courbe de puissance. Elle est créée sur cet ordinateur et rien n’est envoyé.",
   "Create the image": "Créer l’image",
   "Show on the image": "À montrer sur l’image",
   "Average heart rate": "Cardio moyen",
@@ -27,5 +27,5 @@ export const FR_SHARE: Record<string, string> = {
   "Indoor ride": "Sortie en intérieur",
   "Race distance": "Distance de la course",
   "Time ridden": "Durée",
-  "Highest point {m} m": "Point haut {m} m",
+  "Highest point {m} m": "Point culminant {m} m",
 };

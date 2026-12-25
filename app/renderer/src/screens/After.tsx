@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { isReplaySource, type JournalAlert, type RaceJournal } from "../../../shared/api";
-import { locale, t } from "../../../shared/i18n";
+import { locale, t, typeset } from "../../../shared/i18n";
 import { followUp, type RaceTrace } from "../../../../src/live/trace";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { RaceCurves, type AdviceMark } from "../components/RaceCurves";
@@ -103,9 +103,9 @@ const adviceId = (item: { kind: "exchange" | "alert"; index: number }) => `advic
 function adviceMarks(items: ReturnType<typeof timeline>): AdviceMark[] {
   return items.map((item) => {
     const place = { targetId: adviceId(item), atS: item.atS };
-    if (item.kind === "alert") return { ...place, kind: "alert", label: alertTitle(item.alert.rule), text: item.alert.text };
+    if (item.kind === "alert") return { ...place, kind: "alert", label: alertTitle(item.alert.rule), text: typeset(item.alert.text) };
     const { refused, verdict, text, quickText } = item.exchange;
-    const said = text ?? quickText;
+    const said = typeset(text ?? quickText);
     if (refused) return { ...place, kind: "refused", label: t("Not enough data"), text: said };
     if (verdict === "go" || verdict === "partial" || verdict === "no") return { ...place, kind: verdict, label: verdictWord(verdict), text: said };
     return { ...place, kind: "status", label: t("Status"), text: said };
@@ -221,8 +221,8 @@ function ExchangeItem({ id, trace, exchange, onJudge }: { id: string; trace: Rac
         <time dateTime={`PT${exchange.atS}S`} className="text-sm font-[560] text-muted-foreground [font-stretch:86%]">{fmtClock(exchange.atS)}</time>
         <ExchangeTag exchange={exchange} />
       </div>
-      <p className="text-muted-foreground">{t("“{question}”", { question: exchange.question })}</p>
-      <p className="max-w-[72ch] text-base">{exchange.text ?? exchange.quickText}</p>
+      <p className="text-muted-foreground">{t("“{question}”", { question: typeset(exchange.question) })}</p>
+      <p className="max-w-[72ch] text-base">{typeset(exchange.text ?? exchange.quickText)}</p>
       {exchange.text && exchange.quickText !== exchange.text && (
         <Collapsible>
           <CollapsibleTrigger asChild>
@@ -230,7 +230,7 @@ function ExchangeItem({ id, trace, exchange, onJudge }: { id: string; trace: Rac
               {t("Show calculation")}<ChevronDown aria-hidden />
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="max-w-[72ch] pt-1 text-sm text-muted-foreground">{exchange.quickText}</CollapsibleContent>
+          <CollapsibleContent className="max-w-[72ch] pt-1 text-sm text-muted-foreground">{typeset(exchange.quickText)}</CollapsibleContent>
         </Collapsible>
       )}
       {!exchange.refused && <FollowUpLine trace={trace} atS={exchange.atS} />}
@@ -250,7 +250,7 @@ function AlertItem({ id, trace, alert, onJudge }: { id: string; trace: RaceTrace
         <span className="verdict-tag">{t("Alert")}</span>
         <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert.rule)}</span>
       </div>
-      <p className="max-w-[72ch] text-base">{alert.text}</p>
+      <p className="max-w-[72ch] text-base">{typeset(alert.text)}</p>
       {!/^(power|hr)-(lost|back)$/.test(alert.rule) && <FollowUpLine trace={trace} atS={alert.atS} />}
       {onJudge ? <Rating value={alert.useful} onJudge={onJudge} /> : alert.useful !== undefined && (
         <p className="text-sm text-muted-foreground">{alert.useful ? t("Useful") : t("Not useful")}</p>
