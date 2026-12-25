@@ -386,6 +386,36 @@ describe("Borduro killed during a race", () => {
     expect(live.engine?.progress()?.finished).toBeUndefined();
   }, 30_000);
 
+  it("leaves the cool-down out of the race when it comes back past the finish", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(2000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 2300);
+    await live.kill();
+    await live.ride(() => live.zwift.distanceM > 2600);
+    await live.launch();
+    const engine = await live.resume();
+    await live.ride(() => live.zwift.distanceM > 3000);
+    engine.stop();
+    expect(Math.abs((engine.journal().road?.distanceM ?? 0) - 2000)).toBeLessThan(HUD_TOLERANCE_M);
+  });
+
+  it("puts the earlier advice back at its time in a ride joined under way", async () => {
+    await ready(PLAIN_LOOP);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 3000);
+    live.start(11_000, { kind: "sensors", fromRideStart: true });
+    // Hard enough for the coach to speak first.
+    await live.ride(() => (live.engine?.alerts.length ?? 0) > 0, undefined, () => 330);
+    await live.engine?.ask("how am I doing?");
+    const said = [live.engine?.alerts[0]?.atMs, live.engine?.exchanges[0]?.atMs];
+    await live.kill();
+    await live.launch();
+    const engine = await live.resume();
+    const back = [engine.alerts[0]?.atMs, engine.exchanges[0]?.atMs];
+    back.forEach((atMs, i) => expect(Math.abs((atMs ?? 0) - (said[i] ?? 0))).toBeLessThanOrEqual(1000));
+  });
+
   it("saves the race as interrupted when the game's ride ended long ago", async () => {
     await ready(PLAIN_LOOP);
     live.start(11_000);
