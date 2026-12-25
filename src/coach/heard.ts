@@ -29,7 +29,8 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/\bles rues\b/g, "les roues"],
   [/\b(il s'est |il va |ils vont )(?:traquer?|traques?)\b/g, "$1craquer"],
   [/\b(haut|bout) de la moitie\b/g, "$1 de la montee"],
-  [/\bil faut quoi (?!pour|faire|que|comme|je|on|la\b|de\b|en\b|a\b)(?=[a-z])/g, "il vaut quoi "],
+  // Before a rider only: "il faut quoi maintenant ?" asks for a power.
+  [/\bil faut quoi (?!(?:pour|faire|que|comme|je|on|moi|la|de|en|a|au|d'|dans|sur|pendant|avant|apres|jusqu\w*|ici|maintenant|encore|alors|donc|si|exactement|vraiment)\b)(?=[a-z])/g, "il vaut quoi "],
   [/\bpendant de (?:minutes?|nuits?)\b/g, "pendant 2 min"],
   [/\b(zone \d) de (?=minutes?\b)/g, "$1 2 "],
   [/\bcarbone ?ise(?:e|s)?\b/g, "carbonise"],
@@ -46,7 +47,7 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/(?<=\bi )(?:print|sprinkle)\b/g, "sprint"],
   [/(?<=\b(?:i|to|still) )(?:old|whole)\b/g, "hold"],
   [/\bhow hot (?=(?:can|could|should) i\b)/g, "how hard "],
-  [/\b(what can i|can i) (?:hope|hop)\b(?! (?:to|on|onto|across|over|in|that)\b)/g, "$1 hold"],
+  [/\b(what can i|can i) (?:hope|hop)\b(?! (?:to|on|onto|back|up|out|across|over|in|that|for (?:an? |the )?(?:podium|top|win))\b)/g, "$1 hold"],
   [/\bthat gay\b/g, "that guy"],
   [/\b(more|any|next|this) he[ea]ls?\b/g, "$1 hill"],
   [/\bin (?:a|the) spree\b/g, "in the sprint"],
@@ -78,12 +79,14 @@ const HESITATIONS = /\b(?:e?uh+m*|h?um+|h+m+|er+m*|ah+|oh+|ben|bah|hein|heu+)\b[
 /** "je... je peux", "how far, how far to the top": said again, not said twice. Never numbers: "2 3 min" is two numbers. */
 const SAID_AGAIN = /\b([a-z']+(?: [a-z']+){0,3})(?:[ ,]+\1)+(?![a-z'\d])/g;
 
+/** What follows a power, and not a change: "I'm at 300. 20 watts more?" is not 320 W. */
+const A_POWER = String.raw`(?=\s*w\b(?! (?:more|less|extra|(?:de|en) (?:plus|moins)))| (?:for|pendant|sur) \d)`;
 const NUMBERS: readonly [RegExp, string][] = [
   // "1,000 watts", "1 200 W", "1 200 m".
   [/(?<![\d.,]|\d )(\d)[ ,.](\d{3})(?=\s*(?:w|m|met(?:er|re)s?)\b)/g, "$1$2"],
   // One power written in two numbers: "300 20 W", "3 20 W", "3,20 W". "250-300 W" is a range, left alone.
-  [/\b([1-9])00[ ,.-]+(\d)(?=\s*w\b| (?:for|pendant|sur) \d)/g, "$10$2"],
-  [/\b([1-9])(?:00)?[ ,.-]+(\d\d)(?=\s*w\b| (?:for|pendant|sur) \d)/g, "$1$2"],
+  [new RegExp(String.raw`\b([1-9])00[ ,.-]+(\d)${A_POWER}`, "g"), "$10$2"],
+  [new RegExp(String.raw`\b([1-9])(?:00)?[ ,.-]+(\d\d)${A_POWER}`, "g"), "$1$2"],
   // Halves and quarters.
   [/\b(?:une? )?demi[- ]?heure\b|\bhalf (?:an|1) hour\b|\b(?:a )?half[- ]hour\b/g, "30 min"],
   [/\b(?:une? )?demi[- ]?minute\b|\bhalf (?:a|1) min(?:ute)?\b/g, "30 s"],
@@ -96,7 +99,26 @@ const NUMBERS: readonly [RegExp, string][] = [
 
 /** A rider catching their breath: "La montée dure. Combien de temps ?" is one question, cut in two by the recognizer. */
 const ONE_BREATH = 9;
-const joinPieces = (text: string) => (text.split(" ").length <= ONE_BREATH ? text.replace(/[.?!]+(?= )/g, "") : text);
+/** Asks by itself: in "They look tired. Do I go?", the first sentence only sets the scene. */
+const ASKS =
+  /^(?!(?:or|ou)\b)[^,;:]*\b(?:i|we|je|j|on (?!(?:the|this|that|his|her|my|a|some)\b)(?=[a-z])|y aller|moment|time to|(?:it|good|the) time)\b|^(?:go(?! on\b)|attack|attaque|sprint|follow|(?:il )?faut)\b/;
+/** Cut before its end: "How hard. Can I go for 5 minutes?", "When will. I crack?". */
+const UNFINISHED = /^(?:if|si)\b|\b(?:(?:how|what(?:'s)?|which|quel\w*|combien|comment)(?: [\w']+){0,2}|i|je|we|to|the|le|les|do|did|will|or|ou)\W*$/;
+/** "Do I go? They look tired.": the scene comes after the question, and is put back before it. */
+const SCENE_LAST = /^(.*\?) ([^?]+)$/;
+/** After a question and without a question mark of its own, "I'm tired." asks nothing. */
+const SAYS = /^(?:i|je|j)\b/;
+const isScene = (scene: string, question: string) =>
+  SAYS.test(scene) ? ASKS.test(question) || !UNFINISHED.test(question) : ASKS.test(question) && !ASKS.test(scene);
+function joinPieces(text: string): string {
+  const [, question, scene] = text.match(SCENE_LAST) ?? [];
+  if (question && scene && isScene(scene, question)) return `${scene.replace(/[.!]*$/, ".")} ${joinPieces(question)}`;
+  if (text.split(" ").length > ONE_BREATH) return text;
+  return text.split(/(?<=[.?!]) /).reduce((said, next) => {
+    const twoSentences = ASKS.test(next) && !UNFINISHED.test(said);
+    return `${twoSentences ? said : said.replace(/[.?!]+$/, "")} ${next}`;
+  });
+}
 
 const replaceAll = (text: string, table: readonly [RegExp, string][]) => table.reduce((t, [pattern, to]) => t.replace(pattern, to), text);
 

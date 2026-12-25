@@ -165,6 +165,23 @@ describe("start screen with a game", () => {
     await raceWindow();
   });
 
+  it.each([
+    ["further than its route", 24_000, undefined],
+    ["past the finish it logged itself, short of the length of its route", 23_200, { finishM: 23_000, nominalM: 23_500, basis: "complete" as const, completions: 1 }],
+  ])("leaves alone a ride %s: Borduro was reopened after the race", async (_how, distanceM, finish) => {
+    const { send } = await openApp({ autoStartRace: true });
+    const { progress, ...message } = riding();
+    if (finish) await send("onCourse", { rideStartMs: progress.rideStartMs, route: { name: "Test Loop", routeM: 23_000, leadinM: 500 }, finish });
+    await send("onZwiftRoute", route());
+    await send("onGameProgress", { ...message, progress: { ...progress, distanceM } });
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Join" })).toBeVisible();
+
+    // The next ride is another race.
+    await send("onGameProgress", { ...message, progress: { ...progress, rideStartMs: Date.now() - 10_000, distanceM: 60 } });
+    await raceWindow();
+  });
+
   it("asks before reading the numbers of another game", async () => {
     const { rider, send, settings } = await openApp({ recentKm: [20] });
     expect(settings.readGameScreen).toBe(false);
