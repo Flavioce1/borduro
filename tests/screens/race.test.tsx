@@ -206,6 +206,32 @@ describe("end of the race", () => {
 });
 
 describe("a race without a game", () => {
+  it("answers the attack button from the reserve, and does not count down a distance the rider types", async () => {
+    const { rider, send } = await openApp({ recentKm: [20], alertsEnabled: false });
+    await connectPower(rider);
+    await rider.click(button("Start the race"));
+    await rider.click(await screen.findByRole("button", { name: "Details" }));
+    await pedal(200);
+    await rider.click(button(/^Attack\?/));
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent("Partly"));
+    expect(advice()).toHaveTextContent("300 W for 6 min 40 s at most. Without your distance to go, this ignores the finish.");
+
+    const remaining = () => screen.getByText("Remaining").parentElement;
+    const still = () => screen.queryByText("The distance does not count down");
+    expect(remaining()).toHaveTextContent(/^Remaining—km$/);
+    expect(still()).toBeVisible();
+    await rider.type(screen.getByRole("textbox", { name: "Correct the remaining distance (km)" }), "5");
+    await rider.click(button("OK"));
+    // As typed, without the "≈" of a distance that moves on.
+    expect(remaining()).toHaveTextContent(/^Remaining5\.0km$/);
+    expect(still()).toBeVisible();
+
+    // The game was only late: its speed moves the distance on.
+    const now = Date.now();
+    await send("onGameProgress", { progress: { distanceM: 800, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: now, rideStartMs: now }, fileMtimeMs: now, writeIntervalS: undefined });
+    await waitFor(() => expect(still()).toBeNull());
+  });
+
   it("names no game, from the race window to the history, where older races still read as Zwift", async () => {
     const { rider, races } = await openApp({ recentKm: [20] });
     races.push(race());

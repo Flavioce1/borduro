@@ -27,6 +27,8 @@ export interface Progress {
   lagS: number;
   /** Zwift is logging no position: the distance moves on at the recent speed. */
   estimated?: boolean;
+  /** Typed by the rider, and no speed is known to move it on: it stays as typed. */
+  still?: boolean;
   /** The game logged the last lap of the route as complete: the finish is reached. */
   finished?: boolean;
 }
@@ -214,7 +216,10 @@ export class RaceDistance {
     }
     // The rider's figure comes first: with one in force, the game's odometer is the one that was silent or wrong.
     const manualM = this.advanceManual(now);
-    if (manualM !== undefined) return { remainingM: manualM, speedKmh: this.recentSpeedKmh(now) ?? 0, lagS: 0, estimated: true };
+    if (manualM !== undefined) {
+      const speedKmh = this.recentSpeedKmh(now);
+      return { remainingM: manualM, speedKmh: speedKmh ?? 0, lagS: 0, estimated: true, ...(speedKmh === undefined && { still: true }) };
+    }
     if (this.game && this.startDistanceM !== undefined) {
       const finish = this.finishState(now);
       const r = estimateRemaining(Math.max(1, this.o.raceDistanceM + finish.correctionM), this.startDistanceM, this.game, this.sampleNow(now));

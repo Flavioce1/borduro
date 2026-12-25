@@ -77,6 +77,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Ride": "Sortie",
   "No finish line: the coach talks time, intensity and zones.": "Pas de ligne d’arrivée : le coach parle durée, intensité et zones.",
   "A finish line: the coach manages your reserve to it.": "Une ligne d’arrivée : le coach gère ta réserve jusque-là.",
+  "No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.":
+    "Aucun jeu détecté sur cet ordinateur : la distance ne se décomptera pas. Ouvre ton jeu, ou choisis « Sortie ».",
 
   // During the race
   "Yes": "Oui",
@@ -98,6 +100,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Switch to light theme": "Passer en thème clair",
   "Switch to dark theme": "Passer en thème sombre",
   "Remaining": "Restant",
+  "The distance does not count down": "La distance ne se décompte pas",
   "Finish line crossed": "Ligne d'arrivée franchie",
   "Time": "Chrono",
   "Coach advice": "Conseil du coach",

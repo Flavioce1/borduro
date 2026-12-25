@@ -52,7 +52,9 @@ behind them and their limits are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
 <img src="images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, the Zwift route, the sensors, race or ride, and the target distance" width="560">
 
 A **race** has a finish line and a target distance. A **ride** has neither, and its own questions: *"how hard can I keep
-going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*.
+going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*. With a home trainer and no game on this computer,
+nothing counts the distance down: the start screen says so, and a ride suits better
+([sensors only](GAMES.md#sensors-only)).
 
 On a Zwift route you have ridden before, the start screen sums up the course and proposes a **pace plan**: watts for
 each climb, descent and flat stretch, an estimated time, and the reserve expected along the way. It is computed without

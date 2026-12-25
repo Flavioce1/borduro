@@ -194,6 +194,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
       : freshLogRoute
         ? `${zwiftOpen && freshLogRoute.name ? freshLogRoute.name : t("Zwift route detected")} · ${routeLength}${freshLogRoute.ascentM > 0 ? ` · ${t("{m} m climbing", { m: fmtInt(freshLogRoute.ascentM) })}` : ""}`
         : undefined;
+  // A sensor and no sign of a game: the race can start, but nothing will tell the coach how far the finish is.
+  const noGame = power.state === "connected" && screen !== undefined && !screen.game && zwiftSummary === undefined;
 
   // Before the ride only: the course from its start to the finish (one lap in a ride), from the rider's earlier rides.
   const brief = course?.profile && !otherGame && !freshFit && (ride || meters > 0) ? courseBrief(course.profile, ride ? rideBriefEndM(course.profile) : meters) : undefined;
@@ -283,7 +285,9 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
               <ToggleGroupItem value="ride">{t("Ride")}</ToggleGroupItem>
             </ToggleGroup>
             <p id="start-mode-help" className="text-sm text-muted-foreground">
-              {ride ? t("No finish line: the coach talks time, intensity and zones.") : t("A finish line: the coach manages your reserve to it.")}
+              {ride ? t("No finish line: the coach talks time, intensity and zones.")
+                : noGame ? t("No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.")
+                : t("A finish line: the coach manages your reserve to it.")}
             </p>
           </Field>
           {!ride && <Field className="gap-2">

@@ -80,7 +80,8 @@ The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)
   (recovery under 55 %, endurance to 75 %, tempo to 90 %, threshold to 105 %, VO2 max to 120 %, anaerobic above).
   With a zone named in the question: `go` in it, `partial` one zone off, `no` further.
 
-In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to.
+In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to. So it does
+in a race when the distance left or the speed is unknown, as without a game: the code then adds that the finish is left out.
 
 **Warning signs override a decision to push.** If the heart rate is at least the rider's usual heart rate at CP
 while the last 5 minutes and 30 seconds are well under CP (under 80 % and 85 %), the rider is working far harder

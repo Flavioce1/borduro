@@ -58,7 +58,9 @@ confirmed.
 
 Works with the rider's own trainer and sensors and nothing else
 ([`src/game/sensorsOnly.ts`](../src/game/sensorsOnly.ts)). The coach follows the power, the heart rate and the reserve.
-Nobody tells it the distance left, so *"Attack?"* needs a duration in the question: *"+80 W for 2 min?"*.
+No game gives it the distance left or the speed, so it cannot count the finish: **Attack?** tells how long you can hold that
+power, and that the finish is left out. A distance left typed during the race stays as you typed it. Choose **Ride** on the
+start screen, which has no finish, or put a duration in the question: *"+80 W for 2 min?"*.
 
 As long as no game is seen, the race window, the review, the history and its export say **Sensors only**. A game seen
 later in the race gives it its name, even if it is closed before the end. Zwift is seen by its program, its ride file, its

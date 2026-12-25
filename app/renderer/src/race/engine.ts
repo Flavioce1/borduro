@@ -604,7 +604,9 @@ export class RaceEngine {
   inProgress(nowMs = Date.now()): RaceInProgress {
     const session = this.session.snapshot();
     const finishLine = this.distance.finishSnapshot();
-    const remainingM = this.progress()?.remainingM;
+    const progress = this.progress();
+    // A distance typed that no speed moves on would be offered as the distance to go when the race is resumed.
+    const remainingM = progress?.still ? undefined : progress?.remainingM;
     const doneM = this.doneM();
     const demo = this.source.kind === "demo" ? this.source : undefined;
     return {
