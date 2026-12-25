@@ -49,9 +49,12 @@ export function rankVoices<T extends VoiceInfo>(voices: readonly T[], language: 
   return voices
     .map((voice) => ({ voice, score: voiceScore(voice, language) }))
     .filter(({ score }) => score > -Infinity)
-    .sort((a, b) => b.score - a.score || a.voice.name.localeCompare(b.voice.name))
+    .sort((a, b) => b.score - a.score || a.voice.name.localeCompare(b.voice.name, language))
     .map(({ voice }) => voice);
 }
+
+/** A system voice as the rider reads it: Windows ends the name with the language, in English ("Microsoft Hortense - French (France)"). */
+export const systemVoiceLabel = (name: string, language: Language) => (language === "en" ? name : name.replace(/ - .*$/, ""));
 
 /** True when the voice is one of the downloaded high-quality ones. */
 export const isHighQualityVoice = (voice: VoiceInfo) => HIGH_QUALITY.test(voice.name);

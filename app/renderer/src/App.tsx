@@ -6,6 +6,7 @@ import type { PendingRace, ProfileMessage, RestoreMessage, ResumeMessage, RideMo
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
+import { useMessage } from "./lib/message";
 import { crossFade } from "./lib/motion";
 import { goToScreenStart } from "./lib/screenStart";
 import { demoRace } from "../../../src/demo/demoRace";
@@ -33,12 +34,12 @@ export function App() {
   const [startupError, setStartupError] = useState(false);
   const [journalError, setJournalError] = useState(false);
   const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
-  /** The race left by the last session: offered to resume, or saved as interrupted (see src/race/resume.ts). */
+  /** The race left by the last session: offered to resume, or saved in the history (see src/race/resume.ts). */
   const [pending, setPending] = useState<PendingRace>();
   /** Looked for on the disk, found or not: until then, the page of a race that crashed could start another over it. */
   const [pendingRead, setPendingRead] = useState(false);
   /** What went wrong with that race, for the rider. */
-  const [pendingError, setPendingError] = useState("");
+  const [pendingError, setPendingError] = useMessage();
   const [resuming, setResuming] = useState(false);
   /** A race to open straight away in the history. */
   const [journalFocus, setJournalFocus] = useState<string>();
@@ -65,7 +66,7 @@ export function App() {
   }, []);
 
   // The language is module state read by t(): set it before any child renders.
-  const language = settings?.language ?? "en";
+  const language = settings?.language ?? window.coach.language;
   setLanguage(language);
   setPreferredVoice(settings?.voiceName ?? "");
   // Interface sounds follow the settings too; nothing plays before they are loaded.
@@ -194,8 +195,8 @@ export function App() {
         .setSettings({ recentKm: pushRecentKm(settings.recentKm, raceDistanceM / 1000) })
         .then(setSettings, () => undefined);
     }
-    // A race left by the last session and not settled is saved as interrupted by the main process before the new
-    // one overwrites it (see RaceInProgressStore).
+    // A race left by the last session and not settled is saved to the journal by the main process before the new one
+    // overwrites it (see RaceInProgressStore).
     if (pending) {
       setPending(undefined);
       setTimeout(bumpJournal, 1000);
@@ -248,7 +249,7 @@ export function App() {
   const resume = async () => {
     if (!profile?.ok || !settings || pending?.kind !== "resumable" || resuming) return;
     setResuming(true);
-    setPendingError("");
+    setPendingError();
     try {
       const message = await window.coach.resumeRace();
       if (!message) throw new Error("No race in progress");
@@ -275,7 +276,7 @@ export function App() {
     try {
       const journal = await window.coach.endPendingRace(action);
       setPending(undefined);
-      setPendingError("");
+      setPendingError();
       if (journal) {
         bumpJournal();
         setJournalFocus(journal.date);
@@ -394,7 +395,9 @@ export function App() {
             <p>
               {pending.journal.mode === "ride"
                 ? t("The ride of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })
-                : t("The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })}
+                : pending.journal.interrupted
+                  ? t("The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.", { date: raceDate(pending.journal) })
+                  : t("The race of {date} is saved in the history.", { date: raceDate(pending.journal) })}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => {

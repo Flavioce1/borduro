@@ -26,7 +26,7 @@ export interface InProgressOffer {
   race: Extract<PendingRace, { kind: "resumable" }>;
   resuming: boolean;
   /** What went wrong with the last button pressed, or empty. */
-  error: string;
+  error?: string;
   onResume: () => void;
   onSave: () => void;
   onDiscard: () => void;
@@ -34,6 +34,8 @@ export interface InProgressOffer {
 
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
+/** Read on screen, another ride is one seen this close to its start: a longer one is the last ride, back after its results. */
+const NEW_RIDE_M = 500;
 
 export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onDemo, onProfile, onSettings, inProgress }: {
   profile?: ProfileMessage;
@@ -112,7 +114,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
     else if (Date.now() - idleSince.current >= NEW_RIDE_IDLE_MS) setSeenIdle(true);
   }, [riding]);
   const rideStartMs = freshFit?.rideStartMs ?? reading?.rideStartMs;
-  const newRide = lastRaceEndMs === undefined || (rideStartMs !== undefined ? rideStartMs > lastRaceEndMs : seenIdle);
+  const newRide = lastRaceEndMs === undefined
+    || (rideStartMs !== undefined ? rideStartMs > lastRaceEndMs : seenIdle && (reading?.distanceM ?? 0) <= NEW_RIDE_M);
   // The route's finish in ride metres: where earlier rides logged it, else lead-in + length.
   const learnedFinishM =
     freshLogRoute && course?.finish?.basis === "learned" && Math.abs(course.route.routeM - freshLogRoute.routeDistanceM) <= 1 && Math.abs(course.route.leadinM - freshLogRoute.leadinM) <= 1
@@ -201,6 +204,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
         : undefined;
   // A sensor and no sign of a game: the race can start, but nothing will tell the coach how far the finish is.
   const noGame = power.state === "connected" && screen !== undefined && !screen.game && zwiftSummary === undefined;
+  // Nor will a game whose numbers are not read.
+  const notRead = power.state === "connected" && otherGame !== undefined && !readScreen;
 
   // Before the ride only: the course from its start to the finish (one lap in a ride), from the rider's earlier rides.
   const brief = course?.profile && !otherGame && !freshFit && (ride || meters > 0) ? courseBrief(course.profile, ride ? rideBriefEndM(course.profile) : meters) : undefined;
@@ -217,7 +222,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   const courseProfile = course?.profile;
   const plan = useMemo<PlanStatus | undefined>(() => {
     if (!showPlan) return undefined;
-    if (otherGame) return { ok: false, reason: "other-game" };
+    if (otherGame) return { ok: false, reason: "other-game", game: otherGame };
     if (!loaded) return { ok: false, reason: "no-profile" };
     return pacePlan({ course: courseProfile, toM: meters, model: loaded.model, weightKg, bests: loaded.rider });
   }, [showPlan, otherGame, loaded, courseProfile, meters, weightKg]);
@@ -292,6 +297,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
             <p id="start-mode-help" className="text-sm text-muted-foreground">
               {ride ? t("No finish line: the coach talks time, intensity and zones.")
                 : noGame ? t("No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.")
+                : notRead ? t("{game} is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.", { game: otherGame })
                 : t("A finish line: the coach manages your reserve to it.")}
             </p>
           </Field>

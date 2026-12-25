@@ -382,6 +382,11 @@ describe("voice input in the main process", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(published.map((s) => s.state)).toContain("downloading");
     expect(published.some((s) => s.percent === 40)).toBe(true);
+
+    // The rider chooses French: why it failed was told in English.
+    setLanguage("fr");
+    voice.forgetFailures();
+    expect((await voice.status()).message).toMatch(/^Les questions à la voix ont besoin d’un modèle vocal/);
   });
 
   it.skipIf(process.platform === "win32")("says that the processor is too old, in the answer then in the status, once the engine was stopped by it", async () => {

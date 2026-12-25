@@ -1,8 +1,10 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { App } from "../../app/renderer/src/App";
 import { PacePlanPanel } from "../../app/renderer/src/components/PacePlan";
 import type { PendingRace, ZwiftRouteInfo } from "../../app/shared/api";
-import { connectPower, later, openApp, race } from "./app";
+import { t } from "../../app/shared/i18n";
+import { connectPower, fakeDesktop, later, openApp, race } from "./app";
 import { bluetooth } from "./bluetooth";
 
 const start = () => screen.getByRole("button", { name: "Start the race" });
@@ -18,6 +20,20 @@ const riding = () => ({
   progress: { distanceM: 2000, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: Date.now() - 200_000 },
   fileMtimeMs: Date.now(),
   writeIntervalS: undefined,
+});
+
+describe("the first words", () => {
+  it("are in the rider's language, before the settings are read", async () => {
+    let read = true;
+    const { coach } = fakeDesktop({ language: "fr" }, { getSettings: () => (read ? new Promise(() => undefined) : Promise.reject(new Error("No settings"))) });
+    const { unmount } = render(<App />);
+    expect(screen.getByRole("status")).toHaveTextContent(t("Loading Borduro…", undefined, "fr"));
+    unmount();
+    read = false;
+    render(<App />);
+    expect(coach.language).toBe("fr");
+    expect(await screen.findByRole("alert")).toHaveTextContent(t("Could not load settings.", undefined, "fr"));
+  });
 });
 
 describe("start screen", () => {
@@ -212,6 +228,19 @@ describe("a race left by the last session", () => {
   it("says how long ago it was saved, in hours when the game went on recording", async () => {
     await openApp({}, { pendingRace: async () => ({ ...left(), reason: "game-file-growing", savedAtMs: Date.now() - 11_530_000 }) });
     expect(screen.getByTestId("race-in-progress")).toHaveTextContent("saved 3 h 12 min ago · the game is still recording this ride");
+  });
+
+  it.each([
+    ["as interrupted, when it stopped on the way", { ...race(), interrupted: true }, /^The race of .* stopped when Borduro closed\. It is saved in the history as interrupted\.$/],
+    ["as any other, when its finish was crossed", race(), /^The race of .* is saved in the history\.$/],
+  ])("is said to be saved %s", async (_how, journal, text) => {
+    const { races, rider } = await openApp({}, { pendingRace: async () => ({ kind: "interrupted", journal }) });
+    races.push(journal);
+    const message = screen.getByTestId("race-interrupted");
+    expect(within(message).getByText(text)).toBeVisible();
+    await rider.click(within(message).getByRole("button", { name: "Review it" }));
+    await screen.findByRole("button", { name: "Back to history" });
+    expect(screen.queryAllByTestId("interrupted-note")).toHaveLength(journal.interrupted ? 1 : 0);
   });
 
   it("holds back the automatic start", async () => {

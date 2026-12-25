@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { fmtClock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../app/renderer/src/format";
+import { fmtClock, fmtDecimal, fmtDuration, fmtField, fmtFixed, fmtInt, fmtKm, parsePositive } from "../app/renderer/src/format";
 import { setLanguage } from "../app/shared/i18n";
 import { countryAlpha2, countryFlag } from "../src/rivals/country";
 
@@ -29,6 +29,9 @@ describe("a number typed by the rider", () => {
   it("accepts a decimal comma or point", () => {
     expect(parsePositive(" 42,5 ")).toBe(42.5);
     expect(parsePositive("42.5")).toBe(42.5);
+  });
+  it("comes back as it is typed in the language", () => {
+    expect([fmtField(72.5), fmtField(1200), fmtField(72.5, "fr"), fmtField(1200, "fr")]).toEqual(["72.5", "1200", "72,5", "1200"]);
   });
   it.each(["", "0", "-3", "abc", "1,2,3", "Infinity"])("refuses %j", (text) => expect(parsePositive(text)).toBeUndefined());
 });

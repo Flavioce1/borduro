@@ -93,11 +93,24 @@ describe("answers on a known road", () => {
     expect(fr.quickText).toMatch(/^Montée dans 1 km : 2 km à 4 %, environ/);
   });
 
+  it("gives a climb no time at a stop or while coasting: nobody climbs at that effort", () => {
+    const ahead = (avg3min: number, course: CourseContext) => {
+      const r = prepareAnswer("what's ahead?", { ...ctx, power: { status: "ok", value: 0 }, avg30s: 0, avg3min, course });
+      if (r.kind !== "ready") throw new Error(r.text);
+      expect(roundTrip(r.request)).toEqual(r.request);
+      return r.quickText;
+    };
+    expect(ahead(2, course)).toBe("Climb in 1 km: 2 km at 4%.");
+    expect(ahead(180, course)).toMatch(/^Climb in 1 km: 2 km at 4%, about \d+ min/);
+    // Coasting is how a descent is ridden.
+    expect(ahead(2, { profile: loop, road, positionM: LEADIN_M + 5500 })).toMatch(/^On a descent: 1 km at 5%, about 1 min \d+ s\.$/);
+  });
+
   it("refuses what's ahead on an unknown road, or a profile whose passes disagree", () => {
     expect(prepareAnswer("what's ahead?", ctx)).toMatchObject({ kind: "refuse", text: expect.stringContaining("unknown") });
     const low = { ...course, profile: { ...finish, confidence: "low" as const } };
     expect(prepareAnswer("what's ahead?", { ...ctx, course: low }).kind).toBe("refuse");
-    expect(prepareAnswer("qu'est-ce qui arrive ?", { ...ctx, language: "fr" })).toMatchObject({ kind: "refuse", text: expect.stringContaining("inconnue") });
+    expect(prepareAnswer("qu'est-ce qui arrive ?", { ...ctx, language: "fr" })).toMatchObject({ kind: "refuse", text: expect.stringContaining("Parcours inconnu") });
   });
 
   it("estimates the time to the finish on the road, and says which basis it used", () => {
@@ -158,7 +171,7 @@ describe("answers on a known road", () => {
     expect(ahead.quickText).toBe("On a climb: 0.5 km at 6%. The known road stops there, the climb goes on.");
     expect(ahead.note).toBe("The known road stops there, the climb goes on.");
     expect(quick("qu'est-ce qui arrive ?", { course: known(5000), language: "fr" }).quickText).toBe(
-      "Montée en cours : 0,5 km à 6 %. La route connue s'arrête là, la montée continue.",
+      "Montée en cours : encore 500 m à 6 %. La montée continue après, mais je ne connais pas la suite.",
     );
     // Known to the end of the route, with a finish a little further.
     const whole = { course: known(12_000), progress: { remainingM: 7650, speedKmh: 15 } };
@@ -183,7 +196,7 @@ describe("answers on a known road", () => {
 
   it("writes a quiet road and a climb under way", () => {
     expect(aheadText({ withinKm: 5, features: [] })).toBe("Nothing steep in the next 5 km.");
-    expect(aheadText({ withinKm: 2.5, features: [], finishInKm: 2.5 }, "fr")).toBe("Rien de marqué jusqu'à l'arrivée, dans 2,5 km.");
+    expect(aheadText({ withinKm: 2.5, features: [], finishInKm: 2.5 }, "fr")).toBe("Rien de raide jusqu’à l’arrivée, dans 2,5 km.");
     expect(aheadText({ withinKm: 3, features: [{ kind: "climb", inKm: 0, lengthKm: 0.8, gradePct: 6.2, estS: 150 }] })).toBe(
       "On a climb: 0.8 km at 6.2%, about 2 min 30 s.",
     );

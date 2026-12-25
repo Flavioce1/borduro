@@ -1,7 +1,8 @@
-import type { Rectangle } from "electron";
+import type { MenuItemConstructorOptions, Rectangle } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hiddenMenu } from "../app/main/platform";
+import { appMenu } from "../app/main/platform";
 import { boundsForPage, RACE_EXPANDED_SIZE, RACE_SIZE, RaceWindow, type WindowHost } from "../app/main/raceWindow";
+import { setLanguage } from "../app/shared/i18n";
 
 const WORK_AREA: Rectangle = { x: 0, y: 0, width: 1920, height: 1040 };
 
@@ -163,11 +164,22 @@ describe("race window", () => {
 });
 
 describe("menu", () => {
+  const rolesOf = (platform: NodeJS.Platform) =>
+    appMenu(platform).flatMap((item) => (Array.isArray(item.submenu) ? item.submenu.map((entry) => entry.role) : []));
+
   it("holds no key that ends a race on Windows and Linux", () => {
-    for (const platform of ["win32", "linux"] as const) {
-      const roles = hiddenMenu(platform)?.flatMap((item) => (Array.isArray(item.submenu) ? item.submenu.map((entry) => entry.role) : []));
-      expect(roles).toEqual(["zoomIn", "zoomOut", "resetZoom"]);
-    }
-    expect(hiddenMenu("darwin")).toBeUndefined();
+    for (const platform of ["win32", "linux"] as const) expect(rolesOf(platform)).toEqual(["zoomIn", "zoomOut", "resetZoom"]);
+  });
+
+  it("follows the language of the rider on macOS", () => {
+    // An item without a label of its own would get Electron's, in English.
+    const labels = (items: MenuItemConstructorOptions[]): (string | undefined)[] =>
+      items.flatMap((item) => (item.type === "separator" ? [] : [item.label, ...(Array.isArray(item.submenu) ? labels(item.submenu) : [])]));
+    const english = labels(appMenu("darwin"));
+    setLanguage("fr");
+    const french = labels(appMenu("darwin"));
+    setLanguage("en");
+    expect(french).toContain("Quitter Borduro");
+    expect(french.filter((label, i) => label === undefined || label === english[i])).toEqual(["Borduro", "Services", "Substitutions"]);
   });
 });

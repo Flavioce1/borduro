@@ -55,12 +55,21 @@ describe("what the image of a race says", () => {
     // Nor does anything say, without a game, that the distance typed was ridden.
     expect(labels({ ...old, game: undefined, sensorsOnly: true })).toEqual(["Time ridden"]);
     expect(raceImage({ ...old, mode: "ride", raceDistanceM: 0 }, ALL)).toMatchObject({ kind: "Ride", title: "Indoor ride" });
+    // The game's power was never read: no time was measured either.
+    const unread = { ...race, summary: { durationS: 0, avgPower: undefined, minBalancePercent: 100, gapS: 0 } };
+    expect(labels(unread)).toEqual(["Distance"]);
+    expect(labels({ ...unread, road: undefined, game: undefined, sensorsOnly: true })).toEqual([]);
   });
 
   it("speaks French, and says when the race is a demo", () => {
     setLanguage("fr");
     expect(raceImage(race, NOTHING_PERSONAL)).toMatchObject({ kind: "Course", date: "20 décembre 2026", relief: { end: "31,6 km" } });
     expect(raceImage({ ...race, source: "replay ride.fit" }, NOTHING_PERSONAL).kind).toBe("Démo");
+  });
+
+  it("gives the time its distance took, when the ride began before its power was measured", () => {
+    const joined = { ...race, road: { distanceM: 31_640, timeS: 3081 } };
+    expect(raceImage(joined, NOTHING_PERSONAL).figures).toMatchObject([{ value: "31.6" }, { label: "Time ridden", value: "51:21" }, { value: "244" }]);
   });
 
   it("averages a long curve without filling its holes", () => {

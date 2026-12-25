@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { keyLabel } from "../app/renderer/src/shortcuts";
+import { setLanguage } from "../app/shared/i18n";
 import {
   acceleratorFromKey,
   BUILTIN_SHORTCUTS,
@@ -69,6 +71,25 @@ describe("a key pressed in the picker", () => {
     expect(acceleratorFromKey(press("Shift", { shiftKey: true }), "darwin")).toBeUndefined();
     expect(acceleratorFromKey(press("Meta", { metaKey: true }), "darwin")).toBeUndefined();
     expect(acceleratorFromKey(press("BrowserBack"), "win32")).toBeUndefined();
+  });
+});
+
+describe("the name of a key", () => {
+  afterEach(() => {
+    setLanguage("en");
+    vi.unstubAllGlobals();
+  });
+
+  it("is the one a French keyboard has, once the rider chose French", () => {
+    vi.stubGlobal("window", { coach: { platform: "win32" } });
+    setLanguage("fr");
+    const label = (key: string, extra?: Partial<KeyPress>) => keyLabel(acceleratorFromKey(press(key, extra), "win32") ?? "");
+    const keys = ["Enter", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "PrintScreen", " ", "+", "F13", "MediaTrackNext"];
+    expect(keys.map((key) => label(key))).toEqual([
+      "Entrée", "Retour arrière", "Suppr", "Inser", "Début", "Fin", "Page précédente", "Page suivante", "Impr. écran", "Barre d’espace", "+", "F13", "Piste suivante",
+    ]);
+    expect(label("5", { code: "Numpad5" })).toBe("Pavé numérique 5");
+    expect(label("+", { code: "NumpadAdd", ctrlKey: true, shiftKey: true })).toBe("Ctrl Maj Pavé numérique +");
   });
 });
 

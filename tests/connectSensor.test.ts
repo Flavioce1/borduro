@@ -117,7 +117,7 @@ describe("connecting a power sensor", () => {
     const { values, log } = await connectTo("power", { cycling_power: { cycling_power_measurement: measurement } });
     measurement.send(0);
     expect(values).toEqual([]);
-    expect(log.at(-1)).toContain("Unreadable power data");
+    expect(log.at(-1)).toBe("Unreadable power data: message cut short");
     measurement.send(...u16(0), ...u16(210));
     expect(values).toEqual([["power", 210]]);
   });

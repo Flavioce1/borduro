@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   ALERT_CAP_S,
   AlertMonitor,
@@ -9,6 +9,8 @@ import {
   type AlertInput,
   type CoachAlert,
 } from "../src/coach/alerts";
+import { alertTitle } from "../app/renderer/src/screens/Race";
+import { setLanguage } from "../app/shared/i18n";
 import type { CourseContext } from "../src/coach/ahead";
 import { prepareAnswer } from "../src/coach/answer";
 import type { LiveFacts } from "../src/coach/live";
@@ -32,9 +34,15 @@ interface Situation {
   pct?: number;
   live?: Partial<LiveFacts>;
   mode?: "race" | "ride";
+  fileActive?: AlertInput["fileActive"];
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
+  speedKmh?: number;
+  lastPowerW?: number;
+  onScreen?: AlertInput["onScreen"];
   course?: CourseContext;
+  /** Nobody rides the race any more. */
+  over?: boolean;
 }
 
 const freshPower: Partial<LiveFacts> = { powerW: 260, avg30sW: 260, avg3minW: 255, avg5minW: 250, hr: 150 };
@@ -64,9 +72,14 @@ class Ride {
           model,
           balanceJ: (pct / 100) * model.wPrime,
           live: { balancePercent: Math.round(pct), ...(s.live ?? freshPower) },
+          ...(s.fileActive && { fileActive: s.fileActive }),
           rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
+          ...(s.speedKmh !== undefined && { speedKmh: s.speedKmh }),
+          ...(s.lastPowerW !== undefined && { lastPowerW: s.lastPowerW }),
+          ...(s.onScreen && { onScreen: s.onScreen }),
           ...(s.course && { course: s.course }),
+          ...(s.over && { over: true }),
         },
         this.gate,
       );
@@ -123,6 +136,18 @@ describe("reserve thresholds", () => {
     expect(said[0]?.text).toBe("Reserve empty. 250 W max for the next 20 minutes.");
   });
 
+  it("says nothing over the final sprint: the last 20 seconds at the speed of the moment", () => {
+    const said = (pct: number, remainingM: number, speedKmh: number) => rules(new Ride().ride(5, { pct, progress: { remainingM, speedKmh: 45 }, speedKmh }));
+    // 330 m at 64 km/h take 19 s, even if the last minutes went at 45.
+    expect(said(45, 330, 64)).toEqual([]);
+    expect(said(8, 60, 64)).toEqual([]);
+    // A sprint started too early: there is still time to ease off.
+    expect(said(45, 400, 64)).toEqual(["reserve-below-50"]);
+    expect(said(8, 300, 45)).toEqual(["reserve-below-10"]);
+    // A ride has no line to sprint to.
+    expect(rules(new Ride().ride(5, { pct: 8, mode: "ride", progress: null, speedKmh: 64 }))).toEqual(["reserve-below-10"]);
+  });
+
   it("never reads a frozen reserve: no alert while power is lost", () => {
     const r = new Ride();
     expect(rules(r.ride(4, { pct: 20, live: powerLost }))).toEqual([]);
@@ -139,6 +164,16 @@ describe("reserve back", () => {
     expect(said[0]?.text).toBe("Reserve back to 60%: you can go again.");
   });
 
+  it("does not tell a rider who is already attacking that they can go again", () => {
+    const r = new Ride();
+    const easy = { powerW: 120, avg30sW: 120, avg3minW: 200, avg5minW: 200, hr: 140 };
+    expect(rules(r.ride(5, { pct: 30 }))).toEqual(["reserve-below-50"]);
+    // The reserve is back, but another alert was said less than 90 s ago. The next attack starts before they are over.
+    expect(r.ride(70, { pct: 75, live: easy })).toEqual([]);
+    expect(r.ride(30, { pct: 65, live: { ...easy, powerW: 480 } })).toEqual([]);
+    expect(rules(r.ride(5, { pct: 61, live: easy }))).toEqual(["reserve-back-60"]);
+  });
+
   it("leaves the reserve alone once the finish line is crossed", () => {
     const r = new Ride();
     const arrived = { remainingM: 0, speedKmh: 30 };
@@ -146,6 +181,14 @@ describe("reserve back", () => {
     // Emptied in the last metres, then back up while riding home: no power to hold, and nothing to go for again.
     expect(r.ride(300, { pct: 8, progress: arrived })).toEqual([]);
     expect(r.ride(600, { pct: 70, progress: arrived })).toEqual([]);
+  });
+
+  it("does not send off again a rider who stopped, until they pedal", () => {
+    const r = new Ride();
+    r.ride(5, { pct: 30 });
+    const stopped = { powerW: 0, avg30sW: 0, avg3minW: 80, avg5minW: 150, hr: 110 };
+    expect(r.ride(600, { pct: 70, live: stopped })).toEqual([]);
+    expect(rules(r.ride(5, { pct: 70 }))).toEqual(["reserve-back-60"]);
   });
 
   it("says nothing when the reserve never dipped", () => {
@@ -161,6 +204,33 @@ describe("reserve back", () => {
     const warning = { powerW: 150, avg30sW: 150, avg3minW: 150, avg5minW: 150, hr: 170 };
     const said = r.ride(300, { pct: 70, live: warning });
     expect(rules(said)).toEqual(["caution-hr-high-for-power"]);
+  });
+});
+
+describe("a race nobody rides any more", () => {
+  const kmToGo = (km: number) => ({ remainingM: km * 1000, speedKmh: 36 });
+  const warning = { powerW: 150, avg30sW: 150, avg3minW: 150, avg5minW: 150, hr: 170 };
+
+  it.each([
+    ["past the finish line", { progress: kmToGo(0) }],
+    ["given up before it", { progress: kmToGo(4.9), over: true }],
+  ])("keeps to the warning signs %s", (_where, left) => {
+    const r = new Ride();
+    expect(rules(r.ride(10, { pct: 30, progress: kmToGo(5.1) }))).toEqual(["reserve-below-50"]);
+    // Neither the kilometres that were left, nor a reserve that empties or fills, nor a trainer that falls asleep.
+    expect(r.ride(200, { pct: 8, ...left })).toEqual([]);
+    expect(r.ride(200, { pct: 70, ...left })).toEqual([]);
+    expect(r.ride(600, { pct: 70, live: powerLost, ...left })).toEqual([]);
+    expect(rules(r.ride(60, { pct: 70, live: warning, ...left }))).toEqual(["caution-hr-high-for-power"]);
+  });
+
+  it("starts the next race without the news of the last one, and says a signal still lost then", () => {
+    const r = new Ride();
+    r.ride(10, { pct: 30, progress: kmToGo(5.1) });
+    r.ride(120, { pct: 95, progress: kmToGo(4.9), over: true });
+    expect(r.ride(100, { pct: 95, progress: kmToGo(11) })).toEqual([]);
+    r.ride(60, { pct: 95, live: powerLost, progress: kmToGo(10), over: true });
+    expect(rules(r.ride(10, { pct: 95, live: powerLost, progress: kmToGo(11) }))).toEqual(["power-lost"]);
   });
 });
 
@@ -249,6 +319,41 @@ describe("sensor lost and back", () => {
     r.ride(10);
     expect(r.ride(20, { live: powerLost })).toEqual([]);
   });
+
+  it("lets a power meter sleep at a stop, and only misses it once the rider rides on without it", () => {
+    const silent = { live: powerLost, lastPowerW: 0 };
+    const r = new Ride();
+    r.ride(30);
+    // Coasting to a stop, three minutes there, then the meter wakes up with the pedals.
+    expect(r.ride(40, { ...silent, speedKmh: 20 })).toEqual([]);
+    expect(r.ride(180, { ...silent, speedKmh: 0 })).toEqual([]);
+    expect(r.ride(60)).toEqual([]);
+    // At the next stop it dies: said when it matters, on leaving.
+    expect(r.ride(180, { ...silent, speedKmh: 0 })).toEqual([]);
+    expect(rules(r.ride(5, { ...silent, speedKmh: 15 }))).toEqual(["power-lost"]);
+  });
+
+  it("still says a signal lost while coasting, a little later", () => {
+    const r = new Ride();
+    r.ride(30);
+    const said = r.ride(60, { live: powerLost, lastPowerW: 0, speedKmh: 45 });
+    expect(said.map((a) => [a.rule, a.atS])).toEqual([["power-lost", 75]]);
+  });
+
+  it("says at once that a game is no longer read, at a stop too: no sensor is asleep", () => {
+    const r = new Ride();
+    r.ride(30);
+    const said = r.ride(60, { live: { lost: ["power", "hr"] }, lastPowerW: 0, speedKmh: 0, onScreen: { power: true, hr: true } });
+    expect(said.map((a) => [a.rule, a.atS])).toEqual([["power-unread", 35]]);
+  });
+
+  it("says nothing of it once the finish line is crossed: the rider gets off", () => {
+    const finished = { remainingM: 0, speedKmh: 30 };
+    const r = new Ride();
+    r.ride(30);
+    expect(r.ride(20, { live: { lost: ["power", "hr"] }, progress: finished })).toEqual([]);
+    expect(r.ride(60, { progress: finished })).toEqual([]);
+  });
 });
 
 describe("a signal lost before the app was restarted", () => {
@@ -287,6 +392,7 @@ describe("a second loss of the signal", () => {
 });
 
 describe("race milestones", () => {
+  afterEach(() => setLanguage("en"));
   const at = (km: number) => ({ remainingM: km * 1000, speedKmh: 36 });
 
   it("says 5, 2 and 1 km to go with the power to hold to the line", () => {
@@ -295,6 +401,7 @@ describe("race milestones", () => {
     const five = r.ride(1, { pct: 80, progress: at(4.95) });
     // 250 W + 16 kJ over 495 s.
     expect(five.map((a) => a.text)).toEqual(["5 km to go: you can hold 282 W to the line."]);
+    expect(five.map(alertTitle)).toEqual(["5 km to go"]);
     r.ride(100, { pct: 80, progress: at(3) });
     expect(rules(r.ride(1, { pct: 80, progress: at(1.98) }))).toEqual(["to-go-2km"]);
     r.ride(100, { pct: 80, progress: at(1.4) });
@@ -411,6 +518,21 @@ describe("race milestones", () => {
     expect(heard[1]!.atS - heard[0]!.atS).toBeGreaterThanOrEqual(20);
   });
 
+  it.each([
+    ["en", "4.2 km to go: you can hold 273 W to the line.", "4.2 km to go"],
+    ["fr", "Plus que 4,2 km : tu peux tenir 273 W jusqu’à la ligne.", "4,2\u00a0km à faire"],
+  ] as const)("gives the distance there is by then when another alert held it back (%s)", (language, sentence, title) => {
+    const r = new Ride();
+    for (let remainingM = 5200; remainingM > 4000; remainingM -= 5) {
+      r.ride(0.5, { pct: remainingM > 5100 ? 80 : 49, language, progress: { remainingM, speedKmh: 36 } });
+    }
+    // 50 % passed at 5.1 km: the milestone waits for the cap, 900 m.
+    expect(rules(r.heard)).toEqual(["reserve-below-50", "to-go-5km"]);
+    const late = r.heard[1] as CoachAlert;
+    setLanguage(language);
+    expect([late.text, alertTitle(late)]).toEqual([sentence, title]);
+  });
+
   it("still drops 1 km to go if it would be far too late", () => {
     const r = new Ride();
     r.ride(1, { progress: at(1.2) });
@@ -446,7 +568,7 @@ describe("ride: above critical power", () => {
     const barelyOver = { powerW: 252, avg30sW: 252, avg3minW: 252, avg5minW: 252, hr: 150 };
     const said = (language: "en" | "fr") => new Ride().ride(301, { mode: "ride", progress: null, live: barelyOver, language }).map((a) => a.text);
     expect(said("en")).toEqual(["Above your critical power for 5 minutes: at this pace you can hold about 1 h 7 min more."]);
-    expect(said("fr")).toEqual(["Au-dessus de ta puissance critique depuis 5 minutes : à ce rythme, tu tiens encore environ 1 h 7 min."]);
+    expect(said("fr")).toEqual(["Au-dessus de ton seuil depuis 5 min : à ce rythme, tu tiens encore environ 1 h 7 min."]);
   });
 
   it("gives the same time as the answer to a question, the rider's best efforts included", () => {
@@ -457,6 +579,13 @@ describe("ride: above critical power", () => {
     const answer = prepareAnswer("how long can I hold this?", { model, balanceJ: model.wPrime, mode: "ride", rider: sprinter, power: { status: "ok", value: 500 }, avg30s: 500 });
     expect(answer.kind === "ready" && answer.quickText).toBe("About 30 s at 500 W.");
     expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace you can hold less than a minute more."]);
+  });
+
+  it("says it in French, and in hours past sixty minutes", () => {
+    const over = (watts: number) =>
+      new Ride().ride(301, { mode: "ride", progress: null, language: "fr", live: { powerW: watts, avg30sW: watts, hr: 160 } }).map((a) => a.text);
+    const head = "Au-dessus de ton seuil depuis 5 min : à ce rythme, tu tiens encore";
+    expect([700, 300, 253].map(over)).toEqual([[`${head} moins d’une minute.`], [`${head} environ 7 min.`], [`${head} environ 1 h 5 min.`]]);
   });
 
   it("starts over when power is lost, and never in a race", () => {
@@ -499,6 +628,7 @@ describe("the monitor's limits", () => {
     expect(r.ride(5, { pct: 49, language: "fr" }).map((a) => a.text)).toEqual(["Réserve sous 50 %. Reste sous 260 W jusqu’à l’arrivée."]);
     r.ride(200, { pct: 49, language: "fr" });
     expect(r.ride(6, { pct: 49, language: "fr", live: powerLost }).map((a) => a.text)).toEqual(["Signal de puissance perdu : les chiffres sont en pause."]);
+    expect(r.ride(100, { pct: 49, language: "fr", live: powerLost, fileActive: { power: true } }).map((a) => a.text)).toEqual(["La puissance enregistrée par le jeu est revenue."]);
     const ride = new Ride();
     expect(ride.ride(5, { pct: 20, language: "fr", mode: "ride", progress: null }).map((a) => a.text)).toEqual([
       "Réserve sous 25 %. 253 W max sur les 20 prochaines minutes.",

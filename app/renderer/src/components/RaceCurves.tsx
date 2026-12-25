@@ -35,6 +35,8 @@ const AXIS_H = 24;
 /** Side of a mark's target, and the height of a row of marks. */
 const MARK_SIZE = 24;
 const MARK_ROWS_MAX = 3;
+/** Pieces of advice named by a mark that stands for several. */
+const LISTED_MAX = 6;
 
 type Series = readonly (number | null)[];
 
@@ -65,17 +67,44 @@ interface Plot {
   height: number;
 }
 
-/** Marks too close to sit side by side go up a row. */
+/** One mark: a piece of advice, or several too close together to have a mark each. */
+interface PlacedMark {
+  advice: [AdviceMark, ...AdviceMark[]];
+  x: number;
+  row: number;
+}
+
+/**
+ * Marks too close to sit side by side go up a row. Once the rows are full, the mark at the top stands for the advice that
+ * follows it as well: piled up, most marks of a long ride would be out of reach.
+ */
 function placeMarks(marks: readonly AdviceMark[], xFor: (atS: number) => number) {
-  const rowEnds: number[] = [];
-  const placed = marks.map((mark) => {
+  const placed: PlacedMark[] = [];
+  const lastOfRow: PlacedMark[] = [];
+  for (const mark of marks) {
     const x = xFor(mark.atS);
-    let row = rowEnds.findIndex((end) => x - end >= MARK_SIZE);
-    if (row < 0) row = Math.min(rowEnds.length, MARK_ROWS_MAX - 1);
-    rowEnds[row] = x;
-    return { mark, x, row };
-  });
-  return { placed, rows: rowEnds.length };
+    const free = lastOfRow.findIndex((last) => x - last.x >= MARK_SIZE);
+    const top = lastOfRow[MARK_ROWS_MAX - 1];
+    if (free < 0 && top) {
+      top.advice.push(mark);
+      continue;
+    }
+    const next: PlacedMark = { advice: [mark], x, row: free < 0 ? lastOfRow.length : free };
+    lastOfRow[next.row] = next;
+    placed.push(next);
+  }
+  return { placed, rows: lastOfRow.length };
+}
+
+const several = (advice: PlacedMark["advice"]) => t("{n} pieces of advice", { n: advice.length });
+
+/** What a mark is called: what the coach said, or the subjects of the advice it stands for. */
+function markName(advice: PlacedMark["advice"]): string {
+  const [first] = advice;
+  const said = advice.length > 1
+    ? `${several(advice)}. ${advice.slice(0, LISTED_MAX).map((mark) => mark.label).join(", ")}`
+    : `${first.label}. ${first.text}`;
+  return `${fmtClock(first.atS)}, ${said}`;
 }
 
 /**
@@ -85,6 +114,7 @@ function placeMarks(marks: readonly AdviceMark[], xFor: (atS: number) => number)
 export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: readonly AdviceMark[]; ride: boolean }) {
   const [ref, width] = useWidth();
   const [step, setStep] = useState<number>();
+  /** The mark under the pointer or the keyboard, by its first piece of advice. */
   const [active, setActive] = useState<AdviceMark>();
 
   const count = trace.power.length;
@@ -98,6 +128,7 @@ export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: re
 
   const { placed, rows } = placeMarks(marks, xFor);
   const laneH = rows * MARK_SIZE;
+  const pointed = placed.find(({ advice }) => advice[0] === active)?.advice;
 
   const plots: Plot[] = [];
   let y = laneH;
@@ -161,6 +192,9 @@ export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: re
             {kinds.map((kind) => (
               <li key={kind} className="inline-flex items-center gap-1.5"><MarkDisc kind={kind} />{kindNames[kind]}</li>
             ))}
+            {placed.some(({ advice }) => advice.length > 1) && (
+              <li className="inline-flex items-center gap-1.5"><span className="mark-disc" aria-hidden>2+</span>{t("Several")}</li>
+            )}
           </ul>
         )}
       </div>
@@ -168,8 +202,8 @@ export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: re
         {width > 0 && (
           <>
             <svg width={width} height={height} aria-hidden>
-              {placed.map(({ mark, x, row }) => (
-                <line key={mark.targetId} className="stem" data-active={mark === active} x1={x} x2={x} y1={laneH - row * MARK_SIZE - 2} y2={floorY} />
+              {placed.map(({ advice: [first], x, row }) => (
+                <line key={first.targetId} className="stem" data-active={first === active} x1={x} x2={x} y1={laneH - row * MARK_SIZE - 2} y2={floorY} />
               ))}
               {plots.map((plot) => <PlotMarks key={plot.tone} plot={plot} width={width} xOfStep={xOfStep} cp={trace.cp} />)}
               {shownX !== undefined && !active && <line className="crosshair" x1={shownX} x2={shownX} y1={laneH + TITLE_H} y2={floorY} />}
@@ -198,20 +232,20 @@ export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: re
               onBlur={() => setStep(undefined)}
               onKeyDown={onKey}
             />
-            {placed.map(({ mark, x, row }) => (
+            {placed.map(({ advice, advice: [first], x, row }) => (
               <button
-                key={mark.targetId}
+                key={first.targetId}
                 type="button"
                 className="advice-mark"
                 style={{ left: x, top: laneH - (row + 1) * MARK_SIZE }}
-                aria-label={`${fmtClock(mark.atS)}, ${mark.label}. ${mark.text}`}
-                onPointerEnter={() => setActive(mark)}
+                aria-label={markName(advice)}
+                onPointerEnter={() => setActive(first)}
                 onPointerLeave={() => setActive(undefined)}
-                onFocus={() => setActive(mark)}
+                onFocus={() => setActive(first)}
                 onBlur={() => setActive(undefined)}
-                onClick={() => openAdvice(mark)}
+                onClick={() => openAdvice(first)}
               >
-                <MarkDisc kind={mark.kind} />
+                {advice.length > 1 ? <span className="mark-disc">{advice.length}</span> : <MarkDisc kind={first.kind} />}
               </button>
             ))}
             {shownX !== undefined && shownStep !== undefined && shownS !== undefined && (
@@ -221,8 +255,13 @@ export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: re
                 aria-hidden
                 style={{ left: shownX, top: laneH + TITLE_H }}
               >
-                <p className="text-muted-foreground">{fmtClock(shownS)}{active && ` · ${active.label}`}</p>
-                {active && <p className="mb-1.5 font-[540]">{active.text}</p>}
+                <p className="text-muted-foreground">{fmtClock(shownS)}{pointed && ` · ${pointed.length > 1 ? several(pointed) : pointed[0].label}`}</p>
+                {pointed && (
+                  <div className="mb-1.5 font-[540]">
+                    {pointed.length > 1 ? pointed.slice(0, LISTED_MAX).map((mark) => <p key={mark.targetId}>{fmtClock(mark.atS)} · {mark.label}</p>) : <p>{pointed[0].text}</p>}
+                    {pointed.length > LISTED_MAX && <p>…</p>}
+                  </div>
+                )}
                 {plots.map((plot) => (
                   <p key={plot.tone} className="flex items-center gap-2 whitespace-nowrap">
                     <i className="line-key" data-tone={plot.tone} />

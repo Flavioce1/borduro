@@ -293,6 +293,20 @@ describe("a race without a game", () => {
     const saved = await screen.findByRole("table", { name: "Saved races" });
     expect(within(saved).getAllByText(/km target$/).map((label) => label.textContent)).toEqual(["Sensors only · 20.0 km target", "Zwift live · 23.5 km target"]);
   });
+
+  it("speaks neither of Zwift nor of a course, and gives no reserve before the first power", async () => {
+    const { rider } = await openApp({ recentKm: [20] });
+    await connectPower(rider);
+    await rider.click(button("Start the race"));
+    expect(measures()).toHaveTextContent("W′ reserve—%");
+    await pedal(200);
+    await waitFor(() => expect(measures()).toHaveTextContent("W′ reserve100%"));
+    await rider.click(button(/Show the Nearby riders/));
+    expect(screen.getByRole("main")).toHaveTextContent("Borduro sees no game on this computer, so no other riders either.");
+    expect(screen.getByRole("main")).not.toHaveTextContent(/Zwift|Sauce/);
+    await finish(rider);
+    expect(await screen.findByTestId("share-image")).toHaveTextContent("A picture with the figures. It is made on this computer");
+  });
 });
 
 describe("history", () => {
@@ -322,6 +336,20 @@ describe("history", () => {
     await rider.click(button("Confirm delete"));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Race history");
     expect(within(screen.getByRole("table", { name: "Saved races" })).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("is exported in the words of the rider, not with the names the code gives a verdict or an alert", async () => {
+    const exportJournal = vi.fn(async (_markdown: string) => "journal.md");
+    const { rider, races } = await openApp({ language: "fr" }, { exportJournal });
+    races.push(race({
+      exchanges: [{ atS: 1301, question: "Attaquer", quickText: "Tiens 300 W.", verdict: "go" }],
+      alerts: [{ atS: 1500, rule: "climb-ahead", text: "Garde de la réserve." }],
+    }));
+    await rider.click(button("Journal"));
+    await rider.click(await screen.findByRole("button", { name: "Exporter" }));
+    const lines = exportJournal.mock.calls[0]![0].split("\n").map((line) => line.replace(/\s/g, " "));
+    expect(lines).toContain("  - 21:41 [Oui] « Attaquer » → Tiens 300 W.");
+    expect(lines).toContain("  - 25:00 [Alerte · Montée en vue] Garde de la réserve.");
   });
 
   it("opens every screen from its top, with the keyboard on its title", async () => {

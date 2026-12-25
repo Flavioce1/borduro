@@ -64,6 +64,8 @@ describe("i18n", () => {
   it("translates, fills placeholders and falls back to English", () => {
     expect(t("Untranslated {thing}", { thing: "text" }, "fr")).toBe("Untranslated text");
     expect(t("{a} and {a}", { a: 1 }, "en")).toBe("1 and 1");
+    expect(t("{km} km", { km: 7.5 }, "en")).toBe("7.5 km");
+    expect(t("{km} km", { km: 7.5 }, "fr")).toBe("7,5 km");
   });
 
   it("uses each language's plural rules", () => {

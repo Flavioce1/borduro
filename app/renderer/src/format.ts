@@ -1,5 +1,5 @@
 import { hoursAndMinutes } from "../../../src/duration";
-import { locale } from "../../shared/i18n";
+import { locale, type Language } from "../../shared/i18n";
 
 /** Formatter for the current language, built once per language. */
 function cached<T>(build: (locale: string) => T): () => T {
@@ -34,6 +34,8 @@ export function fmtDuration(s: number): string {
 }
 /** Length of an effort: 300 -> "5 min"; 15 -> "15 s". */
 export const fmtWindow = (windowS: number) => (windowS % 60 === 0 ? `${windowS / 60} min` : fmtDuration(windowS));
+/** A number in a field the rider can change: "72.5" (English) or "72,5" (French), without thousands separator. */
+export const fmtField = (n: number, language?: Language) => n.toLocaleString(locale(language), { useGrouping: false });
 /** Accepts "42,5" as well as "42.5". Returns undefined unless the text is a positive number. */
 export function parsePositive(text: string): number | undefined {
   const n = Number(text.trim().replace(",", "."));

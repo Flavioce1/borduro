@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { t } from "../../../shared/i18n";
 import { sameOrigin } from "../../../shared/address";
 import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, type AiMode, type SecretField, type Settings } from "../../../shared/settings";
+import { useMessage } from "../lib/message";
 import { playSfx } from "../sfx/sfx";
 import { AddressField, validAddress } from "./AddressField";
 
@@ -51,7 +52,7 @@ const modeHint = (mode: AiMode): string =>
     server: t("The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures."),
     anthropic: t("Your key stays on this computer, encrypted, and only goes to Anthropic. Create one in the Claude Console (console.anthropic.com)."),
     openai: t("For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address."),
-    local: t("The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model without a thinking mode (such as llama3.2): it answers in about a second."),
+    local: t("The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model such as gemma4:e4b (6.6 GB) and test it: small models make more mistakes than the computed answers."),
   })[mode];
 
 /**
@@ -67,7 +68,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
   onChange: (patch: Partial<AiFields>) => void;
   onTest: () => Promise<CoachCheck>;
 }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useMessage();
   const [testing, setTesting] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const id = (name: string) => `${idPrefix}-${name}`;
@@ -160,7 +161,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
             const next = event.target.value as AiMode;
             if (!AI_MODES.includes(next)) return;
             onChange({ aiMode: next });
-            setMessage("");
+            setMessage();
             setModels([]);
           }}
         >

@@ -153,6 +153,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A comparison of fourteen free models small enough to run beside a game ([COACH-MODELS.md](docs/COACH-MODELS.md)), with
   the 2,058 answers they gave. None beats the answers the app computes without a model: read one by one, 25 to 44 % of
   what the rider hears with a model holds something false, against 4 % without.
+  The settings now suggest Gemma 4 E4B to those who want one, instead of Llama 3.2 3B, the worst of the six that were read.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
@@ -208,6 +209,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - The French interface was read again text by text. It uses the words of cyclists ("faire la jonction", "aspiration",
   "défaillance") and one word for one thing, and no longer reads like a translation.
+- The answers and alerts the coach computes in French were reworded too: "Limite" instead of "Partiel", "tu peux tenir
+  320 W" instead of "320 W tenables". Aloud, an hour is said as an hour and a figure under two is singular.
 - The installers have names that say which computer they are for (`Borduro-0.1.0-mac-arm64.dmg`,
   `Borduro-0.1.0-windows-setup.exe`…). A **Release** workflow, started by hand, builds and checks them, writes their
   SHA-256 sums and can put them in a draft release.
@@ -330,6 +333,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
   answered with the watts of an attack. So is one who only says "Dizzy, can I hold this?".
 - First-time setup: going back keeps the values typed in the step.
+- A model is no longer told that the reserve will be empty when a short record, or fatigue, stops the effort first.
 - First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
   one before.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
@@ -427,6 +431,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - On a Mac in French, macOS says in French why Borduro asks for Bluetooth, the microphone or the Documents folder.
+- In French, texts that still came in English: the menu of macOS, the first words at each start, the keys of the remote,
+  and the reasons given by the system, the voice engine or a local model when something fails. Decimals have their comma
+  in every field. A test now fails when a text is written without its translation.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
   so macOS would likely call a copy downloaded with a browser "damaged".
 - A race started before the ride, or before Zwift first writes its file (about 40 s in), counts from the start of the
@@ -459,6 +466,18 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - When Zwift crashes or is closed during a race, the distance to go stops with the rider instead of running down to the
   finish, and the first metres of the ride that follows are counted.
 - The automatic start no longer opens a race in the cool-down of the one just finished.
+- The time, the average power, the lowest reserve and the curves kept with a race stop at the finish line, or where the
+  rider gave up: the cool-down was in them until the press on Finish. A simulated race of 20:56 at 199 W was saved as
+  24:57 at 179 W. A race whose line was crossed is saved as finished even if Borduro was closed first, and a race given
+  up no longer counts as a race of the whole distance in the coach's history.
+- The image to share gives the time of the whole distance when the race was joined under way, and a ride that takes
+  another route no longer shows the climbs of the first one from there on.
+- The coach keeps quiet when it has nothing useful to say: no reserve warning in the last 20 seconds of a sprint, no lost
+  signal nor "you can go again" once the race is over, no "you can go again" in the middle of an attack or with the pedals
+  still, and no lost signal for a power meter that falls asleep at a stop.
+- "5 km to go" said late, behind another alert, gives the distance there is by then.
+- "Can I attack?" no longer says yes with an empty reserve because the rider is coasting, and "what's ahead?" no longer
+  gives a climb an absurd time at a stop.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
@@ -475,6 +494,12 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   are no longer left out. Checked on drawings of the games, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
+- Several games open: with Rouvy and MyWhoosh, or with a Zwift left in its menu, Borduro reads the one being ridden, and
+  no longer takes an old ride left open in another game for the race. Sauce and a Zwift left open have no part in a
+  race ridden elsewhere.
+- Going on in another game during a race keeps the distance to go, also when Borduro was closed in between: 0.6 km was
+  shown instead of 2.7. A race that starts from zero after a warm-up counts from its start, even with its first kilometres
+  unread. Tried with the built app next to drawn games, not on a ride.
 - Rouvy and MyWhoosh: Borduro's memory no longer grows for as long as the game's window is hidden, left on a menu or not
   recognized. Each new try, two or three a minute, kept the last pictures of the one before: close to 5 MB for a window
   of 1600 × 1000.
@@ -482,10 +507,22 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   clock counts, 64 s.
 - Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
   whole ride with its warm-up. After a crash of the game, the relief leaves blank the part ridden before it.
+- Race review: on a long ride, the marks of the advice no longer cover each other on the curves: of 300 in six hours,
+  only 69 could be reached. Pieces of advice too close together now share one mark, which shows how many they are, names
+  them and opens the first one.
 - A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
   when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
   answer is fixed: no figure and no language model has a part in it. The coach then says nothing by itself
   until the rider asks again: "2 km to go: you can hold 351 W to the line" could follow, and take its place on screen.
+- In Rouvy and MyWhoosh, the reserve, the averages and the curves count the seconds between two readings of the power, up
+  to 10 s. They stopped as soon as a picture could not be read for 3 s: after a set of hard efforts next to a drawn
+  MyWhoosh, the reserve showed 60% instead of 40%, now 41%. "Signal lost" no longer comes back between two readings.
+- When Rouvy or MyWhoosh is no longer read (window hidden, results), its last numbers no longer pass for the current ones,
+  and Borduro says that the game is not read instead of blaming a sensor. The rider's own strap and trainer are shown
+  when the game has none, in place of its "0 bpm" and "0 rpm".
+- The end of a Rouvy or MyWhoosh race is offered once the typed distance is done. In these games, or with no game seen, the
+  coach and the window no longer send the rider to Zwift or Sauce, and a race whose power was never read no longer shows
+  a reserve of 100% nor a duration of 0:00. The ride that goes on after a race no longer starts another one by itself.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
@@ -546,6 +583,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A race followed on the game's screen or with Sauce keeps its distance to go when Borduro restarts. After a crash, the
   automatic start waits until Borduro knows whether a race is left to resume, instead of starting another one over it.
 - Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
+- Race review: on a long ride, "Over the next 2 min" is about the two minutes that follow the advice. Past four
+  hours the curves have steps of 40 s: the two minutes could start 40 s late, and the reserve at the advice could be the
+  one left after the attack that followed.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.

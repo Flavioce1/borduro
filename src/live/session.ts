@@ -10,6 +10,12 @@ import { TraceRecorder } from "./trace";
  * the gap is counted separately and W′ balance is left unchanged over it.
  */
 export const MAX_STEP_S = 3;
+/**
+ * The same limit for a power read on a game's screen: when a picture cannot be read, or takes seconds to read, two
+ * readings are often 3 to 6 s apart. Left out, that time freezes the reserve in the middle of an effort; counted at the
+ * mean of both readings, it is far closer to the truth (see docs/GAMES.md).
+ */
+export const MAX_SCREEN_STEP_S = 10;
 
 interface Point {
   t: number;
@@ -70,6 +76,7 @@ export class RaceSession {
   private baseline: { power: number; hr: number } | undefined;
   private baselineTried = false;
   private lastT: number | undefined;
+  private lastPower: number | undefined;
   /** Time of the first power sample, on the session's clock (seconds). */
   startT: number | undefined;
   private minBalance: number;
@@ -112,25 +119,37 @@ export class RaceSession {
     this.points.length = 0;
     this.hrPoints.length = 0;
     this.lastT = atT;
+    this.lastPower = undefined;
     this.startT = atT - saved.durationS;
     this.baseline = saved.baseline;
     // Minutes 5–10 are gone from memory once the race is past them: the drift is not worked out from a partial window.
     this.baselineTried = saved.baselineTried === true || saved.durationS > DRIFT_BASELINE_FROM_S;
   }
 
-  /** Adds a power sample at time tS (seconds, monotonic clock). Out-of-range values are ignored like missing samples. */
-  addPower(power: number, tS: number): void {
+  /**
+   * Adds a power sample at time tS (seconds, monotonic clock). Out-of-range values are ignored like missing samples.
+   * `onScreen`: read on a game's screen (see MAX_SCREEN_STEP_S).
+   */
+  addPower(power: number, tS: number, onScreen = false): void {
     if (!Number.isFinite(power) || power < LIMITS.power.min || power > LIMITS.power.max) return;
     if (this.startT === undefined) this.startT = tS;
     const previous = this.lastT;
     if (previous !== undefined && tS <= previous) return;
+    const before = this.lastPower;
     this.lastT = tS;
+    this.lastPower = power;
     if (previous === undefined) return;
     const dt = tS - previous;
-    if (dt > MAX_STEP_S) {
-      this.gapS += dt;
-      return;
-    }
+    if (dt <= MAX_STEP_S) this.addStep(power, tS, dt);
+    else if (onScreen && before !== undefined && dt <= MAX_SCREEN_STEP_S) {
+      // In short steps: the averages, the trend and the curves have no hole where the time is counted.
+      const steps = Math.ceil(dt / MAX_STEP_S);
+      for (let i = 1; i <= steps; i++) this.addStep((before + power) / 2, previous + (dt * i) / steps, dt / steps);
+    } else this.gapS += dt;
+  }
+
+  /** `power` held for the `dt` seconds that end at tS. */
+  private addStep(power: number, tS: number, dt: number): void {
     this.tracker.update(power, dt);
     this.minBalance = Math.min(this.minBalance, this.tracker.remaining);
     this.points.push({ t: tS, power, dt, balanceJ: this.tracker.remaining });

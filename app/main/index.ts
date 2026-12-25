@@ -13,8 +13,9 @@ import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
+import { fileProblem } from "./fileProblem";
 import { computeProfile, importFitFiles, isRefused, listGameRides, listImportedRides, listRides, loadRide } from "./history";
-import { alwaysOnTopLevel, hiddenMenu, zwiftFolders, type ZwiftFolders } from "./platform";
+import { alwaysOnTopLevel, appMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
 import { imageFileName, pngBytes } from "./shareImage";
@@ -47,7 +48,7 @@ import { ScreenTrial } from "./screenTrial";
 import { SCREEN_MODEL, type ScreenFrame } from "../shared/screen";
 import { modelDir } from "./voiceModel";
 import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
-import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
+import { getLanguage, isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Development variables that replace the page or run a script in it. An installed app ignores them: whoever starts it
 // could otherwise act with the permissions the rider gave Borduro (microphone, screen).
@@ -190,7 +191,7 @@ function startWatcher(win: BrowserWindow) {
         lastCourse = course;
         send("game:course", course);
       },
-    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
+    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg, running: () => screenReader.runs("zwift") });
   });
 }
 
@@ -430,17 +431,31 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => getSettingsStore().shown());
+ipcMain.on("settings:language", (event) => {
+  event.returnValue = getLanguage();
+});
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   // These two name programs the app runs: they are set in the settings file only, never by the page.
   const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);
   return applySettings(allowed, BrowserWindow.fromWebContents(event.sender));
 });
+/** Development keeps Electron's own menu, for its tools. */
+function setMenu() {
+  if (!devEnv.ELECTRON_RENDERER_URL) Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu()));
+}
 /** Saves the change and has the running app follow it; returns the settings as the interface sees them. */
 function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Settings {
   const store = getSettingsStore();
   const before = store.get();
   const after = store.update(patch);
   setLanguage(after.language);
+  if (before.language !== after.language) {
+    setMenu();
+    // What already failed was told in the former language.
+    voiceInput.forgetFailures();
+    neuralVoice.forgetFailures();
+    pocket.forgetFailures();
+  }
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
@@ -1040,14 +1055,12 @@ void app.whenReady().then(async () => {
   try {
     await loadStores();
   } catch (error) {
-    dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: error instanceof Error ? error.message : String(error) }));
+    console.error("Settings not read:", error);
+    dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: fileProblem(error) ?? t("unknown error") }));
     app.quit();
     return;
   }
-  if (!devEnv.ELECTRON_RENDERER_URL) {
-    const menu = hiddenMenu();
-    if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
-  }
+  setMenu();
   createWindow();
   // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
   if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);

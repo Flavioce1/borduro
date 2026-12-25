@@ -33,6 +33,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{name} · signal lost": "{name} · signal perdu",
   "Disconnect": "Déconnecter",
   "Connect": "Connecter",
+  "{label}: {detail}": "{label} : {detail}",
   "Sensors found": "Capteurs trouvés",
   "No sensor found yet": "Aucun capteur pour l’instant",
   "Cancel": "Annuler",
@@ -58,6 +59,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Unreadable trainer data: {error}": "Données du home-trainer illisibles : {error}",
   "Fitness Machine profile active": "Profil Fitness Machine actif",
   "Unreadable trainer status: {error}": "État du home-trainer illisible : {error}",
+  "message cut short": "message incomplet",
   "Trainer status notifications active": "Notifications d’état du home-trainer actives",
   "This sensor sends neither Cycling Power nor Fitness Machine data.": "Ce capteur n’envoie ni Cycling Power ni Fitness Machine.",
 
@@ -108,7 +110,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Reduction applied to your personal bests (0 to 20%).": "Réduction appliquée à tes records (0 à 20 %).",
   "Default attack": "Attaque par défaut",
   "Enter an attack between 10 and 500 W.": "Saisis une attaque entre 10 et 500 W.",
-  "Watts added to your 30 s average for an attack with no power given.": "Watts ajoutés à ta moyenne sur 30 s pour une attaque sans puissance précisée.",
+  "Watts added to your 30 s average for an attack with no power given, always above your critical power.":
+    "Watts ajoutés à ta moyenne sur 30 s pour une attaque sans puissance précisée, toujours au-dessus de ta puissance critique.",
   "Saved sensors": "Capteurs mémorisés",
   "No device": "Aucun appareil",
   "Forget": "Oublier",
@@ -257,7 +260,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "No": "Non",
   "useful": "utile",
   "not useful": "pas utile",
-  "alert": "alerte",
   "“{question}”": "« {question} »",
   "Could not save the changes.": "Impossible d’enregistrer les modifications.",
   "Could not delete this race.": "Impossible de supprimer cette course.",
@@ -345,6 +347,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Could not resume the ride.": "Impossible de reprendre la sortie.",
   "The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.":
     "La course du {date} s’est arrêtée à la fermeture de Borduro. Elle est enregistrée dans le journal comme interrompue.",
+  "The race of {date} is saved in the history.": "La course du {date} est enregistrée dans le journal.",
   "The ride of {date} stopped when Borduro closed. It is saved in the history as interrupted.":
     "La sortie du {date} s’est arrêtée à la fermeture de Borduro. Elle est enregistrée dans le journal comme interrompue.",
   "Review it": "Voir le bilan",
@@ -376,6 +379,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Race curves": "Courbes de la course",
   "Ride curves": "Courbes de la sortie",
   "Advice on the curves": "Conseils sur les courbes",
+  "{n} pieces of advice": "{n} conseils",
+  "Several": "Plusieurs",
   "Read the curves over time": "Lire les courbes au fil du temps",
   "no reading": "pas de mesure",
   "{percent}%": "{percent} %",
@@ -392,6 +397,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{game} detected": "{game} détecté",
   "{game} live": "{game} en direct",
   "{game} live · screen": "{game} en direct · écran",
+  "{game} · not read": "{game} · non lu",
+  "Not read": "Non lu",
   "Show its numbers": "Afficher ses chiffres",
   "Show the same numbers as the game": "Afficher les mêmes chiffres que le jeu",
   "Reads the game's window on this computer, no picture is sent. Rouvy and MyWhoosh forbid robots and data extraction, without mentioning this use: it is your choice.":
@@ -444,7 +451,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Flat": "Plat",
   "Final climb": "Montée finale",
   "Finale": "Final",
-  "No pace plan: courses are known on Zwift only.": "Pas de plan d’allure : seuls les parcours Zwift sont connus.",
+  "No pace plan: Borduro does not know the courses of {game}.": "Pas de plan d’allure : Borduro ne connaît pas les parcours de {game}.",
   "No pace plan: it needs your power profile.": "Pas de plan d’allure : il lui faut ton profil de puissance.",
   "No pace plan: your power profile is incomplete.": "Pas de plan d’allure : ton profil de puissance est incomplet.",
   "No pace plan: enter your weight in Settings.": "Pas de plan d’allure : indique ton poids dans les réglages.",
