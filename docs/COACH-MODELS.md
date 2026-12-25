@@ -194,7 +194,8 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
 ## Method
 
 - **Questions.** The 49 situations of [`scenarios.ts`](../scripts/coach-eval/scenarios.ts): four made-up riders, half in
-  a race, half in French. The model gets the app's own prompt and facts.
+  a race, half in French. The model gets the app's own prompt and facts. One line of the facts, on how long an effort can
+  last, was reworded after the measures.
 - **Models.** The files of [`models.json`](../scripts/coach-eval/models.json), 4 bits, temperature 0.3, thinking turned
   off, served by llama.cpp on a cloud machine with 4 cores and no graphics card. The app leaves the temperature to the
   server. Gemma 4 E2B was asked everything again that way: 48 % of good answers, against 46 %.
