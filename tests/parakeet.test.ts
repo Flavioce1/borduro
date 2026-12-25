@@ -15,9 +15,10 @@ class FakeWorker implements ParakeetWorker {
   private exit: (code: number) => void = () => undefined;
   constructor(
     readonly args: string[],
-    private readonly behaviour: { text?: string; load?: "crash" | "silent"; answer?: "crash" | "silent" | "error" },
+    private readonly behaviour: { text?: string; load?: "crash" | "silent" | number; answer?: "crash" | "silent" | "error" },
   ) {
-    if (behaviour.load !== "silent") queueMicrotask(() => (behaviour.load === "crash" ? this.exit(1) : this.reply({ type: "ready" })));
+    if (typeof behaviour.load === "number") setTimeout(() => this.reply({ type: "ready" }), behaviour.load);
+    else if (behaviour.load !== "silent") queueMicrotask(() => (behaviour.load === "crash" ? this.exit(1) : this.reply({ type: "ready" })));
   }
   postMessage(message: ParakeetRequest): void {
     this.received.push(message);
@@ -54,8 +55,9 @@ interface Options {
   addon?: boolean;
   /** Whisper's model on disk ("none" by default). */
   whisper?: "none" | "tiny" | "base";
+  loadTimeoutMs?: number;
 }
-async function voice({ behaviour = {}, installed = true, addon = true, whisper = "none" }: Options = {}) {
+async function voice({ behaviour = {}, installed = true, addon = true, whisper = "none", loadTimeoutMs = 30 }: Options = {}) {
   const workers: FakeWorker[] = [];
   const published: WhisperStatus[] = [];
   let whisperDownloads = 0;
@@ -75,6 +77,8 @@ async function voice({ behaviour = {}, installed = true, addon = true, whisper =
       return { ok: true };
     },
     timeoutMs: 40,
+    loadWaitMs: 40,
+    loadTimeoutMs,
   });
   const bundledDir = path.join(dir, "bundled");
   const engine = path.join(bundledDir, process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli");
@@ -179,6 +183,22 @@ describe("Parakeet, the larger speech model", () => {
     expect(workers).toHaveLength(2);
     expect(log).toHaveBeenCalledTimes(2);
     expect((await input.status()).action).toBeUndefined();
+  });
+
+  it.skipIf(process.platform === "win32")("lets whisper answer while the model is still loading, then takes over", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { input, parakeet, workers } = await voice({ behaviour: { load: 250 }, whisper: "base", loadTimeoutMs: 10_000 });
+    input.race(true);
+    for (let i = 0; i < 3; i++) expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "How long can I hold this?" });
+    await parakeet.start().ready;
+    expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "Can I attack?" });
+    expect(workers).toHaveLength(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("waits for the model to load when whisper has none", async () => {
+    const { input } = await voice({ behaviour: { load: 100 }, loadTimeoutMs: 10_000 });
+    expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "Can I attack?" });
   });
 
   it("names each file once, from a pinned revision", () => {

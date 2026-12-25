@@ -1,6 +1,6 @@
 import path from "node:path";
 import { t } from "../shared/i18n";
-import { PARAKEET_MB, type Parakeet } from "./parakeet";
+import { PARAKEET_MB, StillLoading, type Parakeet } from "./parakeet";
 import {
   cleanWhisperOutput,
   describeWhisper,
@@ -151,15 +151,16 @@ export class VoiceInput {
   async transcribe(wav: Uint8Array): Promise<TranscribeResult> {
     const started = Date.now();
     if (this.deps.parakeet?.usable && wav.byteLength > 100) {
+      const whisper = await this.whisperStatus();
       try {
-        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav));
+        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav, !whisper.ready));
         const ms = Date.now() - started;
         if (!text) return { ok: false, error: t("No speech detected."), ms };
         if (!OTHER_ALPHABET.test(text)) return { ok: true, text, ms };
         // It guesses the language, and got it wrong: whisper, which is told the language, answers this question.
       } catch (e) {
         // Whisper answers this question instead.
-        console.error("Parakeet failed:", e);
+        if (!(e instanceof StillLoading)) console.error("Parakeet failed:", e);
       }
     }
     const status = await this.whisperStatus();

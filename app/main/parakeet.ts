@@ -36,8 +36,12 @@ export interface ParakeetOptions extends Pick<NeuralVoiceOptions, "addonPath" | 
   fork: (args: string[]) => ParakeetWorker;
   /** The model was found, or its download moved on. */
   onStatus?: () => void;
-  /** Longest wait for a text, the loading of the model included. */
+  /** Longest wait for a text once the model is loaded. */
   timeoutMs?: number;
+  /** Longest time a question waits for the model to load while whisper could answer it. */
+  loadWaitMs?: number;
+  /** Longest load before the model is given up. */
+  loadTimeoutMs?: number;
 }
 
 /** The samples of a 16 kHz mono WAV written by the recorder (44 bytes of header, then 16-bit PCM). */
@@ -46,6 +50,9 @@ function wavSamples(wav: Uint8Array): Float32Array {
   return Float32Array.from({ length: Math.floor((wav.byteLength - 44) / 2) }, (_, i) => view.getInt16(44 + i * 2, true) / 32_768);
 }
 
+/** The model is still being read from the disk, which takes from 2 to more than 10 s: whisper answers, nothing is wrong. */
+export class StillLoading extends Error {}
+
 /** After this many failures in a row, whisper answers alone until the app restarts. */
 const MAX_FAILURES = 2;
 /** Two threads: more do not shorten a question much, and the game needs the others. */
@@ -53,6 +60,7 @@ const THREADS = 2;
 
 interface Running {
   worker: ParakeetWorker;
+  startedAt: number;
   ready: Promise<void>;
   pending: Map<number, { resolve: (text: string) => void; reject: (error: Error) => void }>;
 }
@@ -98,18 +106,22 @@ export class Parakeet {
     });
     // Reported by the question that needs it, not by a start ahead of time.
     ready.catch(() => undefined);
-    return (this.running = { worker, ready, pending });
+    return (this.running = { worker, startedAt: Date.now(), ready, pending });
   }
 
-  /** The words of a recording; rejects when the worker cannot start, crashes or takes too long. */
-  async transcribe(wav: Uint8Array): Promise<string> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * The words of a recording; rejects when the worker cannot start, crashes or takes too long, and soon, with
+   * StillLoading, when the model is not loaded yet and whisper can answer (`alone`: it cannot).
+   */
+  async transcribe(wav: Uint8Array, alone: boolean): Promise<string> {
+    const { timeoutMs = 10_000, loadWaitMs = 1000, loadTimeoutMs = 30_000 } = this.options;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const after = (ms: number, error: () => Error) => new Promise<never>((_, reject) => timers.push(setTimeout(() => reject(error()), ms)));
     try {
-      const { worker, ready, pending } = this.start();
-      const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("The speech worker took too long")), this.options.timeoutMs ?? 10_000);
-      });
-      await Promise.race([ready, late]);
+      const { worker, startedAt, ready, pending } = this.start();
+      const lost = () => Date.now() - startedAt >= loadTimeoutMs;
+      await Promise.race([ready, after(alone ? loadTimeoutMs : loadWaitMs, () => (lost() ? new Error("The speech model does not load") : new StillLoading()))]);
+      const late = after(timeoutMs, () => new Error("The speech worker took too long"));
       const text = new Promise<string>((resolve, reject) => {
         const id = this.nextId++;
         pending.set(id, { resolve, reject });
@@ -119,11 +131,13 @@ export class Parakeet {
       this.failures = 0;
       return heard;
     } catch (e) {
-      this.failures++;
-      this.stop();
+      if (!(e instanceof StillLoading)) {
+        this.failures++;
+        this.stop();
+      }
       throw e;
     } finally {
-      clearTimeout(timer);
+      for (const timer of timers) clearTimeout(timer);
     }
   }
 

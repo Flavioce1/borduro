@@ -225,11 +225,11 @@ Flags kept and dropped:
 
 ### The larger speech model (optional)
 
-Once whisper's model is there, Settings offers a second one: Parakeet Ultra (672 MB, `app/main/parakeet.ts`). It
-runs in sherpa-onnx, the runtime already shipped for the natural voice, in a utility process
-(`app/main/parakeetWorker.ts`). It loads when the race window opens and leaves with it, because it holds about 900 MB
-of memory. Whisper stays the default and answers when this model is missing or fails, and alone after two failures in
-a row. Whisper also answers when Parakeet, which guesses the language, writes in another alphabet.
+Once whisper's model is there, Settings offers a second one: Parakeet Ultra (672 MB, `app/main/parakeet.ts`). It runs
+in sherpa-onnx, the runtime already shipped for the natural voice, in a utility process (`app/main/parakeetWorker.ts`).
+It loads when the race window opens and leaves with it, because it holds about 900 MB of memory. Whisper stays the
+default and answers when this model is missing or fails, and alone after two failures in a row. Whisper also answers
+while the model loads, and when Parakeet, which guesses the language, writes in another alphabet.
 
 Measured in December 2026 with `scripts/hearing-eval/` on 300 questions kept aside (half French, half English), read by
 synthetic voices, mixed with recorded fans, engines and breathing, and captured by the app's own recorder in Chromium.
@@ -241,8 +241,8 @@ Seconds per question on a 4-core Linux virtual machine without a GPU, on clips r
 | `ggml-base-q5_1.bin` | 60 MB | 34 % | 53 % | 50 % | 56 % | 2.4 s (2.6 s) | 1.3 s (1.5 s) |
 | Parakeet Ultra, int8 | 672 MB | 19 % | 62 % | 63 % | 61 % | 0.24 s (0.42 s) | 0.24 s (0.33 s) |
 
-- The times leave out loading the model for Parakeet (about 2 s, once per race) and include it for `whisper-cli`, as
-  in the app. With Metal, whisper is much faster than here (see above).
+- The times leave out loading the model for Parakeet (about 2 s, 10 s the first time from a slow disk, once per race)
+  and include it for `whisper-cli`, as in the app. With Metal, whisper is much faster than here (see above).
 - On 240 short commands spoken by real people (not about cycling, 47 French speakers), in the same race noise, words
   wrong fell from 72 % to 18 % in French and from 58 % to 31 % in English.
 - On 60 clips without speech (fans, breathing, coughs), whisper wrote a noise such as `*bruit de la pause*` on 17 and
