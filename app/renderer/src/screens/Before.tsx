@@ -34,6 +34,8 @@ export interface InProgressOffer {
 
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
+/** Read on screen, another ride is one seen this close to its start: a longer one is the last ride, back after its results. */
+const NEW_RIDE_M = 500;
 
 export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onDemo, onProfile, inProgress }: {
   profile?: ProfileMessage;
@@ -111,7 +113,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
     else if (Date.now() - idleSince.current >= NEW_RIDE_IDLE_MS) setSeenIdle(true);
   }, [riding]);
   const rideStartMs = freshFit?.rideStartMs ?? reading?.rideStartMs;
-  const newRide = lastRaceEndMs === undefined || (rideStartMs !== undefined ? rideStartMs > lastRaceEndMs : seenIdle);
+  const newRide = lastRaceEndMs === undefined
+    || (rideStartMs !== undefined ? rideStartMs > lastRaceEndMs : seenIdle && (reading?.distanceM ?? 0) <= NEW_RIDE_M);
   // The route's finish in ride metres: where earlier rides logged it, else lead-in + length.
   const learnedFinishM =
     freshLogRoute && course?.finish?.basis === "learned" && Math.abs(course.route.routeM - freshLogRoute.routeDistanceM) <= 1 && Math.abs(course.route.leadinM - freshLogRoute.leadinM) <= 1

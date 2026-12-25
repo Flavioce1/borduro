@@ -85,6 +85,28 @@ describe("a race read on the screen of another game", () => {
     expect(document.body).not.toHaveTextContent(/Zwift|Sauce/);
   });
 
+  it("does not start another race by itself on the ride just raced", async () => {
+    const { rider, send, show, finish } = await withGame({ autoStartRace: true });
+    const away = async (seconds: number) => {
+      await send("onScreenStatus", { game: "mywhoosh", state: "searching" });
+      await wait(seconds);
+      await send("onScreenStatus", { game: "mywhoosh", state: "reading" });
+    };
+    await show({ distanceM: 20 });
+    await show({ distanceM: 5000 });
+    await finish();
+    // The results hide the numbers, then the rider cools down.
+    await away(180);
+    await show({ distanceM: 5100 });
+    await rider.click(await screen.findByRole("button", { name: "New race" }));
+    await show({ distanceM: 5200 });
+    expect(button("Start the race")).toBeVisible();
+    // The next race, from zero.
+    await away(180);
+    await show({ distanceM: 20 });
+    expect(button("Finish")).toBeVisible();
+  });
+
   it("gives no reserve and no duration to a race whose power was never read", async () => {
     let exported = "";
     const { rider, show, start, finish } = await withGame({}, { exportJournal: async (text) => (exported = text) });
