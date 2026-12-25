@@ -1,20 +1,44 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace } from "../../app/main/raceInProgress";
+import { saveRace } from "../../app/main/raceJournal";
 import { watchZwift } from "../../app/main/zwift";
 import { RaceEngine, type RaceSource } from "../../app/renderer/src/race/engine";
 import { connect, disconnect } from "../../app/renderer/src/race/liveSensors";
-import type { SensorEvents } from "../../app/renderer/src/ble/sensors";
-import type { CourseMessage, GameProgressMessage, PendingRace, RaceInProgress } from "../../app/shared/api";
-import { LiveZwift } from "./liveZwift";
+import type { CourseMessage, GameProgressMessage, PendingRace, RaceInProgress, RaceJournal, RideMode } from "../../app/shared/api";
+import type { RiderFacts } from "../../src/coach/rider";
+import type { RivalsSnapshot } from "../../src/rivals/types";
+import { LiveZwift, type SimRoute } from "./liveZwift";
+import { sensorLinks } from "./sensorLinks";
 
 export const MODEL = { cp: 250, wPrime: 20_000 };
 const WEIGHT_KG = 72;
+/** A made-up rider of that profile, for the rules that need best efforts and heart rates. */
+export const RIDER: RiderFacts = {
+  cpW: 250, wPrimeKJ: 20, weightKg: WEIGHT_KG, best5sW: 900, best1minW: 480, best5minW: 315, best20minW: 266,
+  profileRides: 24, newestRideDays: 2, weekRides: 3, weekHours: 4, weekKm: 120, monthHours: 16, monthKm: 480, hrAtCp: 168, maxHrSeen: 188,
+};
 
-/** The sensors' callbacks, captured by the mock of ble/sensors in the test file. */
-export const sensorLinks: Partial<Record<"power" | "hr", SensorEvents>> = {};
+/** Agreement with the game's display asked for by the field test. */
+export const HUD_TOLERANCE_M = 50;
+/** One second of riding (11 m) and the fastest correction of the finish (25 m). */
+export const MAX_STEP_M = 40;
+
+export interface Followed {
+  maxStepM: number;
+  crossedMs: number | undefined;
+  finishedMs: number | undefined;
+}
+
+export function expectFinishAtTheLine(seen: Followed): void {
+  expect(seen.crossedMs).toBeDefined();
+  expect(seen.finishedMs).toBeDefined();
+  const delayS = ((seen.finishedMs as number) - (seen.crossedMs as number)) / 1000;
+  expect(delayS).toBeGreaterThanOrEqual(0);
+  expect(delayS).toBeLessThanOrEqual(3);
+}
 
 interface WatchedFile {
   file: string;
@@ -37,11 +61,17 @@ export class LiveRace {
   engine: RaceEngine | undefined;
   /** What the app last knew, as the main process keeps it for the race window. */
   course: CourseMessage | undefined;
+  /** The speed follows the power and the road, by the game's physics; else about 36 km/h, whatever the power. */
+  physics = false;
+  /** Heart rate (bpm) on the strap and in the game's file, each second. */
+  heart: (power: number) => number = () => 150;
   private game: GameProgressMessage | undefined;
+  private rivals: RivalsSnapshot | undefined;
   private readonly files = new Set<WatchedFile>();
   private readonly folders = new Set<{ dir: string; listener: (event: string, name: string) => void }>();
   private gameListeners = new Set<(m: GameProgressMessage) => void>();
   private courseListeners = new Set<(c: CourseMessage | undefined) => void>();
+  private rivalsListeners = new Set<(r: RivalsSnapshot) => void>();
   private stopApp: (() => void) | undefined;
   private store: RaceInProgressStore | undefined;
   private elapsedS = 0;
@@ -75,6 +105,7 @@ export class LiveRace {
     this.store = new RaceInProgressStore(path.join(this.dir, "userData", "race-in-progress.json"));
     this.game = undefined;
     this.course = undefined;
+    this.rivals = undefined;
     this.stopApp = watchZwift(
       this.zwift.activitiesDir,
       {
@@ -103,6 +134,7 @@ export class LiveRace {
     this.stopApp = undefined;
     this.gameListeners.clear();
     this.courseListeners.clear();
+    this.rivalsListeners.clear();
     disconnect("power");
     disconnect("hr");
     await this.settle();
@@ -113,10 +145,29 @@ export class LiveRace {
     await connect("hr");
   }
 
-  start(raceDistanceM: number, source: RaceSource = { kind: "sensors" }): RaceEngine {
-    this.engine = new RaceEngine(MODEL, raceDistanceM, source, () => undefined, undefined, WEIGHT_KG, undefined, "race", true);
+  /** Start, or "Join" with `fromRideStart`. In a ride there is no finish line, and the distance is 0. */
+  start(raceDistanceM: number, source: RaceSource = { kind: "sensors" }, options: { mode?: RideMode; rider?: RiderFacts } = {}): RaceEngine {
+    this.engine = new RaceEngine(MODEL, raceDistanceM, source, () => undefined, undefined, WEIGHT_KG, options.rider, options.mode ?? "race", true);
     this.engine.start();
     return this.engine;
+  }
+
+  /** The rider presses Finish: the race stops and goes to the journal, as in App.tsx. Returns what was saved. */
+  async finish(): Promise<RaceJournal> {
+    const engine = this.engine as RaceEngine;
+    engine.stop();
+    const journal = structuredClone(engine.journal());
+    await saveRace(this.journalDir, journal);
+    await (this.store as RaceInProgressStore).clear(journal.date);
+    await this.settle();
+    this.engine = undefined;
+    return journal;
+  }
+
+  /** Sauce for Zwift sends the riders around, and what it knows of the rider. It does so about once a second. */
+  sauce(snapshot: Omit<RivalsSnapshot, "updatedAtMs" | "source">): void {
+    this.rivals = { ...snapshot, updatedAtMs: this.nowMs, source: "sauce" };
+    this.rivalsListeners.forEach((cb) => cb(structuredClone(this.rivals as RivalsSnapshot)));
   }
 
   pending(): Promise<PendingRace | undefined> {
@@ -154,14 +205,61 @@ export class LiveRace {
   async ride(until: () => boolean, each: () => void = () => undefined, power: (t: number) => number = () => 230): Promise<void> {
     for (let i = 0; i < 4 * 3600; i++) {
       const watts = power(i);
-      this.zwift.ride(this.nowMs, watts, 10 + 0.8 * Math.sin(i / 25));
+      const hr = Math.round(this.heart(watts));
+      const cadence = watts > 0 ? 90 : 0;
+      this.zwift.ride(this.nowMs, watts, this.physics ? undefined : 10 + 0.8 * Math.sin(i / 25), hr, cadence);
       sensorLinks.power?.onValue("power", watts);
-      sensorLinks.hr?.onValue("hr", 150);
+      sensorLinks.power?.onValue("cadence", cadence);
+      sensorLinks.hr?.onValue("hr", hr);
       await this.second();
       each();
       if (until()) return;
     }
     throw new Error("The ride never reached its end");
+  }
+
+  /** The game is open, a route chosen, and Borduro launched with its sensors. */
+  async ready(route: SimRoute): Promise<void> {
+    this.zwift.open(this.nowMs);
+    await this.launch();
+    await this.connectSensors();
+    this.zwift.chooseRoute(route, this.nowMs);
+    await this.wait(10);
+  }
+
+  /** A whole ride on the route, up to 300 m past its finish, then saved in the game. */
+  async rideOnce(route: SimRoute): Promise<void> {
+    this.zwift.startRide(this.nowMs);
+    await this.ride(() => this.zwift.distanceM > route.firstFinishM + 300);
+    this.zwift.saveRide(this.nowMs);
+    await this.wait(10);
+  }
+
+  /** The distance to go Borduro shows. */
+  get remainingM(): number {
+    return this.engine?.progress()?.remainingM ?? Number.NaN;
+  }
+
+  /** How far that is from the game's own display. */
+  errorM(laps = 1): number {
+    return Math.abs(this.remainingM - this.zwift.toGoM(laps));
+  }
+
+  untilToGo = (m: number, laps = 1) => () => this.zwift.toGoM(laps) <= m;
+
+  /** Watches the distance to go each second: the largest jump, and when the game and the app put the finish. */
+  follow(laps = 1): { seen: Followed; each: () => void } {
+    const seen: Followed = { maxStepM: 0, crossedMs: undefined, finishedMs: undefined };
+    let previousM: number | undefined;
+    const each = () => {
+      const p = this.engine?.progress();
+      if (this.zwift.toGoM(laps) === 0) seen.crossedMs ??= this.nowMs;
+      if (p?.finished) seen.finishedMs ??= this.nowMs;
+      // At the finish line, the distance drops to zero on purpose.
+      if (p && !p.finished && previousM !== undefined) seen.maxStepM = Math.max(seen.maxStepM, Math.abs(p.remainingM - previousM));
+      previousM = p?.remainingM;
+    };
+    return { seen, each };
   }
 
   close(): void {
@@ -243,13 +341,15 @@ export class LiveRace {
       expectBle: () => undefined,
       logSensorEvent: () => undefined,
       onCoachDelta: () => () => undefined,
-      onRivals: () => () => undefined,
+      onRivals: on(this.rivalsListeners),
       onGameProgress: on(this.gameListeners),
       onScreenReading: () => () => undefined,
       onScreenStatus: () => () => undefined,
       screenStatus: async () => ({ state: "idle" }),
       onCourse: on(this.courseListeners),
-      getLiveGame: async () => ({ ...(this.game && { game: structuredClone(this.game) }), ...(this.course && { course: structuredClone(this.course) }) }),
+      getLiveGame: async () => structuredClone({
+        ...(this.game && { game: this.game }), ...(this.course && { course: this.course }), ...(this.rivals && { rivals: this.rivals }),
+      }),
       phrase: async () => ({ error: "No model in this test" }),
       autosaveRace: async (state: unknown) => {
         const copy = structuredClone(state);
