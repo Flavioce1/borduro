@@ -364,6 +364,21 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(buildMessage(r.request)).toContain("Lost signals (unknown, do not guess): power.");
   });
 
+  it("says that a signal is lost, and that the reserve is frozen without power", () => {
+    const stale = { status: "stale", lastRaw: 200, ageMs: 9000 } as const;
+    const ask = (question: string, over: Partial<AnswerContext>) => {
+      const r = prepareAnswer(question, { ...base, ...over });
+      return r.kind === "ready" ? r.quickText : r.text;
+    };
+    expect(ask("should I drink?", { power: stale })).toContain("Power signal lost: reserve frozen at 75%.");
+    expect(ask("je dois boire ?", { power: stale, language: "fr" })).toContain("Signal de puissance perdu : réserve figée à 75 %.");
+    expect(ask("how am I doing?", { hr: stale })).toBe("Reserve 75%. 267 W max to the finish. Heart rate signal lost.");
+    expect(ask("comment je suis ?", { hr: stale, language: "fr" })).toBe("Réserve 75 %. 267 W max jusqu'à l'arrivée. Signal cardio perdu.");
+    // A strap that never was there is not lost, nor is the power of the game's file between two writes.
+    expect(ask("how am I doing?", { hr: { status: "missing" } })).toBe("Reserve 75%. 267 W max to the finish.");
+    expect(ask("should I drink?", { power: { ...stale, fileActive: true } })).not.toMatch(/lost/);
+  });
+
   it("keeps rider names out of a free question", () => {
     const now = Date.now();
     const r = prepareAnswer("where is Zed Rider from?", {

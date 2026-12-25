@@ -325,7 +325,7 @@ function answerAhead(s: Situation): Prepared {
 function answerStatus(s: Situation): Prepared {
   const { ctx, language } = s;
   const facts = buildStatusFacts({ ...ctx, hr: s.hrValue, remainingS: s.mode === "race" ? s.remainingS : undefined, bests: ctx.rider });
-  return ready(s, { kind: "status", facts }, withCaution(statusText(facts, language), s.stop, language));
+  return ready(s, { kind: "status", facts }, withCaution(statusText(facts, language), s.stop, language) + hrLost(s.live, language));
 }
 
 /** "Am I above threshold?" is not "am I at threshold?": a yes or a no would answer the second. The zone alone tells both. */
@@ -512,6 +512,12 @@ function withCaution(text: string, caution: Caution | undefined, language: Langu
   return caution ? `${capitalize(cautionText(caution, language))} ${text}` : text;
 }
 
+/** Without a heart rate no warning sign can show: an answer on the state of the rider says so. */
+function hrLost(live: LiveFacts, language: Language): string {
+  if (!live.lost?.includes("hr")) return "";
+  return language === "fr" ? " Signal cardio perdu." : " Heart rate signal lost.";
+}
+
 function describe(r: Reading, language: Language): string {
   if (language === "fr") {
     if (r.status === "missing") return "aucune mesure de puissance";
@@ -649,6 +655,11 @@ export function zoneText(f: ZoneFacts, language: Language = "en"): string {
 /** The instant answer to a free question: the state of the ride in one line (the model answers the question itself). */
 export function freeText(f: FreeFacts, live: LiveFacts, rider: RiderFacts | undefined, caution: Caution | undefined, language: Language = "en"): string {
   const fr = language === "fr";
+  // The reserve stands still since the last watts, and so does every power counted from it.
+  if (live.lost?.includes("power")) {
+    const frozen = fr ? `Signal de puissance perdu : réserve figée à ${live.balancePercent} %.` : `Power signal lost: reserve frozen at ${live.balancePercent}%.`;
+    return withCaution(frozen, caution, language) + hrLost(live, language);
+  }
   const parts = [fr ? `Réserve ${live.balancePercent} %` : `Reserve ${live.balancePercent}%`];
   const effort = effortPower(live);
   if (effort !== undefined) {
@@ -659,7 +670,7 @@ export function freeText(f: FreeFacts, live: LiveFacts, rider: RiderFacts | unde
       ? fr ? `${f.maxPowerToFinishW} W max jusqu'à l'arrivée` : `${f.maxPowerToFinishW} W max to the finish`
       : fr ? `${f.maxPower20minW} W max sur 20 min` : `${f.maxPower20minW} W max for 20 min`,
   );
-  return withCaution(`${parts.join(" · ")}.`, caution, language);
+  return withCaution(`${parts.join(" · ")}.`, caution, language) + hrLost(live, language);
 }
 
 /** "Climb in 2.1 km: 1.4 km at 4.2%, about 4 min." The first feature ahead, or the finish, or a quiet road. */
