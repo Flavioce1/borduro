@@ -13,7 +13,7 @@ import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
-import { computeProfile, importFitFiles, listGameRides, listRides, loadRide } from "./history";
+import { computeProfile, importFitFiles, isRefused, listGameRides, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, hiddenMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
@@ -466,7 +466,7 @@ ipcMain.handle("fits:import", async (event) => {
 ipcMain.handle("setup:status", (): SetupStatus => {
   const { live, earlier } = rideFolders();
   const total = listGameRides([live, ...earlier]).length + listRides(importedFitsDir()).length;
-  return { activitiesDir: live, exists: fs.existsSync(live), rides: total };
+  return { activitiesDir: live, exists: fs.existsSync(live), refused: isRefused(live), rides: total };
 });
 
 ipcMain.handle("race:save", (_event, journal: RaceJournal) => {

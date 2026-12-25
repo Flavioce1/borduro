@@ -128,7 +128,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
     }),
     chooseFolder: async () => undefined,
     importFitFiles: async () => ({ imported: 0 }),
-    setupStatus: async () => ({ activitiesDir: "/Users/rider/Zwift/Activities", exists: true, rides: 12 }),
+    setupStatus: async () => ({ activitiesDir: "/Users/rider/Zwift/Activities", exists: true, refused: false, rides: 12 }),
     checkCoach: vi.fn(async () => ({ ok: true, message: "Server reachable, token accepted." })),
     listAiModels: async () => [],
     checkSauce: async () => ({ ok: true, count: 0, message: "Sauce answers." }),

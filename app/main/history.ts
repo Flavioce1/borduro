@@ -32,6 +32,8 @@ function filesOf(dir: string): string[] | undefined {
   }
 }
 
+export const isRefused = (dir: string) => fs.existsSync(dir) && !filesOf(dir);
+
 /** Finished rides: skips the ride being recorded, the in-progress copy and empty files (under 10 KB). */
 export function listRides(dir: string): RideInfo[] {
   return (filesOf(dir) ?? [])
@@ -179,8 +181,7 @@ export async function computeProfile(
   );
   const allEntries = [...primaryRides, ...extraRides];
   if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0)) {
-    const refused = fs.existsSync(dir) && !filesOf(dir);
-    throw new Error(refused ? t("Borduro is not allowed to read {dir}.", { dir }) : t("No rides found in {dir}.", { dir }));
+    throw new Error(isRefused(dir) ? t("Borduro is not allowed to read {dir}.", { dir }) : t("No rides found in {dir}.", { dir }));
   }
 
   const cache = readCache(opts.cacheFile);

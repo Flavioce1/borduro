@@ -210,7 +210,7 @@ export function SetupWizard({
 
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {step === "summary" && !canFinish && (
-            <p className="text-sm text-muted-foreground" role="status">{t("Add Zwift rides or connect Strava to build your profile.")}</p>
+            <p className="text-sm text-muted-foreground" role="status">{t("Add Zwift rides, import .fit files or connect Strava to build your profile.")}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
             {index > 0 && (
@@ -259,16 +259,25 @@ function LanguageStep({ settings, change }: StepProps) {
 }
 
 function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () => Promise<void> }) {
-  const [folderError, setFolderError] = useState("");
+  const [error, setError] = useState("");
   const chooseFolder = async () => {
     try {
       const folder = await window.coach.chooseFolder();
       if (!folder) return;
       await window.coach.setSettings({ activitiesDir: folder });
       await onRefresh();
-      setFolderError("");
+      setError("");
     } catch {
-      setFolderError(t("Could not change the rides folder."));
+      setError(t("Could not change the rides folder."));
+    }
+  };
+  const importFits = async () => {
+    try {
+      const { imported } = await window.coach.importFitFiles();
+      if (imported > 0) await onRefresh();
+      setError("");
+    } catch {
+      setError(t("Could not import these .fit files."));
     }
   };
   const found = (status?.rides ?? 0) > 0;
@@ -278,16 +287,18 @@ function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () 
       <p role="status" className="flex items-center gap-2 text-[19px] font-[660] [font-stretch:104%]">
         <ZwiftMark />
         {!status ? t("Looking for the folder…")
-          : !status.exists ? t("Folder not found")
           : found ? tn(status.rides, "{n} FIT ride", "{n} FIT rides")
+          : !status.exists ? t("Folder not found")
           : t("No FIT rides found")}
       </p>
       {status && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
-      {folderError && <Alert variant="destructive"><AlertDescription>{folderError}</AlertDescription></Alert>}
-      <div>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void chooseFolder()}>{t("Choose folder")}</Button>
+        <Button type="button" variant="outline" onClick={() => void importFits()}>{t("Import .fit (Garmin / Strava)")}</Button>
       </div>
-      {status && !found && <Hint>{t("No Zwift rides yet? Continue: Strava or .fit files exported from Garmin can build your profile too.")}</Hint>}
+      {status?.refused ? <Hint>{t("Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.")}</Hint>
+        : status && !found && <Hint>{t("No Zwift rides yet? Import .fit files, exported from Garmin for example, or continue and connect Strava.")}</Hint>}
     </div>
   );
 }

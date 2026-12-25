@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 - A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
   the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
+- The first-time setup imports `.fit` files itself, so a rider without Zwift or Strava can build a profile. It also says
+  when the system keeps Borduro out of the rides folder, instead of finding no ride.
 - An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
   curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
   until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
