@@ -370,6 +370,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the rider goes on in another game.
 - The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
   change ignored the power until the clock caught up.
+- MyWhoosh read on its screen: its five numbers could all go missing for 3 to 6 s at a time because one letter of "km/h" was
+  lost, and the distance nearly all along in a window of 2560 x 1440. Each text of a line is now read by itself, and the
+  unit is recognized with a letter missing. Checked on a drawing of the game, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
