@@ -11,13 +11,14 @@ export type ThemeMode = "system" | "light" | "dark";
 
 /**
  * Who phrases the coach's answer:
+ * - `none`: nobody, the text computed by the code is the answer and nothing leaves the computer (the default);
  * - `server`: the Borduro coach server (it holds the model key);
  * - `anthropic`: Claude, with the rider's own Anthropic API key;
  * - `openai`: any OpenAI-compatible API (OpenAI, Mistral, Groq, OpenRouter…) with the rider's own key;
  * - `local`: a model running on this computer (Ollama, LM Studio, llama.cpp server), nothing leaves it.
  */
-export type AiMode = "server" | "anthropic" | "openai" | "local";
-export const AI_MODES: readonly AiMode[] = ["server", "anthropic", "openai", "local"];
+export type AiMode = "none" | "server" | "anthropic" | "openai" | "local";
+export const AI_MODES: readonly AiMode[] = ["none", "server", "anthropic", "openai", "local"];
 
 /** Shown instead of a saved API key or access token: they never go back to the interface. */
 export const SAVED_KEY_MASK = "••••••••";
@@ -131,7 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   readGameScreen: false,
   screenTrial: false,
   startMode: "race",
-  aiMode: "server",
+  aiMode: "none",
   serverUrl: "http://127.0.0.1:8787",
   token: "dev-token",
   anthropicKey: "",

@@ -51,13 +51,23 @@ describe("race window", () => {
     await rider.click(button(/^Attack\?/));
     await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent(/^(Yes|Partly|No)$/));
     expect(advice()).toHaveTextContent(/\d+ W/);
+    expect(advice()).not.toHaveTextContent("Coach is answering…");
+    expect(coach.phrase).not.toHaveBeenCalled();
+    expect(screen.queryByText(/computed locally/)).toBeNull();
+  });
+
+  it("keeps the computed figures when the model fails, and says so in the details", async () => {
+    const { rider, coach } = await inRace({ aiMode: "server" });
+    await rider.click(button(/^Attack\?/));
+    expect(await screen.findByText(/computed locally/)).toBeVisible();
+    expect(advice()).toHaveTextContent(/\d+ W/);
     expect(coach.phrase).toHaveBeenCalledOnce();
     expect(advice()).not.toHaveTextContent("Coach is answering…");
   });
 
   it("shows the computed answer at once, then the sentence of the model", async () => {
     let reply: (message: PhraseMessage) => void = () => undefined;
-    const { rider } = await inRace({}, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
+    const { rider } = await inRace({ aiMode: "server" }, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
     await rider.click(button(/^Status\?/));
     expect(advice()).toHaveTextContent("Coach is answering…");
     expect(advice()).toHaveTextContent(/reserve/i);
@@ -75,7 +85,7 @@ describe("race window", () => {
 
   it("tells a screen reader the headline, then the whole sentence once", async () => {
     let reply: (message: PhraseMessage) => void = () => undefined;
-    const { rider } = await inRace({ voiceEnabled: false }, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
+    const { rider } = await inRace({ aiMode: "server", voiceEnabled: false }, { phrase: () => new Promise((resolve) => { reply = resolve; }) });
     const announced = screen.getByTestId("advice-announcement");
     expect(announced).toBeEmptyDOMElement();
     await rider.click(button(/^Status\?/));

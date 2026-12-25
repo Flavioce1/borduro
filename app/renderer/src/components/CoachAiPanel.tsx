@@ -31,13 +31,14 @@ export const aiFieldsOf = (s: Settings): AiFields => ({
 
 /** False while the address of the chosen AI cannot be used (the other modes' addresses do not matter). */
 export const aiAddressValid = (ai: AiFields): boolean =>
-  ai.aiMode === "anthropic" ||
+  ai.aiMode === "none" || ai.aiMode === "anthropic" ||
   validAddress({ server: ai.serverUrl, openai: ai.openaiBaseUrl, local: ai.localBaseUrl }[ai.aiMode]);
 
 export type CoachCheck = { ok: boolean; message: string; models?: string[] };
 
 const modeLabel = (mode: AiMode): string =>
   ({
+    none: t("No AI: computed answers"),
     server: t("Borduro server"),
     anthropic: t("Claude, with your API key"),
     openai: t("OpenAI-compatible API, with your key"),
@@ -46,6 +47,7 @@ const modeLabel = (mode: AiMode): string =>
 
 const modeHint = (mode: AiMode): string =>
   ({
+    none: t("The coach computes each answer on this computer: nothing to set up, nothing sent. An AI would say the same in more natural words and take freer questions, such as “should I eat now?”."),
     server: t("The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures."),
     anthropic: t("Your key stays on this computer, encrypted, and only goes to Anthropic. Create one in the Claude Console (console.anthropic.com)."),
     openai: t("For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address."),
@@ -197,7 +199,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
         </>
       )}
 
-      <div>
+      <div hidden={mode === "none"}>
         <Button type="button" variant="outline" onClick={() => void test()} disabled={testing}>
           {testing && <Spinner />}
           {mode === "server" ? t("Save and test") : t("Save and ask a test question")}

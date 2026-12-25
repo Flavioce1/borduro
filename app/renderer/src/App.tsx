@@ -220,6 +220,7 @@ export function App() {
       mode,
       settings.alertsEnabled,
       resume,
+      settings.aiMode !== "none",
     );
     race.start();
     playSfx("countdown");
@@ -235,7 +236,7 @@ export function App() {
   const startDemo = () => {
     engine?.stop();
     const tour = demoRace();
-    const demo = new RaceEngine(tour.model, tour.distanceM, tourSource(tour), refresh, undefined, tour.weightKg, tour.rider, "race", true);
+    const demo = new RaceEngine(tour.model, tour.distanceM, tourSource(tour), refresh, undefined, tour.weightKg, tour.rider, "race", true, undefined, settings?.aiMode !== "none");
     demo.start();
     playSfx("countdown");
     setEngine(demo);

@@ -373,12 +373,13 @@ The rider chooses who phrases the answers, in Settings and in the first-launch s
 
 | Mode | Where the facts go | Key |
 | --- | --- | --- |
+| No AI (the default) | Nowhere: the instant answer (step 6) is the answer, and no call is made | None |
 | Borduro server | The coach server, which calls Claude | On the server only |
 | Claude, own key | Anthropic's Messages API, streamed | Rider's, encrypted with the system keychain |
 | OpenAI-compatible | Any `/chat/completions` API (OpenAI, Mistral, Groq, OpenRouter…), streamed | Rider's, encrypted |
 | Local AI | Ollama, LM Studio or llama.cpp on `127.0.0.1` | None; nothing leaves the computer |
 
-All four paths share the system prompt and the validated facts: the main process re-validates the request before
+The four others share the system prompt and the validated facts: the main process re-validates the request before
 any call. API keys are never sent back to the interface (it sees a mask, and sending the mask back keeps the key).
 Reasoning models served locally write their thinking between `<think>` tags: it is stripped from the stream, so
 the rider only hears the answer. The test button asks a sample question, shows the latency and the answer, and

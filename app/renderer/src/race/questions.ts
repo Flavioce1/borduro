@@ -58,6 +58,8 @@ export interface QuestionsOptions {
   onChange: () => void;
   /** Saves the race in progress at once. */
   save: () => void;
+  /** False without an AI (setting): the text computed by the code is the answer, nothing is asked nor waited for. */
+  phrased: boolean;
 }
 
 /** The questions asked during the race and their answers, streamed ones included. */
@@ -159,11 +161,13 @@ export class Questions {
     this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") ex.refused = true;
     else if (prepared.kind === "ready") {
-      this.o.save();
       const verdict = verdictOf(prepared.request);
       if (verdict) ex.verdict = verdict;
-      this.o.onChange();
-      await this.phrase(ex, prepared.request, prepared.note);
+      if (this.o.phrased) {
+        this.o.save();
+        this.o.onChange();
+        await this.phrase(ex, prepared.request, prepared.note);
+      }
     }
     ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);
     this.lastAnswerMs = Date.now();

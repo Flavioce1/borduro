@@ -35,6 +35,8 @@ function failureMessage(error: string, mode: DirectMode): string {
  * which answers a sample question so the rider sees the latency and the tone.
  */
 export async function checkCoach(settings: Settings): Promise<{ ok: boolean; message: string; models?: string[] }> {
+  // Nobody to ask: the button that tests is not shown.
+  if (settings.aiMode === "none") return { ok: true, message: "" };
   if (settings.aiMode === "server") return checkServer(settings.serverUrl, settings.token);
   const mode = settings.aiMode;
   const sample: CoachRequest = {

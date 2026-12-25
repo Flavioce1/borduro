@@ -9,6 +9,13 @@ const answer = (status: number, body: unknown) => async () => new Response(JSON.
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("asks nobody without an AI", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  expect(await checkCoach(settings({ aiMode: "none" }))).toEqual({ ok: true, message: "" });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 describe("checking the Borduro server", () => {
   const server = settings({ aiMode: "server", serverUrl: "https://coach.example", token: "secret" });
 
@@ -32,10 +39,12 @@ describe("checking the Borduro server", () => {
     expect(await checkCoach(server)).toEqual({ ok: false, message: expect.stringContaining(message) });
   });
 
-  it("explains a server that is not running, or no address", async () => {
+  it("tells a rider without a server that they need none, and one who has it what to check", async () => {
     const fetch = vi.fn(async () => Promise.reject(new TypeError("fetch failed")));
     vi.stubGlobal("fetch", fetch);
-    expect(await checkCoach(server)).toEqual({ ok: false, message: expect.stringContaining("Server unreachable") });
+    const { ok, message } = await checkCoach(server);
+    expect(ok).toBe(false);
+    expect(message).toMatch(/^No server answered at this address\. .*choose “No AI”.*npm run server/);
     fetch.mockClear();
     expect(await checkCoach({ ...server, serverUrl: "" })).toEqual({ ok: false, message: "Enter the address first." });
     expect(fetch).not.toHaveBeenCalled();
