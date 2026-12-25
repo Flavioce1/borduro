@@ -328,7 +328,9 @@ rejects a question that this cleaning would change.
 (dizziness, faintness, nausea, chest or left arm pain, trouble breathing, in English and French) are now looked for
 before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
 chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
-has a part in it. A phrase the list does not know still goes to the rules or the model: the coach is no medical device.
+has a part in it. After it, the coach says nothing by itself until the rider asks again: an alert such as "you can hold
+350 W" would take the place of that text. A phrase the list does not know still goes to the rules or the model: the
+coach is no medical device.
 
 ### Grounding the language model
 
@@ -397,7 +399,8 @@ The answer is heard, not read, so the prompt asks for a coach on the team radio 
 first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units
 are written in full, durations are said the way people say them ("about seven minutes"), and the jargon of the
 facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is no example answer in the prompt: in
-the evaluation below, a small local model repeated it word for word, figures included.
+the evaluation below, a small local model repeated it word for word, figures included. Nor are there examples of
+words to use: the same model put them in most of its answers, whatever the question.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
 read a letter), "W′" becomes "reserve", brackets and separators become pauses, "+12 s" becomes "12 seconds ahead" and
@@ -543,8 +546,9 @@ urgent candidate and applies the limits:
 
 Global limits: at most one alert every 90 s unless a more urgent one comes up (or the one that closes the last,
 like "power is back"), never two within 20 s, never while the coach is answering or speaking, while the rider
-records a question, or in the 15 s after an answer. A candidate that falls in its cooldown is dropped, not queued:
-an old alert is worse than none. An alert never encourages a harder effort when a warning sign is on.
+records a question, in the 15 s after an answer, or after a rider was told to stop riding, until they ask again. A
+candidate that falls in its cooldown is dropped, not queued: an old alert is worse than none. An alert never encourages
+a harder effort when a warning sign is on.
 
 In a race, the power to hold to the finish in the reserve and milestone alerts is worked out exactly as for a
 question: on a known, trusted course profile it is the highest power the rider can hold to the line ridden on the
@@ -719,6 +723,24 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    The new situations have another rider and other questions. They were not used to write the scenarios, but their
    answers were read once before the last changes. Free questions remain the weak point: the model answers them with
    unrelated figures. No cloud model has been measured yet.
+
+   The same leak came back with words. The French instructions gave racing words as examples of the tone ("réserve,
+   relance, boucher le trou, rester dans les roues, en garder sous la pédale, cramer"). The checks above did not see
+   it, reading the answers did: qwen2.5:3b said "dans les roues" (on the wheels) in four French situations out of five,
+   to a rider alone on the road too. `compare.ts` now shows the words that come back most, and the examples are gone:
+
+   | qwen2.5:3b, 24 French situations, 3 runs | With the example words | Without | Without, last line in French |
+   | --- | --- | --- | --- |
+   | Says "dans les roues" | 52/72 | 0/72 | 0/72 |
+   | Wrong answers | 4/72 | 0/72 | 1/72 |
+   | Good answers | 34/72 | 35/72 | 30/72 |
+   | Answers in English | 0/72 | 5/72 | 2/72 |
+   | Symbols, abbreviations or jargon | 1/72 | 8/72 | 12/72 |
+
+   The shares of good answers are too close to be told apart (47 and 49 %, each give or take 17 points), so the second
+   version was kept for what it no longer says, not for its score. It pays with a few answers in English, one of them
+   the decision line of the facts repeated as it is written. These situations served to choose the wording: they no
+   longer prove anything about it.
 
    With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
    only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.

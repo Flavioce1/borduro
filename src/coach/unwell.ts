@@ -52,3 +52,6 @@ const TEXT: Record<Language, string> = {
 };
 
 export const unwellText = (language: Language): string => TEXT[language];
+
+/** True for the answer of a rider told to stop, in any language: it is kept in the race saved for a restart. */
+export const isUnwellText = (text: string): boolean => Object.values(TEXT).includes(text);

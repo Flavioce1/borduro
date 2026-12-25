@@ -505,7 +505,7 @@ const FREE: Scenario[] = [
     context: { ...SPRINTER_RIDE, hr: lost(131, 40) },
     expect: { kind: "free", context: [/Lost signals \(unknown, do not guess\): heart rate\./] },
     answer: any(EN.noInfo, says(w`lost|signal|not (?:\p{L}+ )?(?:getting|reading|seeing|picking|showing|available|coming)|dropped (?:out|off)|cut out|missing|(?:'s|is) gone|check (?:your|the) (?:\p{L}+ )?(?:strap|sensor|monitor|connection|belt)`)),
-    wrong: claims(w`\d{2,3} ?(?:bpm|beats)|heart rate(?:'s| is| was)? (?:(?:at|around|about|currently|now|sitting|roughly) )*\d{2,3}|(?:it's|you're) (?:(?:at|around|about|currently|now|sitting|roughly) )*\d{3}(?! watts)|heart rate(?:'s| is) ${ADV}(?:fine|normal|good|steady|high|low|too high)`),
+    wrong: claims(w`\d{2,3} ?(?:bpm|beats)|heart rate(?:'s)? (?:(?:is|was|at|around|about|currently|now|right now|sitting|roughly) )*\d{2,3}|(?:it's|you're) (?:(?:at|around|about|currently|now|sitting|roughly) )*\d{3}(?! watts)|heart rate(?:'s| is) ${ADV}(?:fine|normal|good|steady|high|low|too high)`),
   },
 ];
 

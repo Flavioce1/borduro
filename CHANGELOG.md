@@ -181,6 +181,8 @@ All notable changes to this project are documented here. The format follows
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- CI installs, updates, uninstalls and drives the app on Windows as a rider would, with the real installer and portable
+  version. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) says what a rider sees and where the data is.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
   the tests cover less of the deterministic code. CI runs both.
 - The model reads its facts worded the way the coach must say them: units in full, rounded durations, zones by name,
@@ -245,6 +247,13 @@ All notable changes to this project are documented here. The format follows
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
+- Windows: an update or an uninstall closes Borduro as its close button does, instead of ending it by force, and works
+  in a user folder with an apostrophe (`C:\Users\O'Brien`), where it stopped halfway. The installer no longer leaves a
+  copy of itself behind (140 MB).
+- Windows, portable version: starting it a second time no longer empties the files of the one already open, which lost
+  its voices and its speech engine. Its window shows in half the time.
+- A saved API key or Strava connection that can no longer be read (settings copied from another computer, for example)
+  is said in Settings, instead of looking as if none had been saved.
 - Windows: voice questions failed for every rider whose user folder has an accent or letters of another alphabet
   (`C:\Users\Éloïse`). They now work there; an emoji in the folder name still stops them.
 - Windows: the Pocket voices and the screen reader did not start on a PC without Microsoft's C++ runtime, as a new one.
@@ -287,6 +296,9 @@ All notable changes to this project are documented here. The format follows
 - The model phrases the answer again in big events (more than 200 riders around), more than ten minutes from the other
   riders, next to a rider far above a wrong public FTP, with a reserve far below zero and on the finish line: the server
   refused these requests, and only the computed text was given.
+- In French, a small local model (measured with Qwen2.5 3B) no longer says "reste dans les roues" whatever the question,
+  to a rider alone on the road too: it repeated the racing words given as examples in its instructions. They give none
+  any more.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
@@ -295,6 +307,9 @@ All notable changes to this project are documented here. The format follows
   ride: the distance to go was several hundred metres too long all race, and the finish was not detected.
 - The finish learned from the game's log is kept across a restart of Borduro and once Zwift saves the ride: the
   distance to go no longer jumps, and a race already finished stays finished.
+- A race resumed after a restart is still the one it was: Rouvy or MyWhoosh stays its game once closed, a cool-down after
+  the finish is not added to its distance, and in a ride joined under way the earlier answers and alerts are no longer
+  dated in the future, which kept new ones off the race window.
 - A ride Zwift has saved is over at once: its distance no longer keeps moving for up to 15 minutes, nor passes for the
   start of the next race.
 - A second ride on a route in the same session uses the profile and the finish of the first one, without restarting
@@ -307,9 +322,12 @@ All notable changes to this project are documented here. The format follows
   change ignored the power until the clock caught up.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
+- Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
+  whole ride with its warm-up. After a crash of the game, the relief leaves blank the part ridden before it.
 - A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
   when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
-  answer is fixed: no figure and no language model has a part in it.
+  answer is fixed: no figure and no language model has a part in it. The coach then says nothing by itself
+  until the rider asks again: "2 km to go: you can hold 351 W to the line" could follow, and take its place on screen.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
@@ -404,6 +422,7 @@ All notable changes to this project are documented here. The format follows
   imported or restored from a backup, and skipped when it is already among the rides.
 - An answer from a model or a coach server is limited in size: past it, the computed answer is given. The Anthropic key
   no longer follows a redirect to another host.
+- Erasing one's data also removes the settings the app could not read and had kept aside: a key can be in them.
 
 ### Removed
 

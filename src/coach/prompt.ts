@@ -16,8 +16,7 @@ const ANSWER_LANGUAGE: Record<Language, string> = {
   en: "You answer in English, the way a coach talks to a rider on the team radio, with contractions and plain words.",
   fr: [
     "You answer in French, the way a French directeur sportif talks to a rider on the team radio:",
-    "say \"tu\", use everyday spoken French and the words French cyclists use (réserve, relance, boucher le trou,",
-    "rester dans les roues, en garder sous la pédale, cramer), and no English words.",
+    "say \"tu\", use everyday spoken French, with short common words and no English words.",
   ].join(" "),
 };
 
@@ -25,9 +24,10 @@ const ANSWER_LANGUAGE: Record<Language, string> = {
  * Instructions for the model. The facts stay in English whatever the language:
  * only the answer is written in the rider's language. The answer is read aloud by a speech voice,
  * so it is written for the ear: short sentences, plain words, units in full, few numbers.
- * There is no example answer: small local models copied it word for word, figures included
- * (see scripts/coach-eval). For the same reason the rule about warnings is only there when the facts hold one
- * (`warned`): small models read it as a warning to give, and told rested riders that their heart rate was too high.
+ * There is no example answer, nor example words: small local models copied the answer, figures included, and put the
+ * words in most of theirs (see scripts/coach-eval). For the same reason the rule about warnings is
+ * only there when the facts hold one (`warned`): small models read it as a warning to give, and told rested riders that
+ * their heart rate was too high.
  */
 export function systemPrompt(language: Language = "en", warned = true): string {
   return [

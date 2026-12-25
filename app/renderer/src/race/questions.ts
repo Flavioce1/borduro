@@ -2,6 +2,7 @@ import type { Prepared } from "../../../../src/coach/answer";
 import type { Verdict } from "../../../../src/coach/decide";
 import { faithful, faithfulSoFar } from "../../../../src/coach/guard";
 import type { CoachRequest } from "../../../../src/coach/request";
+import { isUnwellText } from "../../../../src/coach/unwell";
 import type { RaceJournal } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
 
@@ -73,12 +74,12 @@ export class Questions {
 
   constructor(private readonly o: QuestionsOptions) {}
 
-  /** Puts back the questions of a race saved before a restart. */
-  restore(saved: RaceJournal["exchanges"], startedAt: number): void {
+  /** Puts back the questions of a race saved before a restart; its race clock started at `clockStartMs`. */
+  restore(saved: RaceJournal["exchanges"], clockStartMs: number): void {
     for (const e of saved) {
       this.exchanges.unshift({
         at: e.atS,
-        atMs: startedAt + e.atS * 1000,
+        atMs: clockStartMs + e.atS * 1000,
         question: e.question,
         quickText: e.quickText,
         ...(e.text !== undefined && { text: e.text }),
@@ -111,6 +112,12 @@ export class Questions {
   get pending(): boolean {
     const last = this.exchanges[0];
     return last !== undefined && last.ms === undefined && !last.restored;
+  }
+
+  /** The rider said they feel unwell, was told to stop riding, and has asked nothing since. */
+  get toldToStop(): boolean {
+    const last = this.exchanges[0];
+    return last !== undefined && isUnwellText(last.quickText);
   }
 
   /** Privacy: forgets what the pending answers are about, and ignores their streams. */

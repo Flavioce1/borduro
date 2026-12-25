@@ -95,6 +95,37 @@ describe("a race followed live", () => {
     expect(live.engine?.alerts.map((a) => a.rule)).toEqual(["to-go-5km", "to-go-2km", "to-go-1km"]);
   });
 
+  it("says nothing more to a rider told to stop, until they ask again", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(2200));
+    const engine = live.engine as RaceEngine;
+    const said = engine.alerts.length;
+    expect((await engine.ask("my chest hurts")).quickText).toMatch(/^Stop riding now/);
+    // "2 km to go: you can hold 351 W to the line" was heard, and shown in place of "Stop riding now".
+    await live.ride(untilToGo(1400));
+    expect(engine.alerts.slice(said).map((a) => a.text)).toEqual([]);
+    await engine.ask("how am I doing?");
+    await live.ride(untilToGo(900));
+    expect(engine.alerts.slice(said).map((a) => a.rule)).toEqual(["to-go-1km"]);
+  });
+
+  it("still says nothing to them once the app is reopened", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(2200));
+    await live.engine?.ask("my chest hurts");
+    await live.kill();
+    await live.launch();
+    await live.connectSensors();
+    const engine = await live.resume();
+    const said = engine.alerts.length;
+    await live.ride(untilToGo(1400));
+    expect(engine.alerts.slice(said).map((a) => a.text)).toEqual([]);
+  });
+
   it("agrees with it when Start is pressed before the game has written its ride file", async () => {
     await ready(PLAIN_LOOP);
     live.zwift.startRide(live.nowMs);
@@ -200,6 +231,23 @@ describe("a route ridden twice", () => {
     const alt = (road?.altM ?? []).filter((v) => v !== null);
     // 1.5 km at 5 %.
     expect(Math.max(...alt) - Math.min(...alt)).toBeGreaterThan(65);
+  }, 30_000);
+
+  it("leaves blank the road ridden before the game started another ride", async () => {
+    await second();
+    live.start(10_500);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 3000);
+    // The game crashed: the rider comes back in a ride that counts from zero, with 7.5 km to go.
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 7600);
+    const engine = live.engine as RaceEngine;
+    engine.stop();
+    const { road } = engine.journal();
+    expect(Math.abs((road?.distanceM ?? 0) - 10_500)).toBeLessThan(2 * HUD_TOLERANCE_M);
+    const known = (road?.altM ?? []).map((v) => v !== null);
+    expect(known.indexOf(true) / known.length).toBeCloseTo(3000 / 10_500, 1);
+    expect(known.slice(known.indexOf(true)).every(Boolean)).toBe(true);
   }, 30_000);
 
   it("announces the climb ahead", async () => {
@@ -368,6 +416,36 @@ describe("Borduro killed during a race", () => {
     expect(worstM).toBeLessThan(HUD_TOLERANCE_M);
     expect(live.engine?.progress()?.finished).toBeUndefined();
   }, 30_000);
+
+  it("leaves the cool-down out of the race when it comes back past the finish", async () => {
+    await ready(PLAIN_LOOP);
+    live.start(2000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 2300);
+    await live.kill();
+    await live.ride(() => live.zwift.distanceM > 2600);
+    await live.launch();
+    const engine = await live.resume();
+    await live.ride(() => live.zwift.distanceM > 3000);
+    engine.stop();
+    expect(Math.abs((engine.journal().road?.distanceM ?? 0) - 2000)).toBeLessThan(HUD_TOLERANCE_M);
+  });
+
+  it("puts the earlier advice back at its time in a ride joined under way", async () => {
+    await ready(PLAIN_LOOP);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 3000);
+    live.start(11_000, { kind: "sensors", fromRideStart: true });
+    // Hard enough for the coach to speak first.
+    await live.ride(() => (live.engine?.alerts.length ?? 0) > 0, undefined, () => 330);
+    await live.engine?.ask("how am I doing?");
+    const said = [live.engine?.alerts[0]?.atMs, live.engine?.exchanges[0]?.atMs];
+    await live.kill();
+    await live.launch();
+    const engine = await live.resume();
+    const back = [engine.alerts[0]?.atMs, engine.exchanges[0]?.atMs];
+    back.forEach((atMs, i) => expect(Math.abs((atMs ?? 0) - (said[i] ?? 0))).toBeLessThanOrEqual(1000));
+  });
 
   it("saves the race as interrupted when the game's ride ended long ago", async () => {
     await ready(PLAIN_LOOP);

@@ -562,6 +562,7 @@ describe("Strava data on disk", () => {
     const denied = await StravaStore.load(file, locked);
     expect(denied.get()).toMatchObject({ clientId: "123", clientSecret: "" });
     expect(denied.get().account).toBeUndefined();
+    expect([initial.unreadable, denied.unreadable]).toEqual([false, true]);
     denied.update({ lastSyncMs: 20 });
     await denied.flush();
 
@@ -592,6 +593,7 @@ describe("Strava data on disk", () => {
     const reconnecting = await StravaStore.load(file, locked);
     const nextAccount = { ...account(), clientId: "456", clientSecret: "new-s3cret", accessToken: "access-new", refreshToken: "refresh-new" };
     reconnecting.update({ clientId: "456", clientSecret: "new-s3cret", account: nextAccount });
+    expect(reconnecting.unreadable).toBe(false);
     await reconnecting.flush();
     const afterReconnect = (await StravaStore.load(file, codec)).get();
     expect(afterReconnect).toMatchObject({ clientId: "456", clientSecret: "new-s3cret" });

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { t } from "../../../shared/i18n";
 import { sameOrigin } from "../../../shared/address";
-import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, type AiMode, type Settings } from "../../../shared/settings";
+import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, type AiMode, type SecretField, type Settings } from "../../../shared/settings";
 import { playSfx } from "../sfx/sfx";
 import { AddressField, validAddress } from "./AddressField";
 
@@ -61,7 +61,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
   idPrefix: string;
   value: AiFields;
   /** The settings as last saved: a saved key only goes to the address it was saved with. */
-  saved: AiFields;
+  saved: AiFields & Pick<Settings, "unreadableKeys">;
   onChange: (patch: Partial<AiFields>) => void;
   onTest: () => Promise<CoachCheck>;
 }) {
@@ -87,8 +87,11 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
     }
   };
 
-  /** What happens to the saved key or token shown as a mask. */
-  const secretNote = (field: "token" | "anthropicKey" | "openaiKey") => {
+  /** What happens to the saved key or token shown as a mask, or that it cannot be read any more. */
+  const secretNote = (field: SecretField) => {
+    if (!value[field] && saved.unreadableKeys?.includes(field)) {
+      return <FieldDescription className="text-destructive">{t("The saved key cannot be read on this computer. Paste it again.")}</FieldDescription>;
+    }
     if (value[field] !== SAVED_KEY_MASK) return null;
     const address = field === "anthropicKey" ? undefined : SECRET_ADDRESS[field];
     const kept = !address || value[address] === saved[address] || sameOrigin(saved[address], value[address]);
