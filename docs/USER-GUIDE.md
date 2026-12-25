@@ -88,6 +88,7 @@ strong?"*, *"who is around me?"*), the road (*"what's ahead?"*, on a route ridde
 
 Speech is transcribed on your computer by `whisper.cpp`. The installers contain it; from the source code, build it once
 with `npm run whisper:build` (it needs git, CMake and a C++ compiler). Its speech model (60 MB) downloads once, when you accept it.
+Settings then offers a larger one (672 MB) that hears questions better, above all in French.
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep

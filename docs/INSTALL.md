@@ -24,7 +24,7 @@ Already installed? [First start](#first-start) · [Update](#update) · [Uninstal
   on Arm.
 - **Voice questions** on a PC or an Intel Mac need a processor with AVX2, which nearly all have had since 2013. The rest
   works without it.
-- **Free space:** about 1 GB, with the downloads below.
+- **Free space:** about 1 GB with the downloads below, 1.7 GB with the larger speech model.
 
 Borduro downloads these later, only when you press the button, which shows the size. They then work without the network.
 
@@ -32,6 +32,7 @@ Borduro downloads these later, only when you press the button, which shows the s
 | --- | --- | --- |
 | Natural voice | 221 MB | The coach's voice, in English and French. Without it, a voice of your system speaks |
 | Speech model | 60 MB | Asking questions out loud |
+| Larger speech model | 672 MB | Hears questions better, above all in French, if you choose it in Settings |
 | Pocket voice | about 120 MB per language | Another voice, if you choose it in Settings |
 | Number reader | 13 MB | Only for Rouvy and MyWhoosh |
 

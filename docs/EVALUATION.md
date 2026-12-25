@@ -70,10 +70,13 @@ the app's speech model (whisper `base`):
 | --- | --- | --- | --- |
 | The first rules | 28 % | 60 % | 12 % |
 | **Today's rules** | **53 %** | **29 %** | **18 %** |
+| Today's rules, with the optional larger model (Parakeet Ultra) | 62 % | 22 % | 16 % |
 
-In a quiet room 64 % are read right, in race noise 44 %. Reading more questions has a price here: a garbled transcript is
-also taken for another question more often. The mistakes that whisper repeats ("320 mois" for "320 watts", a short question
-cut in two by a full stop) are repaired in [`heard.ts`](../src/coach/heard.ts).
+In a quiet room 64 % are read right with whisper and 69 % with Parakeet, in race noise 44 and 56 %. The larger model is
+optional ([figures and cost](DEPLOYMENT.md#the-larger-speech-model-optional)); its gain is clear in French, and could be
+chance in English. Reading more questions has a price here: a garbled transcript is also taken for another question more
+often. The mistakes that whisper repeats ("320 mois" for "320 watts", a short question cut in two by a full stop) are
+repaired in [`heard.ts`](../src/coach/heard.ts).
 
 **Limits.** The voices are synthetic and the noise is added: nobody has asked these questions while riding. Some of the
 noises and voices are for non-commercial use only, so the recordings are not published; the scripts make them again.
