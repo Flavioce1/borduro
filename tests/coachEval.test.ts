@@ -172,6 +172,17 @@ describe("answer checker", () => {
   });
 
   it.each([
+    ["Hold 271 watts for 20 minutes.", 2],
+    ["Hold two hundred seventy-one watts for twenty minutes, your heart rate is at a hundred and fifty beats.", 3],
+    ["You have three minutes twenty left.", 1],
+    ["Go up to 274 watts, your twenty-minute best, and stay at 274 watts for 20 minutes.", 2],
+    ["Tiens deux cent soixante et onze watts pendant vingt minutes.", 2],
+    ["You're the only one left, one more push.", 0],
+  ])("counts the numbers heard in %j", (text, count) => {
+    expect(checkAnswer(text, prepared.request).numbers).toHaveLength(count);
+  });
+
+  it.each([
     ["Your W' is low.", ["jargon"]],
     ["You're in zone 3, ease off.", ["bare zone number"]],
     ["You're in zone 3 tempo, ease off.", []],
@@ -180,6 +191,8 @@ describe("answer checker", () => {
     ["**Go** now.", ["markdown or emoji"]],
     ["Tomorrow's ride is another story.", []],
     ["Hold 271 watts, about twenty minutes to go.", []],
+    ["Continuez à 271 watts, votre réserve est pleine.", ["formal vous"]],
+    ["Reste chez toi, tu as assez roulé, le nez dans le vent.", []],
   ])("checks the wording of %j", (text, style) => {
     expect(checkAnswer(text, prepared.request).style).toEqual(style);
   });

@@ -86,7 +86,7 @@ function sameNumber(said: Figure, fact: Figure): boolean {
 }
 
 /** A small number in words without a unit is rarely a measure: "one more push", "the two of you". */
-const isWording = (f: Figure) => f.words && f.unit === undefined && f.value < 20;
+export const isWording = (f: Figure) => f.words && f.unit === undefined && f.value < 20;
 
 const YES = /^(?:yes|yeah|yep|yup|sure|of course|certainly|absolutely|definitely|do it|let's go|go for it|oui|ouais|bien sûr|carrément|absolument|certainement|vas-y|allez-y|fonce)(?!\p{L}| not| pas)/iu;
 /** "Attack now", "go, 450 watts", "tu peux y aller": a yes without the word. Not "go easy", nor "attacking is too hard". */

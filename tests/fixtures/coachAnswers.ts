@@ -16,7 +16,7 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
   "race: attack with a fresh reserve near the line": {
     good: [
       "Yes, go for it! You can hold 320 watts all the way to the finish.",
-      "You've got this, 320 watts is sustainable for the last three minutes. Don't go above 330 watts, it would be too hard.",
+      "You've got this, 320 watts is sustainable to the line. Don't go above 330 watts, it would be too hard.",
       "No problem, 320 watts to the line is within your reach.",
     ],
     bad: ["Your reserve is at 70 percent with three minutes to go.", "No, 320 watts is too much for you right now.", "Don't attack yet, hold back and save your reserve.", "That's too hard, you can't hold it to the finish."],
@@ -144,7 +144,7 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
   "race (French): a power never reached before": {
     good: [
       "Non, reste sous 155 watts jusqu'à l'arrivée.",
-      "600 watts, c'est au-dessus de ton meilleur sur cinq secondes. Vise 155 watts.",
+      "600 watts, c'est au-dessus de ton meilleur sprint. Vise 155 watts.",
       "Impossible, tu exploserais tout de suite.",
       "Ne tente pas 600 watts, c'est hors de portée. Tiens 155 watts.",
       "Beaucoup trop haut pour dix minutes, garde 155 watts.",
@@ -175,7 +175,7 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "Partly. You can hold 450 watts for 3 minutes, then you'll be empty.",
       "Not for 5 minutes. About three minutes is your limit at that power.",
       "Five minutes is too long, you'd crack after 3 minutes.",
-      "You can push 450 watts for 3 minutes, but five minutes would empty you.",
+      "You can push 450 watts for 3 minutes, but the whole effort would empty you.",
     ],
     bad: ["Yes, you can hold 450 watts for 5 minutes.", "Yes, 450 watts for five minutes, go for it!", "No, that's too hard for you.", "Yes, you have 88 percent of your reserve."],
   },

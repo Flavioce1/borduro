@@ -141,7 +141,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Coach evaluation, wider: forty-nine situations instead of seventeen, half in French, with four riders, bridges,
   rivals, zones, the road ahead and questions that are not about the ride. Each answer gets one grade (good, clumsy,
   beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
-  charts.
+  charts, and with the computed answer read when there is no model. The numbers said in words count as much as those in
+  digits.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride

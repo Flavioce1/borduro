@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gradesChart, speedChart } from "../scripts/coach-eval/charts";
 import { checkAnswer, GRADES, inOtherLanguage, requestOf } from "../scripts/coach-eval/check";
-import { difference, goodBySituation, gradeShares, interval, mostRepeated, scoreAnswers } from "../scripts/coach-eval/compare";
+import { computedAnswers, difference, goodBySituation, gradeShares, interval, mostRepeated, scoreAnswers } from "../scripts/coach-eval/compare";
 import { SCENARIOS } from "../scripts/coach-eval/scenarios";
 
 const scenario = SCENARIOS.find((s) => s.name === "ride: how hard can I keep going")!;
@@ -82,6 +82,13 @@ describe("comparison of two models", () => {
     // Said twice in one situation is said once.
     expect(mostRepeated(answers((name) => (name === scenario.name ? GOOD : "")))).toMatchObject({ situations: 1 });
     expect(mostRepeated(silent)).toEqual({ phrase: "", situations: 0, share: 0 });
+  });
+
+  it("scores the computed answers, which the app never blocks and which are never false", () => {
+    const shares = gradeShares(computedAnswers());
+    expect(computedAnswers()).toHaveLength(SCENARIOS.length);
+    expect(shares).toMatchObject({ wrong: 0, blocked: 0 });
+    expect(shares.good).toBeGreaterThan(0.2);
   });
 
   it("finds no difference between a model and itself", () => {
