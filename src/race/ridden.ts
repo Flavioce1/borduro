@@ -40,6 +40,17 @@ export function riddenRoad({ distanceM, route, profile, fromM, toM }: RiddenStre
   return known >= MIN_KNOWN_SHARE * RELIEF_POINTS ? { ...road, altM } : road;
 }
 
+/**
+ * The road of a race whose finish is reached, completed by what the game's file says after the line: it follows the
+ * rider by up to 40 s, so the end of a road never ridden before is only known then. Once it is, nothing changes any
+ * more: where the rider goes next is not the race.
+ */
+export function completeStretch(held: RiddenStretch, now: RiddenStretch | undefined): RiddenStretch {
+  if (!held.profile || held.toM === undefined || altitudeAt(held.profile, held.toM) !== undefined) return held;
+  if (!now?.profile || now.route !== held.route || now.fromM !== held.fromM) return held;
+  return { ...held, profile: now.profile };
+}
+
 const isMetres = (value: unknown): value is number => typeof value === "number" && Math.abs(value) <= MAX_M;
 
 /** Checks a road read from disk: a damaged one is left out and the rest of the race stays readable. */
