@@ -44,6 +44,18 @@ describe("time on the course", () => {
     expect(fast).toBeCloseTo((courseSeconds(flat, 0, 5000, 250, road) as number) / 1.25, 3);
   });
 
+  it("goes on at the last grade when the finish falls just past the known road", () => {
+    // A finish shown to the nearest 100 m, or put by the game a little past the route's length.
+    const known = courseSeconds(course, 7000, FINISH_ROUTE_M, 250, road) as number;
+    for (const pastM of [40, 150]) {
+      const s = courseSeconds(course, 7000, FINISH_ROUTE_M + pastM, 250, road) as number;
+      expect(s - known).toBeCloseTo(pastM / steadySpeedMs(250, 4, params), 0);
+    }
+    // Close to the line as well, and nothing is made up once the rider is past the known road.
+    expect(courseSeconds(course, FINISH_ROUTE_M - 100, FINISH_ROUTE_M + 40, 250, road)).toBeCloseTo(140 / steadySpeedMs(250, 4, params), 0);
+    expect(courseSeconds(course, FINISH_ROUTE_M + 40, FINISH_ROUTE_M + 100, 250, road)).toBeUndefined();
+  });
+
   it("is unknown where the profile is unknown", () => {
     expect(courseSeconds(course, 7000, FINISH_ROUTE_M + 500, 250, road)).toBeUndefined();
     expect(finishClock(course, 0, 5000, undefined)).toBeUndefined();

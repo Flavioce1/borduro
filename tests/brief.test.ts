@@ -20,6 +20,8 @@ describe("courseBrief", () => {
 
   it("says when the finish rises", () => {
     expect(courseBrief(hill, FINISH_ROUTE_M)).toEqual({ km: 12, climbs: 1, finishClimb: { lengthKm: 2, gradePct: 4 }, knownKm: 12 });
+    // The distance filled in is rounded to 100 m: it can end a little past the known road.
+    expect(courseBrief(hill, FINISH_ROUTE_M + 40)).toEqual({ km: 12, climbs: 1, finishClimb: { lengthKm: 2, gradePct: 4 }, knownKm: 12 });
   });
 
   it("describes one lap in a ride", () => {

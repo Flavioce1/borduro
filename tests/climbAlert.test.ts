@@ -149,6 +149,24 @@ describe("climb ahead: what it does not know", () => {
     expect(new Ride().ride(0, 3500, { profile: ridden(loopAltitude, LOOP_M, 4000) })).toEqual([]);
   });
 
+  it("does so wherever the rider is on the 20 m grid of the profile", () => {
+    // The earlier ride stopped 3 km up a climb whose foot is 6 km from the start.
+    const profile = ridden((m) => 0.03 * Math.max(0, m - 6000), 20_000, 9000);
+    expect(new Ride().ride(4000, 6500, { profile })).toEqual([]);
+    expect(new Ride().ride(4000, 6500, { profile, finishM: 20_000 })).toEqual([]);
+  });
+
+  it("knows the top of a climb that ends the route, though the finish falls a little further", () => {
+    // The game puts its finish up to 184 m past the route's length, on the same slope.
+    for (const footM of [2500, 6000]) {
+      const profile = ridden((m) => 0.06 * Math.max(0, m - footM), footM + 6000);
+      for (const finishM of [undefined, footM + 6040, footM + 6184]) {
+        const said = new Ride().ride(footM - 1500, footM, { profile, ...(finishM !== undefined && { finishM }) });
+        expect(said.map((a) => a.text)).toEqual([expect.stringMatching(/^Climb in 800 m: 6 km at 6%\. You can hold \d+ W to the (line|top)\.$/)]);
+      }
+    }
+  });
+
   it("ignores a climb after the finish, and counts only the part before it", () => {
     expect(new Ride(new AlertMonitor([climbAheadRule()])).ride(0, 2900, { finishM: 2900 })).toEqual([]);
     const cut = new Ride(new AlertMonitor([climbAheadRule()])).ride(2000, 2500, { finishM: 4000 });
