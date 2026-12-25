@@ -48,7 +48,7 @@ import { ScreenTrial } from "./screenTrial";
 import { SCREEN_MODEL, type ScreenFrame } from "../shared/screen";
 import { modelDir } from "./voiceModel";
 import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
-import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
+import { getLanguage, isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Development variables that replace the page or run a script in it. An installed app ignores them: whoever starts it
 // could otherwise act with the permissions the rider gave Borduro (microphone, screen).
@@ -422,6 +422,9 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => getSettingsStore().shown());
+ipcMain.on("settings:language", (event) => {
+  event.returnValue = getLanguage();
+});
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   // These two name programs the app runs: they are set in the settings file only, never by the page.
   const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);

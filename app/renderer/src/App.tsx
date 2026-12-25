@@ -65,7 +65,7 @@ export function App() {
   }, []);
 
   // The language is module state read by t(): set it before any child renders.
-  const language = settings?.language ?? "en";
+  const language = settings?.language ?? window.coach.language;
   setLanguage(language);
   setPreferredVoice(settings?.voiceName ?? "");
   // Interface sounds follow the settings too; nothing plays before they are loaded.
