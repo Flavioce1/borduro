@@ -462,6 +462,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
+- The setup counted the files, not what they hold: it promised a profile that rides without power, or too short, cannot
+  give. It now computes the profile before it ends, says when the rides are not enough and names the other ways to start;
+  the start screen then opens the settings, where they all are. An imported ride of a few minutes counts too: files under
+  10 KB were left out without a word.
 - Short efforts are capped by the rider's best 5 s and 1 min: no more "4264 W at most" near the line.
 - Without a power meter, questions are answered between two writes of the game's activity file, with the age of the
   power, instead of being refused most of the time.
@@ -480,6 +484,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
 - A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
+- Without an AI, a double click on a question button no longer asks twice, says the answer twice and saves both.
+- Setup: the summary no longer shows the test of one AI beside another, chosen since.
 - Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.
 - The reason is given when a sensor does not connect, when the microphone cannot be used, when the log file cannot be
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.

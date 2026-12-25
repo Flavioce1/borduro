@@ -8,6 +8,8 @@ import { t } from "../../../shared/i18n";
 
 /** A repeat of the same question is ignored for this long while its answer is still pending. */
 const REPEAT_ASK_MS = 1500;
+/** An answer computed without an AI is never pending: two presses this close are one double click. */
+const DOUBLE_PRESS_MS = 500;
 
 /** The model got a figure or the decision wrong: the text computed by the code is the answer. */
 const UNFAITHFUL = "The model's sentence did not match the facts";
@@ -186,14 +188,15 @@ export class Questions {
     return ex;
   }
 
-  /** The same question asked again while its answer is on its way. */
+  /** The same question asked again while its answer is on its way, or pressed twice in one gesture. */
   private repeated(question: string, now: number, targetRiderId: string | undefined): Exchange | undefined {
     const prev = this.exchanges[0];
+    const sinceMs = now - (prev?.atMs ?? 0);
     const same =
       prev &&
       !prev.restored &&
-      prev.ms === undefined &&
-      now - prev.atMs < REPEAT_ASK_MS &&
+      sinceMs >= 0 &&
+      sinceMs < (prev.ms === undefined ? REPEAT_ASK_MS : DOUBLE_PRESS_MS) &&
       prev.question.trim().toLowerCase() === question.trim().toLowerCase() &&
       this.lastTargetRiderId === targetRiderId;
     return same ? prev : undefined;

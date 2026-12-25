@@ -7,14 +7,14 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLab
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { SetupStatus, StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
+import type { ProfileMessage, SetupStatus, StravaStatusMessage, WhisperStatusMessage } from "../../../shared/api";
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { SensorPanel, useSavedDevices } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
 import { AddressField, validAddress } from "../components/AddressField";
-import { aiAddressValid, aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
+import { aiAddressValid, aiFieldsOf, CoachAiPanel, type AiFields } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { TypedBestsField, useTypedBests } from "../components/TypedBests";
 import { VoicePicker } from "../components/VoicePicker";
@@ -72,6 +72,7 @@ export function SetupWizard({
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [status, setStatus] = useState<SetupStatus>();
   const [strava, setStrava] = useState<StravaStatusMessage>();
+  const [profile, setProfile] = useState<ProfileMessage>();
   const [serverOk, setServerOk] = useState<boolean>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -131,7 +132,19 @@ export function SetupWizard({
     setIndex(target);
   };
 
-  const canFinish = (status?.rides ?? 0) > 0 || (strava?.ridesWithPower ?? 0) > 0 || settings.typedBests !== undefined;
+  // The number of rides says nothing of what they hold: only the profile computed from them tells if they are enough.
+  useEffect(() => {
+    if (step !== "zwift" && step !== "summary") return;
+    let left = false;
+    void window.coach.getProfile().then((loaded) => { if (!left) setProfile(loaded); }, () => undefined);
+    return () => {
+      left = true;
+      setProfile(undefined);
+    };
+  }, [step, status]);
+  const hasSource = (status?.rides ?? 0) > 0 || (strava?.ridesWithPower ?? 0) > 0 || settings.typedBests !== undefined;
+  const lacking = hasSource && profile?.ok === false ? profile.error : undefined;
+  const canFinish = hasSource && !lacking;
   const finish = async () => {
     setBusy(true);
     setError("");
@@ -195,7 +208,7 @@ export function SetupWizard({
 
           <div key={step} className="setup-step" data-direction={direction}>
             {step === "language" && <LanguageStep {...props} />}
-            {step === "zwift" && <ZwiftStep status={status} onRefresh={refreshStatus} />}
+            {step === "zwift" && <ZwiftStep status={status} lacking={lacking} onRefresh={refreshStatus} />}
             {step === "profile" && <ProfileStep {...props} />}
             {step === "strava" && (
               <StravaStep status={strava} onChange={setStrava} weightKg={settings.weightKg} onUseWeight={(kg) => change({ weightKg: kg })} />
@@ -211,7 +224,7 @@ export function SetupWizard({
 
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {step === "summary" && !canFinish && (
-            <p className="text-sm text-muted-foreground" role="status">{t("To build your profile, add Zwift rides, import .fit files, connect Strava, or type your best 5 and 20-minute powers in the step “Your profile”.")}</p>
+            <p className="text-sm text-muted-foreground" role="status">{lacking} {t("To build your profile, add Zwift rides, import .fit files, connect Strava, or type your best 5 and 20-minute powers in the step “Your profile”.")}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
             {index > 0 && (
@@ -259,7 +272,12 @@ function LanguageStep({ settings, change }: StepProps) {
   );
 }
 
-function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () => Promise<void> }) {
+function ZwiftStep({ status, lacking, onRefresh }: {
+  status?: SetupStatus;
+  /** What these rides lack for a profile. */
+  lacking?: string;
+  onRefresh: () => Promise<void>;
+}) {
   const [error, setError] = useState("");
   const chooseFolder = async () => {
     try {
@@ -292,14 +310,15 @@ function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () 
           : !status.exists ? t("No Zwift folder found")
           : t("No FIT rides found")}
       </p>
-      {status && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
+      {/* Imported files are not in the game's folder, and a rider without a game has none. */}
+      {status && (status.exists || !found) && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void chooseFolder()}>{t("Choose folder")}</Button>
         <Button type="button" variant="outline" onClick={() => void importFits()}>{t("Import .fit (Garmin / Strava)")}</Button>
       </div>
       {status?.refused ? <Hint>{t("Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.")}</Hint>
-        : status && !found && <Hint>{t("No Zwift, or no rides yet? You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.")}</Hint>}
+        : status && (!found || lacking) && <Hint>{lacking ?? t("No Zwift, or no rides yet?")} {t("You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.")}</Hint>}
     </div>
   );
 }
@@ -385,7 +404,7 @@ function SensorsStep() {
   );
 }
 
-function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok: boolean) => void }) {
+function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok?: boolean) => void }) {
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
 
   useEffect(() => {
@@ -410,7 +429,13 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
     }
   };
 
-  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
+  const edit = (patch: Partial<AiFields>) => {
+    setAi((cur) => ({ ...cur, ...patch }));
+    // The last test was the one of another AI.
+    onTested(undefined);
+  };
+
+  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={edit} onTest={test} />;
 }
 
 function VoiceStep({ settings, change, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
