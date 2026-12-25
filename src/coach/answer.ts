@@ -1,3 +1,4 @@
+import { hoursAndMinutes } from "../duration";
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { assessBridge, type BridgeFacts } from "../rivals/assessBridge";
 import { assessPelotonForm, type PelotonFormFacts } from "../rivals/assessPelotonForm";
@@ -82,8 +83,9 @@ export type Prepared =
   /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
   | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
 
-const fmtDuration = (s: number) => {
+export const fmtDuration = (s: number) => {
   const t = Math.round(s);
+  if (t >= 3600) return hoursAndMinutes(t);
   const m = Math.floor(t / 60);
   const rem = t % 60;
   if (m > 0) return rem > 0 ? `${m} min ${rem} s` : `${m} min`;

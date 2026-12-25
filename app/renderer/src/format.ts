@@ -1,3 +1,4 @@
+import { hoursAndMinutes } from "../../../src/duration";
 import { locale } from "../../shared/i18n";
 
 /** Formatter for the current language, built once per language. */
@@ -23,9 +24,10 @@ export const fmtFixed = (n: number, decimals: number) =>
 export const fmtInt = (n: number) => int().format(n);
 /** 3.25 -> "3.3" (English) or "3,3" (French) */
 export const fmtDecimal = (n: number) => km1().format(n);
-/** 8.2 -> "8 s"; 75 -> "1 min 15 s" */
+/** 8.2 -> "8 s"; 75 -> "1 min 15 s"; 14850 -> "4 h 7 min" */
 export function fmtDuration(s: number): string {
   const total = Math.round(s);
+  if (total >= 3600) return hoursAndMinutes(total);
   const m = Math.floor(total / 60);
   const r = total % 60;
   return m > 0 ? `${m} min ${r} s` : `${r} s`;

@@ -363,6 +363,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   turned back on.
 - Figures read aloud: "45–61 W" is a range, no longer two figures; "1:30" is a duration; "1 200 m" is one number; and
   French says "une minute". With an empty reserve, the coach says so instead of "in 0 s".
+- A long ride: from an hour on, durations are given in hours. The coach says "214 watts for 4 hours 7 minutes" instead of
+  "247 minutes 30", and the screens write "4 h 7 min".
 - Spoken alerts: a sensor that drops twice within two minutes is announced as back when it is, instead of leaving
   "signal lost" as the last word; and a heart rate too high again less than five minutes after the first warning is
   said once those five minutes are over, if it is still too high.

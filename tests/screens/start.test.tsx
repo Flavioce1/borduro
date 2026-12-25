@@ -1,5 +1,6 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { PacePlanPanel } from "../../app/renderer/src/components/PacePlan";
 import type { PendingRace, ZwiftRouteInfo } from "../../app/shared/api";
 import { connectPower, later, openApp, race } from "./app";
 import { bluetooth } from "./bluetooth";
@@ -177,6 +178,11 @@ describe("a race left by the last session", () => {
     await waitFor(() => expect(screen.queryByTestId("race-in-progress")).toBeNull());
   });
 
+  it("says how long ago it was saved, in hours when the game went on recording", async () => {
+    await openApp({}, { pendingRace: async () => ({ ...left(), reason: "game-file-growing", savedAtMs: Date.now() - 11_530_000 }) });
+    expect(screen.getByTestId("race-in-progress")).toHaveTextContent("saved 3 h 12 min ago · the game is still recording this ride");
+  });
+
   it("holds back the automatic start", async () => {
     const { send } = await openApp({ autoStartRace: true, recentKm: [20] }, { pendingRace: async () => left() });
     await send("onGameProgress", riding());
@@ -230,5 +236,21 @@ describe("a race left by the last session", () => {
     await rider.click(screen.getByRole("button", { name: "Confirm" }));
     await rider.click(await screen.findByRole("button", { name: "Open history" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Race history");
+  });
+});
+
+describe("pace plan", () => {
+  it("gives the time of a long race in hours and minutes", () => {
+    const stretch = { finale: false, gradePct: 0, powerW: 200, reserveEndPct: 100 };
+    render(
+      <PacePlanPanel
+        plan={{
+          startM: 0, endM: 60_000, seconds: 7500, averageW: 200, finishReservePct: 100,
+          sections: [{ ...stretch, kind: "flat", startM: 0, endM: 40_000, seconds: 4140 }, { ...stretch, kind: "climb", startM: 40_000, endM: 60_000, seconds: 3360 }],
+          points: [{ m: 0, altM: 10, reservePct: 100 }, { m: 60_000, altM: 300, reservePct: 100 }],
+        }}
+      />,
+    );
+    expect(screen.getByText("≈ 2 h 5 min")).toBeVisible();
   });
 });

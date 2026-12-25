@@ -47,6 +47,17 @@ describe("toSpokenText", () => {
     expect(toSpokenText("Above your 20-min best, 2h00 in.")).toBe("Above your 20-minute best, 2 hours in.");
   });
 
+  it("says hours and minutes, with the unit once", () => {
+    const partly = (attackSeconds: number, language: "en" | "fr") =>
+      toSpokenText(attackText({ verdict: "partial", targetPower: 230, attackSeconds, remainingS: 21_600, balancePercent: 80, maxPowerToFinish: 210, profileLikelyLow: false }, language), language);
+    expect(partly(14_850, "en")).toBe("Partly: 230 watts for 4 hours 7 minutes at most.");
+    expect(partly(8422, "en")).toBe("Partly: 230 watts for 2 hours 20 minutes at most.");
+    expect(partly(3600, "en")).toBe("Partly: 230 watts for 1 hour at most.");
+    expect(partly(14_850, "fr")).toBe("Partiel : 230 watts pendant 4 heures 7 minutes maximum.");
+    expect(partly(8422, "fr")).toBe("Partiel : 230 watts pendant 2 heures 20 minutes maximum.");
+    expect(toSpokenText("Hold 230 W for 1 h 30 minutes.")).toBe("Hold 230 watts for 1 hour 30 minutes.");
+  });
+
   it("elides before a French one", () => {
     expect(toSpokenText("Plus que 1 km, à moins de 1 min.", "fr")).toBe("Plus qu'1 kilomètre, à moins d'1 minute.");
     expect(toSpokenText("Plus que 1 200 m.", "fr")).toBe("Plus que 1 200 mètres.");

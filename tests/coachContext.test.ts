@@ -188,6 +188,23 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(ride.quickText).toBe("Yes: up to 263 W for 20 min, you're at 240 W.");
   });
 
+  it("counts the time of a long ride in hours", () => {
+    // 148.5 km at 36 km/h: 4 h 7 min 30 s to the finish.
+    const farFrom = { ...base, avg30s: 185, progress: { remainingM: 148_500, speedKmh: 36 } };
+    const texts = (["en", "fr"] as const).flatMap((language) =>
+      (language === "en" ? ["how hard can I keep going?", "can I hold 230 watts for 3 hours?"] : ["à quelle puissance je peux continuer ?", "je peux tenir 230 watts pendant 3 heures ?"]).map((question) => {
+        const r = prepareAnswer(question, { ...farFrom, language });
+        return r.kind === "ready" ? r.quickText : r.text;
+      }),
+    );
+    expect(texts).toEqual([
+      "Yes: up to 214 W for 4 h 7 min, you're at 185 W.",
+      "Partly: 230 W for 2 h 20 min at most.",
+      "Oui : jusqu'à 214 W sur 4 h 7 min, tu es à 185 W.",
+      "Partiel : 230 W pendant 2 h 20 min maximum.",
+    ]);
+  });
+
   it("falls back to the 20-minute horizon when remaining distance is zero or negative", () => {
     for (const [question, ctx] of [
       ["what power can I hold?", { ...base, progress: { remainingM: 0, speedKmh: 36 } }],

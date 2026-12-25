@@ -77,8 +77,8 @@ export function toSpokenText(text: string, language: Language = "en"): string {
       const parts = [Number(min) && `${Number(min)} min`, Number(s) && `${Number(s)} s`].filter(Boolean);
       return parts.join(" ") || "0 s";
     })
-    // "1h05", and "20-min best", where the unit is not after a space.
-    .replace(/(?<![\p{L}\d])(\d{1,2})\s?h\s?(\d{2})(?!\d)/gu, (_match, h: string, min: string) => (Number(min) ? `${h} h ${Number(min)} min` : `${h} h`))
+    // "1h05", with or without its "min", and "20-min best", where the unit is not after a space.
+    .replace(/(?<![\p{L}\d])(\d{1,2})\s?h\s?(\d{2})(?!\d)(?:\s?min(?:ute)?s?(?!\p{L}))?/gu, (_match, h: string, min: string) => (Number(min) ? `${h} h ${Number(min)} min` : `${h} h`))
     .replace(/(\d)-min(?!\p{L})/gu, "$1-minute")
     // "5 min 0 s", copied from the facts by a model.
     .replace(/(?<=\d min) 0 s(?![\p{L}\d])/gu, "")

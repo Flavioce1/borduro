@@ -408,6 +408,13 @@ describe("ride: above critical power", () => {
     expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more."]);
   });
 
+  it("counts a reserve that lasts over an hour in hours", () => {
+    const barelyOver = { powerW: 252, avg30sW: 252, avg3minW: 252, avg5minW: 252, hr: 150 };
+    const said = (language: "en" | "fr") => new Ride().ride(301, { mode: "ride", progress: null, live: barelyOver, language }).map((a) => a.text);
+    expect(said("en")).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts about 1 h 7 min more."]);
+    expect(said("fr")).toEqual(["Au-dessus de ta puissance critique depuis 5 minutes : à ce rythme, ta réserve tient encore environ 1 h 7 min."]);
+  });
+
   it("gives the same time as the answer to a question, the rider's best efforts included", () => {
     const sprinter = { ...rider, best5sW: 700, best1minW: 400 };
     const live = { powerW: 500, avg30sW: 500, hr: 160 };

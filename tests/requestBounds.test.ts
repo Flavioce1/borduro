@@ -170,7 +170,7 @@ describe("request bounds at the builders", () => {
     const hold = prepareAnswer("how long can I hold this?", barelyOver);
     if (hold.kind !== "ready" || hold.request.kind !== "hold") throw new Error();
     expect(hold.request.facts.holdS).toBe(4285);
-    expect(hold.quickText).toBe("Yes: 250 W for about 71 min 25 s.");
+    expect(hold.quickText).toBe("Yes: 250 W for about 1 h 11 min.");
     expect(() => roundTrip(hold.request)).not.toThrow();
 
     const horizon = prepareAnswer("how hard can I keep going?", barelyOver);
