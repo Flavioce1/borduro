@@ -195,6 +195,7 @@ below: it still holds the voices and the speech model.
 | Rouvy or MyWhoosh numbers gone after an update (macOS) | See [Update](#update): remove Borduro from the list, add it again, restart |
 | "The speech engine could not start" | Install Borduro again. On Windows, check that your antivirus does not block `whisper-cli.exe` |
 | "This computer's processor is too old for voice questions" | It has no AVX2. Ask with the buttons or the keyboard |
+| The voice, the speech model or the number reader cannot be downloaded | Check your Internet connection and the free space on the disk, then press the button under the message. The coach works meanwhile: a system voice speaks, and you ask with the buttons or the keyboard. These files come from Hugging Face (`huggingface.co` and `hf.co`), which some networks block |
 | The check says "no file was verified" | The installer and `SHA256SUMS.txt` must both be in Downloads, under their original names (no `(1)`) |
 
 Something else, or a screen that does not match this guide? The macOS and Windows warnings are described from Apple's

@@ -50,6 +50,8 @@ export interface ScreenStatus {
   state: ScreenState;
   /** Download progress, 0 to 100. */
   percent?: number;
+  /** Why the download failed. */
+  downloadError?: string;
 }
 
 /** Asks the interface to capture one window, and only one part of it. */

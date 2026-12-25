@@ -399,6 +399,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Waiting for Rouvy or MyWhoosh.": "En attente de Rouvy ou de MyWhoosh.",
   "The number reader must be downloaded once.": "Le lecteur de chiffres doit être téléchargé une fois.",
   "Downloading the number reader…": "Téléchargement du lecteur de chiffres…",
+  "The number reader could not be downloaded. {error} In the meantime, the coach works from your sensors, without the game's distance.":
+    "Le lecteur de chiffres n’a pas pu être téléchargé. {error} En attendant, le coach travaille avec tes capteurs, sans la distance du jeu.",
   "The number reader does not work on this computer.": "Le lecteur de chiffres ne marche pas sur cet ordinateur.",
   "macOS must allow Borduro to see the game's window.": "macOS doit autoriser Borduro à voir la fenêtre du jeu.",
   "Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.":
