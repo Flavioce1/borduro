@@ -200,6 +200,20 @@ describe("the numbers of a race read on screen", () => {
     engine.stop();
   });
 
+  it.each([
+    ["en", "how far is left?", "No answer: no power reading."],
+    ["fr", "il reste combien de kilomètres ?", "Pas de réponse : aucune mesure de puissance."],
+  ] as const)("speaks of no reserve and no power to hold when no power was ever read (%s)", async (language, question, answer) => {
+    setLanguage(language);
+    const engine = race();
+    for (let s = 0; s < 60; s++) {
+      onScreen(reading({ powerW: undefined }));
+      vi.advanceTimersByTime(1000);
+    }
+    expect(await engine.ask(question)).toMatchObject({ refused: true, quickText: answer });
+    engine.stop();
+  });
+
   it("gives the coach the cadence of the game when the trainer sends none, and never over the trainer's", async () => {
     await connect("power");
     const engine = race();

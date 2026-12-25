@@ -128,8 +128,9 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   // Read both ways: "He looks fine. Chest hurts." is two sentences, "I feel. Dizzy." is one cut in two.
   if (saysUnwell(readable(question)) || saysUnwell(readableQuestion(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
   const s = readSituation(question, ctx);
-  // These two can do without a power reading.
-  if (s.q.intent === "unknown") return answerFree(s);
+  // These two can do without a power reading. Read on a game's screen, though, it may never have come: the reserve,
+  // which every figure of a free answer comes from, is then not known.
+  if (s.q.intent === "unknown" && !(ctx.otherGame && ctx.power.status === "missing")) return answerFree(s);
   if (s.q.intent === "ahead") return answerAhead(s);
   if (!s.powerOk) {
     return refuse(s.fr ? `Pas de réponse : ${describe(ctx.power, s.language)}.` : `No answer: ${describe(ctx.power, s.language)}.`);

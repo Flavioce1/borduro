@@ -55,6 +55,8 @@ describe("what the image of a race says", () => {
     // Nor does anything say, without a game, that the distance typed was ridden.
     expect(labels({ ...old, game: undefined, sensorsOnly: true })).toEqual(["Time ridden"]);
     expect(raceImage({ ...old, mode: "ride", raceDistanceM: 0 }, ALL)).toMatchObject({ kind: "Ride", title: "Indoor ride" });
+    // The game's power was never read: no time was measured either.
+    expect(labels({ ...race, summary: { durationS: 0, avgPower: undefined, minBalancePercent: 100, gapS: 0 } })).toEqual(["Distance"]);
   });
 
   it("speaks French, and says when the race is a demo", () => {

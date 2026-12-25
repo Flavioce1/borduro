@@ -1,6 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { liveReadings } from "../../app/renderer/src/race/liveSensors";
+import type { CoachApi } from "../../app/shared/api";
 import type { Settings } from "../../app/shared/settings";
 import type { ScreenReading } from "../../src/screen/tracker";
 import { sensors } from "./bluetooth";
@@ -20,8 +21,8 @@ beforeEach(() => {
 const wait = (seconds: number) => act(async () => void vi.advanceTimersByTime(seconds * 1000));
 
 /** The app with MyWhoosh detected, whose numbers are read on screen. */
-async function withGame(saved: Partial<Settings> = {}) {
-  const app = await openApp({ recentKm: [20], alertsEnabled: false, readGameScreen: true, ...saved });
+async function withGame(saved: Partial<Settings> = {}, answers: Partial<CoachApi> = {}) {
+  const app = await openApp({ recentKm: [20], alertsEnabled: false, readGameScreen: true, ...saved }, answers);
   await app.send("onScreenStatus", { game: "mywhoosh", state: "reading" });
   /** What the game shows now; a value given as undefined could not be read. */
   const show = async (over: Partial<ScreenReading> = {}) => {
@@ -80,6 +81,23 @@ describe("a race read on the screen of another game", () => {
     await wait(24.5);
     expect(screen.getByRole("main")).toHaveTextContent(lag);
     expect(document.body).not.toHaveTextContent(/Zwift|Sauce/);
+  });
+
+  it("gives no reserve and no duration to a race whose power was never read", async () => {
+    let exported = "";
+    const { rider, show, start, finish } = await withGame({}, { exportJournal: async (text) => (exported = text) });
+    const powerW = undefined;
+    await show({ powerW });
+    await start();
+    for (const distanceM of [110, 120, 130]) await show({ distanceM, powerW });
+    expect(screen.getByRole("region", { name: "Key measures" })).toHaveTextContent("W′ reserve—%Power · 30 s—WNo data");
+    await finish();
+    await rider.click(button("Open history"));
+    const saved = await screen.findByRole("table", { name: "Saved races" });
+    expect(within(saved).getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual(["—", "—"]);
+    await rider.click(button("Export"));
+    expect(exported).toContain("MyWhoosh live · 20.0 km target");
+    expect(exported).not.toMatch(/Duration|reserve/);
   });
 
   it("shows no heart rate and no cadence when nothing measures them", async () => {

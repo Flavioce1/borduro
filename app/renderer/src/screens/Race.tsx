@@ -256,7 +256,8 @@ export function Race({
   const powerNow = screen?.powerW ?? power.value;
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
-  const reserve = engine.session.balancePercent;
+  // Read on a game's screen, the power may never come: nothing is then known of the reserve.
+  const reserve = otherGame && engine.session.startT === undefined ? undefined : engine.session.balancePercent;
   const title = alert ? alertTitle(alert.rule)
     : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
   const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
@@ -407,8 +408,8 @@ export function Race({
 
         <section className="race-key grid grid-cols-2 gap-3 border-t px-4 py-2" aria-label={t("Key measures")}>
           <Metric label={t("W′ reserve")} value={<AnimatedNumber value={reserve} format={fmtInt} />} unit="%">
-            <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve) / 100 } as CSSProperties} /></div>
-            {reserve < 0 && <p className="text-[13px] text-muted-foreground">{t("Beyond your profile")}</p>}
+            <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve ?? 0) / 100 } as CSSProperties} /></div>
+            {reserve !== undefined && reserve < 0 && <p className="text-[13px] text-muted-foreground">{t("Beyond your profile")}</p>}
           </Metric>
           <Metric label={t("Power · 30 s")} value={<AnimatedNumber value={avg30} format={fmtInt} />} unit="W">
             <p className="text-[13px] text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
