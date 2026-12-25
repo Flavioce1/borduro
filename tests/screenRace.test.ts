@@ -100,7 +100,7 @@ describe("the numbers of a race read on screen", () => {
 
   it.each([
     ["en", "The game's power is no longer read: the numbers are paused.", "Power is back: the numbers are live again.", "No answer: the game's power has not been read for 20 s."],
-    ["fr", "La puissance du jeu n’est plus lue : les chiffres sont en pause.", "La puissance est revenue : les chiffres repartent.", "Pas de réponse : la puissance du jeu n'est plus lue depuis 20 s."],
+    ["fr", "La puissance du jeu n’est plus lue : les chiffres sont en pause.", "La puissance est revenue : les chiffres repartent.", "Pas de réponse : la puissance du jeu n’est plus lue depuis 20 s."],
   ] as const)("says that the game is no longer read, not that a sensor is lost (%s)", async (language, unread, back, answer) => {
     setLanguage(language);
     const engine = race(40_000, true);
@@ -168,7 +168,7 @@ describe("the numbers of a race read on screen", () => {
 
   it.each([
     ["en", "can I attack?", /^(Yes|Partly): \d+ W for (about )?\d+ min/, "can I hold 300 W to the finish?", "Partly: 300 W for 6 min 40 s at most."],
-    ["fr", "je peux attaquer ?", /^(Oui|Partiel) : \d+ W pendant \d+ min/, "je peux tenir 300 W jusqu'à l'arrivée ?", "Partiel : 300 W pendant 6 min 40 s maximum."],
+    ["fr", "je peux attaquer ?", /^(Oui|Limite) : \d+ W pendant \d+ min/, "je peux tenir 300 W jusqu'à l'arrivée ?", "Limite : 300 W pendant 6 min 40 s maximum."],
   ] as const)("keeps answering past the distance typed by the rider, and says nothing of the results page (%s)", async (language, attack, attackAnswer, hold, holdAnswer) => {
     setLanguage(language);
     const engine = race(5000, true);
@@ -189,7 +189,7 @@ describe("the numbers of a race read on screen", () => {
   it.each([
     ["en", ["what's ahead?", "is there a climb soon?"], "Road ahead unknown: I do not know the courses of MyWhoosh.",
       ["stay here or bridge?", "is the rider ahead strong?", "how strong are the riders around me?"], "No answer: I cannot see the other riders in MyWhoosh."],
-    ["fr", ["qu'est-ce qui arrive ?", "il y a une montée bientôt ?"], "Route inconnue : je ne connais pas les parcours de MyWhoosh.",
+    ["fr", ["qu'est-ce qui arrive ?", "il y a une montée bientôt ?"], "Parcours inconnu : je ne connais pas ceux de MyWhoosh.",
       ["je reste ou je saute ?", "celui devant est-il fort ?", "les coureurs autour sont forts ?"], "Pas de réponse : je ne vois pas les autres coureurs dans MyWhoosh."],
   ] as const)("does not send the rider to Zwift for what MyWhoosh does not give (%s)", async (language, road, roadAnswer, riders, ridersAnswer) => {
     setLanguage(language);
@@ -206,7 +206,7 @@ describe("the numbers of a race read on screen", () => {
       ["how strong are the riders around me?", "No answer: I see no game on this computer, so no other riders either."],
     ]],
     ["fr", "il reste combien de kilomètres ?", "Pas de réponse : aucune mesure de puissance.", [
-      ["qu'est-ce qui arrive ?", "Route inconnue : je ne vois aucun jeu sur cet ordinateur."],
+      ["qu'est-ce qui arrive ?", "Parcours inconnu : je ne vois aucun jeu sur cet ordinateur."],
       ["les coureurs autour sont forts ?", "Pas de réponse : je ne vois aucun jeu sur cet ordinateur, donc pas les autres coureurs."],
     ]],
   ] as const)("does not answer as in Zwift when no game is seen (%s)", async (language, distance, noPower, answers) => {

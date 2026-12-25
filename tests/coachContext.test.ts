@@ -213,7 +213,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(ride.verdict).toBeUndefined();
     expect(race.quickText).toBe("267 W at most to the finish.");
     const over = prepareAnswer("jusqu'où je peux pousser ?", { ...base, avg30s: 280, language: "fr" });
-    expect(over.kind === "ready" && over.quickText).toBe("267 W maximum jusqu'à l'arrivée, lève le pied.");
+    expect(over.kind === "ready" && over.quickText).toBe("267 W maximum jusqu’à l’arrivée, lève le pied.");
   });
 
   it("falls back to the 20-minute horizon when remaining distance is zero or negative", () => {
@@ -300,13 +300,13 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(r.quickText).toBe("Yes: zone 2 (endurance) at 180 W.");
     const fr = prepareAnswer("je suis bien en endurance ?", { ...base, avg3min: 240, language: "fr" });
     if (fr.kind !== "ready") throw new Error();
-    expect(fr.quickText).toBe("Non : zone 4 (seuil) à 240 W, la zone 2, c'est 138–188 W.");
+    expect(fr.quickText).toBe("Non : tu es en zone 4 (seuil), à 240 W. La zone 2, c’est 138–188 W.");
   });
 
   it("answers no when the effort is one zone off, in the words and in the headline", () => {
     const ask = (question: string, language: "en" | "fr") => prepareAnswer(question, { ...base, avg3min: 200, language });
     expect(ask("am I in zone 2?", "en")).toMatchObject({ verdict: "no", quickText: "No: zone 3 (tempo) at 200 W, zone 2 is 138–188 W." });
-    expect(ask("je suis en zone 2 ?", "fr")).toMatchObject({ verdict: "no", quickText: "Non : zone 3 (tempo) à 200 W, la zone 2, c'est 138–188 W." });
+    expect(ask("je suis en zone 2 ?", "fr")).toMatchObject({ verdict: "no", quickText: "Non : tu es en zone 3 (tempo), à 200 W. La zone 2, c’est 138–188 W." });
   });
 
   it("says the zone, without a yes nor a no, when asked on which side of it the rider is", () => {
@@ -317,7 +317,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     };
     expect(said("Am I above threshold?", 340)).toBe("Zone 6 (anaerobic) at 340 W.");
     expect(said("Am I above threshold?", 235)).toBe("Zone 4 (threshold) at 235 W.");
-    expect(said("Je suis au-dessus du seuil ?", 340, "fr")).toBe("Zone 6 (anaérobie) à 340 W.");
+    expect(said("Je suis au-dessus du seuil ?", 340, "fr")).toBe("Tu es en zone 6 (anaérobie), à 340 W.");
     expect(said("Am I at threshold?", 235)).toBe("Yes: zone 4 (threshold) at 235 W.");
   });
 
@@ -325,11 +325,12 @@ describe("prepareAnswer with the rider and the ride", () => {
     // The decision says that the power holds: "300 watts, too much?" got a no with an empty reserve.
     const said = (question: string, over: Partial<AnswerContext> = {}) => prepareAnswer(question, { ...base, ...over });
     expect(said("300 watts, too much?", { balanceJ: 0 })).toEqual({ kind: "alone", text: "Stay under 250 W to the finish." });
-    expect(said("300 watts, c'est trop ?", { balanceJ: 0, language: "fr" })).toEqual({ kind: "alone", text: "Reste sous 250 W jusqu'à l'arrivée." });
+    expect(said("300 watts, c'est trop ?", { balanceJ: 0, language: "fr" })).toEqual({ kind: "alone", text: "Reste sous 250 W jusqu’à l’arrivée." });
     expect(said("Is 250 watts too much?")).toEqual({ kind: "alone", text: "You can hold 250 W to the finish." });
-    expect(said("C'est trop, 250 watts ?", { language: "fr" })).toEqual({ kind: "alone", text: "250 W tenables jusqu'à l'arrivée." });
+    expect(said("C'est trop, 250 watts ?", { language: "fr" })).toEqual({ kind: "alone", text: "Tu peux tenir 250 W jusqu’à l’arrivée." });
     expect(said("Will I crack at this pace?")).toEqual({ kind: "alone", text: "You can hold 240 W to the finish." });
     expect(said("Is it too early to attack?")).toEqual({ kind: "alone", text: "340 W for 2 min 46 s at most." });
+    expect(said("C'est trop tôt pour attaquer ?", { language: "fr" })).toEqual({ kind: "alone", text: "340 W pendant 2 min 46 s maximum." });
     // "Too much" said of something else, or of what the rider wants to avoid.
     for (const question of ["They're too strong, can I hold 250 watts?", "Can I hold 250 watts without blowing up?"]) {
       expect(said(question), question).toMatchObject({ kind: "ready", quickText: "Yes: you can hold 250 W to the finish." });
@@ -384,7 +385,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(ask("should I drink?", { power: stale })).toContain("Power signal lost: reserve frozen at 75%.");
     expect(ask("je dois boire ?", { power: stale, language: "fr" })).toContain("Signal de puissance perdu : réserve figée à 75 %.");
     expect(ask("how am I doing?", { hr: stale })).toBe("Reserve 75%. 267 W max to the finish. Heart rate signal lost.");
-    expect(ask("comment je suis ?", { hr: stale, language: "fr" })).toBe("Réserve 75 %. 267 W max jusqu'à l'arrivée. Signal cardio perdu.");
+    expect(ask("comment je suis ?", { hr: stale, language: "fr" })).toBe("Réserve à 75 %. 267 W max jusqu’à l’arrivée. Signal cardio perdu.");
     // A strap that never was there is not lost, nor is the power of the game's file between two writes.
     expect(ask("how am I doing?", { hr: { status: "missing" } })).toBe("Reserve 75%. 267 W max to the finish.");
     expect(ask("should I drink?", { power: { ...stale, fileActive: true } })).not.toMatch(/lost/);
@@ -402,7 +403,7 @@ describe("prepareAnswer with the rider and the ride", () => {
       ["how fast am I going?", "Speed 36 km/h.", "quelle est ma vitesse ?", "Vitesse 36 km/h."],
       ["how many watts am I doing?", "You're at 240 W.", "je suis à combien de watts ?", "Tu es à 240 W."],
       ["how far to the finish?", "9 km to go.", "il reste combien de kilomètres ?", "Il reste 9 km."],
-      ["how long to the finish?", "About 15 min to the finish.", "combien de temps avant l'arrivée ?", "Environ 15 min jusqu'à l'arrivée."],
+      ["how long to the finish?", "About 15 min to the finish.", "combien de temps avant l'arrivée ?", "Environ 15 min jusqu’à l’arrivée."],
       ["how long have I been riding?", "You've been riding for 30 min.", "ça fait combien de temps que je roule ?", "Tu roules depuis 30 min."],
     ];
     for (const [en, answerEn, fr, answerFr] of said) {
@@ -421,7 +422,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     for (const question of ["should I eat something now?", "what's the capital of France?", "what was my max heart rate?"]) {
       expect(ask(question), question).toEqual({ text: "I can't answer that without an AI model. Reserve 75%.", unanswered: true });
     }
-    expect(ask("je dois manger ?", { language: "fr" }).text).toBe("Je ne peux pas répondre à ça sans modèle d'IA. Réserve 75 %.");
+    expect(ask("je dois manger ?", { language: "fr" }).text).toBe("Je ne peux pas répondre à ça sans modèle d’IA. Réserve à 75 %.");
   });
 
   it("keeps rider names out of a free question", () => {

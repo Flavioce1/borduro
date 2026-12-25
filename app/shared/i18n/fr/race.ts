@@ -87,7 +87,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   // During the race
   "Yes": "Oui",
   "No": "Non",
-  "Partly": "Partiel",
+  "Partly": "Limite",
   "Could not transcribe.": "Transcription impossible.",
   "Could not transcribe the recording.": "Impossible de transcrire l’enregistrement.",
   "Microphone unavailable.": "Micro indisponible.",
