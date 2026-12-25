@@ -52,7 +52,7 @@ export function ScreenReaderState({ status, reading, onDownload }: { status: Scr
     idle: t("Waiting for Rouvy or MyWhoosh."),
     "needs-model": t("The number reader must be downloaded once."),
     downloading: t("Downloading the number reader…"),
-    "download-failed": t("Download failed."),
+    "download-failed": t("The number reader could not be downloaded. {error} In the meantime, the coach works from your sensors, without the game's distance.", { error: status.downloadError ?? "" }),
     unavailable: t("The number reader does not work on this computer."),
     "needs-permission": asked
       ? t("Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.")
