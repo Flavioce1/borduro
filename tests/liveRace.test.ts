@@ -70,6 +70,21 @@ describe("a race followed live", () => {
     expect(await live.saved()).toBeUndefined();
   });
 
+  it("keeps the summit of a road never ridden before, which the game's file tells after the line", async () => {
+    // 4 km at 5 %, the finish at the top, then a descent.
+    const altitude = (m: number) => (m < 2000 ? 100 : m < 6000 ? 100 + 0.05 * (m - 2000) : 300 - 0.03 * (m - 6000));
+    await ready({ name: "Made-up Summit", leadinM: 500, routeM: 5500, firstFinishM: 6000, checkpoints: 40, altitude });
+    live.start(6000);
+    live.zwift.startRide(live.nowMs);
+    // The rider rolls on for a minute before ending the race.
+    await live.ride(() => live.zwift.distanceM > 6600);
+    const { road } = await live.finish();
+    const alt = road?.altM ?? [];
+    expect(alt.filter((v) => v === null)).toEqual([]);
+    expect(alt.at(-1)).toBeGreaterThan(295);
+    expect(road?.distanceM).toBeCloseTo(6000, -2);
+  });
+
   it("says nothing more to a rider told to stop, until they ask again", async () => {
     await ready(PLAIN_LOOP);
     live.start(11_000);
