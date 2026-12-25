@@ -252,7 +252,7 @@ export function Race({
   const reserve = engine.session.balancePercent;
   const title = alert ? alertTitle(alert.rule)
     : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
-  const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
+  const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : pending && last?.unanswered ? undefined : last?.quickText);
   const verdict = alert ? undefined : last?.verdict;
   const shownAt = alert?.atMs ?? last?.atMs;
   // Read by a screen reader: the verdict at once, then the whole sentence when it is complete, never word by word.
@@ -371,7 +371,7 @@ export function Race({
             <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
               <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
               <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
-                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : engine.isTour
+                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : pending ? null : engine.isTour
                   ? t("This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.")
                   : ride ? t("Ask a question during the ride.") : t("Ask a question during the race.")}
               </p>

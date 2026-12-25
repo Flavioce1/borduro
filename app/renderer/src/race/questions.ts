@@ -35,6 +35,8 @@ export interface Exchange {
   quickText: string;
   verdict?: Verdict;
   refused?: boolean;
+  /** `quickText` only says that the code cannot answer: not shown while the model is about to. */
+  unanswered?: true;
   /** The coach's sentence (Haiku), updated while streaming, then final. */
   text?: string;
   error?: string;
@@ -168,10 +170,13 @@ export class Questions {
     if (prepared.kind === "refuse") ex.refused = true;
     else if (prepared.kind === "ready") {
       if (prepared.verdict) ex.verdict = prepared.verdict;
+      if (prepared.unanswered) ex.unanswered = true;
       if (this.o.phrased) {
         this.o.save();
         this.o.onChange();
         await this.phrase(ex, prepared.request, prepared.note);
+        // The model has answered what the code could not: there is no computed answer left to show under its own.
+        if (ex.unanswered && ex.text !== undefined) ex.quickText = ex.text;
       }
     }
     ex.ms = performance.now() - t0 + (options?.transcribeMs ?? 0);

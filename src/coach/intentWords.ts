@@ -134,6 +134,8 @@ export const OTHER: Rule = ["unknown", words(w`
   # Resting before something is for later: the reserve of the moment does not tell, nor the watts of an attack.
   (?:recover|rest|recuperer?|reposer?|souffler?)(?: \w+)? (?:before|avant)
   how long have i been|how many watts am i|what (?:power|watts?) am i
+  (?:ca fait|depuis) combien de temps (?:que |qu')?(?:je|on) \w+|(?:je|on) (?:roule|pedale) depuis combien
+  (?:cardio|coeur|pouls|fc) (?:est |bat )?a combien
   (?<!(?:elle|il|ca) (?:fait|dure|monte) )combien de (?:km|kilometres?|bornes|tours|metres)(?! (?:de )?(?:${BOSSE}))
   (?:je|on) (?:roule|suis|tourne|pedale) a combien|combien de watts (?:je|j'|on) (?:fais|suis|developpe|sors|pousse|envoie)
   (?:what'?s|what is) the (?:gap|time gap)|(?:c'est quoi|quel est) l'ecart
@@ -548,3 +550,23 @@ export const NO_TOPIC = new RegExp(`^${oneOf(w`
   tu (?:crois|penses|en penses)|t'en penses|bonne idee|je fais quoi|on fait quoi|qu'est-ce que je fais
   c'est (?:bon|ok|une bonne idee|malin|jouable|risque|idiot|bete)|ca (?:passe|marche|va passer|le fait|vaut le coup)
 `)}(?: \\w+){0,4}$`);
+
+/** A figure of the moment that the app holds. */
+export type Measure = "hr" | "cadence" | "speed" | "power" | "toGo" | "done" | "timeLeft" | "elapsed";
+const DISTANCE = oneOf(w`km|kms|k|kilomet(?:er|re)s?|miles?|bornes?`);
+/** What a question that no rule answers says when it asks for one of them; the first that matches wins. */
+export const MEASURES: readonly (readonly [Measure, RegExp])[] = [
+  ["hr", words(w`heart ?rate|hr|pulse|bpm|cardio|frequence cardiaque|fc|pouls|pulsations|coeur (?:bat|est)`)],
+  ["cadence", words(w`cadence|rpm|(?:pedal\w*|spinning) too \w+|tours?(?: par| a la)? min\w*|tr ?/ ?min`)],
+  ["done", words(w`how (?:far|many ${DISTANCE}) have (?:i|we)|j'ai (?:fait|roule|parcouru) combien de ${DISTANCE}|combien de ${DISTANCE} j'ai|distance (?:j'ai )?parcourue?`)],
+  ["toGo", words(w`how (?:far|many ${DISTANCE}) (?:is it |is )?(?:to go|left|remaining|to the (?:finish|line|end))|reste (?:encore )?combien de ${DISTANCE}|combien de ${DISTANCE} (?:il )?(?:reste|encore|avant|jusqu\w*)|distance (?:left|to go|remaining|restante)`)],
+  ["elapsed", words(w`how long have (?:i|we) been|(?:ca fait|depuis) combien de temps (?:que |qu')?(?:je|on) \w+|(?:je|on) (?:roule|pedale) depuis combien`)],
+  ["timeLeft", words(w`
+    ${HOW_MUCH_TIME}(?: \w+){0,2} (?:to|until|till|before) the (?:finish|line|end)|${HOW_MUCH_TIME}(?: is| are)? (?:left|remaining)(?=\W*$| in (?:the|this) race)
+    ${COMBIEN_DE_TEMPS} (?:avant|jusqu'a|d'ici) (?:l'|la |le )?(?:arrivee|ligne|fin)|reste (?:encore )?combien de (?:temps|minutes)(?=\W*$)
+  `)],
+  ["speed", words(w`(?:my|the|what) speed|^speed|how fast (?:am|are) (?:i|we)|(?:ma|quelle) vitesse|^vitesse|(?:je|on) roule a combien`)],
+  ["power", words(w`(?:my|how many|what) (?:watts?|power)(?!-| ?up)|combien de watts|(?:ma|quelle) puissance|mes watts`)],
+];
+/** Another moment, or a figure the app does not keep: the one of now would be a wrong answer. */
+export const NOT_NOW = words(w`average|avg|max\w*|top|best|record|highest|lowest|usual\w*|was|were|did|last|should|moyenne?|meilleure?|derniere?s?|d'habitude|hier|devrais`);
