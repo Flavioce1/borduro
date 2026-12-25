@@ -95,6 +95,13 @@ describe("test of the microphone, before the race", () => {
     expect(screen.getByText(/^Listening…/)).toBeVisible();
   });
 
+  it("never shows the browser's own words", async () => {
+    microphone(async () => Promise.reject(new TypeError("Failed to execute 'getUserMedia' on 'MediaDevices'")));
+    await inVoiceStep();
+    await testMicrophone();
+    expect(screen.getByText("Microphone unavailable.")).toBeVisible();
+  });
+
   it("closes the microphone when the rider goes on to the next step", async () => {
     const closed = plugMicrophone(0.3);
     await inVoiceStep();
