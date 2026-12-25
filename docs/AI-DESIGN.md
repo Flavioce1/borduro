@@ -68,8 +68,8 @@ hour from the finish, both follow the limit of long efforts ([`longEfforts.ts`](
 The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)):
 
 - *How long can I hold this?* Time until W′ is empty at the current 30-second power (or a power named in the
-  question): `go` from 20 minutes, `partial` from 30 seconds, `no` below. At or under CP the reserve sets no limit,
-  and the facts say so rather than giving a time.
+  question), within the rider's best short efforts and the limit of long ones: `go` from 20 minutes, `partial` from 30
+  seconds, `no` below. At or under CP the reserve sets no limit, and the facts say so rather than giving a time.
 - *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t` (lower past an hour): the time to the finish in a race,
   the duration asked for, or 20 minutes in a ride (marked as chosen by the coach). `go` when the current effort is
   at or under it, `partial` within 10 % over it.

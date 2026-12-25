@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideHorizon } from "../src/coach/hold";
+import { decideHold, decideHorizon } from "../src/coach/hold";
 import { assessAttack } from "../src/engine/assessAttack";
 import { fitCriticalPower, sustainablePower, type CriticalPowerModel } from "../src/engine/criticalPower";
 import { longEffortCap, longEffortSeconds } from "../src/engine/longEfforts";
@@ -60,6 +60,16 @@ describe("efforts of more than an hour", () => {
   it("reads the same both ways", () => {
     for (const h of [1.5, 2, 4]) expect(longEffortSeconds(model, longEffortCap(model, h * hour))).toBeCloseTo(h * hour, 3);
     expect(longEffortSeconds(model, sustainablePower(model, hour))).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("gives a power just over critical the same time, asked how long or asked for hours", () => {
+    const power = model.cp + 1;
+    const { maxSeconds } = assessAttack({ model, balanceJ: model.wPrime, targetPower: power, remainingS: 3 * hour });
+    expect(maxSeconds).toBeLessThan(1.5 * hour);
+    // The reserve alone would last more than four hours at 1 W over.
+    expect(decideHold(model, model.wPrime, power, true).holdS).toBe(Math.round(maxSeconds));
+    // Under an hour, only the reserve decides.
+    expect(decideHold(model, model.wPrime, model.cp + 20, true).holdS).toBe(Math.round(model.wPrime / 20));
   });
 
   it("no longer says yes to critical power for three hours", () => {

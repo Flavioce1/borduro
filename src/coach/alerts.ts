@@ -615,7 +615,7 @@ export function overCpRule(): AlertRule {
       underSince = undefined;
       overSince ??= f.nowS;
       if (said || f.nowS - overSince < OVER_CP_AFTER_S) return undefined;
-      return { id: "over-cp", priority: PRIORITY.overCp, cooldownS: OVER_CP_COOLDOWN_S, text: overCpText(f, holdSeconds(f.model, f.balanceJ, power)) };
+      return { id: "over-cp", priority: PRIORITY.overCp, cooldownS: OVER_CP_COOLDOWN_S, text: overCpText(f, holdSeconds(f.model, f.balanceJ, power, f.rider)) };
     },
     handled() {
       said = true;

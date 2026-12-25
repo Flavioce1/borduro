@@ -289,6 +289,9 @@ All notable changes to this project are documented here. The format follows
   while the Cycling Power profile is silent.
 - A heart rate repeated without skin contact is no longer taken for a measurement. A sensor that only sends impossible
   values no longer keeps the game's numbers out, and one impossible value no longer hides the good one before it.
+- One power gets one answer: the alert over critical power, "how long can I hold this?" and "should I bridge?" now count the
+  rider's best short efforts and the limit of long ones, like the other answers. A power just over critical was promised for
+  hours, and a bridge got a yes at a power the coach refused when asked about it.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is

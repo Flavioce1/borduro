@@ -159,7 +159,7 @@ describe("request bounds at the builders", () => {
     expect(() => roundTrip(free.request)).not.toThrow();
   });
 
-  it("omits holdS and holdCurrentS above one day just above CP", () => {
+  it("gives the time of a long effort just above CP, not the days its reserve would last", () => {
     // 20 000 J / 0.1 W = 200 000 s > 86 400 s.
     const barelyOver: AnswerContext = {
       ...base,
@@ -169,18 +169,18 @@ describe("request bounds at the builders", () => {
     };
     const hold = prepareAnswer("how long can I hold this?", barelyOver);
     if (hold.kind !== "ready" || hold.request.kind !== "hold") throw new Error();
-    expect(hold.request.facts.holdS).toBeUndefined();
-    expect(hold.quickText).toBe("Yes: 250 W doesn't drain your reserve.");
+    expect(hold.request.facts.holdS).toBe(4285);
+    expect(hold.quickText).toBe("Yes: 250 W for about 71 min 25 s.");
     expect(() => roundTrip(hold.request)).not.toThrow();
 
     const horizon = prepareAnswer("how hard can I keep going?", barelyOver);
     if (horizon.kind !== "ready" || horizon.request.kind !== "hold") throw new Error();
-    expect(horizon.request.facts.holdS).toBeUndefined();
+    expect(horizon.request.facts.holdS).toBe(4285);
     expect(() => roundTrip(horizon.request)).not.toThrow();
 
     const free = prepareAnswer("should I drink?", barelyOver);
     if (free.kind !== "ready" || free.request.kind !== "free") throw new Error();
-    expect(free.request.facts.holdCurrentS).toBeUndefined();
+    expect(free.request.facts.holdCurrentS).toBe(4285);
     expect(() => roundTrip(free.request)).not.toThrow();
   });
 
