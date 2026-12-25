@@ -381,7 +381,7 @@ export function Race({
               <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
                 {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : engine.isTour
                   ? t("This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.")
-                  : t("Ask a question during the race.")}
+                  : ride ? t("Ask a question during the ride.") : t("Ask a question during the race.")}
               </p>
             </div>
             {voiceState !== "idle" ? (
@@ -614,7 +614,7 @@ export function Race({
                   ? t("Borduro sees no game on this computer, so no other riders either.")
                   : engine.game && otherGame
                     ? t("Borduro does not see the other riders in {game}.", { game: GAME_NAMES[engine.game] })
-                    : t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
+                    : t("No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).")}
               </p>
             ) : (
               <div>

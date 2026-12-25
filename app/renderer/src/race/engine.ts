@@ -10,7 +10,7 @@ import { RaceSession } from "../../../../src/live/session";
 import { isRaceTrace, type RaceTrace } from "../../../../src/live/trace";
 import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
-import { isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
+import { completeStretch, isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
 import { RideClock } from "../../../../src/race/rideClock";
 import { GAME_NAMES, isGameApp, type GameApp } from "../../../../src/game/running";
 import { ZWIFT_LOG_FRESH_MS } from "../../../../src/game/zwift";
@@ -527,7 +527,10 @@ export class RaceEngine {
     const remainingM = this.progress()?.remainingM;
     // The distance to go can fall silent after the finish: the race is still over.
     const arrived = remainingM === undefined ? this.arrived : remainingM <= 0;
-    if (arrived && this.arrived) return;
+    if (arrived && this.arrived) {
+      if (this.stretch) this.stretch = completeStretch(this.stretch, this.distance.ridden());
+      return;
+    }
     this.arrived = arrived;
     const doneM = this.demo?.doneM();
     const stretch = this.demo ? doneM !== undefined && { distanceM: doneM } : this.distance.ridden();

@@ -153,6 +153,13 @@ describe("race window", () => {
     expect(within(table).queryByText("Same Group")).toBeNull();
     expect(within(table).queryByText("Dropped Rider")).toBeNull();
   });
+
+  it("says where the riders around come from while there are none", async () => {
+    const { rider } = await inRace();
+    await rider.click(button(/Show the Nearby riders/));
+    const around = screen.getByRole("region", { name: "Nearby riders" });
+    expect(around).toHaveTextContent("In Zwift, the riders around you show here when the Sauce for Zwift app is running");
+  });
 });
 
 describe("end of the race", () => {
@@ -202,6 +209,33 @@ describe("end of the race", () => {
     await rider.click(button("Try again"));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(coach.clearRaceInProgress).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a ride", () => {
+  it("is called a ride from its window to its review, and the next one is a ride too", async () => {
+    const { rider } = await openApp();
+    await connectPower(rider);
+    await rider.click(screen.getByRole("radio", { name: "Ride" }));
+    await rider.click(button("Start the ride"));
+    await screen.findByRole("main", { name: "Ride in progress" });
+    expect(advice()).toHaveTextContent("Ask a question during the ride.");
+    await pedal(200);
+    await rider.click(button("Finish"));
+    later(600);
+    await rider.click(button("Confirm"));
+    await screen.findByRole("heading", { level: 1, name: "Ride review" });
+    expect(advice()).toHaveTextContent("No questions asked during this ride.");
+    await rider.click(button("New ride"));
+    expect(screen.getByRole("heading", { level: 1, name: "Prepare a ride" })).toBeVisible();
+  });
+
+  it("is called a ride in the history too, above its curves", async () => {
+    const { rider, races } = await openApp();
+    races.push(race({ mode: "ride", trace: { startS: 0, stepS: 5, cp: 250, power: [200, 210], hr: [null, null], reserve: [100, 100] } }));
+    await rider.click(button("History"));
+    await rider.click(within(await screen.findByRole("table", { name: "Saved races" })).getByRole("button"));
+    expect(screen.getByRole("heading", { name: "Ride curves" })).toBeVisible();
   });
 });
 
@@ -262,6 +296,15 @@ describe("a race without a game", () => {
 });
 
 describe("history", () => {
+  it("counts the races and the rides, without a goal", async () => {
+    const { rider, races } = await openApp();
+    races.push(race({ exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Reserve at 60%.", ms: 300 }] }), race({ date: "2026-03-01T18:00:00.000Z", mode: "ride" }));
+    await rider.click(button("History"));
+    const summary = await screen.findByRole("region", { name: "History summary" });
+    expect(summary).toHaveTextContent(/^Races and rides2Useful tips/);
+    expect(within(summary).getByText("Slowest response")).toBeVisible();
+  });
+
   it("opens a race, and deletes it only once confirmed", async () => {
     const { rider, races, coach } = await openApp();
     races.push(race({ exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Reserve at 60%.", useful: true }] }), race({ date: "2026-03-01T18:00:00.000Z" }));

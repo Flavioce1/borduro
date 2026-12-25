@@ -72,6 +72,7 @@ export class ScreenReader {
   private game: GameApp | undefined;
   private state: ScreenState = "idle";
   private percent: number | undefined;
+  private downloadError: string | undefined;
   private modelReady = false;
   private capture: ScreenCaptureRequest | undefined;
   private tracker: ScreenTracker | undefined;
@@ -104,7 +105,12 @@ export class ScreenReader {
   }
 
   status(): ScreenStatus {
-    return { ...(this.game && { game: this.game }), state: this.state, ...(this.percent !== undefined && { percent: this.percent }) };
+    return {
+      ...(this.game && { game: this.game }),
+      state: this.state,
+      ...(this.percent !== undefined && { percent: this.percent }),
+      ...(this.state === "download-failed" && { downloadError: this.downloadError }),
+    };
   }
 
   get capturing(): boolean {
@@ -298,6 +304,7 @@ export class ScreenReader {
     });
     this.percent = undefined;
     this.modelReady = result.ok;
+    if (!result.ok) this.downloadError = result.error;
     this.state = result.ok ? "idle" : "download-failed";
     await this.tick();
     return this.status();
