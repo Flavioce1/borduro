@@ -1,7 +1,7 @@
 import { OCR_CHARACTERS } from "./characters";
 import { DISTANCE_UNIT, HUD_REGION, myWhooshSpeedUnit, type ScreenGame } from "./display";
 import { barValues, distanceText, speedText } from "./mywhooshLayout";
-import { boxesFromMap, decodeNumber, decodeText, detectorInput, readerInput, toTokens, wideBlanks, type Bitmap, type Box, type Tensor, type Token, type ValueField } from "./ocr";
+import { boxesFromMap, decodeNumber, decodeText, detectorInput, readerInput, textsOf, toTokens, wideBlanks, type Bitmap, type Box, type Tensor, type Token, type ValueField } from "./ocr";
 
 /** Reads one picture of a game's display: words first, then the values that need a closer look. */
 
@@ -33,7 +33,7 @@ export async function readPicture(image: Bitmap, game: ScreenGame, models: Model
   const map = await models.detect(detectorInput(image, whole, detectorWidth(image, game)));
   const boxes = boxesFromMap(map.data, map.dims[3]!, map.dims[2]!, whole).slice(0, MAX_BOXES);
   const tokens: Token[] = [];
-  for (const box of boxes) tokens.push(...(await readLine(image, box, models)));
+  for (const box of boxes.flatMap((b) => textsOf(image, b))) tokens.push(...(await readLine(image, box, models)));
   if (game === "mywhoosh") tokens.push(...(await readMyWhooshValues(image, tokens, models)));
   return tokens;
 }
