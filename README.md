@@ -179,7 +179,8 @@ is saved, neither in the history nor in your profile.
    - **Attack?** (`⌘⇧A` / `Ctrl Shift A`) or **Status?** (`⌘⇧E` / `Ctrl Shift E`); in a ride, the same keys ask
      **Keep going?** and **Zone?**;
    - **Mic** (`⌘⇧V` / `Ctrl Shift V`): on-device dictation with `whisper.cpp`, which ships with the app; its speech
-     model (60 MB) downloads once, when you accept it in the setup or in Settings;
+     model (60 MB) downloads once, when you accept it in the setup or in Settings, which then offers a more accurate
+     one (Parakeet Ultra, 672 MB);
    - **Other**: a question with a duration (*"+80 W for 2 min?"*), about rivals (*"should I stay or bridge?"*,
      *"is the rider ahead strong?"*), about the road (*"what's ahead?"*: the next climbs and descents, on a route
      ridden before), or anything about the ride (*"should I eat now?"*);

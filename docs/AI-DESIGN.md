@@ -24,7 +24,7 @@ raw data. So the system is hybrid.
 
 | Step | Component | Deterministic? |
 | --- | --- | --- |
-| 1. Speech to text | `whisper.cpp`, on device ([`app/main/whisper.ts`](../app/main/whisper.ts)) | Model, local |
+| 1. Speech to text | `whisper.cpp`, on device ([`app/main/whisper.ts`](../app/main/whisper.ts)), or a larger model the rider may add ([`parakeet.ts`](../app/main/parakeet.ts)) | Model, local |
 | 2. Intent and parameters | Rule-based parser ([`src/coach/questions.ts`](../src/coach/questions.ts)) | Yes |
 | 3. Physiology state | CP / W′ model and W′ balance ([`src/engine`](../src/engine)) | Yes |
 | 4. Context | Rider facts from the history ([`src/coach/rider.ts`](../src/coach/rider.ts)), live facts from the ride ([`src/coach/live.ts`](../src/coach/live.ts)) | Yes |
@@ -640,10 +640,13 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    | --- | --- | --- | --- |
    | whisper `base`, the first rules | 28 % | 60 % | 12 % |
    | whisper `base`, the rules above | 53 % | 29 % | 18 % |
+   | Parakeet Ultra, the rules above | 62 % | 22 % | 16 % |
 
-   In a quiet room 64 % are read right, in race noise 44 %. Reading more questions has a price here: a garbled
-   transcript is also taken for another question more often. The mistakes that whisper repeats ("320 mois" for "320
-   watts", a short question cut in two by a full stop) are repaired in [`heard.ts`](../src/coach/heard.ts).
+   In a quiet room 64 % are read right with whisper and 69 % with Parakeet, in race noise 44 and 56 %. The larger
+   model is optional ([figures and cost](DEPLOYMENT.md#the-larger-speech-model-optional)). Reading more questions has
+   a price here: a garbled transcript is also taken for another question more often. The mistakes that whisper
+   repeats ("320 mois" for "320 watts", a short question cut in two by a full stop) are repaired in
+   [`heard.ts`](../src/coach/heard.ts).
 4. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
 
    ```sh

@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings → Voice input** offers a second speech model on this computer, Parakeet Ultra (672 MB, about 900 MB of memory
+  during a race). On 800 synthetic recordings with breathing and trainer noise, 62 % of the questions are read right
+  instead of 53 %, in a quarter of a second. Whisper stays the default and takes over when it is missing or fails. Not
+  yet tried on macOS or Windows, nor with a real rider.
 - A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
   the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.

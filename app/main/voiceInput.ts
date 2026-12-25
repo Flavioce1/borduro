@@ -1,5 +1,8 @@
+import path from "node:path";
 import { t } from "../shared/i18n";
+import { PARAKEET_MB, type Parakeet } from "./parakeet";
 import {
+  cleanWhisperOutput,
   describeWhisper,
   downloadWhisperModel,
   findWhisperModel,
@@ -11,6 +14,7 @@ import {
   type BinaryProbe,
   type ModelDownloadState,
   type TranscribeResult,
+  WHISPER_MODELS,
   type WhisperConfig,
   type WhisperStatus,
 } from "./whisper";
@@ -23,7 +27,12 @@ export interface VoiceInputDeps {
   broadcast: (status: WhisperStatus) => void;
   probe?: BinaryProbe;
   download?: typeof downloadWhisperModel;
+  /** The larger model the rider may add; whisper answers when it is missing or fails. */
+  parakeet?: Parakeet;
 }
+
+/** A letter that neither French nor English uses, such as a Greek or a Cyrillic one. */
+const OTHER_ALPHABET = /(?!\p{Script=Latin})\p{L}/u;
 
 /**
  * Voice questions in the main process: one status for every window, a single model download at a time
@@ -42,6 +51,10 @@ export class VoiceInput {
 
   async status(options: { recheck?: boolean } = {}): Promise<WhisperStatus> {
     if (options.recheck) resetWhisperProbes();
+    return this.withParakeet(await this.whisperStatus());
+  }
+
+  private async whisperStatus(): Promise<WhisperStatus> {
     const config = this.deps.config();
     const engine = await resolveWhisperEngine(config, this.deps.probe);
     return describeWhisper({
@@ -53,13 +66,33 @@ export class VoiceInput {
     });
   }
 
-  private publish(): void {
+  /** The status once the larger model is counted in: ready with it alone, and offered when only whisper is there. */
+  private withParakeet(whisper: WhisperStatus): WhisperStatus {
+    const { parakeet } = this.deps;
+    if (!parakeet?.supported) return whisper;
+    const { model, percent = 0, downloadError } = parakeet.model.status();
+    const { action, ...rest } = whisper;
+    if (model === "ready") return { ...rest, ready: true, state: "ready", message: t("Voice questions ready. Speech stays on this computer.") };
+    if (whisper.state !== "ready" || action) return whisper;
+    if (model === "downloading") return { ...rest, state: "downloading", percent, message: t("Downloading the speech model, {percent}%.", { percent }) };
+    const message = downloadError
+      ? t("The speech model could not be downloaded: {error}.", { error: downloadError })
+      : t("Voice questions ready. A more accurate speech model is available ({size}).", { size: t("{n} MB", { n: PARAKEET_MB }) });
+    return { ...rest, action: "upgrade", message };
+  }
+
+  publish(): void {
     void this.status().then(this.deps.broadcast, () => undefined);
   }
 
-  /** Starts the model download, or joins the one running. */
+  /** Starts the model download, or joins the one running: whisper's model first, then the larger one. */
   download(): Promise<WhisperStatus> {
     if (this.downloading) return this.downloading;
+    const { parakeet } = this.deps;
+    const installed = findWhisperModel(this.deps.config());
+    if (parakeet?.supported && installed && path.basename(installed) !== WHISPER_MODELS.tiny.file) {
+      return parakeet.model.download().then(() => this.status());
+    }
     resetWhisperProbes();
     this.downloadState = { phase: "downloading", percent: 0 };
     this.publish();
@@ -85,8 +118,8 @@ export class VoiceInput {
 
   /** Runs whisper once on a second of silence, once per engine and model, and only when both are there. */
   async warmUp(): Promise<void> {
-    const status = await this.status();
-    if (!status.ready || !status.binaryPath || !status.modelPath) return;
+    const status = await this.whisperStatus();
+    if (this.deps.parakeet?.usable || !status.ready || !status.binaryPath || !status.modelPath) return;
     const key = `${status.binaryPath}|${status.modelPath}`;
     if (this.warmedFor !== key) {
       this.warmedFor = key;
@@ -104,9 +137,32 @@ export class VoiceInput {
     return result;
   }
 
+  /** Loads the larger model for a race, and gives its memory back afterwards. */
+  race(on: boolean): void {
+    const { parakeet } = this.deps;
+    if (!on) return parakeet?.stop();
+    try {
+      if (parakeet?.usable) parakeet.start();
+    } catch {
+      // The first question tries again, then turns to whisper.
+    }
+  }
+
   async transcribe(wav: Uint8Array): Promise<TranscribeResult> {
     const started = Date.now();
-    const status = await this.status();
+    if (this.deps.parakeet?.usable && wav.byteLength > 100) {
+      try {
+        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav));
+        const ms = Date.now() - started;
+        if (!text) return { ok: false, error: t("No speech detected."), ms };
+        if (!OTHER_ALPHABET.test(text)) return { ok: true, text, ms };
+        // It guesses the language, and got it wrong: whisper, which is told the language, answers this question.
+      } catch (e) {
+        // Whisper answers this question instead.
+        console.error("Parakeet failed:", e);
+      }
+    }
+    const status = await this.whisperStatus();
     if (!status.ready || !status.binaryPath || !status.modelPath) {
       // No model yet: say its size and where to get it, never download it unasked.
       if (status.state === "needs-model") {

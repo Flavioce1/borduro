@@ -16,6 +16,7 @@ export default defineConfig({
           index: resolve("app/main/index.ts"),
           neuralVoiceWorker: resolve("app/main/neuralVoiceWorker.ts"),
           pocketVoiceWorker: resolve("app/main/pocketVoiceWorker.ts"),
+          parakeetWorker: resolve("app/main/parakeetWorker.ts"),
           screenWorker: resolve("app/main/screenWorker.ts"),
         },
       },
