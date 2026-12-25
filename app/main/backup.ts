@@ -4,7 +4,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
-import { GAME_NAMES } from "../../src/game/running";
+import { isGameApp } from "../../src/game/running";
 import { checkFitWeight } from "../../src/history/fit";
 import type { RaceJournal } from "../shared/api";
 import { backupSettings, type Settings } from "../shared/settings";
@@ -200,7 +200,7 @@ function readRecord(value: Record<string, unknown>): BackupRecord {
   if (value.type === "race" && isJournal(value.race) && isIsoDate(value.race.date)) {
     const { game, ...race } = withReadableDrawings(value.race);
     // The review looks the game up by name: one it does not know is left out.
-    return { type: "race", race: { ...race, ...(typeof game === "string" && Object.hasOwn(GAME_NAMES, game) && { game }) } };
+    return { type: "race", race: { ...race, ...(isGameApp(game) && { game }) } };
   }
   if (value.type === "ride" && typeof value.name === "string" && typeof value.data === "string") {
     const content = Buffer.from(value.data, "base64");

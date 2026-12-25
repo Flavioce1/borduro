@@ -4,6 +4,9 @@ export type GameApp = "zwift" | "rouvy" | "mywhoosh";
 
 export const GAME_NAMES: Record<GameApp, string> = { zwift: "Zwift", rouvy: "Rouvy", mywhoosh: "MyWhoosh" };
 
+/** Checks a game read from disk. */
+export const isGameApp = (value: unknown): value is GameApp => typeof value === "string" && Object.hasOwn(GAME_NAMES, value);
+
 const PROGRAM: Record<GameApp, RegExp> = {
   // The launcher stays open without a ride: only the game itself counts (ZwiftApp.exe, ZwiftAppSilicon, ZwiftAppMetal).
   zwift: /^zwiftapp/i,
