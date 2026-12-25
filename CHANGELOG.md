@@ -369,6 +369,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   any more.
 - Coach prompt: instructions that contradicted each other or could not be followed are gone, and the peloton question
   no longer feeds the model the jargon it must avoid.
+- On a Mac in French, macOS says in French why Borduro asks for Bluetooth, the microphone or the Documents folder.
 - macOS installers: the whole app now carries an ad hoc signature, checked in CI. The previous signature was incomplete,
   so macOS would likely call a copy downloaded with a browser "damaged".
 - A race started before the ride, or before Zwift first writes its file (about 40 s in), counts from the start of the
