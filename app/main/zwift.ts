@@ -1,4 +1,5 @@
 import { ZwiftAdapter } from "../../src/game/zwift";
+import type { PositionPoint } from "../../src/race/zwiftOdometer";
 import type { CourseMessage, GameProgressMessage, ZwiftRouteInfo } from "../shared/api";
 import { CourseService } from "./course";
 import type { ZwiftFolders } from "./platform";
@@ -22,6 +23,8 @@ export interface ZwiftWatchOptions {
   /** Index of the rides on each route, in the app's data folder. Without it no course profile is built. */
   courseIndexFile?: string;
   weightKg?: () => number | undefined;
+  /** Whether Zwift runs, undefined when that is not known. */
+  running?: () => boolean | undefined;
 }
 
 /**
@@ -31,6 +34,7 @@ export interface ZwiftWatchOptions {
  */
 export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, options: ZwiftWatchOptions = {}): () => void {
   const zwift = new ZwiftAdapter<GameProgressMessage>();
+  let positions: readonly PositionPoint[] = [];
   const course = options.courseIndexFile
     ? new CourseService({
         activitiesDir,
@@ -52,7 +56,13 @@ export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, opti
     (file, startMs, samples, recording) => course?.onRide(file, startMs, samples, recording),
   );
   const timer = setInterval(() => {
-    const m = zwift.tick(Date.now());
+    let m = zwift.tick(Date.now());
+    // Silent and no longer running: its distance must not go on by itself, as it does while its log is only late.
+    if (m?.progress?.estimated && options.running?.() === false) {
+      // Just launched, Borduro may have read the log before the ride file, and it will not change any more.
+      zwift.onPositions(positions);
+      m = zwift.onGameClosed();
+    }
     if (m) events.onProgress(m);
   }, 1000);
   const stopActivities = watchActivitiesDir(activitiesDir, () => {
@@ -62,7 +72,7 @@ export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, opti
   const stopLog = watchZwiftLog(
     activitiesDir,
     events.onRoute,
-    (positions) => zwift.onPositions(positions),
+    (logged) => zwift.onPositions((positions = logged)),
     (content, mtimeMs) => {
       const last = zwift.onRideClosed(rideClosed(content), Date.now());
       if (last) events.onProgress(last);

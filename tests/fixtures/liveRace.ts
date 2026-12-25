@@ -59,6 +59,8 @@ export class LiveRace {
   readonly dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-live-"));
   readonly zwift = new LiveZwift(this.dir, (file) => this.written(file));
   engine: RaceEngine | undefined;
+  /** What the list of programs tells of Zwift, undefined as long as it could not be read. */
+  zwiftRuns: boolean | undefined;
   /** What the app last knew, as the main process keeps it for the race window. */
   course: CourseMessage | undefined;
   /** The speed follows the power and the road, by the game's physics; else about 36 km/h, whatever the power. */
@@ -120,7 +122,7 @@ export class LiveRace {
           this.courseListeners.forEach((cb) => cb(structuredClone(c)));
         },
       },
-      { courseIndexFile: path.join(this.dir, "userData", "course-index.json"), weightKg: () => WEIGHT_KG },
+      { courseIndexFile: path.join(this.dir, "userData", "course-index.json"), weightKg: () => WEIGHT_KG, running: () => this.zwiftRuns },
     );
     await this.settle();
   }

@@ -325,10 +325,10 @@ export class RaceEngine {
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
     this.stops.push(window.coach.onScreenReading((r) => this.onScreenReading(r)));
-    this.stops.push(window.coach.onScreenStatus(({ game }) => this.onRunningGame(game)));
+    this.stops.push(window.coach.onScreenStatus(({ game }) => this.onFollowedGame(game)));
     void window.coach.screenStatus().then(
       ({ game, reading }) => {
-        this.onRunningGame(game);
+        this.onFollowedGame(game);
         if (reading) this.onScreenReading(reading);
       },
       () => undefined,
@@ -381,6 +381,12 @@ export class RaceEngine {
       }
       if (self.cadence !== undefined) this.readings.set("cadence", self.cadence, now);
     }
+  }
+
+  /** From the list of programs: undefined once every game is closed. */
+  private onFollowedGame(game: GameApp | undefined): void {
+    this.distance.follow(game, Date.now());
+    this.onRunningGame(game);
   }
 
   /** A game closed before the rider ends the race is still the one it was ridden in; so is one read on screen while another opens. */

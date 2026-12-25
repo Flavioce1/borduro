@@ -97,7 +97,8 @@ export class ScreenReader {
   private picture: { data: Uint8Array; sinceMs: number } | undefined;
   private frozen = false;
   private captureMs = 0;
-  private running: GameApp[] = [];
+  /** Undefined until the system could list the programs. */
+  private running: GameApp[] | undefined;
   /** Zwift has a ride open, and its rider last moved then. */
   private zwiftOpen = false;
   private zwiftMovedMs = 0;
@@ -150,6 +151,11 @@ export class ScreenReader {
     };
   }
 
+  /** Whether a game is open, undefined as long as the system could not say. */
+  runs(game: GameApp): boolean | undefined {
+    return this.running?.includes(game);
+  }
+
   get capturing(): boolean {
     return this.capture !== undefined;
   }
@@ -182,7 +188,7 @@ export class ScreenReader {
     const speedKmh = this.last && Date.now() - this.last.atMs <= LOST_MS ? (this.last.speedKmh ?? 0) : 0;
     const game = chooseGame(running, {
       ...(this.game && { current: this.game }),
-      before: this.running,
+      ...(this.running && { before: this.running }),
       moving: (g) => (g === "zwift" ? zwift?.moving === true : g === this.game && speedKmh > 0),
       zwiftOpen: this.zwiftOpen,
     });
@@ -231,7 +237,7 @@ export class ScreenReader {
   private get candidates(): ScreenGame[] {
     // Zwift says by itself that its rider moves. Left standing still, it may have been left for another game.
     if (this.game === "zwift" && Date.now() - this.zwiftMovedMs <= TRY_MS) return [];
-    return [this.game, ...this.running.filter((game) => game !== this.game)].filter(readOnScreen);
+    return [this.game, ...(this.running ?? []).filter((game) => game !== this.game)].filter(readOnScreen);
   }
 
   private async windows(): Promise<GameWindow[]> {

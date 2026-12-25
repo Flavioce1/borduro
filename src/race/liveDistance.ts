@@ -130,6 +130,13 @@ export class LiveDistance {
     }
   }
 
+  /** Time of the last position or file record (ms): from then on, the distance is only an estimate. */
+  get lastKnownMs(): number | undefined {
+    const { fit } = this;
+    const last = this.points.at(-1);
+    return fit && last && this.odoAt(fit.lastSampleMs) !== undefined ? last.atMs : fit?.lastSampleMs;
+  }
+
   /** Distance and speed at `nowMs`, or undefined when there is nothing recent enough to rely on. */
   estimate(nowMs: number): GameProgress | undefined {
     const fit = this.fit;

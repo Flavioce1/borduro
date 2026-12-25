@@ -294,6 +294,45 @@ describe("a ride left in the game without being saved", () => {
   }, 30_000);
 });
 
+describe("Zwift closed during a race, or crashed", () => {
+  /** It logs a position every 8 s: nothing tells what was ridden after the last one. */
+  const LAST_KNOWN_M = HUD_TOLERANCE_M + 8 * 11;
+
+  beforeEach(async () => {
+    live.zwiftRuns = true;
+    await ready(PLAIN_LOOP);
+    live.start(11_000);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(untilToGo(5000));
+    live.zwiftRuns = false;
+  });
+
+  it("leaves the distance where the ride stopped", async () => {
+    await live.wait(25);
+    // 0 km to go after 8 minutes otherwise: the distance went on by itself for a quarter of an hour.
+    for (let i = 0; i < 20; i++) {
+      await live.wait(30);
+      expect(errorM()).toBeLessThan(LAST_KNOWN_M);
+    }
+    expect(live.engine?.liveSpeedKmh()).toBeUndefined();
+  });
+
+  it("leaves it there once Borduro is opened again", async () => {
+    await live.kill();
+    await live.wait(200);
+    await live.launch();
+    await live.resume();
+    for (const seconds of [5, 300]) {
+      await live.wait(seconds);
+      expect(errorM()).toBeLessThan(LAST_KNOWN_M);
+    }
+  });
+
+  it("follows a Zwift that the list of programs does not name", async () => {
+    await live.ride(untilToGo(1000), () => expect(errorM()).toBeLessThan(HUD_TOLERANCE_M));
+  });
+});
+
 describe("the computer asleep during a race", () => {
   it("counts the sleep as a gap, never as riding", async () => {
     await ready(PLAIN_LOOP);

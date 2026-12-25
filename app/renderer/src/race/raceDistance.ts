@@ -17,6 +17,9 @@ const SCREEN_FRESH_MS = 5000;
 /** Read on screen, a ride this short when Start is pressed, or when the rider changes games, is raced from its start. */
 const RIDE_JUST_STARTED_M = 500;
 
+/** Time it takes to open a game and start riding in it: until then, the distance is still where the last one left it. */
+const START_AGAIN_MS = 60_000;
+
 /** A gradient read from the game file is passed on for this long after its record. */
 const GRADE_MAX_AGE_MS = 60_000;
 
@@ -58,6 +61,11 @@ export class RaceDistance {
   /** The last course known for a game ride, for the road kept in the journal. */
   private riddenCourse: CourseMessage | undefined;
   private game: GameProgress | undefined;
+  /** The game followed, undefined when none runs, and since when. */
+  private followed: GameApp | undefined;
+  private followedMs = 0;
+  /** The game the distance comes from was closed or left for another: nobody rides there until it is read again. */
+  private left = false;
   private startDistanceM: number | undefined;
   /** The distance to go the rider typed, brought up to `atMs`, until the game's odometer takes over. */
   private manual: { remainingM: number; atMs: number } | undefined;
@@ -92,6 +100,7 @@ export class RaceDistance {
     // The game may have been closed too: its next distance is compared with the one it had, as if Borduro had stayed open.
     // Races saved before the distance said which game it was read in: that of the race.
     if (r.lastOnScreen) this.game = { ...(game && { game }), ...r.lastOnScreen, lastSampleMs: Math.min(Date.now(), r.lastOnScreen.lastSampleMs), screen: true };
+    this.followed = this.source;
     if (r.finishLine) this.finishLine.restore(r.finishLine);
   }
 
@@ -140,8 +149,23 @@ export class RaceDistance {
     }
   }
 
+  /** The game the distance comes from, undefined as long as there is none. */
+  private get source(): GameApp | undefined {
+    return this.game && (this.game.screen ? this.game.game : "zwift");
+  }
+
+  /** The game followed: once closed or left for another one, the one the distance comes from says no more of the race. */
+  follow(game: GameApp | undefined, now: number): void {
+    if (game === this.followed) return;
+    if (this.followed && this.followed === this.source) this.left = true;
+    this.followed = game;
+    this.followedMs = now;
+  }
+
   /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
   onGame(p: GameProgress, now: number): boolean {
+    // Zwift closed or left, its distance still moves on by itself for a while: only the end of that ride counts.
+    if (!p.screen && !p.saved && this.left && this.followed !== "zwift" && p.rideStartMs === this.game?.rideStartMs) return false;
     // The game being ridden is the one on screen: a file that another one left says nothing. Only a rider who moves
     // in Zwift, once the screen has been silent for a while, has changed games.
     const fromScreen = !p.screen && this.game?.screen ? this.game : undefined;
@@ -171,6 +195,7 @@ export class RaceDistance {
     }
     // Saved, the ride is over: its distance stays where it ended.
     this.game = p.saved ? { ...p, speedKmh: 0, trendSpeedKmh: 0 } : p;
+    this.left = false;
     if ((this.startDistanceM === undefined || this.manual) && lagS < 90) this.align(p, lagS, now);
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     return true;
@@ -263,7 +288,7 @@ export class RaceDistance {
 
   /** Speed to use without the game's odometer: Sauce's, or the last trend read from the game's file. */
   private recentSpeedKmh(now: number): number | undefined {
-    return this.o.sauce(now)?.speedKmh ?? this.game?.trendSpeedKmh;
+    return this.o.sauce(now)?.speedKmh ?? (this.left ? 0 : this.game?.trendSpeedKmh);
   }
 
   /** Moves the typed distance on by the road ridden since the last call; undefined when none is in force. */
@@ -293,12 +318,14 @@ export class RaceDistance {
   private sampleNow(now: number): number {
     const g = this.game;
     if (g?.saved) return g.lastSampleMs;
+    // By now, the rider may be riding in the game followed, whose screen gives no distance.
+    if (g && this.left) return this.followed && this.followed !== "zwift" && now - this.followedMs > START_AGAIN_MS ? Infinity : g.lastSampleMs;
     return g?.screen && now - g.lastSampleMs <= SCREEN_FRESH_MS ? g.lastSampleMs : now;
   }
 
   /** Recent in-game speed (km/h, last ~16 s), undefined when the source is too old. */
   liveSpeedKmh(): number | undefined {
-    if (!this.game || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
+    if (!this.game || this.left || Date.now() - this.game.lastSampleMs > MAX_FILE_LAG_S * 1000) return undefined;
     return this.game.speedKmh;
   }
 

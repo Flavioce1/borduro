@@ -200,6 +200,21 @@ describe("reading the screen of the running game", () => {
     expect(s.reader.status()).toEqual({ state: "idle" });
   });
 
+  it("says whether Zwift runs, once the system could list the programs", async () => {
+    let programs: string[] | undefined;
+    const { reader } = setup({ programs: async () => programs });
+    await reader.tick();
+    expect(reader.runs("zwift")).toBeUndefined();
+    for (const zwift of [true, false]) {
+      programs = zwift ? ["ZwiftApp.exe", "MyWhoosh.exe"] : ["MyWhoosh.exe"];
+      await reader.tick();
+      expect(reader.runs("zwift")).toBe(zwift);
+    }
+    programs = undefined;
+    await reader.tick();
+    expect(reader.runs("zwift")).toBe(false);
+  });
+
   it("keeps the game when the system cannot list the programs for a moment", async () => {
     let programs: string[] | undefined = ["MyWhoosh"];
     const s = setup({ programs: async () => programs });

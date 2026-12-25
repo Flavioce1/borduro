@@ -181,6 +181,22 @@ describe("ZwiftAdapter", () => {
     expect(zwift.tick(next + 42_000)?.progress).toMatchObject({ rideStartMs: next, distanceM: 320 });
   });
 
+  it("ends the ride where it was last known once Zwift is closed, and starts again with the next write", () => {
+    const zwift = new ZwiftAdapter<Message>();
+    const message = (progress: GameProgress): Message => ({ progress, writeIntervalS: 38, fileMtimeMs: T0 });
+    expect(zwift.onGameClosed()).toBeUndefined();
+    zwift.onFile(message(fit(T0, 600, 6000, 36)), T0 + 600_000);
+    zwift.onPositions([600, 608, 616].map((s) => ({ atMs: T0 + s * 1000, x: (s - 600) * 1000, y: 0, z: 0 })));
+    expect(zwift.tick(T0 + 640_000)?.progress?.estimated).toBe(true);
+    const end = zwift.onGameClosed();
+    expect(end?.progress).toMatchObject({ speedKmh: 0, saved: true, lastSampleMs: T0 + 616_000 });
+    expect(end?.progress?.distanceM).toBeCloseTo(6160);
+    expect(zwift.tick(T0 + 641_000)).toBeUndefined();
+    expect(zwift.onGameClosed()).toBeUndefined();
+    zwift.onFile(message(fit(T0, 650, 6500, 36)), T0 + 650_000);
+    expect(zwift.tick(T0 + 651_000)?.progress?.distanceM).toBeCloseTo(6510);
+  });
+
   it("describes what Zwift offers", () => {
     expect(bestQuality(ZWIFT_CAPABILITIES.progress)).toBe("exact");
     expect(bestQuality(ZWIFT_CAPABILITIES.grade)).toBe("none");

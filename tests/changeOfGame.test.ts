@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isRaceInProgress } from "../app/main/raceInProgress";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import type { CourseMessage, RaceInProgress, RideMode } from "../app/shared/api";
+import type { ScreenStatus } from "../app/shared/screen";
+import type { GameApp } from "../src/game/running";
 import type { GameProgress } from "../src/race/gameProgress";
 import type { ScreenGame } from "../src/screen/display";
 import type { ScreenReading } from "../src/screen/tracker";
 
 /** The race window, told by hand what the games show and write. */
 let onScreen: (r: ScreenReading) => void;
+let onStatus: (s: ScreenStatus) => void;
 let onGame: (m: { progress: GameProgress }) => void;
 let onCourse: (c: CourseMessage) => void;
 let engine: RaceEngine;
@@ -20,7 +23,7 @@ beforeEach(() => {
       onCoachDelta: () => () => undefined,
       onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
       onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
-      onScreenStatus: () => () => undefined,
+      onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
       screenStatus: async () => ({ state: "idle" }),
       onRivals: () => () => undefined,
       onCourse: (cb: typeof onCourse) => ((onCourse = cb), () => undefined),
@@ -55,6 +58,8 @@ const shows = (game: ScreenGame, distanceM: number, over: Partial<ScreenReading>
   onScreen({ game, atMs: Date.now(), distanceM, distanceDecimals: 2, speedKmh: 36, ...over });
 const zwift = (distanceM: number, over: Partial<GameProgress> = {}) =>
   onGame({ progress: { distanceM, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: 1_800_000_000_000, ...over } });
+/** The game that runs, the one followed when there are several; undefined once all are closed. */
+const runs = (game?: GameApp) => onStatus({ state: "idle", ...(game && { game }) });
 const kmToGo = () => (engine.progress()?.remainingM ?? Number.NaN) / 1000;
 const other = (game: ScreenGame): ScreenGame => (game === "rouvy" ? "mywhoosh" : "rouvy");
 const games = ["rouvy", "mywhoosh"] as const;
@@ -179,5 +184,72 @@ describe("a race that goes on in another game", () => {
     expect(kmToGo()).toBeCloseTo(3);
     shows(other(game), 200);
     expect(kmToGo()).toBeCloseTo(2.8);
+  });
+});
+
+describe("a game closed during the race", () => {
+  it.each(games)("leaves the distance where it was, from %s", (game) => {
+    start(40_000);
+    runs(game);
+    shows(game, 0);
+    shows(game, 6000);
+    runs();
+    for (const seconds of [10, 50, 600]) {
+      wait(seconds);
+      expect(kmToGo()).toBeCloseTo(34);
+      expect(engine.liveSpeedKmh() ?? 0).toBe(0);
+    }
+    runs(game);
+    shows(game, 6000);
+    expect(kmToGo()).toBeCloseTo(34);
+    shows(game, 6500);
+    expect(kmToGo()).toBeCloseTo(33.5);
+  });
+
+  it("leaves it where Zwift was closed, though its distance is carried on at the last speed", () => {
+    start(40_000);
+    runs("zwift");
+    zwift(0);
+    zwift(12_000);
+    runs();
+    for (let s = 1; s <= 600; s++) {
+      wait(1);
+      zwift(12_000 + 10 * s, s > 20 ? { estimated: true } : {});
+      expect(kmToGo()).toBeCloseTo(28);
+    }
+    expect(engine.liveSpeedKmh() ?? 0).toBe(0);
+    // Its last file, once the ride is saved.
+    zwift(12_050, { saved: true });
+    expect(kmToGo()).toBeCloseTo(27.95);
+  });
+
+  it.each(["rouvy", "zwift"] as const)("no longer knows it once the rider had the time to start in another game, not read, from %s", (game) => {
+    const from = { rouvy: (distanceM: number) => shows("rouvy", distanceM), zwift }[game];
+    start(40_000);
+    runs(game);
+    from(0);
+    from(12_000);
+    runs("mywhoosh");
+    wait(60);
+    expect(kmToGo()).toBeCloseTo(28);
+    wait(60);
+    expect(engine.progress()).toBeUndefined();
+    expect(engine.doneM()).toBeUndefined();
+    engine.calibrateRemainingKm(25);
+    wait(300);
+    expect(kmToGo()).toBeCloseTo(25);
+    engine.stop();
+  });
+
+  it("follows Zwift again when the rider had only opened another game", () => {
+    start(40_000);
+    runs("zwift");
+    zwift(0);
+    zwift(12_000, { speedKmh: 0 });
+    runs("mywhoosh");
+    wait(120);
+    runs("zwift");
+    zwift(12_100);
+    expect(kmToGo()).toBeCloseTo(27.9);
   });
 });
