@@ -242,7 +242,8 @@ export function Race({
   }, [finished]);
   const readings = engine.readings.snapshot(now);
   const { power } = readings;
-  const shown = (sensor: Reading, value: number | undefined): Reading => (value === undefined ? sensor : { status: "ok", value });
+  // A game without the sensor shows 0: what the engine has then, from the rider's own sensors, or nothing.
+  const shown = (sensor: Reading, value: number | undefined): Reading => (value ? { status: "ok", value } : sensor);
   const hr = shown(readings.hr, screen?.hr);
   const cadence = shown(readings.cadence, screen?.cadence);
   const speed = engine.liveSpeedKmh();

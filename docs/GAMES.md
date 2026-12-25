@@ -12,7 +12,7 @@ played is found by itself, from the names of the running programs
 | --- | --- | --- | --- |
 | How | The files Zwift writes on the computer | The numbers in the game's window, read on the computer. Off by default | Your trainer and heart-rate strap |
 | Distance and speed | Exact: activity file every ~40 s, positions in the log every ~8 s | The game's own numbers, about once a second | Not used by the coach. An estimate from power, marked "≈", shows in the sensor diagnostics |
-| Power, heart rate, cadence | Your sensors, else Sauce for Zwift, else the activity file, ignored past 90 s | The game's numbers on display; your sensors, when connected, for the reserve | Your sensors |
+| Power, heart rate, cadence | Your sensors, else Sauce for Zwift, else the activity file, ignored past 90 s | The game's numbers on display, your sensors' where it has none; your sensors, when connected, for the reserve | Your sensors |
 | Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it |
 | Course profile | Estimated from your earlier rides on the same route | None | None |
 | Event distance | The route length in the log, or Sauce for Zwift (optional) | Typed by the rider | Typed by the rider, but nothing counts it down |
