@@ -433,7 +433,7 @@ export class RaceEngine {
     if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
       this.lastScreenPowerMs = r.atMs;
       this.readings.set("power", r.powerW, r.atMs);
-      this.session.addPower(r.powerW, t);
+      this.session.addPower(r.powerW, t, true);
       if (r.cadence !== undefined) this.readings.set("cadence", r.cadence, r.atMs);
     }
     // 0: the game has no heart rate sensor.

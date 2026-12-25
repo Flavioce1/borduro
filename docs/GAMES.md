@@ -44,6 +44,10 @@ model (13 MB, downloaded once); no picture is sent. A number read with doubt, or
 left out rather than guessed. Expect a delay of one to two seconds, sometimes a few more when a number has to be
 confirmed.
 
+- Two readings of the power can be several seconds apart: a picture that cannot be read, a slow computer. Up to 10 s,
+  the time between them counts at the mean of both, in the reserve and in the averages. Longer, it is left out, as after
+  3 s without a sensor ([`src/live/session.ts`](../src/live/session.ts)). In simulation, with one picture in two unread,
+  the reserve was off by 1 to 7 points on average, against 5 to 18 when that time was left out.
 - **The game must run on the same computer as Borduro.** With the game on a tablet, a phone or an Apple TV, Borduro
   neither detects it nor sees its numbers. The coach still works from the rider's own sensors, when they accept a second
   Bluetooth connection, but without the game's distance or speed.
