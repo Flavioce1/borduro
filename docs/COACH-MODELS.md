@@ -158,7 +158,10 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
   server.
 - **No model.** Its answers are what the app computed on the day of the comparison, kept in
   [`computed.json`](../scripts/coach-eval/results/computed.json). The app can word them otherwise since without moving
-  this page: `compare.ts` adds a line with the script's grades for the code of today, which nobody has read.
+  this page: `compare.ts` adds a line with the script's grades for the code of today, which nobody has read. What the
+  readers found has since changed the answers on zones, on "how long can I hold this?", on free questions and on lost
+  sensors. For the script, good answers went from 41 to 61 %, mostly because it accepts "I can't answer that without an
+  AI model" for a free question.
 - **Intervals.** The situations are drawn again at random 4,000 times, with their three answers kept together.
 - **Reading.** Two separate passes of a large language model, not people. After the 150 answers read twice, five of the
   best models for the script, the one the app suggests and the computed answers were read on 48 situations. Each

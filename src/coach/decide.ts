@@ -25,7 +25,7 @@ export interface CoachFacts {
   targetPower: number;
   /** Recommended attack duration in seconds (to the finish, or the requested duration when the verdict is "go"). */
   attackSeconds: number;
-  /** Duration requested in the question ("for 2 min"), if given. */
+  /** Duration requested in the question ("for 2 min"), if given; absent when the finish comes first. */
   targetDurationS?: number;
   remainingS: number;
   balancePercent: number;
@@ -116,14 +116,17 @@ export function decideForDuration(
   bests?: ShortBests,
 ): CoachFacts {
   if (!(durationS > 0)) throw new Error("Effort duration must be positive.");
-  const a = assessAttack({ model, balanceJ: input.balanceJ, targetPower, remainingS: durationS, bests });
-  const minUseful = Math.min(MIN_USEFUL_ATTACK_S, Math.max(10, Math.floor(durationS / 2)));
+  // The race ends before that duration does: the effort is judged to the line, and named so.
+  const toFinish = input.remainingS !== undefined && input.remainingS > 0 && input.remainingS < durationS;
+  const effortS = toFinish ? (input.remainingS as number) : durationS;
+  const a = assessAttack({ model, balanceJ: input.balanceJ, targetPower, remainingS: effortS, bests });
+  const minUseful = Math.min(MIN_USEFUL_ATTACK_S, Math.max(10, Math.floor(effortS / 2)));
 
   let verdict: Verdict;
   let attackSeconds: number;
   if (a.holdsToFinish || sameWatts(targetPower, a.maxPowerToFinish)) {
     verdict = "go";
-    attackSeconds = durationS;
+    attackSeconds = effortS;
   } else if (a.maxSeconds >= minUseful) {
     verdict = "partial";
     attackSeconds = Math.floor(a.maxSeconds);
@@ -141,7 +144,7 @@ export function decideForDuration(
     verdict,
     targetPower,
     attackSeconds: Math.round(attackSeconds),
-    targetDurationS: Math.round(durationS),
+    ...(!toFinish && { targetDurationS: Math.round(durationS) }),
     remainingS: Math.round(input.remainingS !== undefined && input.remainingS > 0 ? input.remainingS : durationS),
     balancePercent: (input.balanceJ / model.wPrime) * 100,
     maxPowerToFinish: Math.round(finishPower),

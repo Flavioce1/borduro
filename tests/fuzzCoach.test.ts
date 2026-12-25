@@ -38,6 +38,9 @@ describe("the coach at any moment of any ride", () => {
       expect(text).not.toMatch(/\b0 (?:s|min)\b/);
       expectSameFigures(text, language);
       if (answer.kind !== "ready") return;
+      // The race window shows the verdict as a title, and drops the text up to its first colon.
+      const [, yes, partly, no] = /^(?:(Yes|Oui)|(Partly|Partiel)|(No|Non)) ?: /.exec(text) ?? [];
+      expect(yes ? "go" : partly ? "partial" : no ? "no" : undefined, text).toBe(answer.verdict);
       const { request } = answer;
       expect(buildMessage(request)).not.toMatch(NOT_A_FIGURE);
       expect(faithful(text, request), text).toBe(true);
