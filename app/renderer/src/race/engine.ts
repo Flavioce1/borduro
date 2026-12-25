@@ -354,6 +354,8 @@ export class RaceEngine {
   }
 
   private onRivals(snap: RivalsSnapshot) {
+    // Sauce only knows Zwift: left running, it says nothing of a race ridden in the game on screen.
+    if (this.lastScreen) return;
     this.rivalsSnapshot = snap;
     const self = snap.self;
     if (!self) return;
@@ -379,7 +381,10 @@ export class RaceEngine {
 
   private onGame(p: GameProgress | undefined) {
     const now = Date.now();
-    if (!p || !this.distance.onGame(p, now)) return;
+    if (!p) return;
+    // Nobody rides in Zwift: left open, it does not take over from the game on screen, even while its distance is not read.
+    if (this.lastScreen && (p.estimated || !(p.speedKmh > 0))) return;
+    if (!this.distance.onGame(p, now)) return;
     // The rider went on in Zwift after another game: its numbers on screen are over.
     if (this.lastScreen) {
       this.lastScreen = undefined;
@@ -395,6 +400,7 @@ export class RaceEngine {
   private onScreenReading(r: ScreenReading): void {
     if (this.stopped) return;
     this.lastScreen = r;
+    this.rivalsSnapshot = undefined;
     this.game = r.game;
     if (r.distanceM !== undefined) {
       this.distance.onGame({
