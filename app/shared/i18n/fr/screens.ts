@@ -33,6 +33,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{name} · signal lost": "{name} · signal perdu",
   "Disconnect": "Déconnecter",
   "Connect": "Connecter",
+  "{label}: {detail}": "{label} : {detail}",
   "Sensors found": "Capteurs trouvés",
   "No sensor found yet": "Aucun capteur pour l’instant",
   "Cancel": "Annuler",
@@ -58,6 +59,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Unreadable trainer data: {error}": "Données du home-trainer illisibles : {error}",
   "Fitness Machine profile active": "Profil Fitness Machine actif",
   "Unreadable trainer status: {error}": "État du home-trainer illisible : {error}",
+  "message cut short": "message incomplet",
   "Trainer status notifications active": "Notifications d’état du home-trainer actives",
   "This sensor sends neither Cycling Power nor Fitness Machine data.": "Ce capteur n’envoie ni Cycling Power ni Fitness Machine.",
 
@@ -258,7 +260,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "No": "Non",
   "useful": "utile",
   "not useful": "pas utile",
-  "alert": "alerte",
   "“{question}”": "« {question} »",
   "Could not save the changes.": "Impossible d’enregistrer les modifications.",
   "Could not delete this race.": "Impossible de supprimer cette course.",

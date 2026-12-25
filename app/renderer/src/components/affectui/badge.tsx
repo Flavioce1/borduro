@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement, type ComponentPropsWithRef, type ReactNode } from "react";
+import { fmtInt } from "@/format";
 
 /*
  * Badge – a single self-contained file.
@@ -73,8 +74,7 @@ const TONES: BadgeTone[] = ["neutral", "info", "success", "warning", "danger", "
 const formatCount = (count: number, max: number) => {
   const n = Math.max(0, Math.floor(count));
   const top = Math.max(0, Math.floor(Number.isFinite(max) ? max : 99));
-  const format = (v: number) => new Intl.NumberFormat().format(v);
-  return n > top ? `${format(top)}+` : format(n);
+  return n > top ? `${fmtInt(top)}+` : fmtInt(n);
 };
 
 const isHugeIcon = (icon: unknown): icon is HugeIcon =>

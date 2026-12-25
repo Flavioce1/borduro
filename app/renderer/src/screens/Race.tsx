@@ -58,7 +58,7 @@ export function resumeText(report: ResumeReport, ride: boolean): string {
 /** The headline of an alert, from the rule that spoke; a milestone said late counts the distance its sentence gives. */
 export function alertTitle({ rule, text }: { rule: string; text: string }): string {
   const toGo = /^to-go-([\d.]+)km$/.exec(rule);
-  if (toGo) return t("{km} km to go", { km: /[\d.,]+(?= km)/.exec(text)?.[0] ?? toGo[1] ?? "" });
+  if (toGo) return t("{km} km to go", { km: /[\d.,]+(?= km)/.exec(text)?.[0] ?? Number(toGo[1]) });
   if (rule.startsWith("reserve-back")) return t("Reserve back");
   if (rule.startsWith("reserve")) return t("Reserve");
   if (rule.startsWith("caution")) return t("Heart rate");
@@ -329,7 +329,10 @@ export function Race({
                 variant={expanded ? "secondary" : "ghost"}
                 size="xs"
                 aria-expanded={expanded}
-                aria-label={`${riders.length > 0 ? riders.length : t("Peloton")}: ${expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables")}`}
+                aria-label={t("{label}: {detail}", {
+                  label: riders.length > 0 ? riders.length : t("Peloton"),
+                  detail: expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables"),
+                })}
                 onClick={toggleExpanded}
               >
                 <Users className="size-3.5" aria-hidden />

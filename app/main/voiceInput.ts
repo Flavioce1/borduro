@@ -86,6 +86,13 @@ export class VoiceInput {
     void this.status().then(this.deps.broadcast, () => undefined);
   }
 
+  /** What failed was told in the language of the moment: with another one, it can be tried again. */
+  forgetFailures(): void {
+    resetWhisperProbes();
+    if (this.downloadState?.phase === "failed") this.downloadState = undefined;
+    this.deps.parakeet?.model.forgetFailure();
+  }
+
   /** Starts the model download, or joins the one running: whisper's model first, then the larger one. */
   download(): Promise<WhisperStatus> {
     if (this.downloading) return this.downloading;

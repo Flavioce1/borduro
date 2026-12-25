@@ -3,7 +3,7 @@ import path from "node:path";
 import { GAME_NAMES } from "../../src/game/running";
 import type { DisplayValues, Value } from "../../src/screen/display";
 import type { ScreenReading } from "../../src/screen/tracker";
-import { t } from "../shared/i18n";
+import { getLanguage, locale, t } from "../shared/i18n";
 import type { ScreenFrame } from "../shared/screen";
 
 /**
@@ -49,24 +49,27 @@ export class ScreenTrial {
   }
 }
 
-const page = (game: string) => `<!doctype html><meta charset="utf-8"><title>Borduro · ${game}</title>
+const page = (game: string) => `<!doctype html><html lang="${getLanguage()}"><meta charset="utf-8"><title>Borduro · ${game}</title>
 <style>body{font:15px system-ui;margin:24px;background:#f1f4ee;color:#10231a}table{border-collapse:collapse}td,th{padding:8px 12px;border-bottom:1px solid #cdd8cf;text-align:left}td{font-variant-numeric:tabular-nums}img{height:120px;border-radius:8px}</style>
 <h1>${game}</h1><p>${t("Compare each picture with the numbers next to it.")}</p>
 <table><tr><th>${t("Time")}</th><th>${t("On the game's screen")}</th><th>${t("Distance")}</th><th>${t("Speed")}</th><th>${t("Power")}</th><th>${t("Heart rate")}</th><th>${t("Cadence")}</th></tr>
 `;
 
+const fixed = (value: number, decimals: number) =>
+  value.toLocaleString(locale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
 function row(file: string, atMs: number, read: DisplayValues, kept: ScreenReading | undefined): string {
   // What Borduro shows, then what this one picture gave when it differs (left out until confirmed).
   const cell = (shown: number | undefined, decimals: number, seen: Value | undefined, unit: string) => {
-    const text = shown === undefined ? "?" : `${shown.toFixed(decimals)} ${unit}`;
-    const raw = seen && (shown === undefined || seen.value.toFixed(decimals) !== shown.toFixed(decimals)) ? `<br><small>(${seen.value})</small>` : "";
+    const text = shown === undefined ? "?" : `${fixed(shown, decimals)} ${unit}`;
+    const raw = seen && (shown === undefined || fixed(seen.value, decimals) !== fixed(shown, decimals)) ? `<br><small>(${fixed(seen.value, seen.decimals)})</small>` : "";
     return `<td>${text}${raw}</td>`;
   };
-  return `<tr><td>${new Date(atMs).toLocaleTimeString()}</td><td><img src="${file}"></td>${[
+  return `<tr><td>${new Date(atMs).toLocaleTimeString(locale())}</td><td><img src="${file}"></td>${[
     cell(kept?.distanceM === undefined ? undefined : kept.distanceM / 1000, kept?.distanceDecimals ?? 2, read.distanceKm, "km"),
     cell(kept?.speedKmh, kept?.speedDecimals ?? 1, read.speedKmh, "km/h"),
     cell(kept?.powerW, 0, read.powerW, "W"),
     cell(kept?.hr, 0, read.hr, "bpm"),
-    cell(kept?.cadence, 0, read.cadence, "rpm"),
+    cell(kept?.cadence, 0, read.cadence, t("rpm")),
   ].join("")}</tr>\n`;
 }

@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { t } from "../../../shared/i18n";
 import { sameOrigin } from "../../../shared/address";
 import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, type AiMode, type SecretField, type Settings } from "../../../shared/settings";
+import { useMessage } from "../lib/message";
 import { playSfx } from "../sfx/sfx";
 import { AddressField, validAddress } from "./AddressField";
 
@@ -67,7 +68,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
   onChange: (patch: Partial<AiFields>) => void;
   onTest: () => Promise<CoachCheck>;
 }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useMessage();
   const [testing, setTesting] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const id = (name: string) => `${idPrefix}-${name}`;
@@ -160,7 +161,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
             const next = event.target.value as AiMode;
             if (!AI_MODES.includes(next)) return;
             onChange({ aiMode: next });
-            setMessage("");
+            setMessage();
             setModels([]);
           }}
         >

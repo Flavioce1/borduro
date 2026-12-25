@@ -9,6 +9,7 @@ import type { StravaStatusMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { fmtDecimal } from "../format";
 import { useConfirm } from "../lib/confirm";
+import { useMessage } from "../lib/message";
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 
@@ -25,13 +26,13 @@ export function StravaUpdate({
 }) {
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [running, setRunning] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useMessage();
 
   useEffect(() => window.coach.onStravaSyncProgress(setProgress), []);
 
   const update = async () => {
     setRunning(true);
-    setMessage("");
+    setMessage();
     setProgress(undefined);
     try {
       const result = await window.coach.syncStrava();
@@ -89,7 +90,7 @@ export function StravaPanel({
   const [clientId, setClientId] = useState(status?.clientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
   const [connecting, setConnecting] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useMessage();
   const [firstImport, setFirstImport] = useState(false);
 
   useEffect(() => {
@@ -98,7 +99,7 @@ export function StravaPanel({
 
   const connect = async () => {
     setConnecting(true);
-    setError("");
+    setError();
     try {
       const next = await window.coach.connectStrava(clientId, clientSecret);
       setClientSecret("");
@@ -115,7 +116,7 @@ export function StravaPanel({
   const disconnection = useConfirm(6000);
   const disconnect = async () => {
     disconnection.disarm();
-    setError("");
+    setError();
     try {
       const { revoked, ...next } = await window.coach.disconnectStrava();
       onChange(next);

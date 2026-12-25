@@ -24,6 +24,15 @@ interface PendingChoice {
   callback: (deviceId: string) => void;
 }
 
+/** A device heard before its name: Chromium lists its address, after a few words in the language of the system. */
+const ADDRESS_ONLY = /\((?:[0-9a-f]{2}:){5}[0-9a-f]{2}\)$/i;
+
+function shownName(name: string): string {
+  const address = ADDRESS_ONLY.exec(name)?.[0];
+  if (address) return `${t("Unnamed sensor")} ${address}`;
+  return name.trim() ? name : t("Unnamed sensor");
+}
+
 function isRealDeviceName(name: string): boolean {
   const trimmed = name.trim();
   return trimmed.length > 0 && !LANGUAGES.some((l) => trimmed === t("Unnamed sensor", undefined, l.code));
@@ -66,10 +75,7 @@ export class BleDevicePicker {
     callback: (deviceId: string) => void,
     knownDevices: Settings["devices"],
   ): BleSelectResult {
-    const devices = rawDevices.map((d) => ({
-      id: d.deviceId,
-      name: d.deviceName.trim() ? d.deviceName : t("Unnamed sensor"),
-    }));
+    const devices = rawDevices.map((d) => ({ id: d.deviceId, name: shownName(d.deviceName) }));
     if (this.pending) {
       this.pending.devices = devices;
       this.pending.callback = callback;

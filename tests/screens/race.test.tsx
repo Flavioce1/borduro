@@ -338,6 +338,20 @@ describe("history", () => {
     expect(within(screen.getByRole("table", { name: "Saved races" })).getAllByRole("button")).toHaveLength(1);
   });
 
+  it("is exported in the words of the rider, not with the names the code gives a verdict or an alert", async () => {
+    const exportJournal = vi.fn(async (_markdown: string) => "journal.md");
+    const { rider, races } = await openApp({ language: "fr" }, { exportJournal });
+    races.push(race({
+      exchanges: [{ atS: 1301, question: "Attaquer", quickText: "Tiens 300 W.", verdict: "go" }],
+      alerts: [{ atS: 1500, rule: "climb-ahead", text: "Garde de la réserve." }],
+    }));
+    await rider.click(button("Journal"));
+    await rider.click(await screen.findByRole("button", { name: "Exporter" }));
+    const lines = exportJournal.mock.calls[0]![0].split("\n").map((line) => line.replace(/\s/g, " "));
+    expect(lines).toContain("  - 21:41 [Oui] « Attaquer » → Tiens 300 W.");
+    expect(lines).toContain("  - 25:00 [Alerte · Montée en vue] Garde de la réserve.");
+  });
+
   it("opens every screen from its top, with the keyboard on its title", async () => {
     const { rider } = await openApp();
     for (const name of ["Profile", "History", "Settings", "Start"]) {

@@ -6,6 +6,8 @@ import { checkServer } from "./serverCheck";
 
 /** Message shown for a failure of the rider's own model. */
 function failureMessage(error: string, mode: DirectMode): string {
+  const status = /^Model error (\d+)$/.exec(error)?.[1];
+  if (status) return mode === "local" ? t("The local model returned error {status}.", { status }) : t("The provider returned error {status}.", { status });
   switch (error) {
     case "No API address":
       return t("Enter the address first.");
@@ -25,7 +27,12 @@ function failureMessage(error: string, mode: DirectMode): string {
       return t("No local model server answered. Is Ollama or LM Studio running?");
     case "Model unreachable":
       return t("Could not reach the provider. Check the API address and your connection.");
-    default:
+    case "Model error":
+    case "Incomplete response from the model":
+    case "Empty response from the model":
+    case "Answer too long":
+      return t("The model gave no usable answer. Try again, or choose another model.");
+    default: // the provider's own words
       return mode === "local" ? t("The local model returned an error: {error}", { error }) : t("The provider returned an error: {error}", { error });
   }
 }

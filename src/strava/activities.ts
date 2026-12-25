@@ -46,7 +46,7 @@ export function parseActivity(item: unknown): StravaRide | undefined {
   const avgHr = num(a.average_heartrate);
   return {
     id,
-    name: typeof a.name === "string" ? a.name : "Ride",
+    name: typeof a.name === "string" ? a.name : "",
     startLocalMs,
     startMs,
     distanceKm: Math.round(((num(a.distance) ?? 0) / 1000) * 10) / 10,

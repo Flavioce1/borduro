@@ -12,7 +12,7 @@ import type { GameProgressMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { SensorPanel, useLinks } from "../components/Sensors";
 import { Metric, PageHeading, ZwiftMark } from "../components/Shell";
-import { clock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
+import { clock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../format";
 import { liveReadings, onValue, sensorLog, trainerStatus, trainerStatusLink } from "../race/liveSensors";
 import { watchSensorsOnlyRide } from "../race/sensorsOnlyRide";
 import type { SensorsOnlyAdapter } from "../../../../src/game/sensorsOnly";
@@ -224,12 +224,12 @@ function TrainerGradePanel({ now }: { now: number }) {
       <p className="text-sm text-muted-foreground">{state}</p>
       {sim && (
         <p className="text-xs text-muted-foreground">
-          {t("Last simulation: wind {wind} m/s · Crr {crr} · Cw {cw}", { wind: sim.windSpeedMs.toFixed(1), crr: sim.crr.toFixed(4), cw: sim.cw.toFixed(2) })}
+          {t("Last simulation: wind {wind} m/s · Crr {crr} · Cw {cw}", { wind: fmtFixed(sim.windSpeedMs, 1), crr: fmtFixed(sim.crr, 4), cw: fmtFixed(sim.cw, 2) })}
         </p>
       )}
       {last && (
         <p className="text-xs text-muted-foreground">
-          {t("Last status: {status}, {age} ago", { status: `0x${last.status.opCode.toString(16).padStart(2, "0")} ${last.status.kind}`, age: fmtDuration((now - last.atMs) / 1000) })}
+          {t("Last status: {status}, {age} ago", { status: `0x${last.status.opCode.toString(16).padStart(2, "0")}`, age: fmtDuration((now - last.atMs) / 1000) })}
         </p>
       )}
       <p className="text-xs text-muted-foreground">{t("Not yet field-tested: a trainer may not share the grade while a game controls it.")}</p>
