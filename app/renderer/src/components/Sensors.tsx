@@ -5,7 +5,7 @@ import type { BleDeviceChoice } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import type { SensorKind } from "../ble/sensors";
-import { connect, disconnect, links, onLinksChange } from "../race/liveSensors";
+import { connect, disconnect, endSearch, links, onLinksChange, sensorsFound } from "../race/liveSensors";
 import { playSfx } from "../sfx/sfx";
 
 export function useLinks() {
@@ -15,6 +15,8 @@ export function useLinks() {
 }
 
 const sensorTitle = (kind: SensorKind): string => (kind === "power" ? t("Power meter") : t("Heart rate monitor"));
+/** What makes a sleeping sensor send something. */
+const wakeHint = (kind: SensorKind): string => (kind === "power" ? t("Pedal to wake up your sensor.") : t("Moisten the strap and check that it touches your skin."));
 
 /**
  * The sensors saved for the next time. The main process saves and forgets them by itself, so the settings already
@@ -35,12 +37,7 @@ export function SensorPanel() {
   const { power, hr } = useLinks();
   const known = useSavedDevices();
 
-  const [devices, setDevices] = useState<BleDeviceChoice[]>();
-  useEffect(() => window.coach.onBleDevices(setDevices), []);
   const searching = power.state === "searching" || hr.state === "searching";
-  useEffect(() => {
-    if (!searching) setDevices(undefined);
-  }, [searching]);
 
   // A sensor that has just connected says so.
   const before = useRef({ power: power.state, hr: hr.state });
@@ -58,7 +55,7 @@ export function SensorPanel() {
         <SensorRow kind="power" link={power} knownName={known.power?.name} searching={searching} />
         <SensorRow kind="hr" link={hr} knownName={known.hr?.name} searching={searching} />
       </div>
-      {devices && searching && <DeviceChooser devices={devices} />}
+      {sensorsFound && searching && <DeviceChooser kind={power.state === "searching" ? "power" : "hr"} devices={sensorsFound} />}
     </div>
   );
 }
@@ -88,7 +85,7 @@ function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; lin
         </p>
         {silent && (
           <p className="text-[13px] text-pretty text-muted-foreground">
-            {kind === "power" ? t("Pedal to wake up your sensor.") : t("Moisten the strap and check that it touches your skin.")}
+            {wakeHint(kind)}
           </p>
         )}
         {link.problem && <p className="text-[13px] text-destructive" role="alert">{link.problem}</p>}
@@ -108,14 +105,20 @@ function SensorRow({ kind, link, knownName, searching }: { kind: SensorKind; lin
   );
 }
 
-function DeviceChooser({ devices }: { devices: BleDeviceChoice[] }) {
+function DeviceChooser({ kind, devices }: { kind: SensorKind; devices: BleDeviceChoice[] }) {
+  const title = devices.length > 0 ? t("Sensors found") : t("No sensor found yet");
   return (
-    <section className="rise rounded-[14px] border border-border bg-[var(--well)] p-3" aria-label={t("Sensors found")}>
+    <section className="rise rounded-[14px] border border-border bg-[var(--well)] p-3" aria-label={title}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-[620]">{t("Sensors found")}</h3>
-        <Button type="button" variant="ghost" size="sm" onClick={() => window.coach.chooseBleDevice("")}>{t("Cancel")}</Button>
+        <h3 className="text-sm font-[620]">{title}</h3>
+        <Button type="button" variant="ghost" size="sm" onClick={() => endSearch()}>{t("Cancel")}</Button>
       </div>
-      {devices.length === 0 && <p className="text-sm text-muted-foreground">{t("Pedal to wake up your sensor.")}</p>}
+      {devices.length === 0 && (
+        <div className="grid gap-1 text-sm text-pretty text-muted-foreground">
+          <p>{wakeHint(kind)}</p>
+          <p>{t("Still nothing? Some sensors accept one connection only: another app, a phone or a bike computer may be using it.")}</p>
+        </div>
+      )}
       <div role="list" className="mt-1 grid gap-1">
         {devices.map((device) => (
           <div key={device.id} role="listitem">

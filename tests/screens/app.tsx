@@ -76,7 +76,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
     onStravaSyncProgress: listen("onStravaSyncProgress"),
     onWhisperStatus: listen("onWhisperStatus"),
     onNeuralVoiceStatus: listen("onNeuralVoiceStatus"),
-    chooseBleDevice: vi.fn(),
+    chooseBleDevice: vi.fn(() => bluetooth.closeList?.()),
     // The real one saves the sensor chosen in the list; here the only one around is chosen at once.
     expectBle: vi.fn((kind: "power" | "hr") => {
       settings = { ...settings, devices: { ...settings.devices, [kind]: { id: `${kind}-1`, name: SENSOR_NAMES[kind] } } };
@@ -189,6 +189,7 @@ export const pedal = (watts: number) => act(async () => sensors.power?.onValue("
 
 export function disconnectSensors(): void {
   bluetooth.failure = undefined;
+  bluetooth.asleep = false;
   if (!window.coach) return;
   disconnect("power");
   disconnect("hr");
