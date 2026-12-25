@@ -26,7 +26,7 @@ Already installed? [First start](#first-start) · [Update](#update) · [Uninstal
   works without it.
 - **Free space:** about 1 GB with the downloads below, 1.7 GB with the larger speech model.
 
-Borduro downloads these later, only when you press the button, which shows the size. They then work without the network.
+Borduro downloads these later, only when you ask, and shows the size first. They then work without the network.
 
 | Download | Size | What for |
 | --- | --- | --- |

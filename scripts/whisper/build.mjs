@@ -76,7 +76,7 @@ const cmakeFlags = [
   ...(platform === "darwin"
     ? [
         `-DCMAKE_OSX_ARCHITECTURES=${arch === "x64" ? "x86_64" : "arm64"}`,
-        // Electron 45 runs on macOS 12 and later.
+        // Older than what the app itself asks for: 13.4 (electron-builder.yml).
         "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0",
         `-DGGML_METAL=${arch === "arm64" ? "ON" : "OFF"}`,
         "-DGGML_METAL_EMBED_LIBRARY=ON",

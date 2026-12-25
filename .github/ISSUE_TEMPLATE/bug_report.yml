@@ -23,7 +23,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: The number in the name of the file you installed. If you do not know it, on macOS open the Borduro menu → About; on Windows see Settings → Apps → Installed apps.
+      description: The number at the bottom of Borduro's Settings, or in the name of the file you downloaded.
       placeholder: Borduro-0.1.0-mac-arm64.dmg, or a commit hash
   - type: dropdown
     id: os

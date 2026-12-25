@@ -47,6 +47,9 @@ mac:
       to: tts-runtime
     - from: resources/whisper/darwin-${arch}
       to: whisper
+    # The texts of extendInfo below, in French: macOS picks the folder of its own language.
+    - from: build/fr.lproj/InfoPlist.strings
+      to: fr.lproj/InfoPlist.strings
   target:
     - target: dmg
       arch:
