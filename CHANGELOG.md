@@ -49,6 +49,8 @@ All notable changes to this project are documented here. The format follows
   changes games. Tested on simulated games only.
 - A ride open in Zwift can be started before the first pedal stroke, and the start screen names its route. Its length
   is rounded to the kilometre until an earlier ride gave the exact finish: the figure Zwift shows is not in its files.
+- An installation guide for riders ([docs/INSTALL.md](docs/INSTALL.md)): which file to take, the warnings of macOS and
+  Windows about an app without a paid certificate, permissions, updates, removal and common problems.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
