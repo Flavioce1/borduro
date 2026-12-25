@@ -8,6 +8,7 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLab
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { version } from "../../../../package.json";
 import type { RestoreMessage, StravaStatusMessage } from "../../../shared/api";
 import { AddressField, validAddress } from "../components/AddressField";
 import { aiAddressValid, aiFieldsOf, CoachAiPanel, type CoachCheck } from "../components/CoachAiPanel";
@@ -506,6 +507,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
           </section>
         </div>
       </div>
+      <p className="mt-5 text-[13px] text-muted-foreground">
+        {t("Borduro {version}, under the MIT License.", { version })}{" "}
+        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[13px] text-inherit" onClick={() => void window.coach.showLicenses()}>{t("Open-source licenses")}</Button>
+      </p>
     </form>
   );
 }
