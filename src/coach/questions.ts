@@ -7,7 +7,7 @@
  * model as a free question. Both are measured on made-up questions of a rider out of breath: scripts/question-eval.
  */
 import { readableQuestion } from "./heard";
-import { HOW_HARD, TO_THE_TOP } from "./intentWords";
+import { HOW_HARD, MEASURES, NOT_NOW, TO_THE_TOP, type Measure } from "./intentWords";
 import { intentOf } from "./intents";
 import { nearestTo } from "./nearest";
 import { readDurationS, readPower, readRemainingKm, readZone } from "./quantities";
@@ -69,4 +69,10 @@ export function parseQuestion(text: string, { unseen = false }: { unseen?: boole
     ...(intent === "hold" && HOW_HARD.test(q) && { horizon: true }),
     ...((intent === "hold" || intent === "attack") && durationS === undefined && remainingKm === undefined && TO_THE_TOP.test(q) && { toTop: true }),
   };
+}
+
+/** The figure of the moment that a free question asks for: "what's my heart rate?", "il reste combien de kilomètres ?". */
+export function measureAsked(text: string): Measure | undefined {
+  const q = readableQuestion(text);
+  return NOT_NOW.test(q) ? undefined : MEASURES.find(([, pattern]) => pattern.test(q))?.[0];
 }

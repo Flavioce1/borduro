@@ -424,19 +424,29 @@ describe("race milestones", () => {
 describe("ride: above critical power", () => {
   const hard = { powerW: 300, avg30sW: 300, avg3minW: 300, avg5minW: 300, hr: 160 };
 
-  it("says how long the reserve lasts after 5 minutes over CP", () => {
+  it("says how long the rider can go on after 5 minutes over CP", () => {
     const r = new Ride();
     expect(r.ride(299, { mode: "ride", progress: null, pct: 60, live: hard })).toEqual([]);
     const said = r.ride(2, { mode: "ride", progress: null, pct: 60, live: hard });
     // 12 kJ at 50 W over CP: 240 s.
-    expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more."]);
+    expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace you can hold about 4 min more."]);
   });
 
-  it("counts a reserve that lasts over an hour in hours", () => {
+  it("does not blame the reserve when the length of the effort is what stops the rider", () => {
+    const r = new Ride();
+    const live = { powerW: 252, avg30sW: 252, hr: 150 };
+    const [said] = r.ride(301, { mode: "ride", progress: null, pct: 100, live });
+    // 20 kJ at 2 W over CP would last 167 minutes: nobody holds critical power that long.
+    const [, hours, minutes] = /about (\d+) h (\d+) min more/.exec(said!.text) ?? [];
+    expect(Number(hours) * 60 + Number(minutes)).toBeLessThan(90);
+    expect(said!.text).not.toMatch(/reserve/);
+  });
+
+  it("counts an effort of more than an hour in hours", () => {
     const barelyOver = { powerW: 252, avg30sW: 252, avg3minW: 252, avg5minW: 252, hr: 150 };
     const said = (language: "en" | "fr") => new Ride().ride(301, { mode: "ride", progress: null, live: barelyOver, language }).map((a) => a.text);
-    expect(said("en")).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts about 1 h 7 min more."]);
-    expect(said("fr")).toEqual(["Au-dessus de ta puissance critique depuis 5 minutes : à ce rythme, ta réserve tient encore environ 1 h 7 min."]);
+    expect(said("en")).toEqual(["Above your critical power for 5 minutes: at this pace you can hold about 1 h 7 min more."]);
+    expect(said("fr")).toEqual(["Au-dessus de ta puissance critique depuis 5 minutes : à ce rythme, tu tiens encore environ 1 h 7 min."]);
   });
 
   it("gives the same time as the answer to a question, the rider's best efforts included", () => {
@@ -445,8 +455,8 @@ describe("ride: above critical power", () => {
     const r = new Ride(sprinter);
     const said = r.ride(301, { mode: "ride", progress: null, pct: 100, live });
     const answer = prepareAnswer("how long can I hold this?", { model, balanceJ: model.wPrime, mode: "ride", rider: sprinter, power: { status: "ok", value: 500 }, avg30s: 500 });
-    expect(answer.kind === "ready" && answer.quickText).toBe("Partly: 500 W for 32 s at most.");
-    expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts less than a minute more."]);
+    expect(answer.kind === "ready" && answer.quickText).toBe("About 30 s at 500 W.");
+    expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace you can hold less than a minute more."]);
   });
 
   it("starts over when power is lost, and never in a race", () => {

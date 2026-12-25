@@ -2,10 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseFitDetailed } from "../../src/history/fit";
 import { calibrationPoints, DEFAULT_RIDE_PARAMS } from "../../src/game/virtualSpeed";
-import { buildCourse, sameRoute, trackFromSamples, type AltitudeTrack, type RideOnRoute, type RouteKey } from "../../src/race/course";
+import { buildCourse, sameRoute, trackFromSamples, type AltitudeTrack, type CourseProfile, type RideOnRoute, type RouteKey } from "../../src/race/course";
 import { estimateFinish, finishRecord, rideCheckpoints, type FinishRecord } from "../../src/race/routeFinish";
 import { logOfRide, parseRouteLog, progressOfRide, rideOnLog, rideStartFromFileName, routeOfRide, type RouteLog } from "../../src/race/routeLog";
-import { calibrateSpeed } from "../../src/race/timeToFinish";
+import { calibrateSpeed, type SpeedCalibration } from "../../src/race/timeToFinish";
 import type { Sample } from "../../src/types";
 import type { CourseMessage } from "../shared/api";
 import { writeFileAtomic } from "./raceJournal";
@@ -49,6 +49,15 @@ const isDatedRide = (name: string) => rideStartFromFileName(name) !== undefined;
 const isLog = (name: string) => /^Log(?: \(old \d+\))?\.txt$/i.test(name);
 const compact = (t: AltitudeTrack): AltitudeTrack => ({ ...t, altM: t.altM.map((a) => Math.round(a * 10) / 10) });
 
+/** Keeps a result until one of the values it was computed from is another one. */
+function kept<T>(): (from: readonly unknown[], compute: () => T) => T {
+  let last: { from: readonly unknown[]; result: T } | undefined;
+  return (from, compute) => {
+    if (from.length !== last?.from.length || from.some((value, i) => value !== last?.from[i])) last = { from, result: compute() };
+    return last.result;
+  };
+}
+
 export interface CourseServiceOptions {
   activitiesDir: string;
   /** Folders the game used before that one, with rides and logs it left there. */
@@ -72,6 +81,10 @@ export class CourseService {
   private logMtimeMs = 0;
   private ride: { file: string; startMs?: number; samples: readonly Sample[] } | undefined;
   private last: string | undefined;
+  // The log changes every few seconds, the samples only when the game writes the ride file: what takes the whole ride
+  // or the earlier ones is computed then.
+  private readonly profile = kept<CourseProfile | undefined>();
+  private readonly calibration = kept<SpeedCalibration | undefined>();
 
   constructor(private readonly options: CourseServiceOptions) {}
 
@@ -257,8 +270,11 @@ export class CourseService {
     const past: RideOnRoute[] = Object.entries(this.index.rides).flatMap(([name, r]) =>
       r.route && r.track && name !== ride?.file ? [{ route: r.route, track: r.track }] : [],
     );
-    const own = rideStartMs !== undefined && ride ? trackFromSamples(ride.samples) : undefined;
-    const profile = buildCourse({ route: key, ...(own && { track: own }) }, past);
+    const samples = rideStartMs !== undefined ? ride?.samples : undefined;
+    const profile = this.profile([key.name, key.worldId, key.routeM, key.leadinM, samples, ...past.flatMap((r) => [r.route, r.track])], () => {
+      const own = samples && trackFromSamples(samples);
+      return buildCourse({ route: key, ...(own && { track: own }) }, past);
+    });
     // Where the game ends the lap: from this ride's checkpoints and earlier rides logged to their finish.
     const learned = Object.entries(this.index.rides).flatMap(([name, r]) =>
       r.route && r.finish && name !== ride?.file && sameRoute(key, r.route) ? [r.finish] : [],
@@ -268,7 +284,7 @@ export class CourseService {
     const finish = estimateFinish(key, live, learned);
     const weightKg = this.options.weightKg();
     const params = weightKg !== undefined ? { ...DEFAULT_RIDE_PARAMS, riderKg: weightKg } : undefined;
-    const calibration = rideStartMs !== undefined && ride && params ? calibrateSpeed(calibrationPoints(ride.samples), params) : undefined;
+    const calibration = this.calibration([samples, weightKg], () => samples && params && calibrateSpeed(calibrationPoints(samples), params));
     return {
       ...(rideStartMs !== undefined && { rideStartMs }),
       route: key,
