@@ -5,13 +5,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # A release goes through the same checks (release.yml).
+  workflow_call:
 
 permissions:
   contents: read
 
 # Only the last push counts: checks of an older one are stopped on a pull request, and no longer start on main.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # npm ci --ignore-scripts: the packages' own install scripts do not run here. The app needs only Electron's, started by
@@ -195,5 +197,4 @@ jobs:
           if-no-files-found: error
           path: |
             dist/*.dmg
-            dist/*.zip
             dist/*.exe

@@ -49,13 +49,11 @@ mac:
       arch:
         - arm64
         - x64
-    - target: zip
-      arch:
-        - arm64
-        - x64
   extendInfo:
     NSBluetoothAlwaysUsageDescription: Borduro reads your power, heart rate and cadence sensors, read-only, during your races.
     NSMicrophoneUsageDescription: Borduro records your question only when you press the microphone button, then transcribes it locally.
+dmg:
+  artifactName: Borduro-${version}-mac-${arch}.${ext}
 win:
   icon: build/icon.png
   extraResources:
@@ -71,12 +69,14 @@ win:
       arch:
         - x64
 nsis:
+  artifactName: Borduro-${version}-windows-setup.${ext}
   oneClick: true
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Borduro
 portable:
+  artifactName: Borduro-${version}-windows-portable.${ext}
   # A new folder at each start. By default every start of the same version shares one: a second double click emptied it
   # under the Borduro already open, which lost its voices and its speech engine. (The option is documented the other way
   # round: with `false` the folder is shared.)
