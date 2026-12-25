@@ -359,6 +359,8 @@ export class RaceEngine {
     this.stops = [];
     // Privacy: clear rival data from memory right away.
     this.rivalsSnapshot = undefined;
+    // The next race may be ridden in another game, where nothing read on this one's screen is lost.
+    this.readings.clearOnScreen();
     this.questions.clearPending();
   }
 

@@ -125,6 +125,26 @@ describe("the numbers of a race read on screen", () => {
     engine.stop();
   });
 
+  it("does not look for the numbers of the last game in the next race", async () => {
+    await connect("power");
+    const first = race();
+    for (let s = 0; s < 30; s++) {
+      onScreen(reading({ powerW: 0 }));
+      vi.advanceTimersByTime(1000);
+    }
+    first.stop();
+    vi.advanceTimersByTime(600_000);
+    // In Zwift this time: the trainer is there, and nothing gives a heart rate.
+    const next = race(40_000, true);
+    for (let s = 0; s < 60; s++) {
+      trainer.onValue("power", 220);
+      vi.advanceTimersByTime(1000);
+    }
+    expect(next.readings.get("hr", Date.now()).status).toBe("missing");
+    expect(next.alerts.map((a) => a.text)).toEqual([]);
+    next.stop();
+  });
+
   it.each([
     ["en", "Heart rate signal lost.", "Heart rate is back."],
     ["fr", "Signal cardio perdu.", "Le cardio est revenu."],

@@ -60,6 +60,11 @@ export class LiveReadings {
     this.last.delete(metric);
   }
 
+  /** Forgets what was read on a game's screen. */
+  clearOnScreen(): void {
+    for (const [metric, entry] of this.last) if (entry.onScreen) this.last.delete(metric);
+  }
+
   get(metric: Metric, nowMs: number): Reading {
     const entry = this.last.get(metric);
     if (!entry) return { status: "missing" };
