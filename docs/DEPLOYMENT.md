@@ -93,7 +93,7 @@ and starts the portable version. SmartScreen's message can only be seen on a PC,
 published are the ones that were checked, and writes their SHA-256 sums.
 
 1. On `main`: the version in `package.json` (and `package-lock.json`) and in `CITATION.cff`, a section for it in
-   `CHANGELOG.md`, and its text in `docs/releases/<version>.md`.
+   `CHANGELOG.md` with the date of the day (`## [0.1.0] - 2026-12-31`), and its text in `docs/releases/<version>.md`.
 2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After 10 to 30
    minutes the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
    Without the box, the same files stay in the workflow run for 30 days, and no draft is made.
