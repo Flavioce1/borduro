@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **Settings → Voice input** offers a second speech model on this computer, Parakeet Ultra (672 MB, about 900 MB of memory
-  during a race). On 800 synthetic recordings with breathing and trainer noise, 62 % of the questions are read right
-  instead of 53 %, in a quarter of a second. Whisper stays the default and takes over when it is missing or fails. Not
+  during a race). On 800 synthetic recordings with breathing and trainer noise, 61 % of the questions are read right
+  instead of 52 %, in a quarter of a second. Whisper stays the default and takes over when it is missing or fails. Not
   yet tried on macOS or Windows, nor with a real rider.
 - A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
   the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
@@ -187,11 +187,11 @@ All notable changes to this project are documented here. The format follows
   profile.
 - Voice questions: more of the recognizer's mistakes are repaired ("320 mois" for "320 watts", a short question cut in
   two), and a noise it describes ("*bruit de la pause*") counts as no speech instead of a question. On 800 synthetic
-  recordings with breathing and trainer noise, 53 % of the questions are read right instead of 28 %; not yet tried with
+  recordings with breathing and trainer noise, 52 % of the questions are read right instead of 28 %; not yet tried with
   a real rider. `scripts/hearing-eval` makes the recordings and the measure.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
-  made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
+  made-up questions kept aside, 74 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
 - The installers have names that say which computer they are for (`Borduro-0.1.0-mac-arm64.dmg`,
   `Borduro-0.1.0-windows-setup.exe`…). A **Release** workflow, started by hand, builds and checks them, writes their
@@ -243,6 +243,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Questions that got a sure answer to something else: "8 seconds ahead, do I go?" is about closing a gap, no longer an
+  attack of 8 seconds; "can I attack in 2 minutes?" is no longer judged as an attack made now; "300 W to the top?" stops
+  at the top of the climb, not at the finish; "can I recover now?" is answered with the reserve and "who should I watch?"
+  with the riders around. A question must also look closer to a known one before it gets its answer.
 - The natural voice says French words it misread: "watts" without its t, "soixante" with an x, "vingt pour cent" with a
   k, "Partiel" with a t. The gap to another rider is said "12 seconds ahead" instead of "plus 12 seconds", durations
   "2 minutes 30", and "90 tr/min", "1h05" and "5 min 0 s" are read as a person would.

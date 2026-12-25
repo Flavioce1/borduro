@@ -8,6 +8,12 @@ const remaining = (text: string) => readRemainingKm(readable(text));
 const zone = (text: string) => readZone(readable(text));
 
 describe("readPower", () => {
+  it("reads a hundred half in digits, or misspelled by the recognizer", () => {
+    expect(power("3 cent cinquante watts sur une minute")).toEqual({ targetPower: 350 });
+    expect(power("Trocent vingt watts trente secondes")).toEqual({ targetPower: 320 });
+    expect(power("Not 20 watts off, yeah?")).toEqual({ deltaPower: -20 });
+  });
+
   it("reads a power said in words or without its unit", () => {
     expect(power("can I hold three twenty?")).toEqual({ targetPower: 320 });
     expect(power("je peux tenir trois cent vingt watts ?")).toEqual({ targetPower: 320 });
@@ -63,6 +69,13 @@ describe("readPower", () => {
 });
 
 describe("readDurationS", () => {
+  it("does not take a gap or a wait for an effort", () => {
+    for (const text of ["There's a gap of 8 seconds, do I go?", "8 secondes d'écart, j'y vais ?", "they're 20 seconds ahead", "Attack now or wait 2 minutes?", "J'attaque ou j'attends 2 minutes ?"]) {
+      expect(duration(text), text).toBeUndefined();
+    }
+    expect(duration("They have 20 seconds on us, can I push for 2 minutes?")).toBe(120);
+  });
+
   it("reads the length of an effort", () => {
     expect(duration("for two and a half minutes")).toBe(150);
     expect(duration("pendant une minute trente")).toBe(90);
