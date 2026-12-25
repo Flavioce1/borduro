@@ -8,7 +8,9 @@ import { watchZwift } from "../../app/main/zwift";
 import { RaceEngine, type RaceSource } from "../../app/renderer/src/race/engine";
 import { connect, disconnect } from "../../app/renderer/src/race/liveSensors";
 import type { CourseMessage, GameProgressMessage, PendingRace, RaceInProgress, RaceJournal, RideMode } from "../../app/shared/api";
+import type { ScreenStatus } from "../../app/shared/screen";
 import type { RiderFacts } from "../../src/coach/rider";
+import type { GameApp } from "../../src/game/running";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import { LiveZwift, type SimRoute } from "./liveZwift";
 import { sensorLinks } from "./sensorLinks";
@@ -72,6 +74,8 @@ export class LiveRace {
   private gameListeners = new Set<(m: GameProgressMessage) => void>();
   private courseListeners = new Set<(c: CourseMessage | undefined) => void>();
   private rivalsListeners = new Set<(r: RivalsSnapshot) => void>();
+  private statusListeners = new Set<(s: ScreenStatus) => void>();
+  private status: ScreenStatus = { state: "idle" };
   private stopApp: (() => void) | undefined;
   private store: RaceInProgressStore | undefined;
   private elapsedS = 0;
@@ -135,6 +139,7 @@ export class LiveRace {
     this.gameListeners.clear();
     this.courseListeners.clear();
     this.rivalsListeners.clear();
+    this.statusListeners.clear();
     disconnect("power");
     disconnect("hr");
     await this.settle();
@@ -168,6 +173,12 @@ export class LiveRace {
   sauce(snapshot: Omit<RivalsSnapshot, "updatedAtMs" | "source">): void {
     this.rivals = { ...snapshot, updatedAtMs: this.nowMs, source: "sauce" };
     this.rivalsListeners.forEach((cb) => cb(structuredClone(this.rivals as RivalsSnapshot)));
+  }
+
+  /** The game Borduro sees among the programs of the computer: undefined once it was closed or has crashed. */
+  running(game: GameApp | undefined): void {
+    this.status = { state: "idle", ...(game && { game }) };
+    this.statusListeners.forEach((cb) => cb(structuredClone(this.status)));
   }
 
   pending(): Promise<PendingRace | undefined> {
@@ -216,6 +227,17 @@ export class LiveRace {
       if (until()) return;
     }
     throw new Error("The ride never reached its end");
+  }
+
+  /** The sensors go on sending for `seconds` while the game writes nothing: closed, crashed, or back in its menu. */
+  async pedal(seconds: number, power: number, each: () => void = () => undefined): Promise<void> {
+    for (let i = 0; i < seconds; i++) {
+      sensorLinks.power?.onValue("power", power);
+      sensorLinks.power?.onValue("cadence", power > 0 ? 90 : 0);
+      sensorLinks.hr?.onValue("hr", Math.round(this.heart(power)));
+      await this.second();
+      each();
+    }
   }
 
   /** The game is open, a route chosen, and Borduro launched with its sensors. */
@@ -346,8 +368,8 @@ export class LiveRace {
       onRivals: on(this.rivalsListeners),
       onGameProgress: on(this.gameListeners),
       onScreenReading: () => () => undefined,
-      onScreenStatus: () => () => undefined,
-      screenStatus: async () => ({ state: "idle" }),
+      onScreenStatus: on(this.statusListeners),
+      screenStatus: async () => structuredClone(this.status),
       onCourse: on(this.courseListeners),
       getLiveGame: async () => structuredClone({
         ...(this.game && { game: this.game }), ...(this.course && { course: this.course }), ...(this.rivals && { rivals: this.rivals }),

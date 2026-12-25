@@ -121,6 +121,13 @@ export class LiveZwift {
     this.writeLog(nowMs);
   }
 
+  /** The game is started again, after it was closed or crashed: it opens on its menu. */
+  reopen(nowMs: number): void {
+    this.open(nowMs);
+    this.line(nowMs, "INFO LEVEL: [GameState] ZSF_LOADING -> ZSF_DROPIN_SCREEN");
+    this.writeLog(nowMs);
+  }
+
   chooseRoute(route: SimRoute, nowMs: number): void {
     this.route = route;
     this.line(nowMs, `INFO LEVEL: [Route] Setting Route:   ${route.name}`);
