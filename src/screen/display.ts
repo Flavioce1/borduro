@@ -47,8 +47,10 @@ const ROUVY_SPEED_LABEL = /^(k?m?\/h|kmh|mph|km\/u)$/i;
 const HEART_RATE_LABEL = /^(bpm|ppm|lpm|ud\/min|tep\/min)$/i;
 const CADENCE_LABEL = /^(rpm|tr\/min|u\/min|giri\/min|omw\/min|obr\/min|ot\/min)$/i;
 export const DISTANCE_UNIT = /^(km|mi)$/i;
+/** MyWhoosh's speed unit, with what is glued around it. All its values hang on this one word: a lost letter leaves it certain. */
+const MYWHOOSH_SPEED_UNIT = /(.*?)(km\/[hu]?|m\/h|kmh|kph|mph)(.*)/i;
 /** "km/h (avg)": what follows says it is not the current speed. */
-const LEADING_AVERAGE = /^\W*(avg|max|moy|med|prom|gem|śr|sr|ø)/i;
+const LEADING_AVERAGE = /^[hu]?\W*(avg|max|moy|med|prom|gem|śr|sr|ø)/i;
 
 const cx = (t: Token) => t.x + t.w / 2;
 const cy = (t: Token) => t.y + t.h / 2;
@@ -151,7 +153,7 @@ function readRouvy(words: readonly Token[]): DisplayValues {
  */
 export function myWhooshSpeedUnit(words: readonly Token[]): Token | undefined {
   for (const token of words) {
-    const m = /(.*?)(km\/?h|km\/u|kph|mph)(.*)/i.exec(token.text);
+    const m = MYWHOOSH_SPEED_UNIT.exec(token.text);
     if (!m) continue;
     const [, before, text, after] = m as unknown as [string, string, string, string];
     const letter = token.w / token.text.length;

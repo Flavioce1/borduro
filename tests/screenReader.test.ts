@@ -137,6 +137,12 @@ describe("locating the values of MyWhoosh", () => {
     expect(found!.x).toBeCloseTo(0.385, 3);
   });
 
+  it("finds the unit of the speed when it has lost a letter, and nothing else in its place", () => {
+    for (const [read, unit] of [["42km/", "km/"], ["km/", "km/"], ["44m/h", "m/h"], ["KM/U", "KM/U"], ["23mph", "mph"]])
+      expect(myWhooshSpeedUnit(tokens(`${read} 0.64 383,174 29x32`, "237 0.90 420,174 18x32"))?.text).toBe(unit);
+    for (const other of ["W/kg", "2.9/3.4", "km", "01:05"]) expect(myWhooshSpeedUnit(tokens(`${other} 1.00 383,174 29x32`))).toBeUndefined();
+  });
+
   it("reads a lone round letter as a zero, and only a round one", () => {
     const characters = ["0", "O", "o", "1", "k"];
     const steps = (...all: number[][]) => decodeNumber(Float32Array.from(all.flat()), all.length, 6, characters);
