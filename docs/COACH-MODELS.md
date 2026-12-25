@@ -6,8 +6,8 @@ and what it does not prove.
 
 ## The short answer
 
-- **No small model beats having no model.** Without one, the app reads the answer its code computes. Read one by one, 4
-  % of these answers held something false, against 25 to 44 % of what the rider hears with a model.
+- **No small model beats having no model**, which is what the app starts with: it reads the answer its code computes.
+  Read one by one, 4 % of these answers held something false, against 25 to 44 % of what the rider hears with a model.
 - **A model is only of use for free questions** ("should I eat something now?", "I want to give up"). The computed
   answer recites the state of the ride there, 0 usable answers out of 10. The six models reach 1 to 4 out of 10, and say
   something false in 2 to 5. On the 38 other situations the code wins: 32 usable answers, against 18 to 28.
@@ -174,7 +174,7 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
   answers of a model are distinct. The intervals account for it, since they draw situations and not answers.
 - **One prompt for all.** Another wording could suit another model better.
 - **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
-- **No cloud model was measured**, the default one included. They are much larger, and nothing here speaks about them.
+- **No cloud model was measured**, the one of the server included. They are much larger, and nothing here speaks about them.
 - **Speed is not in this page yet**, and a cloud machine would say little about a Mac.
 
 ## Do it again
