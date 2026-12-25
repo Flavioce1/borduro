@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PendingRace, ZwiftRouteInfo } from "../../app/shared/api";
 import { connectPower, later, openApp, race } from "./app";
@@ -151,6 +151,24 @@ describe("a race left by the last session", () => {
     await send("onGameProgress", riding());
     expect(screen.getByRole("button", { name: "Join" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+  });
+
+  it("holds back the automatic start while it is still being read from the disk", async () => {
+    let found: (race: PendingRace | undefined) => void = () => undefined;
+    const { send } = await openApp({ autoStartRace: true, recentKm: [20] }, { pendingRace: () => new Promise((resolve) => (found = resolve)) });
+    await send("onGameProgress", riding());
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+    await act(async () => found(left()));
+    expect(screen.getByTestId("race-in-progress")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Coach advice" })).toBeNull();
+  });
+
+  it("starts by itself once there is none", async () => {
+    let found: (race: PendingRace | undefined) => void = () => undefined;
+    const { send } = await openApp({ autoStartRace: true, recentKm: [20] }, { pendingRace: () => new Promise((resolve) => (found = resolve)) });
+    await send("onGameProgress", riding());
+    await act(async () => found(undefined));
+    await raceWindow();
   });
 
   it("stays on offer when it cannot be resumed", async () => {

@@ -181,6 +181,9 @@ All notable changes to this project are documented here. The format follows
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- The installers have names that say which computer they are for (`Borduro-0.1.0-mac-arm64.dmg`,
+  `Borduro-0.1.0-windows-setup.exe`…). A **Release** workflow, started by hand, builds and checks them, writes their
+  SHA-256 sums and can put them in a draft release.
 - CI installs, updates, uninstalls and drives the app on Windows as a rider would, with the real installer and portable
   version. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) says what a rider sees and where the data is.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when
@@ -239,6 +242,8 @@ All notable changes to this project are documented here. The format follows
 - Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
   page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
   afterwards, and the side panel opens inside the screen.
+- The file of an earlier Zwift ride, or a warm-up left for the menu without being saved, is no longer taken for the ride
+  being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
 - First-time setup: going back keeps the values typed in the step.
@@ -320,6 +325,8 @@ All notable changes to this project are documented here. The format follows
   the rider goes on in another game.
 - The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
   change ignored the power until the clock caught up.
+- A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
+  nor the numbers of Sauce, which only knows Zwift.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
 - Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
@@ -368,6 +375,8 @@ All notable changes to this project are documented here. The format follows
   the network cuts a line end in two (coach server included).
 - Strava: the latest rides are no longer missed when Strava sends a short page of the list, and the reason is given when
   Strava cannot be reached. The Strava and imported rides stay in the profile when the system refuses the game's folder.
+- A race followed on the game's screen or with Sauce keeps its distance to go when Borduro restarts. After a crash, the
+  automatic start waits until Borduro knows whether a race is left to resume, instead of starting another one over it.
 - Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
