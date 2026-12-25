@@ -1,0 +1,194 @@
+# Which small model for the coach?
+
+Borduro can phrase the coach's answers with a model that runs on the rider's own computer. Fourteen free models of 1 to
+8 billion parameters answered the same questions, in December 2026. This page says what came out, how it was measured,
+and what it does not prove.
+
+## The short answer
+
+- **No small model beats having no model.** Without one, the app reads the answer its code computes. Read one by one, 4
+  % of these answers held something false, against 25 to 44 % of what the rider hears with a model.
+- **A model is only of use for free questions** ("should I eat something now?", "I want to give up"). The computed
+  answer recites the state of the ride there, 0 usable answers out of 10. The six models reach 1 to 4 out of 10, and say
+  something false in 2 to 5. On the 38 other situations the code wins: 32 usable answers, against 18 to 28.
+- **To use one anyway**, Gemma 4 E4B, SmolLM3 3B and Qwen3.5 4B come out best by reading, too close to be ranked, and
+  their licence allows any use. Llama 3.2 3B, the one the app suggests, is the worst of the six that were read.
+- The first grades came from a script, and **the script was too kind**: it caught 3 of the 41 false answers that two
+  readers agreed on, and it put first a model that comes fifth out of six by reading.
+
+The readers are two passes of a large language model that did not know which model had answered. No person graded the
+answers.
+
+## What the rider hears
+
+An answer with a figure that is not in the facts, or that contradicts the decision, never reaches the rider: the app
+[checks each answer](AI-DESIGN.md#limitations) and reads the computed one instead. The chart counts what is left.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/coach-reading-dark.svg">
+  <img src="images/coach-reading-light.svg" alt="Share of good, clumsy, off-target and false answers heard by the rider, for no model and six models" width="860">
+</picture>
+
+One answer for each of 48 situations, graded by reading, in percent. The last two columns compare the same situations
+with and without the model, in points, with a 95 % interval: a real difference is one whose interval leaves out 0.
+
+| Model | Good | Clumsy | Misses the point | Holds something false | of which without doubt | Good or clumsy, against no model | False, against no model |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **No model** | 38 | 29 | 29 | **4** | 0 | | |
+| Gemma 4 E4B | 42 | 21 | 13 | 25 | 15 | -4 (-19 to +10) | +21 (+8 to +33) |
+| SmolLM3 3B | 33 | 29 | 13 | 25 | 13 | -4 (-21 to +13) | +21 (+6 to +35) |
+| Gemma 4 E2B | 33 | 17 | 25 | 25 | 15 | -17 (-31 to -4) | +21 (+10 to +33) |
+| Qwen3.5 4B | 27 | 33 | 8 | 31 | 17 | -6 (-23 to +10) | +27 (+15 to +42) |
+| Qwen2.5 3B | 31 | 25 | 13 | 31 | 25 | -10 (-27 to +8) | +27 (+15 to +42) |
+| Llama 3.2 3B | 21 | 19 | 17 | 44 | 29 | -27 (-42 to -12) | +40 (+25 to +54) |
+
+The first five models cannot be told apart with 48 situations. Two things can be said: every model says more false
+things than the code, and Llama 3.2 3B is behind.
+
+### How they get it wrong
+
+The figures are nearly always real ones. They are attached to the wrong thing, and a check on numbers cannot see that.
+
+| What happens | What was said | What the facts say |
+| --- | --- | --- |
+| The figure of something else | "you can hold 20 minutes at 251 watts" (Qwen2.5 3B, in French) | 211 watts for 20 minutes |
+| The current effort given as the target | "Your heart rate is too high for this effort. Drop to 185 watts and recover" (Gemma 4 E2B) | 185 watts is what the rider does now |
+| What is left taken for what is spent | "you have already spent 62 percent of your reserve" (Llama 3.2 3B, in French) | 62 percent left |
+| The rival's place mixed up | "you should keep your lead" (Qwen3.5 4B) | The rival is in front |
+| A warning made up | "Your heart rate is a bit high for this intensity" (Gemma 4 E4B, three times out of three) | Normal heart rate |
+
+Questions about a rival are the worst: 15 of the 21 answers heard hold something false, often a figure of one rider
+given to the other.
+
+## The fourteen models, graded by the script
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/coach-models-dark.svg">
+  <img src="images/coach-models-light.svg" alt="Share of good, clumsy, off-target, false and blocked answers for fourteen models and for no model" width="860">
+</picture>
+
+49 situations asked three times, 147 answers per model, in percent. The script is
+[`check.ts`](../scripts/coach-eval/check.ts): [EVALUATION.md](EVALUATION.md#3-the-words-of-the-model) explains each
+grade.
+
+| Model | Good | 95 % interval | Clumsy | Misses the point | Wrong | Blocked | English | French | File | Licence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5 3B | **57** | 45 to 69 | 12 | 21 | 2 | 8 | 71 | 43 | 2.1 GB | Research only |
+| Gemma 4 E2B | **46** | 33 to 59 | 9 | 24 | 1 | 20 | 32 | 61 | 3.1 GB | Apache 2.0 |
+| Gemma 4 E4B | **46** | 33 to 59 | 11 | 16 | 12 | 16 | 41 | 50 | 5.0 GB | Apache 2.0 |
+| SmolLM3 3B | **41** | 31 to 52 | 27 | 12 | 1 | 19 | 41 | 40 | 1.9 GB | Apache 2.0 |
+| *No model* | **41** | 27 to 55 | 27 | 33 | 0 | 0 | 36 | 46 | | |
+| Phi-4-mini | **31** | 20 to 42 | 25 | 28 | 6 | 10 | 39 | 22 | 2.5 GB | MIT |
+| Qwen3.5 4B | **29** | 18 to 39 | 31 | 19 | 3 | 18 | 41 | 15 | 2.7 GB | Apache 2.0 |
+| Llama 3.2 3B | **25** | 15 to 36 | 10 | 21 | 10 | 34 | 29 | 21 | 2.0 GB | Llama 3.2 Community |
+| Qwen3.5 2B | **25** | 16 to 35 | 17 | 24 | 7 | 27 | 35 | 15 | 1.3 GB | Apache 2.0 |
+| Granite 4.2 3B | **23** | 13 to 34 | 27 | 35 | 2 | 14 | 35 | 11 | 2.2 GB | Apache 2.0 |
+| Qwen3 4B 2507 | **20** | 12 to 30 | 40 | 14 | 5 | 20 | 21 | 19 | 2.5 GB | Apache 2.0 |
+| Gemma 3 4B | **18** | 10 to 27 | 48 | 12 | 3 | 20 | 8 | 28 | 2.5 GB | Gemma terms |
+| Ministral 3 3B | **12** | 5 to 20 | 16 | 22 | 3 | 47 | 23 | 1 | 2.1 GB | Apache 2.0 |
+| Llama 3.2 1B | **12** | 4 to 21 | 11 | 29 | 0 | 48 | 23 | 0 | 0.8 GB | Llama 3.2 Community |
+| LFM3 1.7B | **3** | 0 to 6 | 39 | 14 | 1 | 42 | 1 | 4 | 1.1 GB | Free under a revenue limit |
+
+"File" is the 4-bit file that was measured (Q4_K_M); Ollama's own can be larger: 4.6 GB for `gemma4:e2b`.
+
+- **Below 2 billion parameters, almost half of the answers are blocked.** French goes first: 0 to 4 % of good answers.
+- **A score in one language says nothing of the other.** Gemma 4 E2B does twice as well in French. Qwen3.5 4B does
+  almost three times as well in English, partly because it says "vous" to a rider it should call "tu".
+- **"Clumsy" is often a matter of figures.** Gemma 3 4B and Qwen3 4B know the point, then give more than two numbers.
+- **A newer model is not a better one here.** Release dates go from September 2024 to October 2026, and one of the two
+  oldest is first.
+
+### By kind of question
+
+Good answers, in percent, for the first four models and without a model:
+
+| Model | Attack | Hold | Zone | Free | Status | Road ahead | Riders around | Bridge | Rival |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No model | **75** | **67** | 25 | 0 | **75** | 25 | 0 | 50 | 25 |
+| Qwen2.5 3B | 71 | 56 | 75 | **30** | 67 | **83** | **50** | 58 | 50 |
+| Gemma 4 E2B | 54 | 70 | **92** | 13 | 25 | 42 | 0 | 42 | 67 |
+| Gemma 4 E4B | 38 | 63 | 83 | 20 | 17 | 58 | 0 | **83** | 50 |
+| SmolLM3 3B | 50 | 67 | 75 | 23 | 17 | 25 | 0 | 50 | 25 |
+
+There are 2 to 10 situations of each kind: read this table for its gaps, not for its figures. The computed answer is
+strong where a rule decides. Its weak spots are zones ("Partly: zone 3" when the answer is no), the riders around and
+free questions.
+
+## What this taught about judging a model
+
+**1. Measure doing nothing.** The question was "which model is best?". Grading the computed answers with the same rules
+changed it to "is a model worth it?".
+
+**2. Check the judge.** Two readers graded 150 answers picked at random, ten per model, without the model's name nor the
+script's grade.
+
+| | |
+| --- | --- |
+| Same grade from both readers | 91 %, kappa 0.85 |
+| Good or not, script against each reader | kappa 0.54 and 0.48 |
+| "Good" for the script | 43, of which 8 false for both readers |
+| Said by a model and heard by the rider | 105, of which 41 false for both readers. The script caught 3 of them |
+| Blocked by the app | 35, of which 33 false for both readers |
+
+(Kappa is the agreement beyond chance: 0 is chance, 1 is full agreement.) A pattern sees that an answer says "ease off".
+It does not see that the power given is the one to leave. It errs the other way too: three of the "wrong" answers of
+Gemma 4 E4B are the same advice, which both readers found good. The check of the app itself comes out well: what it blocks deserves it.
+
+**3. The model used to build the prompt has a home advantage.** The prompt and the script were both improved by reading
+Qwen2.5 3B. It is first for the script, with 80 % of good answers on the seventeen situations used for that work and 61
+% on the twelve never used, and fifth out of six by reading.
+
+**4. A judge can prefer a way of writing.** The script first counted numbers in digits only, which spared the models
+that write "two hundred watts". Counting them, and the "vous", took Qwen3.5 4B from 47 to 29 %.
+
+**5. A small model repeats what it is given.** Each has its phrase: "for the next" in 72 % of Gemma 4 E2B's English
+situations, "tu peux continuer" in 54 % of Llama 3.2 3B's French ones. The prompt no longer holds [any
+example](EVALUATION.md#what-the-measures-changed), since they came back in most answers.
+
+Reading the answers also showed faults of the app, now fixed: models that think before they speak said nothing for two
+minutes, a rider with chest pain got a pacing tip, a question on the rider behind was answered about the one in front,
+"heart rate 207" passed when 207 was watts, and a ride without a finish line was given one.
+
+## Method
+
+- **Questions.** The 49 situations of [`scenarios.ts`](../scripts/coach-eval/scenarios.ts): four made-up riders, half in
+  a race, half in French. The model gets the app's own prompt and facts.
+- **Models.** The files of [`models.json`](../scripts/coach-eval/models.json), 4 bits, temperature 0.3, thinking turned
+  off, served by llama.cpp on a cloud machine with 4 cores and no graphics card. The app leaves the temperature to the
+  server.
+- **Intervals.** The situations are drawn again at random 4,000 times, with their three answers kept together.
+- **Reading.** Two separate passes of a large language model, not people. After the 150 answers read twice, five of the
+  best models for the script, the one the app suggests and the computed answers were read on 48 situations. Each
+  situation went to one reader, with all its answers. A blocked answer counts as the computed one, since that is what
+  the rider hears.
+- **Correction.** Four computed answers were graded false for "2 minutes 3 seconds" where the facts say "about 2
+  minutes". The first is the exact value, so their grade was changed, and the file says so. Without this, 12 % of the
+  computed answers would be false instead of 4 %, and 25 to 46 % with a model.
+
+## What it does not prove
+
+- **No person graded anything**, and no rider heard these answers in a race. One of the two passes had also seen the
+  situations and their expected answers before.
+- **Phi-4-mini was not read**, although the script puts it level with Qwen3.5 4B.
+- **The three answers to a question are close to each other**: nearly all runs used the same seed, and 63 to 95 % of the
+  answers of a model are distinct. The intervals account for it, since they draw situations and not answers.
+- **One prompt for all.** Another wording could suit another model better.
+- **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
+- **No cloud model was measured**, the default one included. They are much larger, and nothing here speaks about them.
+- **Speed is not in this page yet**, and a cloud machine would say little about a Mac.
+
+## Do it again
+
+Nothing leaves the computer, and nothing is billed.
+
+```sh
+npx tsx scripts/coach-eval/compare.ts      # the tables of the script, from the saved answers
+npx tsx scripts/coach-eval/reading.ts      # the tables of the readers
+
+# another model, with a llama.cpp or LM Studio server
+npx tsx scripts/coach-eval/run.ts --provider local --model my-model --url http://127.0.0.1:8080/v1 --runs 3 --out answers/my-model.json
+npx tsx scripts/coach-eval/compare.ts answers/
+```
+
+The [saved answers](../scripts/coach-eval/results) are in the repository. A change to the checks applies to all of them
+without asking the models again.

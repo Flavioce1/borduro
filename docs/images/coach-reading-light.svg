@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 354" width="860" height="354" role="img" aria-label="Share of good, clumsy, off-target, false and blocked answers for each model" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect width="860" height="354" fill="#ffffff"/>
+<text x="24" y="30" fill="#191919" font-size="17" font-weight="600">What the rider hears, graded by reading</text>
+<rect x="24" y="47" width="10" height="10" rx="3" fill="#0aac23"/>
+<text x="40" y="56" fill="#666666" font-size="12">Good</text>
+<rect x="86.4" y="47" width="10" height="10" rx="3" fill="#fbb315"/>
+<text x="102.4" y="56" fill="#666666" font-size="12">Right, but hard to follow by ear</text>
+<rect x="333.6" y="47" width="10" height="10" rx="3" fill="#f18a59"/>
+<text x="349.6" y="56" fill="#666666" font-size="12">Misses the point</text>
+<rect x="475.2" y="47" width="10" height="10" rx="3" fill="#dc3c3d"/>
+<text x="491.2" y="56" fill="#666666" font-size="12">False or dangerous</text>
+<line x1="168" x2="168" y1="90" y2="326" stroke="#c2c2c2"/>
+<text x="168" y="342" fill="#666666" font-size="12" text-anchor="middle">0 %</text>
+<line x1="335" x2="335" y1="90" y2="326" stroke="#e7e7e7"/>
+<text x="335" y="342" fill="#666666" font-size="12" text-anchor="middle">25 %</text>
+<line x1="502" x2="502" y1="90" y2="326" stroke="#e7e7e7"/>
+<text x="502" y="342" fill="#666666" font-size="12" text-anchor="middle">50 %</text>
+<line x1="669" x2="669" y1="90" y2="326" stroke="#e7e7e7"/>
+<text x="669" y="342" fill="#666666" font-size="12" text-anchor="middle">75 %</text>
+<line x1="836" x2="836" y1="90" y2="326" stroke="#e7e7e7"/>
+<text x="836" y="342" fill="#666666" font-size="12" text-anchor="middle">100 %</text>
+<text x="156" y="110.5" fill="#191919" font-size="13" text-anchor="end">No model</text>
+<rect x="168" y="96" width="248.5" height="20" rx="3" fill="#0aac23"/>
+<text x="292.3" y="110.2" fill="#ffffff" font-size="12" text-anchor="middle">38</text>
+<rect x="418.5" y="96" width="192.8" height="20" rx="3" fill="#fbb315"/>
+<text x="514.9" y="110.2" fill="#0b0b0b" font-size="12" text-anchor="middle">29</text>
+<rect x="613.3" y="96" width="192.8" height="20" rx="3" fill="#f18a59"/>
+<text x="709.8" y="110.2" fill="#0b0b0b" font-size="12" text-anchor="middle">29</text>
+<rect x="808.2" y="96" width="25.8" height="20" rx="3" fill="#dc3c3d"/>
+<text x="156" y="142.5" fill="#191919" font-size="13" text-anchor="end">Gemma 4 E4B</text>
+<rect x="168" y="128" width="276.3" height="20" rx="3" fill="#0aac23"/>
+<text x="306.2" y="142.2" fill="#ffffff" font-size="12" text-anchor="middle">42</text>
+<rect x="446.3" y="128" width="137.2" height="20" rx="3" fill="#fbb315"/>
+<text x="514.9" y="142.2" fill="#0b0b0b" font-size="12" text-anchor="middle">21</text>
+<rect x="585.5" y="128" width="81.5" height="20" rx="3" fill="#f18a59"/>
+<text x="626.3" y="142.2" fill="#0b0b0b" font-size="12" text-anchor="middle">13</text>
+<rect x="669" y="128" width="165" height="20" rx="3" fill="#dc3c3d"/>
+<text x="751.5" y="142.2" fill="#ffffff" font-size="12" text-anchor="middle">25</text>
+<text x="156" y="174.5" fill="#191919" font-size="13" text-anchor="end">SmolLM3 3B</text>
+<rect x="168" y="160" width="220.7" height="20" rx="3" fill="#0aac23"/>
+<text x="278.3" y="174.2" fill="#ffffff" font-size="12" text-anchor="middle">33</text>
+<rect x="390.7" y="160" width="192.8" height="20" rx="3" fill="#fbb315"/>
+<text x="487.1" y="174.2" fill="#0b0b0b" font-size="12" text-anchor="middle">29</text>
+<rect x="585.5" y="160" width="81.5" height="20" rx="3" fill="#f18a59"/>
+<text x="626.3" y="174.2" fill="#0b0b0b" font-size="12" text-anchor="middle">13</text>
+<rect x="669" y="160" width="165" height="20" rx="3" fill="#dc3c3d"/>
+<text x="751.5" y="174.2" fill="#ffffff" font-size="12" text-anchor="middle">25</text>
+<text x="156" y="206.5" fill="#191919" font-size="13" text-anchor="end">Gemma 4 E2B</text>
+<rect x="168" y="192" width="220.7" height="20" rx="3" fill="#0aac23"/>
+<text x="278.3" y="206.2" fill="#ffffff" font-size="12" text-anchor="middle">33</text>
+<rect x="390.7" y="192" width="109.3" height="20" rx="3" fill="#fbb315"/>
+<text x="445.3" y="206.2" fill="#0b0b0b" font-size="12" text-anchor="middle">17</text>
+<rect x="502" y="192" width="165" height="20" rx="3" fill="#f18a59"/>
+<text x="584.5" y="206.2" fill="#0b0b0b" font-size="12" text-anchor="middle">25</text>
+<rect x="669" y="192" width="165" height="20" rx="3" fill="#dc3c3d"/>
+<text x="751.5" y="206.2" fill="#ffffff" font-size="12" text-anchor="middle">25</text>
+<text x="156" y="238.5" fill="#191919" font-size="13" text-anchor="end">Qwen3.5 4B</text>
+<rect x="168" y="224" width="178.9" height="20" rx="3" fill="#0aac23"/>
+<text x="257.5" y="238.2" fill="#ffffff" font-size="12" text-anchor="middle">27</text>
+<rect x="348.9" y="224" width="220.7" height="20" rx="3" fill="#fbb315"/>
+<text x="459.2" y="238.2" fill="#0b0b0b" font-size="12" text-anchor="middle">33</text>
+<rect x="571.6" y="224" width="53.7" height="20" rx="3" fill="#f18a59"/>
+<text x="598.4" y="238.2" fill="#0b0b0b" font-size="12" text-anchor="middle">8</text>
+<rect x="627.2" y="224" width="206.8" height="20" rx="3" fill="#dc3c3d"/>
+<text x="730.6" y="238.2" fill="#ffffff" font-size="12" text-anchor="middle">31</text>
+<text x="156" y="270.5" fill="#191919" font-size="13" text-anchor="end">Qwen2.5 3B</text>
+<rect x="168" y="256" width="206.8" height="20" rx="3" fill="#0aac23"/>
+<text x="271.4" y="270.2" fill="#ffffff" font-size="12" text-anchor="middle">31</text>
+<rect x="376.8" y="256" width="165" height="20" rx="3" fill="#fbb315"/>
+<text x="459.3" y="270.2" fill="#0b0b0b" font-size="12" text-anchor="middle">25</text>
+<rect x="543.8" y="256" width="81.5" height="20" rx="3" fill="#f18a59"/>
+<text x="584.5" y="270.2" fill="#0b0b0b" font-size="12" text-anchor="middle">13</text>
+<rect x="627.3" y="256" width="206.8" height="20" rx="3" fill="#dc3c3d"/>
+<text x="730.6" y="270.2" fill="#ffffff" font-size="12" text-anchor="middle">31</text>
+<text x="156" y="302.5" fill="#191919" font-size="13" text-anchor="end">Llama 3.2 3B</text>
+<rect x="168" y="288" width="137.2" height="20" rx="3" fill="#0aac23"/>
+<text x="236.6" y="302.2" fill="#ffffff" font-size="12" text-anchor="middle">21</text>
+<rect x="307.2" y="288" width="123.3" height="20" rx="3" fill="#fbb315"/>
+<text x="368.8" y="302.2" fill="#0b0b0b" font-size="12" text-anchor="middle">19</text>
+<rect x="432.4" y="288" width="109.3" height="20" rx="3" fill="#f18a59"/>
+<text x="487.1" y="302.2" fill="#0b0b0b" font-size="12" text-anchor="middle">17</text>
+<rect x="543.8" y="288" width="290.3" height="20" rx="3" fill="#dc3c3d"/>
+<text x="688.9" y="302.2" fill="#ffffff" font-size="12" text-anchor="middle">44</text>
+</svg>

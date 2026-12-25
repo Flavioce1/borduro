@@ -12,7 +12,7 @@ faster.
 | [Decisions](#1-the-decisions) | All as expected, checked at each change of the code | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
 | [Understanding](#2-understanding-the-question), typed | 74 % of the questions read right, 11 % taken for another | 300 questions set aside | How real riders ask |
 | [Understanding](#spoken-questions), spoken | 52 % read right, 16 % taken for another | 800 recordings of these questions by synthetic voices, with breathing and trainer noise | How a real rider on a real trainer is heard |
-| [Words of a small local model](#3-the-words-of-the-model) | 30 good answers out of 72, none graded wrong | 24 situations in French × 3, qwen2.5:3b, graded by a script | How the default model does. The same situations chose the prompt |
+| [Words of a small local model](#3-the-words-of-the-model) | No model out of 14 does better than the computed answers. With the best ones, 25 % of what the rider hears holds something false, against 4 % without a model | 49 situations in French and English, graded by a script, then partly by two blind readings of a large language model | How the default model does. Most of the situations chose the prompt |
 | [Reserve](#4-the-reserve) | Reads −13 % on average when it should read 0; typical error of 25 points | 13 cyclists of a published study | The error with a profile taken from past rides |
 | [Distance](#5-the-distance) | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved rides, replayed | Other routes, a ride under way |
 | [Voice](#6-the-voice) | Every figure understood by a speech recognizer | 44 lines the coach says | That a rider hears them over a fan |
@@ -107,11 +107,12 @@ which is safe, since the app reads the computed answer instead.
 sentences, and can still misread one: read some by hand before trusting a small difference. It also shares blind spots
 with the app: "no invented number" and "≤ 2 numbers" read figures with the same code as the
 [check on each answer](AI-DESIGN.md#limitations). It does not see every real figure in the wrong place (the power of the
-group given as the power to hold), so "none wrong" means none that the script can see.
+group given as the power to hold), so "none wrong" means none that the script can see. On 150 answers read without
+knowing the model nor the script's grade, 8 of the 43 it called good held something false.
 
 **A judge can favor a model.** The script used to count the numbers written in digits only. qwen3.5:4b often writes "two
-hundred seventy-four watts": counting these too, and the "vous", took it from 46 to 29 % of good answers, and qwen2.5:3b
-from 58 to 55 %. The figures of the first two tables below were counted the old way.
+hundred seventy-four watts": counting these too, and the "vous", took it from 47 to 29 % of good answers, and qwen2.5:3b
+from 60 to 57 %. The figures of the first two tables below were counted the old way.
 
 [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again with
 the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and two
@@ -120,6 +121,9 @@ models are compared on the same situations: three answers to one question are no
 **The score to beat is the one of no model at all.** The computed answers, which the app reads when there is no model or
 when it rejects what the model said, go through the same checks. None is wrong, but many hold too many figures or, for a free
 question, only give the state of the ride.
+
+**Fourteen models were compared this way**, then the best ones were read: [COACH-MODELS.md](COACH-MODELS.md) says which one to
+take, why no small model beats the computed answers yet, and what this taught about judging a model.
 
 **Which situations are new?** Seventeen were read while the prompt was written. The twenty-four in French then served to
 choose the French wording. Only twelve, all in English, have never been used for a choice.
