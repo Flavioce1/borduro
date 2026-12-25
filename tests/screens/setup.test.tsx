@@ -200,6 +200,26 @@ describe("first-time setup", () => {
     expect(coach.checkCoach).not.toHaveBeenCalled();
   });
 
+  it("forgets the test of an AI once another is chosen", async () => {
+    const { rider } = await firstLaunch();
+    const inSummary = async () => {
+      await rider.click(jump("Summary"));
+      await step("Summary");
+      return summaryOf("Coach AI");
+    };
+    await rider.click(jump("Coach AI"));
+    await step("Coach AI");
+    const choice = () => screen.getByRole("combobox", { name: "Who phrases the answers" });
+    await rider.selectOptions(choice(), "server");
+    await rider.click(button("Save and test"));
+    expect(await screen.findByText("Server reachable, token accepted.")).toBeVisible();
+    expect(await inSummary()).toHaveTextContent("Server reachable");
+    await rider.click(jump("Coach AI"));
+    await step("Coach AI");
+    await rider.selectOptions(choice(), "local");
+    expect(await inSummary()).toHaveTextContent("Not tested");
+  });
+
   it("shows in the summary the sensor just connected", async () => {
     const { rider } = await firstLaunch();
     await rider.click(jump("Sensors"));

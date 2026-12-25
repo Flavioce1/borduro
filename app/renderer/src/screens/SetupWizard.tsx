@@ -14,7 +14,7 @@ import { SensorPanel, useSavedDevices } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
 import { AddressField, validAddress } from "../components/AddressField";
-import { aiAddressValid, aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
+import { aiAddressValid, aiFieldsOf, CoachAiPanel, type AiFields } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { TypedBestsField, useTypedBests } from "../components/TypedBests";
 import { VoicePicker } from "../components/VoicePicker";
@@ -385,7 +385,7 @@ function SensorsStep() {
   );
 }
 
-function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok: boolean) => void }) {
+function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok?: boolean) => void }) {
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
 
   useEffect(() => {
@@ -410,7 +410,13 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
     }
   };
 
-  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
+  const edit = (patch: Partial<AiFields>) => {
+    setAi((cur) => ({ ...cur, ...patch }));
+    // The last test was the one of another AI.
+    onTested(undefined);
+  };
+
+  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={edit} onTest={test} />;
 }
 
 function VoiceStep({ settings, change, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
