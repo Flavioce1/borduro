@@ -131,15 +131,15 @@ On a computer managed by a company or a school, the administrator may also have 
 2. **Then follow the setup**, nine short steps. Only one thing is required: rides with power, to compute your profile.
    They can come from:
    - Zwift: the folder is found by itself;
-   - [Strava](../README.md#connect-strava-optional): optional, a few steps to connect it;
+   - [Strava](USER-GUIDE.md#connect-strava): optional, a few steps to connect it;
    - neither? In the step **Zwift rides**, press **Import .fit** and choose your files, for example exported from Garmin
      Connect.
 3. **Coach AI: you can press Continue.** Without any AI key, your computer works out every figure, decision and alert,
    and the coach says them. An AI model only puts the answers into more natural words, and answers free questions such
    as *"should I eat now?"*. Add your own key or a local model whenever you like in **Settings → Coach AI**.
 
-Next: [Using the app](../README.md#using-the-app), [Supported games](../README.md#supported-games),
-[Handlebar remote](../README.md#handlebar-remote).
+Next: the [user guide](USER-GUIDE.md), what each [game](GAMES.md) gives, and the
+[handlebar remote](USER-GUIDE.md#handlebar-remote).
 
 ## Update
 
