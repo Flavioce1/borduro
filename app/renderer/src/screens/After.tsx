@@ -67,7 +67,7 @@ export function After({ engine, onNew, onDemo, onJournal, save }: {
       <PageHeading title={race.mode === "ride" ? t("Ride review") : t("Race review")} actions={
         <>
           <Button type="button" variant="outline" onClick={onJournal}>{t("Open history")}</Button>
-          <Button type="button" onClick={onNew}>{t("New race")}</Button>
+          <Button type="button" onClick={onNew}>{race.mode === "ride" ? t("New ride") : t("New race")}</Button>
         </>
       }>
         <p>{raceLabel(race)}</p>
@@ -179,7 +179,7 @@ export function RaceReport({
         )}
       </section>
 
-      {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} />}
+      {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} ride={race.mode === "ride"} />}
 
       {!madeUp && <ShareImage race={race} />}
 
@@ -188,7 +188,7 @@ export function RaceReport({
           <h2 className="section-title" id="report-advice">{t("Coach advice")}</h2>
           {judged.length > 0 && <p className="text-sm text-muted-foreground">{t("{useful} of {total} rated useful", { useful, total: judged.length })}</p>}
         </div>
-        {items.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t("No questions asked during this race.")}</p>}
+        {items.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{race.mode === "ride" ? t("No questions asked during this ride.") : t("No questions asked during this race.")}</p>}
         {items.length > 0 && (
           <ol className="mt-1">
             {items.map((item) => item.kind === "alert" ? (

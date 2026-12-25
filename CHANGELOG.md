@@ -416,6 +416,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   before it holds the rider back; a second loss of power is announced too.
 - Strava: one ride in error no longer stops the synchronization of the older ones.
 - Race window: the answer is readable when only the race is in dark theme.
+- A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
 - Automatic start: finishing a race no longer starts another one on the same ride.
 - A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
 - Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.

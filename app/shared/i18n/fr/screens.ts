@@ -351,6 +351,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
 
   // Race curves
   "Race curves": "Courbes de la course",
+  "Ride curves": "Courbes de la sortie",
   "Advice on the curves": "Conseils sur les courbes",
   "Read the curves over time": "Lire les courbes au fil du temps",
   "no reading": "pas de mesure",

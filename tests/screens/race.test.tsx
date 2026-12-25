@@ -205,6 +205,33 @@ describe("end of the race", () => {
   });
 });
 
+describe("a ride", () => {
+  it("is called a ride from its window to its review, and the next one is a ride too", async () => {
+    const { rider } = await openApp();
+    await connectPower(rider);
+    await rider.click(screen.getByRole("radio", { name: "Ride" }));
+    await rider.click(button("Start the ride"));
+    await screen.findByRole("main", { name: "Ride in progress" });
+    expect(advice()).toHaveTextContent("Ask a question during the ride.");
+    await pedal(200);
+    await rider.click(button("Finish"));
+    later(600);
+    await rider.click(button("Confirm"));
+    await screen.findByRole("heading", { level: 1, name: "Ride review" });
+    expect(advice()).toHaveTextContent("No questions asked during this ride.");
+    await rider.click(button("New ride"));
+    expect(screen.getByRole("heading", { level: 1, name: "Prepare a ride" })).toBeVisible();
+  });
+
+  it("is called a ride in the history too, above its curves", async () => {
+    const { rider, races } = await openApp();
+    races.push(race({ mode: "ride", trace: { startS: 0, stepS: 5, cp: 250, power: [200, 210], hr: [null, null], reserve: [100, 100] } }));
+    await rider.click(button("History"));
+    await rider.click(within(await screen.findByRole("table", { name: "Saved races" })).getByRole("button"));
+    expect(screen.getByRole("heading", { name: "Ride curves" })).toBeVisible();
+  });
+});
+
 describe("a race without a game", () => {
   it("answers the attack button from the reserve, and does not count down a distance the rider types", async () => {
     const { rider, send } = await openApp({ recentKm: [20], alertsEnabled: false });

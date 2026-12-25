@@ -373,7 +373,7 @@ export function Race({
               <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
                 {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : engine.isTour
                   ? t("This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.")
-                  : t("Ask a question during the race.")}
+                  : ride ? t("Ask a question during the ride.") : t("Ask a question during the race.")}
               </p>
             </div>
             {voiceState !== "idle" ? (
