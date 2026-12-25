@@ -292,6 +292,12 @@ describe("text reader", () => {
     expect(b).toMatchObject({ text: "7", score: 1 });
   });
 
+  it("judges a character on the step where it is the surest, not on the first one", () => {
+    expect(line(20, ["1", 2], ["4", 5, 0.77], ["4", 6], ["9", 9, 0.95])[0]).toMatchObject({ text: "149", score: expect.closeTo(0.95, 5) });
+    const steps = [[0, 1, 0], [0.23, 0, 0.77], [0, 0, 1]];
+    expect(decodeNumber(Float32Array.from(steps.flat()), 3, 3, ["1", "4"])).toEqual({ text: "14", score: 1 });
+  });
+
   it("separates an icon read as a digit from the value next to it", () => {
     expect(line(30, ["2", 3, 0.7], ["5", 9], ["5", 12])).toMatchObject([{ text: "2" }, { text: "55", cut: true }]);
     // Too uncertain for a digit, or a zero no number starts with.

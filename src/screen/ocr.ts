@@ -246,6 +246,8 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
     }
     // The class after the last character is the space.
     if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value, step });
+    // A character may last two steps, the reader being sure of it on the second one only.
+    else if (best !== 0) read.at(-1)!.score = Math.max(read.at(-1)!.score, value);
     previous = best;
   }
   const digit = (i: number) => /\d/.test(read[i]?.character ?? "");
@@ -304,8 +306,7 @@ const ZERO_LIKE = ["0", "O", "o", "D", "Q"];
 export function decodeNumber(output: Float32Array, steps: number, classes: number, characters: readonly string[]): { text: string; score: number } {
   const zero = characters.indexOf("0") + 1;
   const zeroLike = ZERO_LIKE.map((c) => characters.indexOf(c) + 1).filter((c) => c > 0);
-  let text = "";
-  let score = 1;
+  const read: { character: string; score: number }[] = [];
   let previous = 0;
   for (let step = 0; step < steps; step++) {
     const at = (c: number) => output[step * classes + c]!;
@@ -317,11 +318,10 @@ export function decodeNumber(output: Float32Array, steps: number, classes: numbe
       best = zero;
       value = round;
     }
-    if (best !== 0 && best !== previous) {
-      text += characters[best - 1] ?? " ";
-      if (/[\d.,]/.test(characters[best - 1] ?? "")) score = Math.min(score, value);
-    }
+    if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value });
+    else if (best !== 0) read.at(-1)!.score = Math.max(read.at(-1)!.score, value);
     previous = best;
   }
-  return { text: text.trim(), score: text ? score : 0 };
+  const number = read.filter((c) => /[\d.,]/.test(c.character));
+  return { text: read.map((c) => c.character).join("").trim(), score: read.length ? Math.min(1, ...number.map((c) => c.score)) : 0 };
 }
