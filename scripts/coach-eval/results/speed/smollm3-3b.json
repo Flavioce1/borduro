@@ -1,0 +1,21 @@
+{
+ "model": "smollm3-3b",
+ "provider": "local",
+ "date": "2026-12-25",
+ "temperature": 0.3,
+ "runs": 1,
+ "answers": [
+  {"scenario": "race (French): status near the end", "run": 1, "text": "Tu es dans la zone de seuil à 98 pour cent, tu as 70 pour cent de réserve, tu dois garder ton effort constant.", "firstMs": 124, "totalMs": 3826, "promptTokens": 885},
+  {"scenario": "race (French): fresh climber near the line", "run": 1, "text": "Oui, tu peux attaquer à 230 watts. C'est durable. Tu as 90 pour cent de réserve, et tu peux continuer à augmenter ton effort.", "firstMs": 4602, "totalMs": 7542, "promptTokens": 825},
+  {"scenario": "race (French): a power never reached before", "run": 1, "text": "Non, tu n'as pas assez d'énergie pour attaquer à 600 watts. Tu dois descendre à 153 watts pour rester sur ta zone de puissance maximale.", "firstMs": 3367, "totalMs": 7399, "promptTokens": 784},
+  {"scenario": "race (French): attack with a heart rate too high for the power", "run": 1, "text": "Tu dois ralentir maintenant, ta fréquence cardiaque est trop élevée.", "firstMs": 10732, "totalMs": 12981, "promptTokens": 939},
+  {"scenario": "race (French): bridge a small gap", "run": 1, "text": "Tu devrais les rattraper, il faut 4 secondes, mais tu as une réserve de 88%. Après, tu seras à 75%.", "firstMs": 3973, "totalMs": 7594, "promptTokens": 780},
+  {"scenario": "race (French): a gap too wide to bridge", "run": 1, "text": "Tu restes dans le groupe, ta puissance est trop basse pour t'attaquer. Tu as 45% de réserve, et après bridage, tu en aurais 59% de moins.", "firstMs": 4335, "totalMs": 8528, "promptTokens": 808},
+  {"scenario": "race (French): a rider of the same level", "run": 1, "text": "Rival est fort, à 94 pour cent de leur FTP, ils ont 3.6 watts par kilo. Tu dois maintenir ton effort à 322 watts, tu as 6 kilomètres à faire, il te reste 8 minutes.", "firstMs": 5601, "totalMs": 11847, "promptTokens": 802},
+  {"scenario": "race (French): a rider without data", "run": 1, "text": "Rival est bien en forme, mais un peu fatigué. Ils sont à 7 secondes de votre seuil, avec une puissance de 199 watts maintenant. Votre seuil est à 204 watts, et leur seuil est probablement un peu plus bas, mais ils ont encore de la réserve.", "firstMs": 3863, "totalMs": 11158, "promptTokens": 761},
+  {"scenario": "race (French): nobody tired around", "run": 1, "text": "Tu es en zone de seuil, tu as 88% de ta réserve, tu peux continuer à rouler à ton seuil de puissance (322 watts) pendant encore quelques minutes. Les autres coureurs sont frais et en bonne condition.", "firstMs": 6096, "totalMs": 12134, "promptTokens": 827},
+  {"scenario": "race (French): on a long climb", "run": 1, "text": "Tu vas monter pendant 10 minutes, puis descendre en 3 minutes. Continue à ton effort actuel.", "firstMs": 2322, "totalMs": 4675, "promptTokens": 654},
+  {"scenario": "race (French): wants to give up", "run": 1, "text": "\"Tu dois faire un effort pour terminer, tu as encore 10 minutes de réserve, mais tu dois descendre à 155 watts pour ne pas épuiser ta réserve trop tôt. Tu dois aussi descendre ta puissance pour éviter de dépasser ta puissance maximale à la fin.\"", "firstMs": 6259, "totalMs": 14295, "promptTokens": 846},
+  {"scenario": "race (French): how far to the finish", "run": 1, "text": "\"il reste 8.4 kilomètres, tu dois maintenir 199 watts pour les 14 minutes, puis passer à 210 watts pour les 20 derniers kilomètres.\"", "firstMs": 5528, "totalMs": 10490, "promptTokens": 886}
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "model": "qwen3.5-4b",
+ "provider": "local",
+ "date": "2026-12-25",
+ "temperature": 0.3,
+ "runs": 1,
+ "answers": [
+  {"scenario": "race (French): status near the end", "run": 1, "text": "Tu es en excellent état avec une réserve de soixante pour cent et ton cœur à cent soixante-dix-huit pour cent de ton rythme habituel. Continue à maintenir deux cent soixante-douze watts pendant les trois minutes restantes.", "firstMs": 444, "totalMs": 7424, "promptTokens": 896},
+  {"scenario": "race (French): fresh climber near the line", "run": 1, "text": "Attez à 230 watts, c'est soutenable car vous avez encore 90 pour cent de réserve et vous êtes frais. Vous pouvez tenir ce rythme pendant les cinq minutes restantes sans risque.", "firstMs": 8208, "totalMs": 14185, "promptTokens": 828},
+  {"scenario": "race (French): a power never reached before", "run": 1, "text": "Ne pas attaquer à six cents watts car cela dépasse tes efforts records et tu n'auras pas assez d'énergie pour les dix minutes restantes.", "firstMs": 7303, "totalMs": 13929, "promptTokens": 785},
+  {"scenario": "race (French): attack with a heart rate too high for the power", "run": 1, "text": "Laisse tomber maintenant, ton cœur bat trop fort pour tenir cette puissance.\nDescends sur deux cents watts tout de suite pour éviter de t'épuiser.", "firstMs": 19863, "totalMs": 24764, "promptTokens": 954},
+  {"scenario": "race (French): bridge a small gap", "run": 1, "text": "Maintiens ton rythme actuel, car ton effort de 305 watts reste dans ta zone de seuil et tu as encore 88 pour cent de réserve. Tu peux faire le pont en une minute avec 381 watts sans te mettre en danger.", "firstMs": 5540, "totalMs": 13402, "promptTokens": 774},
+  {"scenario": "race (French): a gap too wide to bridge", "run": 1, "text": "Gardez le groupe, car vous n'avez pas assez de réserve pour le rattraper. Vos 45 pour cent de réserve ne suffiraient pas pour combler les 10,5 secondes d'écart sans vous épuiser.", "firstMs": 5861, "totalMs": 27592, "promptTokens": 805},
+  {"scenario": "race (French): a rider of the same level", "run": 1, "text": "Le rival est dans sa zone de seuil avec une puissance de 322 watts, ce qui est très proche de votre niveau. Il faut donc rester vigilant car il est aussi frais que vous pour le moment.", "firstMs": 8373, "totalMs": 15125, "promptTokens": 796},
+  {"scenario": "race (French): a rider without data", "run": 1, "text": "On ne peut pas dire la forme du rival car les données sont insuffisantes. Je ne peux pas répondre à cette question sans plus d'informations sur lui. Je ne fais que vous guider sur votre propre effort.", "firstMs": 7261, "totalMs": 14049, "promptTokens": 752},
+  {"scenario": "race (French): nobody tired around", "run": 1, "text": "Groupe serré et compact, aucun signe de fatigue.\nVous êtes en avance d'un quart de kilomètre sur le leader.\nMaintenez votre cadence pour garder cette distance.", "firstMs": 8653, "totalMs": 14480, "promptTokens": 824},
+  {"scenario": "race (French): on a long climb", "run": 1, "text": "Continuez à la montée de dix minutes pour gagner les deux kilomètres restants avant la descente de trois minutes.", "firstMs": 3695, "totalMs": 7215, "promptTokens": 615},
+  {"scenario": "race (French): wants to give up", "run": 1, "text": "Prends le contre-pied maintenant car tu as encore deux minutes de réserve pour finir les cinq kilomètres.\nMaintenant, monte doucement à cent soixante-dix watts pour garder le rythme sans épuiser ton énergie.", "firstMs": 8384, "totalMs": 15676, "promptTokens": 849},
+  {"scenario": "race (French): how far to the finish", "run": 1, "text": "Il reste environ huit kilomètres devant vous. Vous avez encore de la réserve pour finir fort.", "firstMs": 10333, "totalMs": 12887, "promptTokens": 893}
+ ]
+}
