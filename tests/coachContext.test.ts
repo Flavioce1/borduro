@@ -175,7 +175,30 @@ describe("prepareAnswer with the rider and the ride", () => {
     const r = prepareAnswer("how long can I hold this?", { ...base, avg30s: 300 });
     if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();
     expect(r.request.facts).toMatchObject({ verdict: "partial", powerW: 300, current: true, holdS: 300 });
-    expect(r.quickText).toBe("Partly: 300 W for 5 min at most.");
+    expect(r.quickText).toBe("About 5 min at 300 W.");
+  });
+
+  it("gives the time first, no more exact than what is known of it, and no yes or no", () => {
+    const ask = (avg30s: number, language: "en" | "fr" = "en", over: Partial<AnswerContext> = {}) => {
+      const r = prepareAnswer(language === "fr" ? "je tiens combien de temps ?" : "how long can I hold this?", { ...base, avg30s, language, ...over });
+      if (r.kind !== "ready") throw new Error(r.text);
+      expect(r.verdict, r.quickText).toBe(/^(?:No|Non) ?: /.test(r.quickText) ? "no" : undefined);
+      return r.quickText;
+    };
+    // 15 kJ over a critical power of 250 W: 5 min 10 s, 2 min 23 s, 19 s, 8 s.
+    expect(ask(298.4)).toBe("About 5 min at 298 W.");
+    expect(ask(355)).toBe("About 2 and a half minutes at 355 W.");
+    expect(ask(355, "fr")).toBe("Environ 2 min et demie à 355 W.");
+    expect(ask(300, "en", { balanceJ: 950 })).toBe("About 20 s at 300 W, ease off.");
+    expect(ask(300, "fr", { balanceJ: 400 })).toBe("Quelques secondes à 300 W, lève le pied.");
+    // The reserve sets no limit: no time is given.
+    expect(ask(240)).toBe("A long time: 240 W doesn't drain your reserve.");
+    expect(ask(240, "fr")).toBe("Longtemps : 240 W ne vident pas ta réserve.");
+    // A yes or no stays one, and so does a warning sign.
+    expect(ask(300, "en", { balanceJ: 0 })).toBe("No: your reserve is empty, ease off.");
+    expect(ask(240, "en", { mode: "ride", hr: ok(186) })).toBe("No: heart rate at your highest, ease off.");
+    const canI = prepareAnswer("can I hold this?", { ...base, avg30s: 300, mode: "ride" });
+    expect(canI).toMatchObject({ verdict: "partial", quickText: "Partly: 300 W for 5 min at most." });
   });
 
   it("answers how hard the rider can keep going, to the finish in a race and over 20 minutes in a ride", () => {
@@ -185,7 +208,11 @@ describe("prepareAnswer with the rider and the ride", () => {
     const ride = prepareAnswer("how hard can I keep going?", { ...base, mode: "ride" });
     if (ride.kind !== "ready" || ride.request.kind !== "hold") throw new Error();
     expect(ride.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263 });
-    expect(ride.quickText).toBe("Yes: up to 263 W for 20 min, you're at 240 W.");
+    expect(ride.quickText).toBe("263 W at most for 20 min.");
+    expect(ride.verdict).toBeUndefined();
+    expect(race.quickText).toBe("267 W at most to the finish.");
+    const over = prepareAnswer("jusqu'où je peux pousser ?", { ...base, avg30s: 280, language: "fr" });
+    expect(over.kind === "ready" && over.quickText).toBe("267 W maximum jusqu'à l'arrivée, lève le pied.");
   });
 
   it("falls back to the 20-minute horizon when remaining distance is zero or negative", () => {
@@ -197,7 +224,7 @@ describe("prepareAnswer with the rider and the ride", () => {
       const r = prepareAnswer(question, ctx);
       if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();
       expect(r.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263, verdict: "go" });
-      expect(r.quickText).toBe("Yes: up to 263 W for 20 min, you're at 240 W.");
+      expect(r.quickText).toBe("263 W at most for 20 min.");
       expect(r.request.live?.remainingS).toBeUndefined();
       expect(r.request.live?.finishBasis).toBeUndefined();
       expect(roundTrip(r.request)).toEqual(r.request);
@@ -209,7 +236,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     });
     if (fr.kind !== "ready" || fr.request.kind !== "hold") throw new Error();
     expect(fr.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263 });
-    expect(fr.quickText).toBe("Oui : jusqu'à 263 W sur 20 min, tu es à 240 W.");
+    expect(fr.quickText).toBe("263 W maximum sur 20 min.");
   });
 
   it("turns an attack into a hold question in a ride, which has no finish", () => {
@@ -263,6 +290,12 @@ describe("prepareAnswer with the rider and the ride", () => {
     const fr = prepareAnswer("je suis bien en endurance ?", { ...base, avg3min: 240, language: "fr" });
     if (fr.kind !== "ready") throw new Error();
     expect(fr.quickText).toBe("Non : zone 4 (seuil) à 240 W, la zone 2, c'est 138–188 W.");
+  });
+
+  it("answers no when the effort is one zone off, in the words and in the headline", () => {
+    const ask = (question: string, language: "en" | "fr") => prepareAnswer(question, { ...base, avg3min: 200, language });
+    expect(ask("am I in zone 2?", "en")).toMatchObject({ verdict: "no", quickText: "No: zone 3 (tempo) at 200 W, zone 2 is 138–188 W." });
+    expect(ask("je suis en zone 2 ?", "fr")).toMatchObject({ verdict: "no", quickText: "Non : zone 3 (tempo) à 200 W, la zone 2, c'est 138–188 W." });
   });
 
   it("says the zone, without a yes nor a no, when asked on which side of it the rider is", () => {
@@ -329,6 +362,21 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(r.request.live?.avg30sW).toBeUndefined();
     expect(r.request.facts.holdCurrentS).toBeUndefined();
     expect(buildMessage(r.request)).toContain("Lost signals (unknown, do not guess): power.");
+  });
+
+  it("says that a signal is lost, and that the reserve is frozen without power", () => {
+    const stale = { status: "stale", lastRaw: 200, ageMs: 9000 } as const;
+    const ask = (question: string, over: Partial<AnswerContext>) => {
+      const r = prepareAnswer(question, { ...base, ...over });
+      return r.kind === "ready" ? r.quickText : r.text;
+    };
+    expect(ask("should I drink?", { power: stale })).toContain("Power signal lost: reserve frozen at 75%.");
+    expect(ask("je dois boire ?", { power: stale, language: "fr" })).toContain("Signal de puissance perdu : réserve figée à 75 %.");
+    expect(ask("how am I doing?", { hr: stale })).toBe("Reserve 75%. 267 W max to the finish. Heart rate signal lost.");
+    expect(ask("comment je suis ?", { hr: stale, language: "fr" })).toBe("Réserve 75 %. 267 W max jusqu'à l'arrivée. Signal cardio perdu.");
+    // A strap that never was there is not lost, nor is the power of the game's file between two writes.
+    expect(ask("how am I doing?", { hr: { status: "missing" } })).toBe("Reserve 75%. 267 W max to the finish.");
+    expect(ask("should I drink?", { power: { ...stale, fileActive: true } })).not.toMatch(/lost/);
   });
 
   it("keeps rider names out of a free question", () => {
