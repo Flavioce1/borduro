@@ -10,19 +10,20 @@ import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtInt } from "../format";
 import { useConfirm } from "../lib/confirm";
 import { goToScreenStart } from "../lib/screenStart";
+import { neverMeasured } from "../share/raceImage";
 import { RaceReport, raceDate, raceLabel, ratedAdvice } from "./After";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
   const lines = [`# ${t("Borduro race history")}`, ""];
   for (const r of races) {
     lines.push(`## ${raceDate(r)} — ${raceLabel(r)}`);
-    const facts = [
+    const facts = neverMeasured(r) ? [] : [
       t("Duration: {duration}", { duration: fmtClock(r.summary.durationS) }),
       t("Avg power: {power} W", { power: r.summary.avgPower ?? "—" }),
       t("Min reserve: {percent}%", { percent: r.summary.minBalancePercent }),
     ];
     if (r.bonked !== undefined) facts.push(t("Bonked: {answer}", { answer: r.bonked ? t("Yes") : t("No") }));
-    lines.push(`- ${facts.join(" · ")}`);
+    if (facts.length > 0) lines.push(`- ${facts.join(" · ")}`);
     const feedback = (useful: boolean | undefined) => useful === undefined ? "" : ` (${useful ? t("useful") : t("not useful")})`;
     const said = [
       ...r.exchanges.map((ex) => ({
@@ -240,7 +241,7 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
                         {race.bonked === false ? " · OK" : race.bonked === true ? ` · ${t("Bonked")}` : ""}
                       </p>
                     </TableCell>
-                    <TableCell className="text-right text-[17px] font-[600] [font-stretch:84%]">{fmtClock(race.summary.durationS)}</TableCell>
+                    <TableCell className="text-right text-[17px] font-[600] [font-stretch:84%]">{neverMeasured(race) ? "—" : fmtClock(race.summary.durationS)}</TableCell>
                     <TableCell className="text-right text-[17px] font-[600] [font-stretch:84%]">{race.summary.avgPower === undefined ? "—" : fmtInt(race.summary.avgPower)}</TableCell>
                   </TableRow>
                 ))}
