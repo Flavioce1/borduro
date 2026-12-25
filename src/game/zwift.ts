@@ -99,14 +99,17 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
    */
   onRideClosed(closed: boolean, nowMs: number): M | undefined {
     if (closed === this.closed) return undefined;
-    const last = closed ? this.tick(nowMs) : undefined;
+    const last = closed ? this.lastFit : undefined;
+    const now = last && this.distance.estimate(nowMs);
+    // Silent for a while (the game crashed, and was opened again), the ride ended where the game last wrote it.
+    const end = last && (now && !now.estimated ? now : this.distance.lastWritten());
     this.closed = closed;
     if (!closed) {
       // The next ride writes its own file: until then, its positions must not move the distance of the one left.
       this.lastFit = undefined;
       this.distance = new LiveDistance();
     }
-    return last?.progress && { ...last, progress: { ...last.progress, speedKmh: 0, saved: true } };
+    return last && end && { ...last, writeIntervalS: undefined, progress: { ...end, speedKmh: 0, saved: true } };
   }
 
   /** Message to send every second between two file writes, or undefined when nothing is recent enough. */

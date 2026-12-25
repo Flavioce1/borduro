@@ -44,6 +44,8 @@ export interface RaceDistanceOptions {
   startedAt: number;
   /** The rider's own figures from Sauce, undefined when absent or stale. */
   sauce: (nowMs: number) => RivalsSnapshot["self"];
+  /** The rider is known not to be riding: no longer pedalling, or the game was closed. */
+  still: () => boolean;
   /** Adds a line to the race's notes. */
   note: (text: string) => void;
 }
@@ -70,6 +72,8 @@ export class RaceDistance {
   private clockRideStartMs: number | undefined;
   /** Distance to go when the race was saved, to anchor it again if the game started another ride meanwhile. */
   private resumedRemainingM: number | undefined;
+  /** While the game writes nothing: the last distance estimated, and the metres of it counted while the rider was still. */
+  private silence: { distanceM: number; stillM: number } | undefined;
 
   constructor(private readonly o: RaceDistanceOptions) {
     if (o.fromRideStart) this.startDistanceM = 0;
@@ -136,7 +140,8 @@ export class RaceDistance {
   }
 
   /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
-  onGame(p: GameProgress, now: number): boolean {
+  onGame(read: GameProgress, now: number): boolean {
+    const p = this.held(read);
     // The game being ridden is the one on screen: a file that another one left says nothing. Only a rider who moves
     // in Zwift, once the screen has been silent for a while, has changed games.
     const fromScreen = !p.screen && this.game?.screen ? this.game : undefined;
@@ -174,6 +179,22 @@ export class RaceDistance {
     if ((this.startDistanceM === undefined || this.manual) && lagS < 90) this.align(p, lagS, now);
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     return true;
+  }
+
+  /**
+   * While the game writes nothing, its distance goes on at the recent speed. Not for a rider who stopped, or whose game
+   * was closed: they would cross the finish line standing next to the bike.
+   */
+  private held(p: GameProgress): GameProgress {
+    if (!p.estimated || p.saved) {
+      this.silence = undefined;
+      return p;
+    }
+    const before = p.rideStartMs === this.game?.rideStartMs ? this.silence : undefined;
+    const still = this.o.still();
+    const stillM = (before?.stillM ?? 0) + (before && still ? Math.max(0, p.distanceM - before.distanceM) : 0);
+    this.silence = { distanceM: p.distanceM, stillM };
+    return { ...p, distanceM: p.distanceM - stillM, ...(still && { speedKmh: 0, trendSpeedKmh: 0 }) };
   }
 
   /**

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as answerModule from "../src/coach/answer";
 import { setLanguage } from "../app/shared/i18n";
 import { RaceEngine } from "../app/renderer/src/race/engine";
+import * as sensors from "../app/renderer/src/race/liveSensors";
 import type { RaceInProgress } from "../app/shared/api";
+import type { ScreenStatus } from "../app/shared/screen";
 import type { GameProgress } from "../src/race/gameProgress";
 import type { RivalsSnapshot } from "../src/rivals/types";
 
@@ -285,6 +287,87 @@ describe("distance to go corrected by the rider", () => {
     expect(remainingKm(engine)).toBeCloseTo(7.7);
     expect(engine.progress()).not.toHaveProperty("still");
     expect(engine.inProgress().resume.remainingM).toBeCloseTo(7700);
+    engine.stop();
+  });
+});
+
+describe("the game writes nothing more", () => {
+  const START = Date.UTC(2026, 11, 6, 9, 0, 0);
+  let onGame: (m: { progress: GameProgress }) => void;
+  let onStatus: (s: ScreenStatus) => void;
+  let onPower: Parameters<typeof sensors.onValue>[0];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: START });
+    vi.stubGlobal("window", {
+      coach: {
+        autosaveRace: async () => undefined,
+        onCoachDelta: () => () => undefined,
+        onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
+        onScreenReading: () => () => undefined,
+        onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
+        screenStatus: () => new Promise(() => undefined),
+        onRivals: () => () => undefined,
+        onCourse: () => () => undefined,
+        getLiveGame: async () => ({}),
+      },
+    });
+    vi.spyOn(sensors, "onValue").mockImplementation((cb) => ((onPower = cb), () => undefined));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** A race of 11 km, 6 km ridden, in a game whose distance only goes on at the recent speed from then on. */
+  function silentRace(listed = true) {
+    const engine = new RaceEngine(model, 11_000, { kind: "sensors" }, () => undefined);
+    engine.start();
+    onStatus({ state: "idle", ...(listed && { game: "zwift" }) });
+    const game = { speedKmh: 36, trendSpeedKmh: 36, rideStartMs: START };
+    const at = (distanceM: number, estimated = true) => onGame({ progress: { ...game, distanceM, lastSampleMs: Date.now(), estimated } });
+    at(0, false);
+    at(6000, false);
+    let s = 0;
+    const goOn = (seconds: number, watts?: number) => {
+      for (let i = 0; i < seconds; i++) {
+        vi.advanceTimersByTime(1000);
+        if (watts !== undefined) onPower("power", watts, performance.now() / 1000);
+        at(6000 + 10 * ++s);
+      }
+      return (engine.progress()?.remainingM ?? Number.NaN) / 1000;
+    };
+    return { engine, at, goOn };
+  }
+
+  it("leaves a rider who stopped pedalling where they stand", () => {
+    const { engine, at, goOn } = silentRace();
+    // Still riding: the distance goes on at the recent speed.
+    expect(goOn(60, 230)).toBeCloseTo(4.4);
+    const stopped = goOn(60, 0);
+    expect(stopped).toBeGreaterThan(4);
+    expect(goOn(600, 0)).toBeCloseTo(stopped);
+    expect(engine.progress()).toMatchObject({ estimated: true, speedKmh: 0 });
+    // Back on the bike, then followed by the game again.
+    expect(goOn(30, 200)).toBeCloseTo(stopped - 0.3);
+    at(6700, false);
+    expect(engine.progress()?.remainingM).toBeCloseTo(4300);
+    engine.stop();
+    expect(engine.journal().road?.distanceM).toBe(6700);
+  });
+
+  it("does not ride on in a game that was closed", () => {
+    const { engine, goOn } = silentRace();
+    expect(goOn(20)).toBeCloseTo(4.8);
+    onStatus({ state: "idle" });
+    expect(goOn(600)).toBeCloseTo(4.8);
+    // Zwift is open again, still silent: nothing says yet that the rider is back in it.
+    engine.stop();
+  });
+
+  it("rides on in a game that the list of running programs never showed", () => {
+    // The system can refuse that list, and Sauce can run next to a game on another computer.
+    const { engine, goOn } = silentRace(false);
+    expect(engine.game).toBe("zwift");
+    onStatus({ state: "idle" });
+    expect(goOn(60)).toBeCloseTo(4.4);
     engine.stop();
   });
 });

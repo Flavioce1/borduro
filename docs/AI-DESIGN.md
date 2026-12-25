@@ -613,8 +613,8 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
   the bends of the road and the correction learned from the file. Replayed on 8 saved rides on 21 December 2026: median
   error 1.3 m, 95th percentile 15 m; the code has changed since. If the game stops logging positions, the distance keeps moving at the recent
-  speed, marked "≈", for up to 15 minutes. Speed comes from positions 8 s apart, so it lags the game by a few
-  seconds (median error 1.4 km/h).
+  speed, marked "≈", for up to 15 minutes, unless the game was closed or the rider has not pedalled for 30 s. Speed
+  comes from positions 8 s apart, so it lags the game by a few seconds (median error 1.4 km/h).
 - **Games without live data.** Rouvy's and MyWhoosh's numbers can be read on screen ([GAMES.md](GAMES.md)). For any
   other game that shares no live distance (or no game at all), the sensors-only
   layer estimates speed and distance from power with a road-cycling model, on the grade the trainer reports if it
