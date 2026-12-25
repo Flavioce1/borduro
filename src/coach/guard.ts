@@ -1,14 +1,14 @@
 import { figuresIn, plainText, type Figure } from "./figures";
 import { buildMessage } from "./prompt";
 import type { CoachRequest } from "./request";
-import { completeSentences } from "./speechChunks";
+import { completeSentences, splitSentences } from "./speechChunks";
 
 /**
  * Checks what the model wrote before the rider sees or hears it. The code computes and the model phrases: a sentence
  * with a figure the facts do not contain, or that says the opposite of the computed decision, is not the coach's
  * answer, and the text computed by the code is used instead.
  * Figures are read in digits and in words, with their unit (see figures.ts). A right figure given to the wrong thing in
- * the same unit (the best 5 minutes for the power to hold) cannot be caught this way.
+ * the same unit (the power of the group for the power to hold) cannot be caught this way.
  */
 
 /**
@@ -27,17 +27,37 @@ const OWN_WORDS = /^Question \(the rider's own words\): .*$/m;
 const BELOW_ZERO = /(?<=(?:reserve:?|after bridging:) )-\d+%/gi;
 const SAYS_BELOW_ZERO = /(?<![\p{L}\p{N}])[-−](?:\s?\p{N}|\p{L})|(?<!\p{L})(?:minus|moins|negative|négati(?:f|ve)|(?:below|under|past|beyond|sous) z[eé]ro|short|debt|dette|deficit|déficit|manqu\p{L}*)(?!\p{L})/iu;
 
-/** Figures of the facts, kept while the answer to this request streams in; a reserve below zero is set apart. */
-const factsOf = new WeakMap<CoachRequest, { facts: Figure[]; belowZero: Figure[] }>();
+/**
+ * The rider's best efforts: context, not advice. "480 watts will hold to the line" must not pass because 480 watts is
+ * their best minute, so these powers and durations need a sentence that says where they come from, or that they are not
+ * the answer ("three minutes, not five minutes").
+ */
+const BESTS = /; best efforts .*?(?=\.(?:\s|$))|^Comparison: .*$/gm;
+const SAYS_BEST = /(?<!\p{L})(?:bests?|records?|pr|pb|personal|ever|you(?:'ve| have)? (?:already )?(?:did|done|held|hit)|meilleure?s?|(?:tu as|t'as) (?:déjà )?(?:fait|tenu)|(?:your|ta|ton) (?:\S+[- ](?:minute|second)|(?:puissance|effort|moyenne) (?:sur|de) (?:\S+ ?(?:minute|seconde)|\d+ ?s))s?|(?:not|pas) \S+ (?:minute|second|seconde|watt)s?)(?!\p{L})/iu;
 
-function factFigures(request: CoachRequest, text: string): Figure[] {
+interface FactFigures {
+  facts: Figure[];
+  belowZero: Figure[];
+  bests: Figure[];
+}
+
+/** Models write either apostrophe. */
+const straight = (text: string) => plainText(text).replace(/’/g, "'");
+
+/** Figures of the facts, kept while the answer to this request streams in. */
+const factsOf = new WeakMap<CoachRequest, FactFigures>();
+
+/** Figures that a sentence of the answer may use: some need to be named for what they are. */
+function factFigures(request: CoachRequest, sentence: string): Figure[] {
   let read = factsOf.get(request);
   if (!read) {
     const message = buildMessage(request).replace(OWN_WORDS, "").replace(EXPLANATIONS, "");
-    read = { facts: figuresIn(message.replace(BELOW_ZERO, "")), belowZero: figuresIn((message.match(BELOW_ZERO) ?? []).join(", ")) };
+    const only = (part: RegExp) => figuresIn((message.match(part) ?? []).join(", "));
+    read = { facts: figuresIn(message.replace(BELOW_ZERO, "").replace(BESTS, "")), belowZero: only(BELOW_ZERO), bests: only(BESTS) };
     factsOf.set(request, read);
   }
-  return SAYS_BELOW_ZERO.test(plainText(text)) ? [...read.facts, ...read.belowZero] : read.facts;
+  const said = straight(sentence);
+  return [...read.facts, ...(SAYS_BELOW_ZERO.test(said) ? read.belowZero : []), ...(SAYS_BEST.test(said) ? read.bests : [])];
 }
 
 /** The most a rounded figure may be off, whatever the rounding: "2 minutes" is not a way to say 1 min 5 s. */
@@ -77,7 +97,7 @@ const NO = /^(?:(?:no|nope)(?!\p{L}| (?:problem|worries|stress|doubt))|non(?!\p{
  * How the answer starts, where the decision is, without quotes nor a first "okay". Both languages are read: a small
  * model sometimes answers in the wrong one.
  */
-const opening = (text: string) => plainText(text).replace(/’/g, "'").replace(/^[«"“\s]+/u, "").replace(/^(?:ok(?:ay)?|alright|well|alors|bon|allez)[\s,.!:]+/iu, "");
+const opening = (text: string) => straight(text).replace(/^[«"“\s]+/u, "").replace(/^(?:ok(?:ay)?|alright|well|alors|bon|allez)[\s,.!:]+/iu, "");
 
 /**
  * "Your heart rate now is 207" names what it measures without its unit: without this, any fact could give the 207, a
@@ -92,39 +112,72 @@ const withHeartRateUnit = (text: string) => plainText(text).replace(HEART_RATE, 
  * say no: "is 600 watts easy?" does not make 600 watts a power to hold.
  */
 export function inventedNumbers(text: string, request: CoachRequest): number[] {
-  const facts = factFigures(request, text);
-  const known = request.kind === "free" && NO.test(opening(text)) ? [...facts, ...figuresIn(request.facts.question)] : facts;
-  return figuresIn(withHeartRateUnit(text))
-    .filter((f) => !isWording(f) && !known.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
-    .map((f) => f.said);
+  const own = request.kind === "free" && NO.test(opening(text)) ? figuresIn(request.facts.question) : [];
+  return text.split("\n").flatMap(splitSentences).flatMap((sentence) => {
+    const known = [...factFigures(request, sentence), ...own];
+    return figuresIn(withHeartRateUnit(sentence))
+      .filter((f) => !isWording(f) && !known.some((fact) => (f.unit === undefined ? sameNumber(f, fact) : f.unit === fact.unit && sameQuantity(f, fact))))
+      .map((f) => f.said);
+  });
 }
 
 /** Digits of another script: the voice may say them, and nothing here can check them. */
 const UNREADABLE = /(?![0-9])\p{N}/u;
 
-/** The decision comes first in an answer: a "yes" on a computed no, or the reverse, is a misread verdict. */
-function contradictsVerdict(text: string, request: CoachRequest): boolean {
+/** What makes a yes a short one: "yes, but…", "only", "not to the line". */
+const LIMIT = /(?<!\p{L})(?:only|but|just for|at most|max(?:imum)?|no (?:more|longer)|not (?:for long|all the way|to the)|won't (?:last|hold)|can't hold|short|brief(?:ly)?|until|up to|under|below|limit(?:ed)?|careful(?:ly)?|then (?:ease|back|recover|sit|settle)|ease (?:off|back|up)|back off|mais|seulement|juste (?:pour|pendant)|au (?:plus|maximum)|pas (?:plus|longtemps|jusqu)|court(?:e|es|s)?|bref|jusqu'à|sous|en dessous|limite|attention|puis|ensuite|relâche|lève le pied)(?!\p{L})/iu;
+const LATER = /(?<!\p{L})(?:wait(?:ing)?|not (?:yet|now|right now)|later|hold off|first|once|recover|attends?|attendre|patiente|pas (?:encore|maintenant|tout de suite)|plus tard|d'abord|récupère)(?!\p{L})/iu;
+
+/** The limit computed for a yes of a limited time, or to a lower power. */
+function limitOf(request: CoachRequest): Figure | undefined {
+  const { value, unit } =
+    request.kind === "attack" ? { value: request.facts.attackSeconds, unit: "s" as const }
+    : request.kind !== "hold" ? { value: undefined, unit: undefined }
+    : request.facts.maxPowerW !== undefined ? { value: request.facts.maxPowerW, unit: "W" as const }
+    : { value: request.facts.holdS, unit: "s" as const };
+  return value === undefined ? undefined : { value, unit, step: 1, said: value, words: false };
+}
+
+/** A yes that leaves out what the decision holds it to: "Yes, go for it" when it is "yes, but only for about 2 minutes". */
+function saysYesTooFreely(text: string, request: CoachRequest): boolean {
   if (request.kind !== "attack" && request.kind !== "hold" && request.kind !== "bridge") return false;
   const { verdict } = request.facts;
   const start = opening(text);
+  if ((verdict !== "partial" && verdict !== "wait") || !(YES.test(start) || PUSH.test(start))) return false;
+  if (verdict === "wait") return !LATER.test(start);
+  const limit = limitOf(request);
+  return !LIMIT.test(start) && !(limit && figuresIn(text).some((f) => f.unit === limit.unit && sameQuantity(f, limit)));
+}
+
+/** The decision comes first in an answer: a "yes" on a computed no, or the reverse, is a misread verdict. */
+function contradictsVerdict(text: string, request: CoachRequest): boolean {
+  if (request.kind !== "attack" && request.kind !== "hold" && request.kind !== "bridge" && request.kind !== "zone") return false;
+  const { verdict } = request.facts;
+  const start = opening(text);
+  // "Am I in zone 2?": one zone off is a no. "Push hard" may then be the right advice.
+  if (request.kind === "zone" && (verdict === "partial" || verdict === "no")) return YES.test(start);
   if (verdict === "no" || verdict === "stay") return YES.test(start) || PUSH.test(start);
   // On a warning sign the coach may well start with a no, whatever the reserve allows.
   if (verdict === "go" || verdict === "bridge") return NO.test(start) && !/^CAUTION/m.test(buildMessage(request));
   return false;
 }
 
+/** Nothing said so far is wrong. */
+const holdsUp = (text: string, request: CoachRequest) => !UNREADABLE.test(plainText(text)) && inventedNumbers(text, request).length === 0 && !contradictsVerdict(text, request);
+
 /** True when the model's text can be given to the rider. */
 export function faithful(text: string, request: CoachRequest): boolean {
-  return !UNREADABLE.test(plainText(text)) && inventedNumbers(text, request).length === 0 && !contradictsVerdict(text, request);
+  return holdsUp(text, request) && !saysYesTooFreely(text, request);
 }
 
 /**
  * For an answer still streaming in: its complete sentences, checked. `undefined` once one of them is wrong; an empty
- * text means there is nothing to show yet.
+ * text means there is nothing to show yet: a yes waits for the sentence that says its limit.
  */
 export function faithfulSoFar(streamed: string, request: CoachRequest): string | undefined {
   // The last sentence may still be growing ("at 3" before "at 320 watts"). The others are given as written: the voice
   // reads the final text from where this one stops.
   const { complete } = completeSentences(streamed);
-  return faithful(complete, request) ? complete : undefined;
+  if (!holdsUp(complete, request)) return undefined;
+  return saysYesTooFreely(complete, request) ? "" : complete;
 }
