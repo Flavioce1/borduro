@@ -156,6 +156,9 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
 - **Models.** The files of [`models.json`](../scripts/coach-eval/models.json), 4 bits, temperature 0.3, thinking turned
   off, served by llama.cpp on a cloud machine with 4 cores and no graphics card. The app leaves the temperature to the
   server.
+- **No model.** Its answers are what the app computed on the day of the comparison, kept in
+  [`computed.json`](../scripts/coach-eval/results/computed.json). The app can word them otherwise since without moving
+  this page: `compare.ts` adds a line with the script's grades for the code of today, which nobody has read.
 - **Intervals.** The situations are drawn again at random 4,000 times, with their three answers kept together.
 - **Reading.** Two separate passes of a large language model, not people. After the 150 answers read twice, five of the
   best models for the script, the one the app suggests and the computed answers were read on 48 situations. Each
