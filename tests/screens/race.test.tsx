@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { CoachApi, PhraseMessage } from "../../app/shared/api";
 import type { Settings } from "../../app/shared/settings";
 import type { NearbyRider } from "../../src/rivals/types";
-import { connectPower, later, openApp, pedal, race } from "./app";
+import { connectPower, later, openApp, pedal, PROFILE, race } from "./app";
+import { sensors } from "./bluetooth";
 
 const advice = () => screen.getByRole("region", { name: "Coach advice" });
 const measures = () => screen.getByRole("region", { name: "Key measures" });
@@ -63,6 +64,19 @@ describe("race window", () => {
     expect(advice()).toHaveTextContent(/\d+ W/);
     expect(coach.phrase).toHaveBeenCalledOnce();
     expect(advice()).not.toHaveTextContent("Coach is answering…");
+  });
+
+  it("shows the warning that comes before a verdict", async () => {
+    const rider = { ...PROFILE.rider, maxHrSeen: 190 };
+    const app = await openApp({ startMode: "ride", alertsEnabled: false }, { getProfile: async () => ({ ...PROFILE, rider }) });
+    await connectPower(app.rider);
+    await app.rider.click(button("Connect: Heart rate monitor"));
+    await app.rider.click(await screen.findByRole("button", { name: "Start the ride" }));
+    await pedal(200);
+    await act(async () => sensors.hr?.onValue("hr", 188));
+    await ask(app.rider, "am I in zone 3?");
+    await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent(/^Yes$/));
+    expect(advice()).toHaveTextContent("Heart rate at your highest, ease off. Yes: zone 3 (tempo) at 200 W.");
   });
 
   it("shows the computed answer at once, then the sentence of the model", async () => {

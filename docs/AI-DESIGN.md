@@ -84,6 +84,11 @@ The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)
 
 In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to. So it does
 in a race when the distance left or the speed is unknown, as without a game: the code then adds that the finish is left out.
+In a race with a finish it is the other way round: "can I hold this?" is judged against the finish, like the same power
+named in a question.
+
+A question where yes means too much ("300 watts, too much?", "will I crack at this pace?") gets the same figures without
+the yes or the no, which would be heard the wrong way round, and no model rewords them.
 
 **Warning signs override a decision to push.** If the heart rate is at least the rider's usual heart rate at CP
 while the last 5 minutes and 30 seconds are well under CP (under 80 % and 85 %), the rider is working far harder
