@@ -38,7 +38,7 @@ describe("coach in French", () => {
   it("writes the immediate answer in French, verdict first", () => {
     const r = prepareAnswer("je peux attaquer ?", { ...ctx, language: "fr" });
     if (r.kind !== "ready") throw new Error();
-    expect(r.quickText).toBe("Partiel : 300 W pendant 2 min 40 s maximum.");
+    expect(r.quickText).toBe("Limite : 300 W pendant 2 min 40 s maximum.");
     expect(r.request.language).toBe("fr");
   });
 
@@ -46,11 +46,11 @@ describe("coach in French", () => {
     const free = prepareAnswer("je mange quelque chose ?", { ...ctx, language: "fr" });
     expect(free).toMatchObject({ kind: "ready", request: { kind: "free", language: "fr" } });
     if (free.kind !== "ready") throw new Error();
-    expect(free.quickText).toMatch(/^Je ne peux pas répondre à ça sans modèle d'IA\. Réserve \d+ %\.$/);
+    expect(free.quickText).toMatch(/^Je ne peux pas répondre à ça sans modèle d’IA\. Réserve à \d+ %\.$/);
     const r = prepareAnswer("@@@", { ...ctx, language: "fr" });
     expect(r).toMatchObject({ kind: "refuse" });
     if (r.kind !== "refuse") throw new Error();
-    expect(r.text).toMatch(/^Je réponds à/);
+    expect(r.text).toMatch(/^Demande-moi : « /);
   });
 
   it("uses a decimal comma and a French label for a rival", () => {
@@ -64,7 +64,7 @@ describe("coach in French", () => {
       language: "fr",
     });
     if (r.kind !== "ready" || r.request.kind !== "rival") throw new Error();
-    expect(r.quickText).toBe("Plus fort que ton seuil (+4 s · 300 W, 4,5 W/kg, cat. A).");
+    expect(r.quickText).toBe("Plus fort que toi (+4 s · 300 W, 4,5 W/kg, cat. A).");
     expect(r.request.facts.riderLabel).toBe("Coureur devant");
   });
 });

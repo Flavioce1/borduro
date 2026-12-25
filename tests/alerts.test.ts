@@ -35,6 +35,7 @@ interface Situation {
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
   course?: CourseContext;
+  fileActive?: AlertInput["fileActive"];
 }
 
 const freshPower: Partial<LiveFacts> = { powerW: 260, avg30sW: 260, avg3minW: 255, avg5minW: 250, hr: 150 };
@@ -67,6 +68,7 @@ class Ride {
           rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
           ...(s.course && { course: s.course }),
+          ...(s.fileActive && { fileActive: s.fileActive }),
         },
         this.gate,
       );
@@ -440,6 +442,13 @@ describe("ride: above critical power", () => {
     expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace you can hold less than a minute more."]);
   });
 
+  it("says it in French, and in hours past sixty minutes", () => {
+    const over = (watts: number) =>
+      new Ride().ride(301, { mode: "ride", progress: null, language: "fr", live: { powerW: watts, avg30sW: watts, hr: 160 } }).map((a) => a.text);
+    const head = "Au-dessus de ton seuil depuis 5 min : à ce rythme, tu tiens encore";
+    expect([700, 300, 253].map(over)).toEqual([[`${head} moins d’une minute.`], [`${head} environ 7 min.`], [`${head} environ 1 h 5 min.`]]);
+  });
+
   it("starts over when power is lost, and never in a race", () => {
     const r = new Ride();
     r.ride(200, { mode: "ride", progress: null, pct: 60, live: hard });
@@ -480,6 +489,7 @@ describe("the monitor's limits", () => {
     expect(r.ride(5, { pct: 49, language: "fr" }).map((a) => a.text)).toEqual(["Réserve sous 50 %. Reste sous 260 W jusqu’à l’arrivée."]);
     r.ride(200, { pct: 49, language: "fr" });
     expect(r.ride(6, { pct: 49, language: "fr", live: powerLost }).map((a) => a.text)).toEqual(["Signal de puissance perdu : les chiffres sont en pause."]);
+    expect(r.ride(100, { pct: 49, language: "fr", live: powerLost, fileActive: { power: true } }).map((a) => a.text)).toEqual(["La puissance enregistrée par le jeu est revenue."]);
     const ride = new Ride();
     expect(ride.ride(5, { pct: 20, language: "fr", mode: "ride", progress: null }).map((a) => a.text)).toEqual([
       "Réserve sous 25 %. 253 W max sur les 20 prochaines minutes.",
