@@ -431,6 +431,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Race window: the answer is readable when only the race is in dark theme.
 - Automatic start: finishing a race no longer starts another one on the same ride.
 - A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
+- Without an AI, a double click on a question button no longer asks twice, says the answer twice and saves both.
 - Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.
 - The reason is given when a sensor does not connect, when the microphone cannot be used, when the log file cannot be
   opened and when the settings cannot be read. A display error shows a "Reload" button instead of a blank window.

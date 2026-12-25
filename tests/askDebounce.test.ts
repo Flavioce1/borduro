@@ -50,13 +50,13 @@ describe("RaceEngine.ask repeat guard", () => {
     else (globalThis as { window: unknown }).window = originalWindow;
   });
 
-  const makeEngine = (withRivals = false) => {
+  const makeEngine = (withRivals = false, phrased = true) => {
     const onChange = vi.fn();
     const engine = new RaceEngine(
       model,
       20_000,
       withRivals ? { kind: "sensors" } : { kind: "demo", file: "test.fit", samples: [], speed: 1 },
-      onChange,
+      onChange, undefined, undefined, undefined, "race", false, undefined, phrased,
     );
     if (withRivals) {
       engine.start();
@@ -180,11 +180,34 @@ describe("RaceEngine.ask repeat guard", () => {
     const { engine } = makeEngine();
 
     const ex1 = await engine.ask("how am I doing?");
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(500);
     const ex2 = await engine.ask("how am I doing?");
 
     expect(phrase).toHaveBeenCalledTimes(2);
     expect(engine.exchanges).toHaveLength(2);
     expect(ex2).not.toBe(ex1);
+  });
+
+  it("answers a double click once without an AI, whose answers are never pending", async () => {
+    const { engine } = makeEngine(false, false);
+    const first = await engine.ask("can I attack?");
+    vi.advanceTimersByTime(180);
+    expect(await engine.ask("can I attack?")).toBe(first);
+    expect(engine.exchanges).toHaveLength(1);
+
+    // Another question at once, then the same one later: both are asked.
+    await engine.ask("how am I doing?");
+    vi.advanceTimersByTime(500);
+    await engine.ask("how am I doing?");
+    expect(engine.exchanges.map((e) => e.question)).toEqual(["how am I doing?", "how am I doing?", "can I attack?"]);
+    expect(phrase).not.toHaveBeenCalled();
+  });
+
+  it("asks again after the clock of the computer went back", async () => {
+    const { engine } = makeEngine(false, false);
+    await engine.ask("can I attack?");
+    vi.setSystemTime(Date.now() - 60_000);
+    await engine.ask("can I attack?");
+    expect(engine.exchanges).toHaveLength(2);
   });
 });
