@@ -35,6 +35,8 @@ export class VoiceInput {
   private downloading: Promise<WhisperStatus> | undefined;
   private warming: Promise<unknown> | undefined;
   private warmedFor = "";
+  /** Seen on a real run (the warm-up or a question): the processor cannot run the engine. */
+  private unsupported = false;
 
   constructor(private readonly deps: VoiceInputDeps) {}
 
@@ -42,7 +44,13 @@ export class VoiceInput {
     if (options.recheck) resetWhisperProbes();
     const config = this.deps.config();
     const engine = await resolveWhisperEngine(config, this.deps.probe);
-    return describeWhisper({ engine, modelPath: findWhisperModel(config), download: this.downloadState, packaged: this.deps.packaged });
+    return describeWhisper({
+      engine,
+      modelPath: findWhisperModel(config),
+      download: this.downloadState,
+      packaged: this.deps.packaged,
+      unsupported: this.unsupported,
+    });
   }
 
   private publish(): void {
@@ -82,11 +90,18 @@ export class VoiceInput {
     const key = `${status.binaryPath}|${status.modelPath}`;
     if (this.warmedFor !== key) {
       this.warmedFor = key;
-      this.warming = transcribeWav(silentWav16k(), { ...this.deps.config(), binaryPath: status.binaryPath, modelPath: status.modelPath }).finally(
-        () => (this.warming = undefined),
-      );
+      this.warming = this.run(silentWav16k(), status).finally(() => (this.warming = undefined));
     }
     await this.warming?.catch(() => undefined);
+  }
+
+  private async run(wav: Uint8Array, { binaryPath, modelPath }: WhisperStatus): Promise<TranscribeResult> {
+    const result = await transcribeWav(wav, { ...this.deps.config(), binaryPath, modelPath });
+    if (result.unsupported && !this.unsupported) {
+      this.unsupported = true;
+      this.publish();
+    }
+    return result;
   }
 
   async transcribe(wav: Uint8Array): Promise<TranscribeResult> {
@@ -101,9 +116,9 @@ export class VoiceInput {
     }
     // A warm-up still running would only slow this question down by running beside it.
     await this.warming?.catch(() => undefined);
-    const result = await transcribeWav(wav, { ...this.deps.config(), binaryPath: status.binaryPath, modelPath: status.modelPath });
+    const result = await this.run(wav, status);
     const benign = [t("No speech detected."), t("Recording too short.")];
-    if (!result.ok && result.error && !benign.includes(result.error)) {
+    if (!result.ok && !result.unsupported && result.error && !benign.includes(result.error)) {
       // The engine may have broken since it was checked: check it again and tell every window.
       resetWhisperProbes();
       this.publish();

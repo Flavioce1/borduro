@@ -1,6 +1,7 @@
 import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import type { AiMode, Settings } from "../shared/settings";
+import { AnswerTooLong, limitBytes, limitedJson, MAX_ANSWER_CHARS } from "./answerLimits";
 import type { PhraseResult } from "./coachClient";
 
 /**
@@ -17,6 +18,8 @@ interface Endpoint {
   baseUrl: string;
   key: string;
   model: string;
+  /** Ask the model to answer at once instead of thinking first. */
+  noThinking?: boolean;
   firstTextTimeoutMs: number;
   totalTimeoutMs: number;
 }
@@ -42,8 +45,13 @@ export function endpointFor(mode: DirectMode, s: Settings, anthropicUrl = ANTHRO
   if (mode === "openai") {
     return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
   }
-  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, noThinking: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
 }
+
+/** What a model may send in all: its thinking first, for some, and the envelope of each streamed piece. */
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+/** The answer and the thinking written with it, between <think> tags. */
+const MAX_WRITTEN_CHARS = 64_000;
 
 /** Error raised with a message that can be shown as is. */
 class AiError extends Error {}
@@ -69,11 +77,24 @@ function statusError(status: number): AiError {
  * everything up to a lone </think> is thinking too.
  */
 export function visibleAnswer(raw: string): string {
-  let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
-  const orphanClose = text.lastIndexOf("</think>");
-  if (orphanClose !== -1) text = text.slice(orphanClose + "</think>".length);
-  const open = text.indexOf("<think>");
-  return (open === -1 ? text : text.slice(0, open)).trimStart();
+  let answer = "";
+  let from = 0;
+  // One pass, tag after tag: this runs again on every streamed piece.
+  for (;;) {
+    const open = raw.indexOf("<think>", from);
+    const close = raw.indexOf("</think>", from);
+    if (close !== -1 && (open === -1 || close < open)) answer = "";
+    else answer += raw.slice(from, open === -1 ? undefined : open);
+    if (close === -1) return answer.trimStart();
+    from = close + "</think>".length;
+  }
+}
+
+/** The text of a streamed piece. Mistral's reasoning models send a list of parts: their thinking, then the answer. */
+function answerText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.map((part: { type?: string; text?: string } | null) => (part?.type === "text" ? (part.text ?? "") : "")).join("");
 }
 
 /** Reads a server-sent event stream and hands over each event's JSON (and name) or `[DONE]`. */
@@ -84,7 +105,7 @@ async function readSse(
 ): Promise<void> {
   const decoder = new TextDecoder();
   let buffer = "";
-  const reader = body.getReader();
+  const reader = limitBytes(body, MAX_RESPONSE_BYTES).getReader();
   const handle = (block: string) => {
     const lines = block.split("\n");
     const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
@@ -100,18 +121,21 @@ async function readSse(
         onDone();
         continue;
       }
+      let data: unknown;
       try {
-        onEvent(JSON.parse(raw), eventName);
+        data = JSON.parse(raw);
       } catch {
-        if (eventName === "error") onEvent({ type: "error" }, eventName);
+        // Not JSON: only the name of the event counts.
       }
+      if (data || eventName === "error") onEvent(data ?? { type: "error" }, eventName);
     }
   };
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      // On the whole buffer: a chunk may end between the two characters of a line end.
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
       let splitAt = buffer.indexOf("\n\n");
       while (splitAt !== -1) {
         handle(buffer.slice(0, splitAt));
@@ -124,6 +148,13 @@ async function readSse(
     reader.releaseLock();
   }
 }
+
+/**
+ * Ollama and llama.cpp make every model that can think do so unless told otherwise, and stream the thinking apart from
+ * the answer: the rider would hear nothing until the timeout. Servers without this field ignore it, except a few
+ * versions that refuse its value (Ollama 0.11.5 to 0.12.3): the question is then asked again without it.
+ */
+const NO_THINKING = { reasoning_effort: "none" };
 
 /** One streamed completion; `onText` receives the visible answer so far. */
 async function complete(e: Endpoint, system: string, user: string, onText: (text: string) => void): Promise<string> {
@@ -144,17 +175,24 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
   };
 
   try {
-    const res = await fetch(`${e.baseUrl}/${anthropic ? "messages" : "chat/completions"}`, {
-      method: "POST",
-      signal: controller.signal,
-      headers: headersFor(e),
-      body: JSON.stringify(
-        anthropic
-          ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
-          : // No token limit here: OpenAI's newer models refuse `max_tokens`, and the prompt already asks for 35 words at most.
-            { model: e.model, stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
-      ),
-    });
+    const body = anthropic
+      ? { model: e.model, max_tokens: 1024, stream: true, system, messages: [{ role: "user", content: user }] }
+      : // No token limit here: OpenAI's newer models refuse `max_tokens`, and the prompt already asks for 35 words at most.
+        { model: e.model, stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+    const send = (extra = {}) =>
+      fetch(`${e.baseUrl}/${anthropic ? "messages" : "chat/completions"}`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: headersFor(e),
+        // Anthropic's key travels in a header of its own, which would follow a redirect to another host.
+        ...(anthropic && { redirect: "error" as const }),
+        body: JSON.stringify({ ...body, ...extra }),
+      });
+    let res = await send(e.noThinking ? NO_THINKING : {});
+    if (e.noThinking && res.status === 400) {
+      await res.body?.cancel();
+      res = await send();
+    }
     if (!res.ok || !res.body) throw statusError(res.status);
 
     let raw = "";
@@ -167,7 +205,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         const event = data as {
           type?: string;
           delta?: { type?: string; text?: string; stop_reason?: string | null };
-          choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
+          choices?: { delta?: { content?: unknown }; finish_reason?: string | null }[];
           error?: { message?: string } | string;
         };
         if (event.error || eventName === "error" || (anthropic && event.type === "error")) {
@@ -186,6 +224,8 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         const finishReason = !anthropic ? event.choices?.[0]?.finish_reason : undefined;
         if (finishReason === "error") {
           streamError ??= "Model error";
+        } else if (finishReason === "length" || finishReason === "content_filter") {
+          streamError ??= "Incomplete response from the model";
         } else if (typeof finishReason === "string" && finishReason.length > 0) {
           finished = true;
         }
@@ -193,10 +233,12 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
           ? event.type === "content_block_delta" && event.delta?.type === "text_delta"
             ? event.delta.text
             : undefined
-          : event.choices?.[0]?.delta?.content;
+          : answerText(event.choices?.[0]?.delta?.content);
         if (!piece) return;
         raw += piece;
+        if (raw.length > MAX_WRITTEN_CHARS) throw new AnswerTooLong();
         const visible = visibleAnswer(raw);
+        if (visible.length > MAX_ANSWER_CHARS) throw new AnswerTooLong();
         if (visible !== shown) {
           shown = visible;
           if (visible.trim()) {
@@ -214,6 +256,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
     return visibleAnswer(raw).trim();
   } catch (error) {
     if (timedOut) throw new DOMException("The operation timed out.", "TimeoutError");
+    controller.abort(); // Nothing more is read: the model can stop writing.
     throw error;
   } finally {
     clearTimeout(firstTextTimer);
@@ -229,7 +272,7 @@ function missingSetting(mode: DirectMode, e: Endpoint): string | undefined {
 }
 
 function describeFailure(error: unknown, mode: DirectMode): string {
-  if (error instanceof AiError) return error.message;
+  if (error instanceof AiError || error instanceof AnswerTooLong) return error.message;
   if (error instanceof Error && error.name === "TimeoutError") return "Model too slow";
   return mode === "local" ? "Local model unreachable" : "Model unreachable";
 }
@@ -271,9 +314,10 @@ export async function listModels(
     const res = await fetch(`${endpoint.baseUrl}/models${endpoint.protocol === "anthropic" ? "?limit=100" : ""}`, {
       headers,
       signal: AbortSignal.timeout(5000),
+      ...(endpoint.protocol === "anthropic" && { redirect: "error" as const }),
     });
     if (!res.ok) throw statusError(res.status);
-    const body = (await res.json()) as { data?: { id?: unknown }[] };
+    const body = (await limitedJson(res, MAX_RESPONSE_BYTES)) as { data?: { id?: unknown }[] };
     const models = (body.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string" && id.length > 0);
     return { models: [...new Set(models)].slice(0, 200) };
   } catch (error) {

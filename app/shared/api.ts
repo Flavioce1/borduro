@@ -12,6 +12,7 @@ import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { SessionSnapshot } from "../../src/live/session";
 import type { RaceTrace } from "../../src/live/trace";
+import type { RiddenRoad } from "../../src/race/ridden";
 import type { CourseProfile, RouteKey } from "../../src/race/course";
 import type { GameProgress } from "../../src/race/gameProgress";
 import type { TimedPower } from "../../src/race/resume";
@@ -120,6 +121,8 @@ export interface RaceJournal {
   alerts?: JournalAlert[];
   /** Power, heart rate and reserve over the race (absent from journals saved before the review drew them). */
   trace?: RaceTrace;
+  /** Distance, route and relief ridden (absent when unknown, and from journals saved before the image to share). */
+  road?: RiddenRoad;
 }
 
 /** How a race in progress was started, as saved: the demo also keeps the recorded ride it plays back. */
@@ -201,7 +204,7 @@ export interface JournalAlert {
 /** Voice questions: what is happening, and the one button that fixes it (see app/main/whisper.ts). */
 export interface WhisperStatusMessage {
   ready: boolean;
-  state: "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed";
+  state: "ready" | "downloading" | "needs-model" | "download-failed" | "engine-missing" | "engine-failed" | "unsupported";
   message: string;
   /** Download progress, 0 to 100, while the speech model downloads. */
   percent?: number;
@@ -294,6 +297,14 @@ export interface SetupStatus {
   rides: number;
 }
 
+/** A backup saved, or why it was not. */
+export type BackupMessage = { ok: true; file: string; races: number; rides: number } | { ok: false; message: string };
+
+/** A backup restored: what it added, and the races and rides that were already there. */
+export type RestoreMessage =
+  | { ok: true; settings: Settings; races: number; rides: number; known: number }
+  | { ok: false; message: string };
+
 export interface CoachApi {
   /** Sensors found during a Bluetooth search. */
   onBleDevices(callback: (devices: BleDeviceChoice[]) => void): () => void;
@@ -340,6 +351,16 @@ export interface CoachApi {
   endPendingRace(action: "save" | "discard"): Promise<RaceJournal | undefined>;
   /** Exports the journal as Markdown to a file chosen by the user. */
   exportJournal(markdown: string): Promise<string | undefined>;
+  /** Saves the image of a race (PNG) where the rider chooses; undefined when they cancel. */
+  saveImage(png: Uint8Array, name: string): Promise<string | undefined>;
+  /** Puts the image of a race (PNG) on the clipboard. */
+  copyImage(png: Uint8Array): Promise<void>;
+  /** Saves the races, the imported rides and the settings to a file the rider chooses; undefined if cancelled. */
+  backupData(): Promise<BackupMessage | undefined>;
+  /** Adds what a backup chosen by the rider holds and this computer lacks, and takes its settings. */
+  restoreData(): Promise<RestoreMessage | undefined>;
+  /** Erases everything Borduro keeps about the rider, disconnects Strava, then restarts the app. */
+  eraseData(): Promise<void>;
   /** Updates from the inProgressActivity.fit file written by Zwift. */
   onGameProgress(callback: (message: GameProgressMessage) => void): () => void;
   /** The running game and what is happening with the reading of its screen (see app/shared/screen.ts). */

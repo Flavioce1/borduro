@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { CriticalPowerModel } from "../../../src/engine/criticalPower";
-import type { PendingRace, ProfileMessage, ResumeMessage, RideMode, StravaStatusMessage } from "../../shared/api";
+import type { PendingRace, ProfileMessage, RestoreMessage, ResumeMessage, RideMode, StravaStatusMessage } from "../../shared/api";
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { crossFade } from "./lib/motion";
-import { RaceEngine, type RaceSource } from "./race/engine";
+import { goToScreenStart } from "./lib/screenStart";
+import { demoRace } from "../../../src/demo/demoRace";
+import { RaceEngine, tourSource, type RaceSource } from "./race/engine";
 import { followScreenCapture } from "./race/screenCapture";
 import { setPreferredVoice } from "./race/speech";
 import { After, raceDate } from "./screens/After";
@@ -33,7 +35,8 @@ export function App() {
   const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
   /** The race left by the last session: offered to resume, or saved as interrupted (see src/race/resume.ts). */
   const [pending, setPending] = useState<PendingRace>();
-  const [resumeError, setResumeError] = useState(false);
+  /** What went wrong with that race, for the rider. */
+  const [pendingError, setPendingError] = useState("");
   const [resuming, setResuming] = useState(false);
   /** A race to open straight away in the history. */
   const [journalFocus, setJournalFocus] = useState<string>();
@@ -46,6 +49,10 @@ export function App() {
   /** The settings form holds unsaved changes; where the rider wanted to go when they were found. */
   const settingsDirty = useRef(false);
   const [leavingTo, setLeavingTo] = useState<Screen>();
+  /** The backup just restored, told in the settings until the rider leaves them. */
+  const [restored, setRestored] = useState<RestoreMessage>();
+  /** Raised when a backup replaces the settings: the form opens again with them. */
+  const [settingsVersion, reopenSettings] = useReducer((version: number) => version + 1, 0);
 
   useEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -119,10 +126,10 @@ export function App() {
   useEffect(() => {
     if (firstScreen.current || screen === "setup" || screen === "race") {
       firstScreen.current = false;
+      document.documentElement.scrollTop = 0;
       return;
     }
-    const title = [...document.querySelectorAll<HTMLElement>("main h1")].find((h1) => h1.offsetParent !== null);
-    title?.focus({ preventScroll: true });
+    goToScreenStart();
   }, [screen]);
 
   useEffect(() => {
@@ -157,7 +164,7 @@ export function App() {
 
   /** Saves the journal of a race; resolves true once it is on disk (always false for the demo). */
   const saveRace = (race: RaceEngine): Promise<boolean> => {
-    // The demo ride drives the automated UI test only: it never belongs in the rider's history.
+    // Nobody rode a demo: it never belongs in the rider's history.
     if (race.source.kind === "demo") return Promise.resolve(false);
     const id = ++journalRequest.current;
     return window.coach.saveRace(race.journal()).then(
@@ -218,11 +225,26 @@ export function App() {
     setScreen("race");
   };
 
+  /**
+   * The demo: a made-up rider in a made-up race, for someone without a home trainer. Nothing of the real rider goes in
+   * (profile, weight, settings of the race) and nothing comes out: a race waiting to be resumed is left as it is.
+   */
+  const startDemo = () => {
+    engine?.stop();
+    const tour = demoRace();
+    const demo = new RaceEngine(tour.model, tour.distanceM, tourSource(tour), refresh, undefined, tour.weightKg, tour.rider, "race", true);
+    demo.start();
+    playSfx("countdown");
+    setEngine(demo);
+    window.coach.setWindowMode("race");
+    setScreen("race");
+  };
+
   /** Resumes the race left by the last session, with its reserve replayed from the game's ride file when it can be. */
   const resume = async () => {
     if (!profile?.ok || !settings || pending?.kind !== "resumable" || resuming) return;
     setResuming(true);
-    setResumeError(false);
+    setPendingError("");
     try {
       const message = await window.coach.resumeRace();
       if (!message) throw new Error("No race in progress");
@@ -238,7 +260,7 @@ export function App() {
       setPending(undefined);
       launch(source, saved.raceDistanceM, saved.mode, saved.model, message);
     } catch {
-      setResumeError(true);
+      setPendingError(pending.mode === "ride" ? t("Could not resume the ride.") : t("Could not resume the race."));
     } finally {
       setResuming(false);
     }
@@ -249,14 +271,14 @@ export function App() {
     try {
       const journal = await window.coach.endPendingRace(action);
       setPending(undefined);
-      setResumeError(false);
+      setPendingError("");
       if (journal) {
         bumpJournal();
         setJournalFocus(journal.date);
         setScreen("journal");
       }
     } catch {
-      setResumeError(true);
+      setPendingError(action === "save" ? t("Could not save the race report to the local history.") : t("Could not delete this race."));
     }
   };
 
@@ -267,6 +289,7 @@ export function App() {
       return;
     }
     setLeavingTo(undefined);
+    setRestored(undefined);
     setScreen(next);
   };
   const navigate = (page: Page) => {
@@ -276,6 +299,13 @@ export function App() {
 
   const finish = () => {
     if (!engine) return;
+    if (engine.isTour) {
+      engine.stop();
+      playSfx("finish");
+      window.coach.setWindowMode("normal");
+      setScreen("after");
+      return;
+    }
     finished.current = engine;
     setLastRaceEndMs(Date.now());
     engine.stop();
@@ -317,6 +347,7 @@ export function App() {
       <Shell theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
         <SetupWizard
           settings={settings}
+          onDemo={startDemo}
           onSettings={setSettings}
           onDone={(updated) => {
             setSettings(updated);
@@ -345,7 +376,8 @@ export function App() {
 
   const page = screen === "bench" ? "settings" : screen === "race" || screen === "after" ? undefined : screen;
   return (
-    <Shell page={page} onNavigate={navigate} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
+    // Before the setup is done, the review of the demo only leads back to it.
+    <Shell page={page} onNavigate={settings.setupDone ? navigate : undefined} theme={theme} resolvedDark={resolvedDark} onThemeChange={(next) => patchSettings({ theme: next })}>
       {journalError && <Alert variant="destructive" className="mb-4"><AlertDescription className="gap-2">
         <p>{t("Could not save the race report to the local history.")} {t("Check the free space on the disk, then try again.")}</p>
         {finished.current && <Button type="button" variant="outline" size="sm" onClick={() => finished.current && void saveRace(finished.current)}>{t("Try again")}</Button>}
@@ -383,11 +415,12 @@ export function App() {
           mode={settings.startMode}
           onModeChange={(startMode) => patchSettings({ startMode })}
           onStart={start}
+          onDemo={startDemo}
           onProfile={() => setScreen("profile")}
           inProgress={pending?.kind === "resumable" ? {
             race: pending,
             resuming,
-            error: resumeError,
+            error: pendingError,
             onResume: () => void resume(),
             onSave: () => void endPending("save"),
             onDiscard: () => void endPending("discard"),
@@ -397,6 +430,7 @@ export function App() {
       {(screen === "settings" || screen === "bench") && (
         <div hidden={screen !== "settings"} className="page-enter">
           <SettingsScreen
+            key={settingsVersion}
             settings={settings}
             onSaved={onSaved}
             onProfileReload={loadProfile}
@@ -410,13 +444,21 @@ export function App() {
             }}
             strava={strava}
             onStravaChange={setStrava}
+            restored={restored}
+            onRestored={(result) => {
+              setSettings(result.settings);
+              setRestored(result);
+              reopenSettings();
+              loadProfile();
+              bumpJournal();
+            }}
           />
         </div>
       )}
       {screen === "bench" && <div className="page-enter"><Bench onBack={() => setScreen("settings")} /></div>}
       {screen === "after" && engine && (
         <div className="page-enter">
-          <After engine={engine} onNew={() => setScreen("before")} onJournal={() => setScreen("journal")} save={() => void saveRace(engine)} />
+          <After engine={engine} onDemo={startDemo} onNew={() => setScreen(settings.setupDone ? "before" : "setup")} onJournal={() => navigate("journal")} save={() => void saveRace(engine)} />
         </div>
       )}
       {screen === "journal" && (

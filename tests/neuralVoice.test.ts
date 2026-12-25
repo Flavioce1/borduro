@@ -87,6 +87,13 @@ describe("neural voice service", () => {
     expect(workers).toHaveLength(1);
   });
 
+  it("spells French the way this voice must be given it to say it right", async () => {
+    const { voice, workers } = service();
+    await voice.refresh();
+    await voice.synthesize({ text: "Tiens 320 watts.", language: "fr", voice: "neural:M2" });
+    expect(workers[0]!.received.find((m) => m.type === "synthesize")).toMatchObject({ text: "Tiens trois cent vint watte." });
+  });
+
   it("is unavailable without the native runtime, and answers with an error instead of throwing", async () => {
     const { voice, workers } = service({}, { addon: false });
     await voice.refresh();

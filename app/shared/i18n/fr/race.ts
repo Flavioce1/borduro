@@ -2,6 +2,9 @@
 export const FR_RACE: Readonly<Record<string, string>> = {
   // Engine
   "Demo ×{speed}": "Démo ×{speed}",
+  "Demo · made-up race": "Démo · course inventée",
+  "This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.":
+    "Ceci est une démo : le cycliste et la course sont inventés, le coach est le vrai. Essaie « Attaquer ? » avant et après la montée.",
   "Zwift live · Sauce": "Direct Zwift · Sauce",
   "Zwift live · file": "Direct Zwift · fichier",
   "+{gap} s ({n} rider{watts})": "+{gap} s ({n} cour.{watts})",
@@ -87,6 +90,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Hide the Nearby riders and My data tables": "Masquer les tableaux Peloton et Mes données",
   "Show the Nearby riders and My data tables": "Afficher les tableaux Peloton et Mes données",
   "Peloton": "Peloton",
+  "Race in progress": "Course en cours",
+  "Ride in progress": "Sortie en cours",
   "Mute the coach": "Couper la voix du coach",
   "Unmute the coach": "Activer la voix du coach",
   "Switch to light theme": "Passer en thème clair",
@@ -262,6 +267,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
 
   // Microphone and sensors
   "No microphone found. Plug one in, then try again.": "Aucun micro trouvé. Branche-en un, puis réessaie.",
+  "Borduro may not use the microphone: allow it for desktop apps in Windows Settings → Privacy & security → Microphone.":
+    "Borduro n’a pas le droit d’utiliser le micro : autorise-le pour les applications de bureau dans Paramètres Windows → Confidentialité et sécurité → Microphone.",
   "Borduro may not use the microphone: allow it in the system's privacy settings.":
     "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
   "Other question": "Autre question",

@@ -1,5 +1,6 @@
 // electron-builder beforePack hook: an installer without whisper-cli would leave riders without voice
-// questions, so packaging stops if the binary for this platform and architecture was not built.
+// questions, so packaging stops if the binary for this platform and architecture was not built. On Windows it also
+// stops without Microsoft's C++ runtime: the app would work on the computer that built it, and not on a new PC.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -14,5 +15,9 @@ exports.default = async function checkBundledWhisper(context) {
   if (!fs.existsSync(binary)) {
     const hint = platform === "darwin" && arch !== process.arch ? ` -- --arch ${arch}` : "";
     throw new Error(`${path.relative(process.cwd(), binary)} is missing: run \`npm run whisper:build${hint}\` before packaging.`);
+  }
+  const addon = path.join(__dirname, "..", "..", "build", "tts-runtime", `win-${arch}`, "pocket", "bin", "napi-v6", "win32", arch);
+  if (platform === "win32" && !fs.existsSync(path.join(addon, "msvcp140.dll"))) {
+    throw new Error(`The C++ runtime is missing: run \`node scripts/fetch-tts-runtime.mjs win-${arch}\` before packaging.`);
   }
 };

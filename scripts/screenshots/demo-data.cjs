@@ -151,6 +151,7 @@ function routeLog(at, endMs) {
     `[${clock(set)}] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=${ROUTE.worldId} route=  ${ROUTE.name}`,
     `[${clock(set)}] INFO LEVEL: [Route] Route stats: ${ROUTE.routeM * 100}cm long with ${ROUTE.leadinM * 100}cm leadin and ${ROUTE.ascentM * 100}cm ascent`,
     `[${clock(new Date(endMs))}] INFO LEVEL: done`,
+    "", // The app leaves out a last line with no line break: the game may still be writing it.
   ].join("\n");
 }
 
@@ -209,9 +210,9 @@ function writeLiveRide(dir, rideM, now = new Date()) {
 
 /** The newest race as [seconds, watts], shaped so that its reserve fits what the coach says in the review shot. */
 const REVIEW_BLOCKS = [
-  [40, 271], [260, 205], [20, 303], [220, 205], [60, 257], [40, 205], [120, 300], [145, 215], [120, 222], [25, 315], [125, 222],
-  [60, 279], [100, 222], [35, 293], [132, 222], [40, 330], [80, 228], [80, 226], [30, 326], [80, 226], [45, 292], [33, 226],
-  [40, 228], [50, 306], [70, 228], [30, 350], [100, 228], [60, 298], [70, 228], [80, 240], [130, 234], [40, 408], [180, 234], [101, 284],
+  [40, 271], [260, 205], [20, 322], [220, 205], [60, 257], [40, 205], [120, 300], [145, 215], [120, 222], [25, 315], [125, 222],
+  [60, 279], [100, 222], [35, 293], [132, 222], [40, 330], [80, 221], [80, 219], [30, 326], [80, 219], [45, 292], [33, 219],
+  [40, 221], [50, 306], [70, 221], [30, 350], [100, 221], [60, 298], [70, 221], [80, 225], [130, 219], [40, 408], [180, 219], [101, 284],
 ];
 
 /**
@@ -236,7 +237,7 @@ function reviewCurves() {
     for (let i = 0; i < seconds; i++) {
       drift = drift * 0.9 + (rnd() - 0.5) * 9;
       const now = Math.round(watts + drift);
-      balance = now > cp ? balance - (now - cp) : Math.min(wPrime, balance + (wPrime - balance) / (546 * Math.exp(-0.01 * (cp - now)) + 316));
+      balance = now > cp ? balance - (now - cp) : wPrime - (wPrime - balance) * Math.exp((now - cp) / wPrime);
       beats += (96 + now * 0.25 + t / 400 - beats) * 0.025;
       total += now;
       step.push({ now, beats, percent: (balance / wPrime) * 100 });
@@ -255,4 +256,10 @@ function reviewCurves() {
   };
 }
 
-module.exports = { reviewCurves, writeDemoData, writeLiveRide };
+/** The made-up route ridden whole, as the journal keeps it (src/race/ridden.ts). */
+function reviewRoad() {
+  const distanceM = ROUTE.leadinM + ROUTE.routeM;
+  return { distanceM, route: ROUTE.name, altM: Array.from({ length: 161 }, (_, i) => Math.round(routeAltitude((i / 160) * distanceM) * 10) / 10) };
+}
+
+module.exports = { reviewRoad, reviewCurves, writeDemoData, writeLiveRide };

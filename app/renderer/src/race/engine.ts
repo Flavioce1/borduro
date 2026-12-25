@@ -1,13 +1,16 @@
 import type { CourseContext } from "../../../../src/coach/ahead";
 import { AlertMonitor } from "../../../../src/coach/alerts";
 import { prepareAnswer, type AnswerContext, type Prepared } from "../../../../src/coach/answer";
+import { withoutRiders } from "../../../../src/coach/free";
 import { buildLiveFacts } from "../../../../src/coach/live";
 import type { RiderFacts } from "../../../../src/coach/rider";
+import type { DemoRace } from "../../../../src/demo/demoRace";
 import type { CriticalPowerModel } from "../../../../src/engine/criticalPower";
 import { RaceSession } from "../../../../src/live/session";
 import { isRaceTrace, type RaceTrace } from "../../../../src/live/trace";
 import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
+import { isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
 import { RideClock } from "../../../../src/race/rideClock";
 import { GAME_NAMES, type GameApp } from "../../../../src/game/running";
 import type { ScreenReading } from "../../../../src/screen/tracker";
@@ -37,12 +40,16 @@ export type { Progress } from "./raceDistance";
 /**
  * - sensors: live race. `fromRideStart`: joining a Zwift ride already under way; the target distance
  *   and the race clock count from the start of the ride (not from the click).
- * - demo: a recorded ride played back, only for the automated UI test and the README screenshots
- *   (enabled by COACH_DEMO_RIDE, never offered in the interface).
+ * - demo: a ride played back. With `tour`, the made-up race offered to someone who has no home trainer
+ *   (src/demo/demoRace.ts): it is never written to disk, not even as a race in progress. Without it, a recorded ride
+ *   for the automated UI test and the README screenshots, enabled by COACH_DEMO_RIDE. The interface never offers to
+ *   play back a recorded ride: that gives a rider nothing.
  */
 export type RaceSource =
   | { kind: "sensors"; fromRideStart?: boolean }
-  | { kind: "demo"; file: string; samples: Sample[]; speed: number };
+  | { kind: "demo"; file: string; samples: Sample[]; speed: number; tour?: DemoRace };
+
+export const tourSource = (tour: DemoRace): RaceSource => ({ kind: "demo", file: tour.name, samples: tour.samples, speed: 1, tour });
 
 /** How a race came back after a restart: the reserve replayed from the game's file, or why it could not be. */
 export type ResumeReport = GapReport & { unavailable?: GapUnavailable };
@@ -87,7 +94,7 @@ export class RaceEngine {
   private stops: (() => void)[] = [];
   private readonly distance: RaceDistance;
   private readonly questions: Questions;
-  /** The recorded ride played back, in the demo only. */
+  /** The ride played back, in a demo only. */
   private readonly demo: DemoRide | undefined;
   private rivalsSnapshot: RivalsSnapshot | undefined;
   private lastBlePowerMs = 0;
@@ -102,9 +109,16 @@ export class RaceEngine {
   private readonly autosaveThrottle = new AutosaveThrottle();
   private autosaveFailures = 0;
   private readonly clock = new RideClock();
+  /** Start of the race on the wall clock, and on the ride clock: the computer's clock can be set back, the race cannot. */
+  private raceStart: { ms: number; t: number };
   private stopped = false;
   /** Curves of the finished race: the clocks they are placed with are only compared while it goes on. */
   private finalTrace: RaceTrace | undefined;
+  /** The road ridden so far, held once the finish is reached: the cool-down is not part of the race. */
+  private stretch: RiddenStretch | undefined;
+  private arrived = false;
+  /** The road saved before a restart, until the game's distance is known again. */
+  private savedRoad: RiddenRoad | undefined;
 
   constructor(
     readonly model: CriticalPowerModel,
@@ -127,7 +141,7 @@ export class RaceEngine {
     this.session = new RaceSession(model);
     this.readings = source.kind === "sensors" ? liveReadings : new LiveReadings();
     this.startedAt = resume?.state.resume.startedAtMs ?? Date.now();
-    if (source.kind === "demo") this.demo = new DemoRide(source.samples, source.speed);
+    if (source.kind === "demo") this.demo = new DemoRide(source.samples, source.speed, source.tour);
     this.distance = new RaceDistance({
       raceDistanceM,
       mode,
@@ -139,6 +153,7 @@ export class RaceEngine {
     });
     this.questions = new Questions({
       prepare: (question, nowMs, targetRiderId) => this.prepare(question, nowMs, targetRiderId),
+      withoutRiders: (question) => withoutRiders(question, this.rivalsSnapshot, getLanguage()),
       elapsedS: () => this.elapsedS(),
       onChange,
       save: () => this.autosave("event"),
@@ -146,6 +161,13 @@ export class RaceEngine {
     this.exchanges = this.questions.exchanges;
     this.resumed = resume && this.restore(resume);
     this.lastFileRecordMs = this.resumed?.lastSampleMs ?? resume?.state.resume.balanceAtMs ?? this.startedAt - 1;
+    // A clock set back after the save counts as just saved, like in resumeDecision.
+    this.raceStart = this.raceStartAt(Math.max(Date.now(), resume?.state.savedAtMs ?? 0));
+  }
+
+  private raceStartAt(nowMs: number): { ms: number; t: number } {
+    const ms = this.distance.clockStartMs;
+    return { ms, t: this.clock.now() - (nowMs - ms) / 1000 };
   }
 
   /**
@@ -159,6 +181,7 @@ export class RaceEngine {
     this.notes = [...r.notes, "Resumed after a restart."];
     const { journal } = state;
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
+    if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
     this.questions.restore(journal.exchanges, this.startedAt);
@@ -184,7 +207,8 @@ export class RaceEngine {
     const nowMs = Date.now();
     const nowT = this.clock.now();
     const toT = (ms: number) => nowT - (nowMs - ms) / 1000;
-    const fromMs = r.balanceAtMs ?? state.savedAtMs;
+    // Later than now after the clock was set back: the session would discard every sample until it catches up.
+    const fromMs = Math.min(nowMs, r.balanceAtMs ?? state.savedAtMs);
     this.session.restore(r.session, toT(fromMs));
     if ("samples" in gap && r.balanceAtMs !== undefined) return fillGap(this.session, fromMs, gap.samples, nowMs, toT);
     const spanS = Math.max(0, (nowMs - fromMs) / 1000);
@@ -194,6 +218,16 @@ export class RaceEngine {
   /** The race in progress can no longer be saved (disk full, folder gone): a crash would lose what follows. */
   get unsaved(): boolean {
     return this.autosaveFailures >= AUTOSAVE_FAILURES_SHOWN;
+  }
+
+  /** The demo offered in the app, rather than a race of the rider. */
+  get isTour(): boolean {
+    return this.source.kind === "demo" && this.source.tour !== undefined;
+  }
+
+  /** The demo has been played to its end. */
+  get tourOver(): boolean {
+    return this.isTour && this.demo?.over === true;
   }
 
   get hasFreshRivals(): boolean {
@@ -212,6 +246,7 @@ export class RaceEngine {
 
   /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). */
   sourceLabel(): string {
+    if (this.isTour) return t("Demo · made-up race");
     if (this.source.kind === "demo") return t("Demo ×{speed}", { speed: this.source.speed });
     const now = Date.now();
     if (this.game && this.game !== "zwift") {
@@ -248,7 +283,10 @@ export class RaceEngine {
   }
 
   start(): void {
-    const autosave = setInterval(() => this.autosave("tick"), AUTOSAVE_TICK_MS);
+    const autosave = setInterval(() => {
+      this.followRoad();
+      this.autosave("tick");
+    }, AUTOSAVE_TICK_MS);
     this.stops.push(() => clearInterval(autosave));
     this.autosave("tick");
     if (this.monitor) {
@@ -256,7 +294,7 @@ export class RaceEngine {
       this.stops.push(() => clearInterval(id));
     }
     this.stops.push(window.coach.onCoachDelta(({ requestId, text }) => this.questions.onDelta(requestId, text)));
-    if (this.demo) this.stops.push(this.demo.play((sample) => this.onDemoSample(sample)));
+    if (this.demo) this.stops.push(this.demo.play((sample) => this.onDemoSample(sample), this.onChange));
     else this.followRide();
   }
 
@@ -298,7 +336,10 @@ export class RaceEngine {
   }
 
   stop(): void {
-    if (!this.stopped) this.finalTrace = this.trace();
+    if (!this.stopped) {
+      this.finalTrace = this.trace();
+      this.followRoad();
+    }
     this.stopped = true;
     this.stops.forEach((s) => s());
     this.stops = [];
@@ -419,8 +460,13 @@ export class RaceEngine {
     return this.mode === "ride" ? undefined : this.demo.progress(this.raceDistanceM);
   }
 
-  private selfFromSauce(now: number) {
-    return this.rivalsSnapshot && now - this.rivalsSnapshot.updatedAtMs < 15_000 ? this.rivalsSnapshot.self : undefined;
+  private selfFromSauce(now: number): RivalsSnapshot["self"] {
+    if (!this.rivalsSnapshot || now - this.rivalsSnapshot.updatedAtMs >= 15_000) return undefined;
+    const { self, updatedAtMs } = this.rivalsSnapshot;
+    if (self?.remainingM === undefined) return self;
+    // While Sauce is silent, the distance to go moves on: it would stand still, then jump once Sauce is given up.
+    const riddenM = ((self.speedKmh ?? 0) / 3.6) * (Math.max(0, now - updatedAtMs) / 1000);
+    return { ...self, remainingM: Math.max(0, self.remainingM - riddenM) };
   }
 
   /** Recent in-game speed (km/h; last ~16 s live, 30 s in the demo), undefined when the source is too old. */
@@ -433,15 +479,28 @@ export class RaceEngine {
     return (this.demo ?? this.distance).doneM();
   }
 
-  /** The route profile and the rider's place on it, undefined in the demo and when unknown. */
+  /** The route profile and the rider's place on it, undefined when unknown. */
   courseContext(): CourseContext | undefined {
-    return this.distance.courseContext();
+    return (this.demo ?? this.distance).courseContext();
+  }
+
+  private followRoad(): void {
+    const remainingM = this.progress()?.remainingM;
+    // The distance to go can fall silent after the finish: the race is still over.
+    const arrived = remainingM === undefined ? this.arrived : remainingM <= 0;
+    if (arrived && this.arrived) return;
+    this.arrived = arrived;
+    const doneM = this.demo?.doneM();
+    const stretch = this.demo ? doneM !== undefined && { distanceM: doneM } : this.distance.ridden();
+    if (stretch) this.stretch = stretch;
   }
 
   /** Elapsed race time, in seconds (file time in the demo). */
   elapsedS(): number {
     if (this.demo) return this.demo.t ?? 0;
-    return (Date.now() - this.distance.clockStartMs) / 1000;
+    // Joining a ride under way, its start is only known once the game's file is read.
+    if (this.raceStart.ms !== this.distance.clockStartMs) this.raceStart = this.raceStartAt(Date.now());
+    return this.clock.now() - this.raceStart.t;
   }
 
   /**
@@ -449,7 +508,8 @@ export class RaceEngine {
    * and stay silent while the coach speaks, the rider asks or records, or an answer has just come.
    */
   private checkAlerts(): void {
-    if (!this.monitor) return;
+    // Past the finish line of the demo, the made-up rider has no more signal to lose.
+    if (!this.monitor || (this.isTour && this.progress()?.finished)) return;
     const nowMs = Date.now();
     const { power, hr, cadence } = this.readings.snapshot(nowMs);
     const live = buildLiveFacts({
@@ -492,10 +552,10 @@ export class RaceEngine {
   /**
    * Saves the race in progress, so a crash, a quit or a restart does not lose it: every AUTOSAVE_INTERVAL_MS, and at
    * once on a question, an answer, an alert or a correction. Nothing once the race is over; a failed write is retried
-   * on the next one, and the race window says so when it keeps failing.
+   * on the next one, and the race window says so when it keeps failing. The demo is never saved.
    */
   private autosave(reason: AutosaveReason): void {
-    if (this.stopped || !this.autosaveThrottle.due(Date.now(), reason)) return;
+    if (this.stopped || this.isTour || !this.autosaveThrottle.due(Date.now(), reason)) return;
     try {
       void window.coach.autosaveRace(this.inProgress()).then(() => this.autosaved(true), () => this.autosaved(false));
     } catch {
@@ -558,6 +618,7 @@ export class RaceEngine {
   /** Journal saved on the computer: summary, advice and curves. */
   journal(): RaceJournal {
     const trace = this.trace();
+    const road = this.stretch ? riddenRoad(this.stretch) : this.savedRoad;
     return {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
@@ -577,6 +638,7 @@ export class RaceEngine {
         })),
       }),
       ...(trace && { trace }),
+      ...(road && { road }),
     };
   }
 
@@ -603,7 +665,7 @@ export class RaceEngine {
       speedKmh: this.liveSpeedKmh(),
       elapsedS: this.elapsedS(),
       doneM: this.doneM(),
-      gradePct: this.distance.gradePct(),
+      gradePct: (this.demo ?? this.distance).gradePct(),
       progress: this.progress(),
       course: this.courseContext(),
       rivals: this.rivalsSnapshot,

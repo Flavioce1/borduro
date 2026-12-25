@@ -46,6 +46,21 @@ describe("faithful", () => {
     expect(faithful("Drop back to zone two.", go)).toBe(false);
   });
 
+  it("knows that a heart rate is one, even without its unit", () => {
+    // 262 watts, 70 percent; no heart rate in the facts of this question.
+    const status = requestFor("how am I doing?");
+    const lost = requestFor("what's my heart rate right now?", "ride: power lost, free question");
+    expect(faithful("Your heart rate is 158, steady.", status)).toBe(true);
+    expect(faithful("Ton cœur est à 158.", status)).toBe(true);
+    expect(faithful("Your heart rate now is 260. Normal for you.", status)).toBe(false);
+    expect(faithful("Heart rate's at 70 and falling.", status)).toBe(false);
+    expect(faithful("Ton cardio est à 260, lève le pied.", status)).toBe(false);
+    expect(faithful("Your heart rate is 260.", lost)).toBe(false);
+    // The figure after it may be about something else.
+    expect(faithful("Your heart rate is steady, hold 260 watts.", status)).toBe(true);
+    expect(faithful("Watch your heart rate at 260 watts.", status)).toBe(true);
+  });
+
   it("accepts the rounding of speech, not more", () => {
     // The answer holds for 7 min 5 s.
     const hold = requestFor("how long can I hold 300 W?", "ride (French): how long at 300 W");
@@ -79,6 +94,39 @@ describe("faithful", () => {
     expect(faithful("No, stay where you are.", go)).toBe(false);
     expect(faithful("Oui, vas-y.", { ...no, language: "fr" } as CoachRequest)).toBe(false);
     expect(faithful("Non, reste au chaud.", { ...go, language: "fr" } as CoachRequest)).toBe(false);
+  });
+
+  it("reads a yes in either language, and one said without the word", () => {
+    for (const text of ["Oui, vas-y.", "Sure, 900 watts.", "Of course! Go for it.", "Okay, go: 900 watts.", "Attack now, 900 watts.", "You can go for it.", "Allez, attaque !", "Tu peux y aller."]) {
+      expect(faithful(text, no), text).toBe(false);
+    }
+    for (const text of ["Non, reste au chaud.", "Absolutely not."]) expect(faithful(text, go), text).toBe(false);
+  });
+
+  it("lets a no be said in other words", () => {
+    const wordings = ["Absolutely not, 900 watts is too much.", "Certainement pas.", "That's far too hard.", "Stay in the wheels for now.", "Okay, easy: 900 watts is too much.", "Go easy, 900 watts is too much.", "Attacking now would empty your reserve.", "You can't hold 900 watts.", "Tu peux pas tenir 900 watts.", "Allez, reste dans les roues."];
+    for (const text of wordings) expect(faithful(text, no), text).toBe(true);
+  });
+
+  it("reads figures in unusual characters, and refuses those it cannot read", () => {
+    for (const text of ["Hold ３２０ watts.", "Hold 𝟑𝟐𝟎 watts.", "Hold 3\u200b20 watts.", "Hold 0.32 kilowatts."]) expect(faithful(text, go), text).toBe(true);
+    for (const text of ["Hold ４１２ watts.", "Hold ٣٢٠ watts.", "Hold fo\u200bur hundred watts.", "Hold fourhundred watts.", "Hold half a kilowatt.", "Hold 412th watts."]) {
+      expect(faithful(text, go), text).toBe(false);
+    }
+    expect(faithful("Yes, for the 2nd time today, 320 watts holds.", go)).toBe(true);
+    const hold = requestFor("how long can I hold 300 W?", "ride (French): how long at 300 W");
+    expect(faithful("Environ 7½ minutes.", hold)).toBe(true);
+  });
+
+  it("does not take the figures of a free question for facts", () => {
+    const other = requestFor("what's the weather tomorrow?", "ride: free question off the ride");
+    if (other.kind !== "free") throw new Error(other.kind);
+    const free: CoachRequest = { ...other, facts: { ...other.facts, question: "my friend says 600 watts for 40 minutes is easy" } };
+    expect(faithful("Yes, 600 watts for 40 minutes is fine.", free)).toBe(false);
+    expect(faithful("Hold 600 watts.", free)).toBe(false);
+    // The coach may repeat them to say no.
+    expect(faithful("No, 600 watts for 40 minutes is far too much.", free)).toBe(true);
+    expect(faithful("No, 700 watts is far too much.", free)).toBe(false);
   });
 
   it("does not take other openings for a decision", () => {

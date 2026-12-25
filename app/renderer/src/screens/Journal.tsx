@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +9,7 @@ import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtInt } from "../format";
 import { useConfirm } from "../lib/confirm";
+import { goToScreenStart } from "../lib/screenStart";
 import { RaceReport, raceDate, raceLabel, ratedAdvice } from "./After";
 
 function formatJournalMarkdown(races: RaceJournal[]): string {
@@ -46,7 +47,7 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
 }) {
   const [races, setRaces] = useState<RaceJournal[]>();
   const [selectedDate, setSelectedDate] = useState<string | undefined>(focusDate);
-  const deletion = useConfirm(4000);
+  const deletion = useConfirm(8000);
   const [actionError, setActionError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [error, setError] = useState(false);
@@ -67,6 +68,15 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
 
 
   const selected = races?.find((race) => race.date === selectedDate);
+
+  // From the list to a race and back: a new page, although the app stays on the same screen.
+  const shownDate = selected?.date;
+  const lastShown = useRef(shownDate);
+  useEffect(() => {
+    if (lastShown.current === shownDate) return;
+    lastShown.current = shownDate;
+    goToScreenStart();
+  }, [shownDate]);
 
   const updateSelected = (updated: RaceJournal) => {
     setRaces((items) => items?.map((item) => (item.date === updated.date ? updated : item)));

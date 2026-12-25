@@ -8,6 +8,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Summary": "Récapitulatif",
   "A few steps to set up Borduro. Everything can be changed later in Settings.":
     "Quelques étapes pour configurer Borduro. Tout reste modifiable ensuite dans les réglages.",
+  "done": "terminé",
   "Setup steps": "Étapes de configuration",
   "Step {n} of {total}": "Étape {n} sur {total}",
   "Add Zwift rides or connect Strava to build your profile.": "Ajoute des sorties Zwift ou connecte Strava pour calculer ton profil.",
@@ -33,7 +34,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Automatic ({voice})": "Automatique ({voice})",
   "Automatic": "Automatique",
   "For a more natural voice, download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Then pick it here.": "Pour une voix plus naturelle, télécharge une voix améliorée ou Premium : Réglages Système → Accessibilité → Contenu énoncé → Voix du système → Gérer les voix. Choisis-la ensuite ici.",
-  "For a more natural voice, add a voice in Windows Settings → Time & language → Speech. Then pick it here.": "Pour une voix plus naturelle, ajoute une voix dans Paramètres Windows → Heure et langue → Voix. Choisis-la ensuite ici.",
+  "Windows has no voice for your language: one made for another language reads the answers. Download the natural voice, or add a voice in Windows Settings → Time & language → Speech, then restart Borduro.":
+    "Windows n’a pas de voix française : une voix faite pour une autre langue lit les réponses. Télécharge la voix naturelle, ou ajoute une voix dans Paramètres Windows → Heure et langue → Voix, puis relance Borduro.",
   "Test the voice": "Tester la voix",
   "Ask questions out loud during the race. Speech is transcribed on this computer and the recording is deleted right away.":
     "Pose tes questions à voix haute pendant la course. La parole est transcrite sur cet ordinateur et l’enregistrement est supprimé aussitôt.",

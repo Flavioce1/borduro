@@ -17,6 +17,7 @@ import { PageHeading, ZwiftMark } from "../components/Shell";
 import { ScreenReaderState, screenNotice, useScreenReader } from "../components/ScreenReaderPanel";
 import { TrainerHero } from "../components/TrainerHero";
 import { clock, fmtDecimal, fmtDuration, fmtInt, fmtKm, parsePositive } from "../format";
+import { useConfirm } from "../lib/confirm";
 import type { RaceSource } from "../race/engine";
 import { ProfilePreview } from "./Profile";
 
@@ -24,7 +25,8 @@ import { ProfilePreview } from "./Profile";
 export interface InProgressOffer {
   race: Extract<PendingRace, { kind: "resumable" }>;
   resuming: boolean;
-  error: boolean;
+  /** What went wrong with the last button pressed, or empty. */
+  error: string;
   onResume: () => void;
   onSave: () => void;
   onDiscard: () => void;
@@ -33,7 +35,7 @@ export interface InProgressOffer {
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onProfile, inProgress }: {
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onDemo, onProfile, inProgress }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
@@ -48,6 +50,8 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   mode?: RideMode;
   onModeChange?: (mode: RideMode) => void;
   onStart: (source: RaceSource, raceDistanceM: number, mode: RideMode) => void;
+  /** Tries the coach on a made-up race, without a home trainer. */
+  onDemo?: () => void;
   onProfile: () => void;
   inProgress?: InProgressOffer;
 }) {
@@ -213,7 +217,11 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
 
   return (
     <>
-      <PageHeading title={ride ? t("Prepare a ride") : t("Prepare a race")} />
+      <PageHeading
+        title={ride ? t("Prepare a ride") : t("Prepare a race")}
+        // Not over a ride under way: the race window would then show made-up numbers next to the real ones.
+        actions={onDemo && !riding && <Button type="button" variant="outline" size="sm" data-sfx="none" onClick={onDemo}>{t("Try a demo")}</Button>}
+      />
       <div className="start-grid">
         <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile}>
           <TrainerHero />
@@ -311,12 +319,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
 
 /** "Resume the race in progress, 14.2 km to go": resume it, save it as finished, or discard it (with a confirmation). */
 function InProgressCard({ offer, canResume, now }: { offer: InProgressOffer; canResume: boolean; now: number }) {
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  useEffect(() => {
-    if (!confirmDiscard) return;
-    const id = setTimeout(() => setConfirmDiscard(false), 4000);
-    return () => clearTimeout(id);
-  }, [confirmDiscard]);
+  const discard = useConfirm(4000);
   const { race } = offer;
   const ride = race.mode === "ride";
   const title = ride
@@ -340,11 +343,11 @@ function InProgressCard({ offer, canResume, now }: { offer: InProgressOffer; can
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={offer.onResume} disabled={!canResume || offer.resuming}>{t("Resume")}</Button>
         <Button type="button" size="sm" variant="outline" onClick={offer.onSave} disabled={offer.resuming}>{t("Save as finished")}</Button>
-        {confirmDiscard
-          ? <Button type="button" size="sm" variant="destructive" onClick={offer.onDiscard}>{t("Confirm discard")}</Button>
-          : <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDiscard(true)} disabled={offer.resuming}>{t("Discard")}</Button>}
+        {discard.armed
+          ? <Button type="button" size="sm" variant="destructive" onClick={() => discard.confirm(offer.onDiscard)} disabled={offer.resuming}>{t("Confirm discard")}</Button>
+          : <Button type="button" size="sm" variant="ghost" onClick={discard.arm} disabled={offer.resuming}>{t("Discard")}</Button>}
       </div>
-      {offer.error && <p className="text-sm text-destructive" role="alert">{ride ? t("Could not resume the ride.") : t("Could not resume the race.")}</p>}
+      {offer.error && <p className="text-sm text-destructive" role="alert">{offer.error}</p>}
     </section>
   );
 }

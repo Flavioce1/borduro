@@ -19,10 +19,10 @@ import { Metric } from "../components/Shell";
 import { StreamText } from "../components/StreamText";
 import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../format";
+import { AnswerReader, FRESH_MS } from "../race/answerReader";
 import type { RaceEngine, ResumeReport } from "../race/engine";
 import { VoiceRecorder } from "../race/recorder";
-import { completeSentences } from "../../../../src/coach/speechChunks";
-import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech, type SpokenStream } from "../race/speech";
+import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
 import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
 import { useConfirm } from "../lib/confirm";
@@ -31,7 +31,6 @@ import { useConfirm } from "../lib/confirm";
 export function verdictWord(verdict: Verdict): string {
   return verdict === "go" ? t("Yes") : verdict === "partial" ? t("Partly") : t("No");
 }
-const FRESH_MS = 60_000;
 /** The alert's cue plays first; the voice starts once it has rung (speech cuts any interface sound). */
 const ALERT_CUE_MS = 420;
 
@@ -73,7 +72,11 @@ export function alertTitle(rule: string): string {
 function microphoneProblem(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === "NotFoundError") return t("No microphone found. Plug one in, then try again.");
-    if (error.name === "NotAllowedError") return t("Borduro may not use the microphone: allow it in the system's privacy settings.");
+    if (error.name === "NotAllowedError") {
+      return window.coach.platform === "win32"
+        ? t("Borduro may not use the microphone: allow it for desktop apps in Windows Settings → Privacy & security → Microphone.")
+        : t("Borduro may not use the microphone: allow it in the system's privacy settings.");
+    }
     return t("Microphone unavailable.");
   }
   return error instanceof Error ? error.message : t("Microphone unavailable.");
@@ -99,18 +102,18 @@ export function Race({
   const [typing, setTyping] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [riderFilter, setRiderFilter] = useState<"all" | "ahead" | "group">("all");
-  const end = useConfirm(4000);
+  const end = useConfirm(8000);
   const [recalKm, setRecalKm] = useState("");
   const [shortcutWarning, setShortcutWarning] = useState(false);
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [voiceNotice, setVoiceNotice] = useState("");
   /** A handlebar remote key that could not be held when the race window opened. */
   const [remoteNotice, setRemoteNotice] = useState("");
+  const page = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const otherQuestion = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
-  /** The answer being read aloud: which exchange, what was already given to the voice, and whether it is all there. */
-  const spoken = useRef<{ atMs: number; stream: SpokenStream; said: string; ended: boolean } | undefined>(undefined);
+  const [reader] = useState(() => new AnswerReader(startSpeech));
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
 
   const stopAndTranscribe = useCallback(async () => {
@@ -178,8 +181,10 @@ export function Race({
       return prepareVoice();
     }
     stopSpeech();
-    if (spoken.current) spoken.current.ended = true;
-  }, [voiceEnabled]);
+    reader.silence();
+  }, [voiceEnabled, reader]);
+  // The start button is gone: the keyboard and the screen reader start from the race window.
+  useEffect(() => page.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     if (typing) input.current?.focus();
     else if (returnFocus.current) {
@@ -189,35 +194,9 @@ export function Race({
   }, [typing]);
 
   const last = engine.exchanges[0];
-  // The answer is read sentence by sentence while it streams in: the coach starts talking as soon as the first
-  // sentence is written, and the next ones are synthesized while it speaks.
   useEffect(() => {
-    // An answer restored with a resumed race was heard before the restart.
-    if (!voiceEnabled || !last || last.restored) return;
-    const done = last.ms !== undefined;
-    const text = done ? (last.text ?? last.quickText) : last.text;
-    if (!text) return;
-    let current = spoken.current?.atMs === last.atMs ? spoken.current : undefined;
-    if (current?.ended) return;
-    const ready = done ? text.trim() : completeSentences(text).complete;
-    if (current && !ready.startsWith(current.said)) {
-      // The final text differs from what streamed (a model that hid its reasoning late): read the final one.
-      if (!done) return;
-      current = undefined;
-    }
-    const rest = ready.slice(current?.said.length ?? 0);
-    if (!current) {
-      if (!rest.trim()) return;
-      current = { atMs: last.atMs, stream: startSpeech(), said: "", ended: false };
-      spoken.current = current;
-    }
-    current.stream.add(rest);
-    current.said = ready;
-    if (done) {
-      current.stream.end();
-      current.ended = true;
-    }
-  }, [voiceEnabled, last, last?.ms, last?.text]);
+    if (voiceEnabled && last) reader.follow(last);
+  }, [voiceEnabled, reader, last, last?.ms, last?.text]);
 
   // Each new answer is announced by the sound of its verdict: the only sound of a question, so the buttons
   // that ask stay silent (and so does the microphone button, whose sound would be recorded).
@@ -266,6 +245,11 @@ export function Race({
     lastRelief.current = reliefNow(course, progress && { distanceM: engine.raceDistanceM, remainingM: progress.remainingM });
   }
   const relief = lastRelief.current;
+  // The demo has been played: its review opens by itself, once the visitor is done asking and the coach has spoken.
+  const demoDone = engine.tourOver && !pending && !typing && voiceState === "idle" && !isSpeaking();
+  useEffect(() => {
+    if (demoDone) onFinish();
+  }, [demoDone]);
   // The game logged the finish: the end of the race is offered straight away.
   useEffect(() => {
     if (finished) end.arm();
@@ -285,6 +269,10 @@ export function Race({
   const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
   const verdict = alert ? undefined : last?.verdict;
   const shownAt = alert?.atMs ?? last?.atMs;
+  // Read by a screen reader: the verdict at once, then the whole sentence when it is complete, never word by word.
+  // With the coach's voice on, only the headline: two voices would read the same sentence over each other.
+  const announcement = shownAt === undefined || (!alert && last?.restored) ? ""
+    : voiceEnabled || pending || !text ? title : `${title}. ${text}`;
   const responseTime = last?.ms !== undefined && !last.refused ? fmtDecimal(last.ms / 1000) : undefined;
   const demo = engine.source.kind === "demo";
   const groupAhead = engine.groupAheadSummary();
@@ -324,9 +312,12 @@ export function Race({
 
   return (
     <main
+      ref={page}
+      tabIndex={-1}
+      aria-label={ride ? t("Ride in progress") : t("Race in progress")}
       className={expanded
-        ? "grid min-h-full bg-background text-foreground md:h-full md:grid-cols-[352px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]"
-        : "race-shell bg-background text-foreground"}
+        ? "grid min-h-full bg-background text-foreground md:h-full md:grid-cols-[352px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] outline-none"
+        : "race-shell bg-background text-foreground outline-none"}
       data-theme={raceDark ? "dark" : undefined}
     >
       <div className={expanded ? "race-shell min-w-0 md:overflow-y-auto" : "race-shell min-w-0 flex-1"}>
@@ -341,7 +332,7 @@ export function Race({
                 type="button"
                 variant={expanded ? "secondary" : "ghost"}
                 size="xs"
-                aria-pressed={expanded}
+                aria-expanded={expanded}
                 aria-label={`${riders.length > 0 ? riders.length : t("Peloton")}: ${expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables")}`}
                 onClick={toggleExpanded}
               >
@@ -352,7 +343,6 @@ export function Race({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-pressed={voiceEnabled}
                 aria-label={voiceEnabled ? t("Mute the coach") : t("Unmute the coach")}
                 onClick={onToggleVoice}
               >
@@ -362,7 +352,6 @@ export function Race({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-pressed={raceDark}
                 aria-label={raceDark ? t("Switch to light theme") : t("Switch to dark theme")}
                 onClick={onToggleDark}
               >
@@ -385,27 +374,28 @@ export function Race({
           aria-label={t("Coach advice")}
           data-verdict={fresh ? verdict : undefined}
           data-alert-rule={alert?.rule}
-          className="coach-stage flex flex-1 basis-0 flex-col overflow-y-auto px-4 py-3"
+          className="coach-stage flex flex-1 basis-0 flex-col overflow-y-auto px-4 py-2"
         >
           {shownAt !== undefined && <span key={shownAt} className="coach-wash" aria-hidden />}
           <div className="my-auto grid gap-2">
-            <div aria-live="polite">
-              <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
-                <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
-                <p className="coach-text mt-1.5 text-[15px]/5 wrap-anywhere">
-                  {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : t("Ask a question during the race.")}
-                </p>
-              </div>
+            <p className="sr-only" role="status" data-testid="advice-announcement">{announcement}</p>
+            <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
+              <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
+              <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
+                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : engine.isTour
+                  ? t("This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.")
+                  : t("Ask a question during the race.")}
+              </p>
             </div>
             {voiceState !== "idle" ? (
-              <p className="flex items-center gap-1.5 text-xs font-[560] text-foreground" role="status">
+              <p className="flex items-center gap-1.5 text-[13px] font-[560] text-foreground" role="status">
                 <Spinner />
                 {voiceState === "recording" ? t("Listening… ({shortcut} to send)", { shortcut: shortcutLabel("V") }) : t("Transcribing locally…")}
               </p>
             ) : voiceNotice ? (
-              <p className="text-xs text-muted-foreground" role="status">{voiceNotice}</p>
+              <p className="text-[13px] text-muted-foreground" role="status">{voiceNotice}</p>
             ) : shownAt !== undefined && (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 {pending && <Spinner />}
                 {alert && `${t("The coach spoke first")} · `}
                 {!fresh ? t("Old advice · ask again")
@@ -413,19 +403,19 @@ export function Race({
                   : ageMs < 5000 ? t("Just now") : t("{duration} ago", { duration: fmtDuration(ageMs / 1000) })}
               </p>
             )}
-            {engine.unsaved && <p className="text-xs text-muted-foreground" role="alert" data-testid="unsaved-notice">{t("This race is not being saved: check the free space on the disk. The coach carries on.")}</p>}
-            {remoteNotice && <p className="text-xs text-muted-foreground" role="status">{remoteNotice}</p>}
-            {resumeNotice && <p className="text-xs text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
+            {engine.unsaved && <p className="text-[13px] text-muted-foreground" role="alert" data-testid="unsaved-notice">{t("This race is not being saved: check the free space on the disk. The coach carries on.")}</p>}
+            {remoteNotice && <p className="text-[13px] text-muted-foreground" role="status">{remoteNotice}</p>}
+            {resumeNotice && <p className="text-[13px] text-muted-foreground" role="status" data-testid="resume-notice">{resumeNotice}</p>}
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-3 border-t px-4 py-2.5" aria-label={t("Key measures")}>
+        <section className="race-key grid grid-cols-2 gap-3 border-t px-4 py-2" aria-label={t("Key measures")}>
           <Metric label={t("W′ reserve")} value={<AnimatedNumber value={reserve} format={fmtInt} />} unit="%">
             <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve) / 100 } as CSSProperties} /></div>
-            {reserve < 0 && <p className="text-xs text-muted-foreground">{t("Beyond your profile")}</p>}
+            {reserve < 0 && <p className="text-[13px] text-muted-foreground">{t("Beyond your profile")}</p>}
           </Metric>
           <Metric label={t("Power · 30 s")} value={<AnimatedNumber value={avg30} format={fmtInt} />} unit="W">
-            <p className="text-xs text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
+            <p className="text-[13px] text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
           </Metric>
         </section>
         <section className="grid grid-cols-3 gap-2 border-t px-4 py-2" aria-label={t("Live measures")}>
@@ -670,7 +660,7 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
           <Button
             type="button"
             variant="link"
-            className="h-auto min-w-0 shrink justify-start p-0 text-left text-xs font-[600]"
+            className="h-auto min-h-6 min-w-0 shrink justify-start p-0 text-left text-xs font-[600]"
             onClick={onInspect}
             title={t("Ask the coach how strong this rider is")}
             data-sfx="none"
@@ -746,7 +736,7 @@ function LiveValue({ label, reading, unit }: { label: string; reading: Reading; 
   return (
     <div className="min-w-0">
       <p className="metric-label">{label}</p>
-      <p className={ok ? "live-value" : "pt-1 text-xs text-muted-foreground"}>
+      <p className={ok ? "live-value" : "pt-1 text-[13px] text-muted-foreground"}>
         {ok ? <AnimatedNumber value={reading.value} format={fmtInt} /> : readingText(reading)}
         {ok && <span className="metric-unit">{unit}</span>}
       </p>

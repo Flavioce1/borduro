@@ -11,13 +11,22 @@ shopt -s nullglob
 images=(dist/*.dmg)
 if [ "${#images[@]}" -eq 0 ]; then echo "No .dmg in dist/." >&2; exit 1; fi
 
+# macOS can look into a volume just mounted (Spotlight, its malware scan) and refuse to eject it for a few seconds.
+eject() {
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if hdiutil detach "$mount" >/dev/null 2>&1; then return; fi
+    sleep 2
+  done
+  hdiutil detach "$mount" >/dev/null
+}
+
 started=0
 for image in "${images[@]}"; do
   echo "== $image"
   hdiutil attach "$image" -nobrowse -readonly -mountpoint "$mount" >/dev/null
   rm -rf "$work/Borduro.app"
   ditto "$mount/Borduro.app" "$work/Borduro.app"
-  hdiutil detach "$mount" >/dev/null
+  eject
 
   codesign --verify --deep --strict --verbose=2 "$work/Borduro.app"
 

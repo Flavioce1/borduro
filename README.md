@@ -89,7 +89,8 @@ flowchart LR
    path uses the same prompt and the same validated facts ([`app/main/directLlm.ts`](app/main/directLlm.ts)).
    Reasoning models work too: their thinking is never shown or read aloud, only the answer.
 
-More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
+More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md). The models against published studies, and their limits:
+[docs/PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
 ## Features
 
@@ -124,6 +125,8 @@ More detail: [docs/AI-DESIGN.md](docs/AI-DESIGN.md).
   silently if the natural voice is not downloaded or fails. A second natural voice, Pocket TTS (~121 MB for one language), can be chosen instead.
 - Peloton mode (optional): group clustering, bridge-or-stay and rival assessment.
 - Post-race review: rate each piece of advice and each alert; a history of the races ridden with Borduro, with Markdown export.
+- An [image of the race to share](docs/images/share-image.jpg) (route, relief, distance, time, power), made on your computer: save it or copy it. Heart rate,
+  W/kg and weight stay off it unless you turn them on.
 - Desktop app for macOS and Windows (Electron, React), and a minimal self-hosted API server (access tokens, hourly quota, Dockerfile).
 - A designed interface in light and dark themes ([design system](docs/DESIGN-SYSTEM.md)): an original 3D home trainer
   on the start screen (an aero road bike on a direct-drive trainer, built in code, turning at your live cadence),
@@ -149,13 +152,20 @@ The API key lives on the server only and never ships with the desktop app.
 No server? In **Settings → Coach AI**, pick **Claude, with your API key**, **OpenAI-compatible API** (OpenAI,
 Mistral, Groq, OpenRouter…) or **Local AI**. For a local model, install [Ollama](https://ollama.com), run
 `ollama pull llama3.2`, then choose that model in Settings: **Save and ask a test question** checks it and lists
-the installed models. A small model without a thinking mode answers in about a second; a reasoning model
-(DeepSeek R1, Qwen 3) works too, but is slower, and only its answer is read aloud, never its thinking.
+the installed models. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway
+(DeepSeek R1) is slower, and only its answer is read aloud, never its thinking.
 
 Installers: `npm run dist:mac` (`.dmg`) and `npm run dist:win` (NSIS `.exe`). Server deployment and packaging
 details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Using the app
+
+**No home trainer?** Press **Try a demo** on the first screen. A made-up rider rides a made-up race of about 8 minutes, in
+real time: ask **Attack?** before and after the climb, and see the coach change its mind. It needs no sensor, no game
+and no AI key (without one, you get the answers computed by the code; with one, the model phrases them). Nothing of it
+is saved, neither in the history nor in your profile.
+
+<img src="docs/images/demo.jpg" alt="The demo in the race window: a made-up race on its climb, and the coach warning that the reserve is under 50 %" width="260">
 
 1. On first launch, **First-time setup** walks through nine short steps: language, Zwift rides folder (found
    automatically), weight and safety margin, Strava (optional), sensors, coach AI (server, own key or local model) with a test question, voice (spoken answers,
@@ -252,7 +262,7 @@ what it offers (progress, grade, course profile, event, riders nearby, ride hist
 | Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it (**untested**) |
 | Course profile | Estimated: your earlier rides on the same route, named in the game's log (**untested** in a live ride) | None | None |
 | Event distance | Sauce for Zwift (optional), or the route length in the log | None: the rider types the distance | None: the rider types the distance |
-| Riders nearby | Sauce for Zwift (optional), in memory only | None | None |
+| Riders nearby | Sauce for Zwift (optional), names never saved | None | None |
 | Ride history | FIT files in the Zwift folder | None (import FIT files or connect Strava) | None (import FIT files or connect Strava) |
 
 **Zwift** is read from the files it writes on the rider's computer ([`src/game/zwift.ts`](src/game/zwift.ts)).
@@ -341,12 +351,14 @@ locally and the audio file is deleted right away; the coach's voice is synthesiz
 race history. With your own key, the same facts go straight to the provider you chose; with a local model, nothing
 leaves the computer. API keys and the access token are encrypted with the system keychain, never sent back to the interface, and
 forgotten when you change the address they were saved for.
+**Settings → Your data** saves your races, imported rides and preferences to a file (never a key or a token), restores
+it, or erases everything Borduro keeps about you.
 See [docs/LEGAL.md](docs/LEGAL.md).
 
 ## Roadmap
 
-- Evaluation set: more situations, and live ratings from the race journal next to the offline scores
-  (synthetic scenarios and a script for local and cloud models are in [`scripts/coach-eval`](scripts/coach-eval)).
+- Evaluation set: live ratings from the race journal next to the offline scores
+  (49 synthetic scenarios and a script for local and cloud models are in [`scripts/coach-eval`](scripts/coach-eval)).
 - Live distance source that does not depend on the game's activity file.
 - Rouvy and MyWhoosh: checks on real rides, then their routes (GPX) and ride history.
 

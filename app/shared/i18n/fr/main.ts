@@ -32,6 +32,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
 
   // Ride history (app/main/history.ts)
   "No rides found in {dir}.": "Aucune sortie trouvée dans {dir}.",
+  "Borduro is not allowed to read {dir}.": "Borduro n’a pas l’autorisation de lire {dir}.",
   "No usable rides in {dir} ({n} unreadable file).": "Aucune sortie exploitable dans {dir} ({n} fichier illisible).",
   "No usable rides in {dir} ({n} unreadable files).": "Aucune sortie exploitable dans {dir} ({n} fichiers illisibles).",
 
@@ -57,6 +58,10 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
     "Moteur vocal pas encore compilé : lance npm run whisper:build, ou installe whisper-cpp.",
   "The speech engine could not start ({error}). Reinstall Borduro; if it still fails, install whisper-cpp.":
     "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si l’échec continue, installe whisper-cpp.",
+  "The speech engine could not start ({error}). Reinstall Borduro; if it still fails, check that your antivirus does not block whisper-cli.exe.":
+    "Le moteur vocal n’a pas pu démarrer ({error}). Réinstalle Borduro ; si l’échec continue, vérifie que ton antivirus ne bloque pas whisper-cli.exe.",
+  "This computer's processor is too old for voice questions (it has no AVX2). Ask with the buttons or the keyboard.":
+    "Le processeur de cet ordinateur est trop ancien pour les questions à la voix (il n’a pas l’AVX2). Pose tes questions avec les boutons ou le clavier.",
   "unexpected answer": "réponse inattendue",
   "Recording too short.": "Enregistrement trop court.",
   "No speech detected.": "Aucune parole détectée.",

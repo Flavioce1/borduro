@@ -8,10 +8,12 @@ import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
-import { buildFreeFacts, cleanQuestion, mentionsName, withoutNames, type FreeFacts } from "./free";
+import { buildFreeFacts, cleanQuestion, mentionsName, withoutRiders, type FreeFacts } from "./free";
+import { readable } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
+  boundedBalance,
   buildLiveFacts,
   cautions,
   decideZone,
@@ -28,6 +30,7 @@ import { parseQuestion, type ParsedQuestion } from "./questions";
 import { fitRiderFacts, type CoachRequest, type Mode } from "./request";
 import type { RiderFacts } from "./rider";
 import { buildStatusFacts, type StatusFacts } from "./status";
+import { saysUnwell, unwellText } from "./unwell";
 
 /** Default power increase when the question gives no number ("can I attack?"). */
 export const DEFAULT_ATTACK_DELTA_W = 100;
@@ -74,6 +77,8 @@ export interface AnswerContext {
 
 export type Prepared =
   | { kind: "refuse"; text: string }
+  /** Said as it is: no language model may reword it. */
+  | { kind: "alone"; text: string }
   /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
   | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
 
@@ -114,10 +119,11 @@ interface Situation {
 
 /**
  * Prepares the answer: parses the question, checks the data, computes the facts.
- * Returns either a refusal with its reason, or a request for the model plus an immediate text
+ * Returns a refusal with its reason, an answer to give as it is, or a request for the model plus an immediate text
  * (shown right away, and kept if the server does not respond).
  */
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
+  if (saysUnwell(readable(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
   const s = readSituation(question, ctx);
   // These two can do without a power reading.
   if (s.q.intent === "unknown") return answerFree(s);
@@ -240,8 +246,7 @@ function push(s: Situation, request: Extract<CoachRequest, { kind: "attack" | "b
 /** A question the rules do not recognize goes to the model with every fact: it may be about anything in the ride. */
 function answerFree(s: Situation): Prepared {
   const { ctx, language } = s;
-  const names = (ctx.rivals?.nearby ?? []).flatMap((r) => [r.name, r.firstName, r.lastName]).filter((n): n is string => !!n);
-  const text = cleanQuestion(withoutNames(s.question, names, s.fr ? "le coureur" : "the rider"));
+  const text = cleanQuestion(withoutRiders(s.question, ctx.rivals, language));
   if (!text) return refuse(helpText(language));
   const facts = buildFreeFacts(ctx.model, {
     question: text,
@@ -345,13 +350,19 @@ function answerBridge(s: Situation, rivals: RivalsSnapshot, powerNow: number): P
   return push(s, { kind: "bridge", facts }, bridgeText(facts, s.language));
 }
 
-/** The rider clicked in the table, else the one named in the question, else the closest one ahead. */
+const BEHIND = /\b(?:behind|(?:on|in) my (?:wheel|tail)|(?:chasing|following) me|derri[eè]re|dans ma roue|me (?:suit|colle|chasse|poursuit|rattrape))\b/iu;
+const IN_FRONT = /\b(?:ahead|in front|devant)\b/i;
+
+/** The rider clicked in the table, else the one named in the question, else the closest one on the side asked about: ahead, unless told. */
 function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
   const { ctx, language } = s;
+  const behind = BEHIND.test(s.question) && !IN_FRONT.test(s.question);
+  const { closestAhead, closestBehind } = clusterRivals(rivals.nearby);
   const target =
     (ctx.targetRiderId ? rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
     rivals.nearby.find((r) => mentionsName(s.question, [r.name, r.firstName])) ??
-    clusterRivals(rivals.nearby).closestAhead;
+    (behind ? closestBehind : closestAhead);
+  if (!target && behind) return refuse(s.fr ? "Aucun coureur détecté derrière toi." : "No rider detected behind you.");
   if (!target) return refuse(s.fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you.");
   const facts = assessRival({ rider: target, myCpW: ctx.model.cp, myWeightKg: ctx.weightKg, language });
   return ready(s, { kind: "rival", facts }, rivalText(facts, language));
@@ -386,7 +397,7 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
     clock,
     ctx.rider,
   );
-  facts.balancePercent = Math.round(facts.balancePercent);
+  facts.balancePercent = boundedBalance(facts.balancePercent);
   facts.attackSeconds = Math.min(Math.round(facts.attackSeconds), MAX_DURATION_S);
   facts.remainingS = Math.min(facts.remainingS, MAX_DURATION_S);
   return push(s, { kind: "attack", facts }, attackText(facts, s.language));
@@ -396,7 +407,7 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
 function answerTimedAttack(s: Situation, targetPower: number, durationS: number): Prepared {
   const { ctx, remainingS, finishBasis } = s;
   const facts = decideForDuration(ctx.model, { balanceJ: ctx.balanceJ, hr: s.hrValue, remainingS }, targetPower, durationS, ctx.rider);
-  facts.balancePercent = Math.round(facts.balancePercent);
+  facts.balancePercent = boundedBalance(facts.balancePercent);
   facts.attackSeconds = Math.round(facts.attackSeconds);
   if (remainingS !== undefined && finishBasis) facts.finishBasis = finishBasis;
   return push(s, { kind: "attack", facts }, attackText(facts, s.language));
@@ -444,6 +455,9 @@ const fmtDecimal = (value: number, language: Language) => {
   const text = value.toFixed(1);
   return language === "fr" ? text.replace(".", ",") : text;
 };
+
+/** A gap in seconds, rounded by the facts: "14.4", "14,4" in French. */
+const fmtGap = (gapS: number, language: Language) => (language === "fr" ? String(gapS).replace(".", ",") : String(gapS));
 
 /** With a duration asked and a known finish, maxPowerToFinish is about the finish, not about that duration. */
 const toFinish = (f: CoachFacts) => f.targetDurationS !== undefined && f.remainingS !== f.targetDurationS;
@@ -504,6 +518,8 @@ export function holdText(f: HoldFacts, language: Language = "en"): string {
   if (f.holdS === undefined) {
     return fr ? `Oui : ${f.powerW} W ne vident pas ta réserve.` : `Yes: ${f.powerW} W doesn't drain your reserve.`;
   }
+  // Under half a second left: there is no duration to give.
+  if (f.holdS === 0) return fr ? "Non : ta réserve est vide, lève le pied." : "No: your reserve is empty, ease off.";
   const span = fmtDuration(f.holdS);
   if (fr) {
     if (f.verdict === "go") return `Oui : ${f.powerW} W pendant ${span} environ.`;
@@ -550,7 +566,8 @@ export function aheadText(f: AheadFacts, language: Language = "en"): string {
     if (f.finishInKm !== undefined) {
       return fr ? `Rien de marqué jusqu'à l'arrivée, dans ${km(f.finishInKm)} km.` : `Nothing steep before the finish, ${km(f.finishInKm)} km away.`;
     }
-    return fr ? `Rien de marqué sur les ${km(f.withinKm)} prochains km.` : `Nothing steep in the next ${km(f.withinKm)} km.`;
+    if (fr) return f.withinKm === 1 ? "Rien de marqué sur le prochain kilomètre." : `Rien de marqué sur les ${km(f.withinKm)} prochains km.`;
+    return `Nothing steep in the next ${km(f.withinKm)} km.`;
   }
   const grade = `${km(Math.abs(first.gradePct))}${fr ? " %" : "%"}`;
   const time = first.estS !== undefined ? (fr ? `, environ ${fmtDuration(first.estS)}` : `, about ${fmtDuration(first.estS)}`) : "";
@@ -565,22 +582,23 @@ export function aheadText(f: AheadFacts, language: Language = "en"): string {
 }
 
 export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
+  const gap = fmtGap(f.gapS, language);
   if (language === "fr") {
     if (f.verdict === "bridge") {
-      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (+${f.gapS} s), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
+      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (${gap} s d'écart), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
     }
     if (f.verdict === "wait") {
-      return `Partiel : le pont (+${f.gapS} s) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
+      return `Partiel : le pont (${gap} s d'écart) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
     }
-    return `Non : reste dans ton groupe, boucher +${f.gapS} s à ${f.bridgePowerW} W viderait ta réserve.`;
+    return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
   if (f.verdict === "bridge") {
-    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (+${f.gapS} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
+    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (a gap of ${gap} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
   }
   if (f.verdict === "wait") {
-    return `Partly: bridging (+${f.gapS} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
+    return `Partly: bridging (a gap of ${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
-  return `No: stay in your group, closing +${f.gapS} s at ${f.bridgePowerW} W would empty your reserve.`;
+  return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
 }
 
 export function rivalText(f: RivalFacts, language: Language = "en"): string {
@@ -596,7 +614,7 @@ export function rivalText(f: RivalFacts, language: Language = "en"): string {
     f.liveHr !== undefined ? `${f.liveHr} bpm` : undefined,
     f.category ? `cat. ${f.category}` : undefined,
   ].filter(Boolean);
-  const gap = f.gapS >= 0 ? `+${f.gapS}` : `${f.gapS}`;
+  const gap = `${f.gapS >= 0 ? "+" : ""}${fmtGap(f.gapS, language)}`;
   return `${levelText} (${gap} s${details.length ? ` · ${details.join(", ")}` : ""}).`;
 }
 

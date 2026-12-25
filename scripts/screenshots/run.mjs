@@ -6,11 +6,13 @@ import path from "node:path";
  * set. `npm run screenshots` builds first. Pass set names to retake only some: `node scripts/screenshots/run.mjs race`.
  * The committed images come from a 2x screen; on a 1x screen the main shots come out 1060 px wide instead of 1600.
  */
-const SETS = ["start", "setup", "dark", "race", "relief", "plan"];
+const SETS = ["start", "setup", "dark", "share", "race", "relief", "plan"];
+/** Only when named: the demo is played in real time up to its climb (4 minutes). */
+const ON_REQUEST = ["demo"];
 const wanted = process.argv.slice(2);
-const unknown = wanted.filter((set) => !SETS.includes(set));
+const unknown = wanted.filter((set) => ![...SETS, ...ON_REQUEST].includes(set));
 if (unknown.length > 0) {
-  console.error(`Unknown set: ${unknown.join(", ")}. Sets: ${SETS.join(", ")}.`);
+  console.error(`Unknown set: ${unknown.join(", ")}. Sets: ${[...SETS, ...ON_REQUEST].join(", ")}.`);
   process.exit(2);
 }
 

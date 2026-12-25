@@ -1,20 +1,23 @@
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { BackupMessage, CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, RestoreMessage, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withMaskedKeys, withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
+import { BACKUP_EXTENSION, BackupError, restoreBackup, writeBackup } from "./backup";
 import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
 import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
-import { computeProfile, importFitFiles, listRides, loadRide } from "./history";
-import { alwaysOnTopLevel, defaultActivitiesDir, hiddenMenu } from "./platform";
+import { eraseIfRequested, requestErase } from "./erase";
+import { computeProfile, importFitFiles, listGameRides, listRides, loadRide } from "./history";
+import { alwaysOnTopLevel, hiddenMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
+import { imageFileName, pngBytes } from "./shareImage";
 import { RaceWindow } from "./raceWindow";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
@@ -27,7 +30,7 @@ import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
 import { VoiceInput } from "./voiceInput";
 import { removeLeftRecordings, whisperThreads } from "./whisper";
-import { watchZwift } from "./zwift";
+import { followZwift, watchZwift } from "./zwift";
 import { migrateLegacyUserData } from "./userDataMigration";
 import { guardWindow } from "./windowGuard";
 import { reloadAfterCrash } from "./windowRecovery";
@@ -49,10 +52,11 @@ import { isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 // could otherwise act with the permissions the rider gave Borduro (microphone, screen).
 const devEnv: NodeJS.ProcessEnv = app.isPackaged ? {} : process.env;
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
+const legacyUserData = process.env.COACH_USER_DATA ? undefined : path.join(app.getPath("appData"), "coach-course");
 if (process.env.COACH_USER_DATA) app.setPath("userData", process.env.COACH_USER_DATA);
 // The project used to be called "coach-course": take over its data (settings, known sensors, race journal).
 // Tokens encrypted by the keychain under the old name can no longer be read: they must be entered again, once.
-else migrateLegacyUserData(path.join(app.getPath("appData"), "coach-course"), app.getPath("userData"));
+if (legacyUserData) migrateLegacyUserData(legacyUserData, app.getPath("userData"));
 
 // One Borduro at a time per user data folder: two would each keep the settings in memory and overwrite the other's.
 const firstInstance = app.requestSingleInstanceLock();
@@ -92,8 +96,24 @@ const getSettingsStore = () => {
   return settingsStore;
 };
 
-/** Rides folder: the user's setting, otherwise Zwift's own folder (Documents, or %LOCALAPPDATA% on recent Windows installs). */
-const ridesDir = () => getSettingsStore().get().activitiesDir || defaultActivitiesDir(app.getPath("documents"));
+let knownDocumentsDir: string | undefined;
+/** Asked once: Windows refuses to give a Documents folder that is on a missing drive or was deleted. */
+function documentsDir(): string {
+  if (knownDocumentsDir === undefined) {
+    try {
+      knownDocumentsDir = app.getPath("documents");
+    } catch {
+      knownDocumentsDir = path.join(app.getPath("home"), "Documents");
+    }
+  }
+  return knownDocumentsDir;
+}
+/** Rides folders: the one chosen in the settings, alone, otherwise Zwift's own. */
+const rideFolders = (): ZwiftFolders => {
+  const chosen = getSettingsStore().get().activitiesDir;
+  return chosen ? { live: chosen, earlier: [] } : zwiftFolders(documentsDir());
+};
+const ridesDir = () => rideFolders().live;
 const importedFitsDir = () => path.join(app.getPath("userData"), "imported-fits");
 const profileCacheFile = () => path.join(app.getPath("userData"), "fit-cache.json");
 const courseIndexFile = () => path.join(app.getPath("userData"), "course-index.json");
@@ -133,25 +153,36 @@ let lastCourse: CourseMessage | undefined;
 let stopWatcher: (() => void) | undefined;
 function startWatcher(win: BrowserWindow) {
   stopWatcher?.();
-  lastCourse = undefined;
-  stopWatcher = watchZwift(ridesDir(), {
-    onProgress: (m) => {
-      lastGameProgress = m;
-      if (!win.isDestroyed()) win.webContents.send("game:progress", m);
-    },
-    onRoute: (route) => {
-      lastZwiftRoute = route;
-      if (!win.isDestroyed()) win.webContents.send("game:route", route);
-    },
-    onNewRide: () => {
+  const send = (channel: string, message?: unknown) => {
+    if (!win.isDestroyed()) win.webContents.send(channel, message);
+  };
+  let first = true;
+  stopWatcher = followZwift(rideFolders, ({ live, earlier }) => {
+    lastCourse = undefined;
+    if (!first) {
       profileCache = undefined;
-      if (!win.isDestroyed()) win.webContents.send("profile:stale");
-    },
-    onCourse: (course) => {
-      lastCourse = course;
-      if (!win.isDestroyed()) win.webContents.send("game:course", course);
-    },
-  }, { courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
+      send("profile:stale");
+    }
+    first = false;
+    return watchZwift(live, {
+      onProgress: (m) => {
+        lastGameProgress = m;
+        send("game:progress", m);
+      },
+      onRoute: (route) => {
+        lastZwiftRoute = route;
+        send("game:route", route);
+      },
+      onNewRide: () => {
+        profileCache = undefined;
+        send("profile:stale");
+      },
+      onCourse: (course) => {
+        lastCourse = course;
+        send("game:course", course);
+      },
+    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg });
+  });
 }
 
 let stopRivals: (() => void) | undefined;
@@ -220,7 +251,7 @@ function createWindow(): BrowserWindow {
   // Windows and Linux would give the menu a bar of its own, even in the small race window.
   if (!devEnv.ELECTRON_RENDERER_URL) win.setMenuBarVisibility(false);
   const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
-  guardWindow(win.webContents, win.webContents.session, appUrl);
+  guardWindow(win.webContents, win.webContents.session, appUrl, () => process.platform === "win32" && systemPreferences.getMediaAccessStatus("microphone") === "denied");
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
@@ -325,8 +356,10 @@ const raceDir = () => path.join(app.getPath("userData"), "courses");
 ipcMain.handle("profile:get", () => {
   const current = getSettingsStore().get();
   profileCache ??= (async (): Promise<ProfileMessage> => {
+    const { live, earlier } = rideFolders();
     const [p, races] = await Promise.all([
-      computeProfile(ridesDir(), {
+      computeProfile(live, {
+        earlierDirs: earlier,
         safety: current.safety,
         windowDays: current.profileDays,
         extraDirs: [importedFitsDir()],
@@ -352,7 +385,8 @@ ipcMain.handle("profile:get", () => {
   return profileCache;
 });
 // Dev tool: COACH_DEMO_RIDE=latest plays back the newest Zwift ride so the automated UI test and the
-// README screenshots can drive a race without sensors. Normal use never sets it: the app offers no playback.
+// README screenshots can drive a race without sensors. Normal use never sets it: the only demo
+// the app offers is a made-up race (src/demo/demoRace.ts), never a recorded ride.
 ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
   if (process.env.COACH_DEMO_RIDE !== "latest") return null;
   const newest = listRides(ridesDir())[0];
@@ -378,11 +412,15 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => withMaskedKeys(getSettingsStore().get()));
 ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
-  const store = getSettingsStore();
-  const before = store.get();
   // These two name programs the app runs: they are set in the settings file only, never by the page.
   const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);
-  const after = store.update(allowed);
+  return applySettings(allowed, BrowserWindow.fromWebContents(event.sender));
+});
+/** Saves the change and has the running app follow it; returns the settings as the interface sees them. */
+function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Settings {
+  const store = getSettingsStore();
+  const before = store.get();
+  const after = store.update(patch);
   setLanguage(after.language);
   if (
     before.safety !== after.safety ||
@@ -391,7 +429,6 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   ) {
     profileCache = undefined;
   }
-  const win = BrowserWindow.fromWebContents(event.sender);
   if (win && before.activitiesDir !== after.activitiesDir) startWatcher(win);
   if (win && (before.rivalsEnabled !== after.rivalsEnabled || before.sauceUrl !== after.sauceUrl)) {
     syncRivalsWatcher(win);
@@ -399,7 +436,7 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   if (before.screenTrial && !after.screenTrial) void screenTrial.end();
   if (before.readGameScreen !== after.readGameScreen || before.screenTrial !== after.screenTrial) void screenReader.tick();
   return withMaskedKeys(after);
-});
+}
 ipcMain.handle("game:live", () => ({
   ...(lastGameProgress && { game: lastGameProgress }),
   ...(lastRivalsSnapshot && { rivals: lastRivalsSnapshot }),
@@ -422,13 +459,14 @@ ipcMain.handle("fits:import", async (event) => {
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   if (r.canceled || r.filePaths.length === 0) return { imported: 0 };
   const imported = await importFitFiles(r.filePaths, importedFitsDir());
-  if (imported > 0) profileCache = undefined;
+  if (imported === 0) throw new Error("None of the chosen files could be imported"); // shown by the screen that asked
+  profileCache = undefined;
   return { imported };
 });
 ipcMain.handle("setup:status", (): SetupStatus => {
-  const dir = ridesDir();
-  const total = listRides(dir).length + listRides(importedFitsDir()).length;
-  return { activitiesDir: dir, exists: fs.existsSync(dir), rides: total };
+  const { live, earlier } = rideFolders();
+  const total = listGameRides([live, ...earlier]).length + listRides(importedFitsDir()).length;
+  return { activitiesDir: live, exists: fs.existsSync(live), rides: total };
 });
 
 ipcMain.handle("race:save", (_event, journal: RaceJournal) => {
@@ -486,13 +524,94 @@ ipcMain.handle("journal:export", async (event, markdown: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
     title: t("Export race journal"),
-    defaultPath: path.join(app.getPath("documents"), "borduro-journal.md"),
+    defaultPath: path.join(documentsDir(), "borduro-journal.md"),
     filters: [{ name: "Markdown", extensions: ["md"] }],
   };
   const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
   if (r.canceled || !r.filePath) return undefined;
   await fs.promises.writeFile(r.filePath, markdown, "utf8");
   return r.filePath;
+});
+
+ipcMain.handle("image:save", async (event, png: unknown, name: unknown) => {
+  const bytes = pngBytes(png);
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const options = {
+    title: t("Save the image"),
+    defaultPath: path.join(app.getPath("pictures"), imageFileName(name)),
+    filters: [{ name: "PNG", extensions: ["png"] }],
+  };
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (r.canceled || !r.filePath) return undefined;
+  await fs.promises.writeFile(r.filePath, bytes);
+  return r.filePath;
+});
+ipcMain.handle("image:copy", async (_event, png: unknown) => {
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(pngBytes(png))], { type: "image/png" }) })]);
+});
+
+// The rider's data: the page only asks. The files are chosen in the system's own windows, opened from here.
+const backupFolders = () => ({ raceDir: raceDir(), importDir: importedFitsDir() });
+const backupFilter = () => [{ name: t("Borduro backup"), extensions: [BACKUP_EXTENSION] }];
+ipcMain.handle("data:backup", async (event): Promise<BackupMessage | undefined> => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  const options = {
+    title: t("Save a backup"),
+    defaultPath: path.join(documentsDir(), `borduro-${day}.${BACKUP_EXTENSION}`),
+    filters: backupFilter(),
+  };
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+  if (r.canceled || !r.filePath) return undefined;
+  try {
+    return { ok: true, file: r.filePath, ...(await writeBackup(r.filePath, getSettingsStore().get(), backupFolders())) };
+  } catch (error) {
+    console.error("Backup not written:", error);
+    return {
+      ok: false,
+      message: error instanceof BackupError
+        ? t("There is too much data for one backup.")
+        : t("Could not write the backup. Check the free space and that this folder can be written to."),
+    };
+  }
+});
+ipcMain.handle("data:restore", async (event): Promise<RestoreMessage | undefined> => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const options = { title: t("Restore a backup"), properties: ["openFile" as const], filters: backupFilter() };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const file = r.filePaths[0];
+  if (r.canceled || !file) return undefined;
+  try {
+    const { settings, ...counts } = await restoreBackup(file, backupFolders());
+    return { ok: true, settings: applySettings(settings, win), ...counts };
+  } catch (error) {
+    console.error("Backup not restored:", error);
+    if (!(error instanceof BackupError)) return { ok: false, message: t("The backup could not be read, or the disk is full. Some races may be missing: restore it again.") };
+    return {
+      ok: false,
+      message: error.reason === "newer" ? t("This backup comes from a newer Borduro. Update Borduro, then restore it. Nothing was changed.")
+        : error.reason === "too-large" ? t("This backup is too large to be read. Nothing was changed.")
+          : t("This file is damaged or is not a Borduro backup. Nothing was changed."),
+    };
+  } finally {
+    profileCache = undefined;
+  }
+});
+ipcMain.handle("data:erase", async () => {
+  if (raceWindow) throw new Error("A race is running");
+  await requestErase(app.getPath("userData"));
+  const { revoked } = await disconnectStrava();
+  if (!revoked) {
+    await dialog.showMessageBox({
+      type: "warning",
+      title: "Borduro",
+      message: t("Strava could not be told that Borduro no longer has access. Remove Borduro in your Strava settings, under My Apps."),
+    });
+  }
+  // The data goes at the next launch, before anything reads it (see erase.ts).
+  app.relaunch();
+  app.quit();
 });
 
 ipcMain.handle("coach:check", () => checkCoach(getSettingsStore().get()));
@@ -577,7 +696,7 @@ ipcMain.handle("strava:sync", (event) => {
   stravaSyncRun = run;
   return run;
 });
-ipcMain.handle("strava:disconnect", async () => {
+async function disconnectStrava(): Promise<{ revoked: boolean }> {
   const store = getStravaStore();
   const account = store.get().account;
   // Cancel any running sync and clear local data before deauthorizing so late responses cannot write it back.
@@ -588,7 +707,10 @@ ipcMain.handle("strava:disconnect", async () => {
   // The rides read so far are deleted too: Strava data stays only while access is granted.
   store.update({ account: undefined, rides: [], lastSyncMs: undefined });
   profileCache = undefined;
-  const revoked = account === undefined || (await revokeAccess(account));
+  return { revoked: account === undefined || (await revokeAccess(account)) };
+}
+ipcMain.handle("strava:disconnect", async () => {
+  const { revoked } = await disconnectStrava();
   return { ...stravaStatus(), revoked };
 });
 
@@ -878,12 +1000,16 @@ ipcMain.on("window:always-on-top", (event, on: boolean) => {
 
 void app.whenReady().then(async () => {
   if (!firstInstance) return;
+  setLanguage(languageFromLocale(app.getLocale()));
+  const notErased = await eraseIfRequested(app.getPath("userData"), legacyUserData);
+  if (notErased?.length) {
+    dialog.showErrorBox("Borduro", `${t("Some of your data could not be erased. Close the programs that use these files, then delete them yourself:")}\n\n${notErased.join("\n")}`);
+  }
   void removeLeftRecordings();
-  await removeUnfinishedWrites([app.getPath("userData"), raceDir()]);
+  await removeUnfinishedWrites([app.getPath("userData"), raceDir(), importedFitsDir()]);
   try {
     await loadStores();
   } catch (error) {
-    setLanguage(languageFromLocale(app.getLocale()));
     dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: error instanceof Error ? error.message : String(error) }));
     app.quit();
     return;

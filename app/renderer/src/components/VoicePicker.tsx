@@ -16,16 +16,20 @@ import {
   type NeuralVoiceStatus,
 } from "../../../shared/neuralVoice";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
-import { onVoicesChanged, resolveVoice, speak, voicesFor } from "../race/speech";
+import { onVoicesChanged, resolveVoice, speak, systemVoices, voicesFor } from "../race/speech";
 import { isHighQualityVoice } from "../race/voices";
 
-/** Where to download a more natural system voice, by system. */
-function upgradeHint(platform: string): string | undefined {
-  if (platform === "darwin") {
+/**
+ * What the rider can do about the system voices. macOS has better ones to download. Windows gives apps no better one, but
+ * it may have none for the rider's language: an English voice then reads French, which is hard to follow. A voice added
+ * is only seen after a restart.
+ */
+function systemVoiceHint(platform: string, voice: SpeechSynthesisVoice | undefined): string | undefined {
+  if (platform === "darwin" && voice && !isHighQualityVoice(voice)) {
     return t("For a more natural voice, download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Then pick it here.");
   }
-  if (platform === "win32") {
-    return t("For a more natural voice, add a voice in Windows Settings → Time & language → Speech. Then pick it here.");
+  if (platform === "win32" && !voice && systemVoices().length > 0) {
+    return t("Windows has no voice for your language: one made for another language reads the answers. Download the natural voice, or add a voice in Windows Settings → Time & language → Speech, then restart Borduro.");
   }
   return undefined;
 }
@@ -129,7 +133,7 @@ export function VoicePicker({ id, language, value, onChange }: {
   const auto = resolveVoice(language, "");
   const autoName = auto.kind === "neural" ? neuralVoiceLabel(neuralVoice(auto.id)!, language) : auto.name;
   const currentSystem = current.kind === "system" ? voices.find((voice) => voice.name === current.name) : undefined;
-  const hint = currentSystem && !isHighQualityVoice(currentSystem) ? upgradeHint(window.coach.platform) : undefined;
+  const hint = current.kind === "system" ? systemVoiceHint(window.coach.platform, currentSystem) : undefined;
   const known = value === "" || (isNeuralVoiceId(value) ? available.some(voice => voice.id === value) : voices.some((voice) => voice.name === value));
 
   return (

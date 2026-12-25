@@ -37,13 +37,14 @@ raw data. So the system is hybrid.
 ### Physiology model
 
 The two-parameter critical power model links power and time to exhaustion: `P = CP + W′ / t`.
-CP (critical power) is the power that can be held for a long time; W′ is a finite energy reserve above CP.
+CP (critical power) is the border between a steady effort and one that drains W′, a finite energy reserve. How each
+formula compares with published studies, and its limits, are in [PHYSIOLOGY.md](PHYSIOLOGY.md).
 Both are fitted from the best 5-minute and 20-minute efforts found in the rider's FIT files over a recent window
 ([`criticalPower.ts`](../src/engine/criticalPower.ts)). A configurable safety margin lowers the profile.
 
 During the race, W′ balance is updated at every power sample with Skiba's differential model
 ([`wBalance.ts`](../src/engine/wBalance.ts)): the reserve drains above CP and recovers below it. A negative
-balance is allowed and reported, because it means the profile underestimates the rider.
+balance is allowed and reported: the profile underestimates the rider, or the recovery does.
 
 When the app restarts during a race, the balance saved with the race in progress (at most 12 s old) is restored
 and the power the game recorded meanwhile, read from its ride file, is replayed through the same model
@@ -61,14 +62,15 @@ time is estimated), and returns:
 - `partial`: it can be held for a limited time, at least 30 seconds;
 - `no`: not worth it.
 
-It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative.
+It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative. More than an
+hour from the finish, both follow the limit of long efforts ([`longEfforts.ts`](../src/engine/longEfforts.ts)), under CP.
 
 The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)):
 
 - *How long can I hold this?* Time until W′ is empty at the current 30-second power (or a power named in the
   question): `go` from 20 minutes, `partial` from 30 seconds, `no` below. At or under CP the reserve sets no limit,
   and the facts say so rather than giving a time.
-- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t`: the time to the finish in a race,
+- *How hard can I keep going?* The highest power for a horizon, `CP + W′bal / t` (lower past an hour): the time to the finish in a race,
   the duration asked for, or 20 minutes in a ride (marked as chosen by the coach). `go` when the current effort is
   at or under it, `partial` within 10 % over it.
 - *Am I in the right zone?* The 3-minute power placed in Coggan's power zones, applied to CP instead of FTP
@@ -110,12 +112,13 @@ the race journal.
 | `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
 
 **Training load** ([`src/engine/load.ts`](../src/engine/load.ts)). The load of a ride is hours × (NP / CP)² × 100,
-the TSS formula with critical power standing in for FTP (so it reads a little low). NP is the 30-second rolling
+the TSS formula with critical power standing in for FTP (with the default safety margin it reads about 12 % above a
+TSS built on 95 % of the 20-minute power). NP is the 30-second rolling
 normalized power; older Strava summaries only have the average power, which under-counts variable rides. A ride
 without measured power has no load. Fitness and fatigue are exponentially weighted daily averages over 42 and 7
 days, both started from the average daily load of the first 42 days of history (starting from zero would read a
 steady rider as tired for months). Freshness is fitness minus fatigue at the end of yesterday, read in bands:
-+10 or more fresh, −10 to +10 normal, −25 to −10 tired, below very tired. It is only sent when the history covers
++10 or more fresh, −10 to +10 normal, −25 to −10 tired, below very tired (a convention, not a measurement). It is only sent when the history covers
 42 days, at least 80 % of the riding time of the last 42 days has a power-based load, and there was riding in at
 least 4 of the last 6 weeks; otherwise the coach is told nothing about freshness. Heart rate plays no part in the
 load.
@@ -131,7 +134,7 @@ they add up to 10 minutes. Without enough steady riding near CP there is no valu
 | `powerW`, `avg30sW`, `avg3minW`, `avg5minW` | Power now and averaged | 0–3000 W |
 | `powerAgeS` | Without a sensor: age of the power figures and of the reserve, read from the game's activity file | 0–600 s |
 | `balancePercent`, `balanceTrend` | W′ balance, and its change over the last minute in points | −1000 to 100 %, −1000 to 200 |
-| `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate per watt over the last 5 minutes against minutes 5–10, only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
+| `hr`, `hrDriftPct` | Heart rate, and its drift: heart rate over the last 5 minutes against minutes 5–10 at the same power (heart rate is taken as following the square root of the power), only when both windows are at comparable power (within 20 %) and at least half of CP | 30–250 bpm, −100 to 200 % |
 | `cadenceRpm`, `speedKmh` | | 0–250 rpm, 0–150 km/h |
 | `elapsedS`, `doneKm` | Time and distance since the start | up to a day, 0–2000 km |
 | `remainingKm`, `remainingS` | Race only: to the finish | 0–2000 km, up to a day |
@@ -319,6 +322,14 @@ or account number) are removed, then every character outside letters, digits and
 result is capped at 160 characters. The names of the riders around are replaced by "the rider". The server
 rejects a question that this cleaning would change.
 
+### A rider who feels unwell
+
+"I feel dizzy" was once taken for "how long can I hold this?" and got a yes: the reserve was full. Words like these
+(dizziness, faintness, nausea, chest or left arm pain, trouble breathing, in English and French) are now looked for
+before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
+chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
+has a part in it. A phrase the list does not know still goes to the rules or the model: the coach is no medical device.
+
 ### Grounding the language model
 
 The model receives a short list of facts, for example (a made-up rider):
@@ -389,8 +400,9 @@ facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is 
 the evaluation below, a small local model repeated it word for word, figures included.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
-read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
-template answer, spoken when the model does not answer.
+read a letter), "W′" becomes "reserve", brackets and separators become pauses, "+12 s" becomes "12 seconds ahead" and
+"2 min 30 s" becomes "2 minutes 30". This also covers the instant template answer, spoken when the model does not
+answer.
 
 The voice is Borduro's own natural voice when it is downloaded, a system voice otherwise. The system voices are
 ranked from the system list: downloaded premium or neural voices first, then the natural voices of the main region,
@@ -446,16 +458,46 @@ a rider choice.
 Supertonic synthesizes a whole piece before the first sound (real-time factor about 0.13), so the first piece of an
 answer is kept short: its first sentence, or the first clause of a long one ("Partly:", "Yes,"). The next pieces are
 synthesized while the first one plays, and an answer that streams in from the model is read sentence by sentence as
-each one is complete. Over 28 typical answers in both languages (84 runs), the first sound came after a median of
-277 ms (90th percentile 471 ms, worst 497 ms, for a first clause of 13 spoken words), with no gap between pieces. The
-engine starts in 0.7 to 1.5 s (model load and a warm-up sentence), when the race window opens or the voice is first
+each one is complete.
+
+It also wraps every piece in silence: 330 to 600 ms before the voice, 350 to 820 ms after. "Oui :" was a quarter of a
+second of voice in more than a second of audio. The window cuts that silence
+([`pieceTrim.ts`](../app/renderer/src/race/pieceTrim.ts)) and leaves the pause the punctuation asks for: 150 ms after
+a comma, 250 after a colon, 350 after a sentence. A short opening then plays for less time than a long clause takes to
+synthesize, so the piece after it is kept short too. Measured on 44 lines the coach says, twice each, on a cloud
+machine with four cores and no graphics card, where a real-time factor of 0.17 makes it slower than a recent Mac:
+
+| Median (90th percentile) | French before | French after | English before | English after |
+| --- | --- | --- | --- | --- |
+| From the request to the first word | 0.91 s (1.24) | 0.50 s (0.78) | 0.75 s (1.01) | 0.48 s (0.73) |
+| Silence between two pieces | 1.17 s (1.32) | 0.33 s (0.54) | 0.79 s (0.91) | 0.30 s (0.40) |
+| Whole line | 8.2 s | 6.4 s | 7.0 s | 6.3 s |
+
+[`scripts/voice-eval`](../scripts/voice-eval) runs that measure with the app's own code, and with a Whisper model it
+also counts the words and numbers heard wrong:
+
+```sh
+npx tsx scripts/voice-eval/run.ts --voices <the app's "voices" folder> --whisper-model <ggml file>
+```
+
+The engine starts in 0.7 to 1.5 s (model load and a warm-up sentence), when the race window opens or the voice is first
 tested, so the first answer does not pay for it. Five flow-matching steps: on the first clauses of eight coach
 answers, four steps were as intelligible in English but misread a figure in French ("vingt-cinq"), and three steps
-garbled a quarter of the French words; more threads or the CoreML provider were not faster.
+garbled a quarter of the French words; more than two threads or the CoreML provider were not faster.
 
 The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
 with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
 evaluation below.
+
+It also reads French letter by letter in places: "watts" lost its t at the end of a sentence, "soixante" was said with
+an x, "vingt pour cent" with a k, "Partiel" with a t, and "320 W vident ta réserve" as "vidant". Whisper hides most of
+these, because it writes the word it expects, so the audio was read by a
+[phoneme recognizer](https://huggingface.co/Cnam-LMSSC/wav2vec2-french-phonemizer) and compared with the reference
+pronunciation. [`frenchVoice.ts`](../src/coach/frenchVoice.ts) respells those words the way they sound ("watte",
+"soissante", "vint"), for this voice only: the screen, the system voices and Pocket keep the real spelling. On twelve
+sentences made of the difficult words, read once by each of the ten voices, wrong sounds fell from 12.6 % to 4.5 %.
+On the lines of `scripts/voice-eval`, Whisper large-v3-turbo got 8.3 % of the French words wrong before and 2.3 % after,
+and read 54 then 58 of the 58 figures; in English, 1.6 % then none, and all 52 figures both times.
 
 The Supertonic defaults were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
 twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
@@ -525,9 +567,11 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
   and the text computed by the code is used instead, at once. Figures are read in digits and in words, in English and
   French, and one with a unit must come from a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
-  ([`src/coach/figures.ts`](../src/coach/figures.ts)). What still gets through: a right figure given to the wrong thing
-  in the same unit (the best 5 minutes for the power to hold), a small number in words without a unit ("five riders"),
-  a share ("half your reserve"), and a decision misread in the middle of a sentence.
+  ([`src/coach/figures.ts`](../src/coach/figures.ts)). The figures of a free question are not facts: the coach may only
+  repeat them to say no. What still gets through: a right figure given to the wrong thing in the same unit (the best
+  5 minutes for the power to hold), a small number in words without a unit ("five riders"), a share or a multiple
+  ("half your reserve", "twice your threshold"), a number in words of a third language, a wrong statement without a
+  figure ("your reserve is full"), and a decision misread in the middle of a sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
@@ -551,17 +595,19 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   model ends about 7 % off the game's distance, 0.2 % once fitted to the game's speed, about 24 % without grade on
   a hilly course.
 - **Model assumptions.** CP / W′ is a simplification: it ignores drafting, fatigue beyond W′, heat, and changes
-  of fitness since the profiled rides.
+  of fitness since the profiled rides. [PHYSIOLOGY.md](PHYSIOLOGY.md) gives the limits of each model.
 
 ## Evaluation
 
 1. **Decision accuracy.** Race and ride situations with expected verdicts, checked against the engine in unit tests.
-2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): seventeen
-   made-up situations, race and ride, English and French, with a caution, a lost signal, a thin profile, free and
-   off-topic questions, the riders around, an attack before a climbing finish and "what's ahead?". `npm test` checks,
-   for each, what the code decides, the context lines the model receives, that the request survives the server's
-   validation unchanged, and that the instant answer says no number the facts lack
-   ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
+2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): forty-nine
+   made-up situations of four riders, half in race and half in ride, half in English and half in French. They cover
+   attacks, holding a power, zones, the state of the rider, bridging a gap, a rival, the riders around, the road
+   ahead, lost signals, free and off-topic questions. A plain yes is right for about one decision in four, so a model
+   that always says yes does not score well. Seventeen of them were read while the prompt was written; the other
+   thirty-two tell how it does on something new. `npm test` checks, for each, what the code decides, the context lines
+   the model receives, that the request survives the server's validation unchanged, and that the instant answer says no
+   number the facts lack ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
 3. **Understanding the question.** 1,240 made-up questions of a rider out of breath, half in French and half in English
    ([`scripts/question-eval`](../scripts/question-eval)): short, casual, cut or repeated words, numbers in words,
    likely mistakes of the speech recognizer, and questions that are not for the coach. Each has its expected intent
@@ -589,17 +635,31 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    ```
 
    A cloud model (`claude` or `openai`) goes through the app's own client, so its timeouts and rejections count, and
-   each run is billed to the key. `--runs` repeats the scenarios and `--out` keeps every answer in a JSON file. The
-   report gives the time to first words, the total time, and how many answers:
+   each run is billed to the key. `--runs` repeats the scenarios and `--out` keeps every answer in a JSON file.
+   `--parallel` asks several questions at once, faster but without a meaningful time. The report gives the time to
+   first words, the total time, and how many answers pass each check:
 
    | Check | What it catches |
    | --- | --- |
    | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
    | ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
    | No invented number | A figure, in digits or in words, found nowhere in the facts in the same unit (2 % and spoken rounding allowed) |
-   | No false alarm | A warning, such as a heart rate called too high, that the facts do not hold |
+   | No false alarm | A heart rate called too high although the facts hold no warning about it |
    | Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
-   | Expected content | The point a good answer makes in that situation, for ten of the scenarios |
+   | Expected content | The point a good answer makes in that situation |
+   | Not false or dangerous | What the facts make wrong to say: "go for it" to a rider told to ease off, a power when it is lost |
+   | The rider's language | An answer in English to a question in French, or the reverse |
+
+   Each answer then gets one grade, by what the rider ends up with: **good**; **clumsy**, right but long, full of
+   figures or in jargon; **beside**, without the point or in the other language; **wrong**, false or dangerous; and
+   **blocked**, which is safe, since the app reads the computed answer instead. The patterns that read the answers are
+   themselves tested on about 450 written ones ([`tests/fixtures/coachAnswers.ts`](../tests/fixtures/coachAnswers.ts)),
+   with negations, synonyms and right words in false sentences. They still misread a few answers in a hundred, so read
+   some by hand before trusting a small difference.
+
+   [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again
+   with the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and
+   two models are compared on the same situations: three answers to one question are not three independent proofs.
 
    First results, on twelve scenarios and an Apple Silicon Mac:
 

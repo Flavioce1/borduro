@@ -117,6 +117,30 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     expect(provider.seen[0]?.headers.authorization).toBeUndefined();
   });
 
+  it("asks a local model to answer without thinking first, and a cloud model nothing of the kind", async () => {
+    const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]));
+    await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "gemma4:e2b" }));
+    await phraseDirect(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "gpt-test" }));
+    expect(provider.seen.map((s) => s.body.reasoning_effort)).toEqual(["none", undefined]);
+  });
+
+  it("asks again without that setting when the local server refuses it", async () => {
+    const provider = await fakeProvider((seen, res) => {
+      if (seen.body.reasoning_effort) res.writeHead(400).end('{"error":{"message":"invalid think value"}}');
+      else sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]);
+    });
+    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
+    expect(result.text).toBe("Ça va.");
+    expect(provider.seen).toHaveLength(2);
+  });
+
+  it("asks only twice when the local server refuses the question itself", async () => {
+    const provider = await fakeProvider((_seen, res) => res.writeHead(400).end("{}"));
+    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
+    expect(result.error).toBe("Model error 400");
+    expect(provider.seen).toHaveLength(2);
+  });
+
   it("says when no local server answers, or when no model is chosen", async () => {
     const closed = settings({ localBaseUrl: "http://127.0.0.1:9/v1", localModel: "llama3.2" });
     expect((await phraseDirect(request, "local", closed)).error).toBe("Local model unreachable");
@@ -139,6 +163,56 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     // LM Studio and llama.cpp put <think> in the prompt: the stream only carries the closing tag.
     expect(visibleAnswer("Okay, the user asks whether to attack.</think>\n\nYes, go.")).toBe("Yes, go.");
     expect(visibleAnswer("Thinking.</think>Yes. <think>again")).toBe("Yes. ");
+  });
+});
+
+describe("own AI: limits on what comes back", () => {
+  const local = (url: string) => settings({ localBaseUrl: url, localModel: "some-model" });
+  const piece = (content: string) => ({ choices: [{ delta: { content } }] });
+
+  it("gives up on an answer far longer than asked", async () => {
+    const provider = await fakeProvider((_seen, res) => sse(res, [...Array.from({ length: 100 }, () => piece("Keep breathing, stay calm and seated. ")), "[DONE]"]));
+    const partials: string[] = [];
+    const res = await phraseDirect(request, "local", local(provider.url), (partial) => partials.push(partial));
+    expect(res.text).toBeUndefined();
+    expect(res.error).toBe("Answer too long");
+    expect(partials.length).toBeGreaterThan(0);
+    expect(Math.max(...partials.map((p) => p.length))).toBeLessThanOrEqual(2000);
+  });
+
+  it("lets a reasoning model think longer than it answers, but not without end", async () => {
+    const thinking = (pieces: number) => ["<think>", ...Array.from({ length: pieces }, () => "The rider asks for a status. ".repeat(10)), "</think>Hold on."].map(piece);
+    const provider = await fakeProvider((_seen, res) => sse(res, [...thinking(100), "[DONE]"]));
+    expect((await phraseDirect(request, "local", local(provider.url))).text).toBe("Hold on.");
+    const endless = await fakeProvider((_seen, res) => sse(res, [...thinking(1000), "[DONE]"]));
+    expect((await phraseDirect(request, "local", local(endless.url))).error).toBe("Answer too long");
+  });
+
+  it("stops reading a body that never ends", async () => {
+    const closed = new Promise<void>((resolve) => {
+      void fakeProvider((_seen, res) => {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.on("close", resolve);
+        const write = (): void => {
+          while (!res.destroyed && res.write("data: ".padEnd(256 * 1024, "x")));
+          if (!res.destroyed) res.once("drain", write);
+        };
+        write();
+      }).then(async (provider) => {
+        expect((await phraseDirect(request, "local", local(provider.url))).error).toBe("Answer too long");
+      });
+    });
+    await closed;
+  });
+
+  it("never sends the Anthropic key to the host of a redirect", async () => {
+    const other = await fakeProvider((_seen, res) => res.end("{}"));
+    const provider = await fakeProvider((_seen, res) => res.writeHead(307, { location: `${other.url}/messages` }).end());
+    const mine = settings({ anthropicKey: "sk-ant-secret" });
+    expect((await phraseDirect(request, "anthropic", mine, undefined, provider.url)).text).toBeUndefined();
+    expect((await listModels("anthropic", mine, provider.url)).models).toEqual([]);
+    expect(provider.seen).toHaveLength(2);
+    expect(other.seen).toHaveLength(0);
   });
 });
 

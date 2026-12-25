@@ -21,6 +21,7 @@ const UNITS: Unit[] = [
   { pattern: "km/h", en: ["kilometer per hour", "kilometers per hour"], fr: ["kilomètre-heure", "kilomètres-heure"] },
   { pattern: "kJ", en: ["kilojoule", "kilojoules"], fr: ["kilojoule", "kilojoules"] },
   { pattern: "km", en: ["kilometer", "kilometers"], fr: ["kilomètre", "kilomètres"] },
+  { pattern: "tr/min", en: ["revolution per minute", "revolutions per minute"], fr: ["tour par minute", "tours par minute"] },
   { pattern: "rpm", en: ["revolution per minute", "revolutions per minute"], fr: ["tour par minute", "tours par minute"] },
   { pattern: "bpm", en: ["beat per minute", "beats per minute"], fr: ["pulsation", "pulsations"] },
   { pattern: "min", en: ["minute", "minutes"], fr: ["minute", "minutes"] },
@@ -34,16 +35,19 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 interface Words {
   about: string;
+  to: string;
   percent: string;
   plus: string;
   minus: string;
   category: string;
   reserve: string;
+  ahead: string;
+  behind: string;
 }
 
 const WORDS: Record<Language, Words> = {
-  en: { about: "about", percent: "percent", plus: "plus", minus: "minus", category: "category", reserve: "reserve" },
-  fr: { about: "environ", percent: "pour cent", plus: "plus", minus: "moins", category: "catégorie", reserve: "réserve" },
+  en: { about: "about", to: "to", percent: "percent", plus: "plus", minus: "minus", category: "category", reserve: "reserve", ahead: "ahead", behind: "behind" },
+  fr: { about: "environ", to: "à", percent: "pour cent", plus: "plus", minus: "moins", category: "catégorie", reserve: "réserve", ahead: "devant", behind: "derrière" },
 };
 
 /** Units and percentages in full words ("230 W" becomes "230 watts"); everything else is left as it is. */
@@ -52,7 +56,7 @@ export function unitsInWords(text: string, language: Language = "en"): string {
   for (const unit of UNITS) {
     const [one, many] = unit[language];
     const pattern = new RegExp(String.raw`${NUMBER}\s?${escape(unit.pattern)}(?![\p{L}\d/])`, "gu");
-    out = out.replace(pattern, (_match, value: string) => `${value} ${Number(value.replace(",", ".")) === 1 ? one : many}`);
+    out = out.replace(pattern, (_match, value: string) => `${value} ${value === "1" ? one : many}`);
   }
   return out;
 }
@@ -68,14 +72,33 @@ export function toSpokenText(text: string, language: Language = "en"): string {
     .replace(/\bW[′'’]\s*(reserve|balance)\b/gi, words.reserve)
     .replace(/\b(réserve|reserve)\s*W[′'’]/gi, "$1")
     .replace(/\bW[′'’]/g, words.reserve)
+    // "1:30" is a duration, and the dash of "45–61 W" links two ends: read as a pause, it would give two figures.
+    .replace(/(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])/g, (_match, min: string, s: string) => {
+      const parts = [Number(min) && `${Number(min)} min`, Number(s) && `${Number(s)} s`].filter(Boolean);
+      return parts.join(" ") || "0 s";
+    })
+    // "1h05", and "20-min best", where the unit is not after a space.
+    .replace(/(?<![\p{L}\d])(\d{1,2})\s?h\s?(\d{2})(?!\d)/gu, (_match, h: string, min: string) => (Number(min) ? `${h} h ${Number(min)} min` : `${h} h`))
+    .replace(/(\d)-min(?!\p{L})/gu, "$1-minute")
+    // "5 min 0 s", copied from the facts by a model.
+    .replace(/(?<=\d min) 0 s(?![\p{L}\d])/gu, "")
+    .replace(/(?<=\d)(?:\s?–\s?|-)(?=\d)/g, ` ${words.to} `)
+    // A signed time is a gap to another rider: "plus twelve seconds" does not say who is ahead.
+    .replace(/(?<=^|[\s(])([+−-])\s?(\d+(?:[.,]\d+)?)\s?s(?![\p{L}\d])/gu, (_match, sign: string, s: string) => `${s} s ${sign === "+" ? words.ahead : words.behind}`)
     // Approximations and signs.
     .replace(/[≈~]\s*(?=\d)/g, `${words.about} `)
     .replace(new RegExp(String.raw`(^|[\s(])\+\s?(?=\d)`, "g"), `$1${words.plus} `)
     .replace(new RegExp(String.raw`(^|[\s(])[−-]\s?(?=\d)`, "g"), `$1${words.minus} `)
     .replace(/\bcat\.\s*/gi, `${words.category} `)
+    .replace(/(?<![\p{L}\d])([A-E])\+/gu, `$1 ${words.plus}`)
     .replace(/\bmax\b\.?/gi, "maximum");
 
-  return unitsInWords(out, language)
+  const spoken = unitsInWords(out, language);
+  return (language === "fr" ? spoken.replace(/\b(d|qu)e 1(?=\s\p{L})/giu, "$1'1") : spoken)
+    // "2 min 30 s" is said "two minutes thirty". Other seconds, or a figure right after, keep the word.
+    .replace(/(\d+ minutes?) (15|[2-5][05]) seconde?s(?!\s*\d)/g, "$1 $2")
+    // A unit away from its number: "les 10 prochains km".
+    .replace(/(?<![\p{L}\d])km(?![\p{L}\d/])/gu, language === "fr" ? "kilomètres" : "kilometers")
     // Separators meant for the eye become short pauses.
     .replace(/\s*[·•|—–]\s*/g, ", ")
     .replace(/\s*\(\s*/g, ", ")

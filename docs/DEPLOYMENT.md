@@ -53,11 +53,18 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
 - **macOS installer (`.dmg` + `.zip`):** `npm run dist:mac`
   - For Apple notarization: set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and the `Developer ID Application` certificate.
 - **One-click Windows installer (NSIS `.exe` + portable):** `npm run dist:win` (run on Windows or through GitHub Actions `windows-latest`).
+- **What goes into the app:** the built files in `out/`, the notices and the packages' license texts. `node_modules`
+  stays out, so a package the main process imports must be built into `out/` (`externalizeDeps` in
+  `electron.vite.config.ts`); CI starts each packaged app and would catch one left out.
 - **Natural voice runtime:** `pack` and `dist:*` first run `scripts/fetch-tts-runtime.mjs`, which puts the sherpa-onnx
   addon and its ONNX Runtime library for each target architecture in `build/tts-runtime/<platform>-<arch>/` (ignored by
   git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
   outside the asar archive. The voice model itself (~221 MB) is never packaged: the app downloads it into
   `userData/voices/` on first use. Without the runtime, the app falls back to the system voices.
+- **C++ runtime on Windows:** ONNX Runtime for Pocket and the screen reader needs four DLLs of Microsoft's C++ runtime,
+  which a new PC does not have. `scripts/fetch-tts-runtime.mjs` copies them from the Visual Studio of the computer that
+  builds, next to `onnxruntime_binding.node`: Windows looks there before any other copy, so an older one installed by
+  another program is never used. sherpa-onnx and `whisper-cli` contain their C++ runtime. Packaging stops without them.
 
 All three first build `whisper-cli` (section 3); packaging stops if the binary for an architecture is missing
 (`scripts/whisper/check-bundled.cjs`). CI builds installers without a certificate for every pull request and push to `main` (`package` job in
@@ -79,10 +86,12 @@ downloads when the rider accepts it.
 - `electron-builder.yml` copies `resources/whisper/darwin-${arch}` (or `win32-${arch}`) to `<resources>/whisper`
   through `extraResources`, so each installer carries the binary for its own architecture.
 - The binary is a single file: whisper.cpp and ggml are linked statically, OpenMP is off, and on Windows the C
-  runtime is linked statically (`/MT`), so no DLL or Visual C++ redistributable is needed. On macOS it links only
+  runtime is linked statically (`/MT`), so no DLL or Visual C++ redistributable is needed. Its manifest makes UTF-8 its
+  code page (Windows 10 1903 or later): without it, it cannot open a model in `C:\Users\Éloïse`. On macOS it links only
   system frameworks (Accelerate, Metal, Foundation); the build script checks this with `otool -L`.
   - **macOS arm64:** Metal on, shaders embedded in the binary (8 MB).
-  - **macOS x64 and Windows x64:** CPU only, with AVX2/FMA/F16C (every Intel Mac and nearly every PC since 2013).
+  - **macOS x64 and Windows x64:** CPU only, with AVX2/FMA/F16C (nearly every Intel Mac and PC since 2013).
+    An older processor is told so instead of failing at each question: a build without AVX2 would be six times slower.
     Metal stays off on Intel Macs: it is untested on their GPUs, and the CPU path cannot fail on a missing GPU feature.
 - Lookup order in the app (`whisperBinaryCandidates` in `app/main/whisper.ts`): the path set in the settings
   (`whisperBinaryPath`, no screen for it), then the bundled binary, then Homebrew (`/opt/homebrew/bin`,
@@ -165,6 +174,11 @@ more often. Real voices in a pain cave will do worse than the macOS voices: fiel
 With Homebrew's `whisper-cli` 1.9.6 (Metal, 4 threads): tiny 0.22 s, base 0.27 s, base-q5_1 0.25 s; on the CPU
 only with 4 threads: tiny 0.65 s, base-q5_1 1.0 s. Through the app's main process (status check, temporary WAV,
 `whisper-cli`), a question takes 0.17 to 0.20 s on the same Mac.
+
+On Windows (GitHub's runner, 4 logical cores of a server processor, so 2 threads), a 3 to 5 s question takes 1.4 to
+2.6 s. A game that keeps every core busy made it much slower: 6.7 s beside 4 busy threads, 13 s beside 6 and up to 38 s,
+past the limit of 30 s, beside 8. The app now gives `whisper-cli` a priority just above normal there, and the same
+questions take 2 to 3 s. More threads than free cores are the worst case (4 threads beside 4 busy ones: over a minute).
 
 Flags kept and dropped:
 

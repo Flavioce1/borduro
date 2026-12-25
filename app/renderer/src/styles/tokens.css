@@ -206,6 +206,8 @@
   html {
     scrollbar-width: thin;
     scrollbar-color: var(--line-strong) transparent;
+    /* A control reached with the keyboard stops below the app bar, never behind it. */
+    scroll-padding-top: 104px;
   }
 
   body {

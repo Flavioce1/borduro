@@ -29,6 +29,8 @@ Borduro is a tool you read mid-effort, so the interface is calm and the figures 
 
 - Every screen has one priority. In the race window it is the verdict; the reserve and power come second, and
   everything else is hidden behind *Details*.
+- The race window is read from the saddle, about a meter away: the answer is at least 17 px, the reserve and power 42 px,
+  labels 13 px or more. A four-line answer fits next to the relief without scrolling.
 - Real copy and real figures everywhere, in screens, tests and screenshots: no placeholder text.
 - Keyboard first: every control is reachable with the keyboard and shows a visible focus ring; targets are large
   enough to hit mid-effort.
@@ -65,6 +67,9 @@ Sentence case everywhere. No all-caps labels, no monospace for data.
 
 Gold and the three verdict colors carry meaning and are never decoration. Every verdict is also spelled out in
 words, and sensor states are written, so nothing depends on color alone. Text and controls meet WCAG AA in both themes.
+When the system asks for more contrast (`prefers-contrast: more`), hairlines and quiet text get stronger. Under a Windows
+contrast theme (`forced-colors`), everything drawn with a background (gauge, bars, switches, status dots) takes the
+colors of that theme: a new mark of this kind must be added to that list in `interface.css`.
 
 ## Shape, elevation, spacing
 
@@ -76,13 +81,15 @@ words, and sensor states are written, so nothing depends on color alone. Text an
 
 ## Data
 
+- A chart with text in it is drawn at the width of its panel (`lib/useWidth.ts`), never scaled: its labels stay 11 px.
+- Two lines on one plot differ by their dash as well as by their color.
 - The power curve is an inline SVG: one series, a wash under it, the critical power as a labeled reference line,
   a crosshair with a tooltip under the pointer, and the same numbers in a table underneath.
 - The race curves of the review are three plots on one time axis (power, heart rate, reserve), each with its own
   scale and never two scales on one plot. Power wears `--series`, heart rate `--ink-soft`, the reserve `--reserve`.
   The advice sits in a lane above, one icon per verdict so that color is never alone; the pointer or the arrow keys
   read the values, a press opens the advice, and a table gives the same figures. A hole in a curve is a missing reading.
-- Progress is two plots on one time axis, each with its own scale: fitness and fatigue day by day, the load of each
+- Progress is two plots on one time axis, each with its own scale: fitness and fatigue (dashed) day by day, the load of each
   week as bars. A day without enough history or power leaves a hole in the lines, and a sentence says why. The bar of
   the current week is lighter, since the week is not over. The same numbers open in a table.
 - The reserve gauge is a bar cut in leaning segments; its value is always written next to it.
@@ -93,7 +100,17 @@ words, and sensor states are written, so nothing depends on color alone. Text an
 - The relief strip of the race window draws the course from start to finish: one line with a wash under it, the next
   climb filled, the road already ridden faded, a dot for the rider. Distance, length and grade of the climb are written
   above it. It takes the place of the progress bar, only when the road ahead is known; road nobody rode is left blank.
+- The image to share is a poster of the race, 4:5, drawn on a canvas with the stage's tokens, the same in both themes: the
+  route as its title, three figures, the relief over distance, the power over time. Its light falls along the lean. Personal figures
+  (heart rate, W/kg, weight) are switches, off each time; the canvas carries what it says as its `aria-label`.
 - Figures count to their new value in under half a second; the verdict itself never counts or scrolls.
+
+## Screen readers
+
+- A new screen moves the focus to its title; the race window takes it itself when it opens.
+- The advice is announced from one hidden line: the verdict at once, then the whole sentence when it is complete. The
+  visible text, which arrives word by word, is not a live region. With the coach's voice on, only the headline is announced.
+- A button whose label says what it will do ("Mute the coach") has no `aria-pressed`: the two would contradict each other.
 
 ## Motion
 
@@ -161,8 +178,8 @@ configuration is in `components.json`.
 | Start | The stage with the power profile, then sensors, target distance and the start button; underneath, the pace plan of a race on a known route. |
 | Profile | Critical power and W′ reserve, the last 12 weeks of training and recent records, the power curve and best efforts, key terms. |
 | In race | A floating window: the relief strip when the course is known, the verdict up front, reserve and power below, shortcuts at the bottom. |
-| Review and journal | Advice with its verdict, usefulness ratings, measurements, Markdown export. |
-| Settings | Profile, sensors, coach AI, voice and sounds, with access to diagnostics. |
+| Review and journal | Advice with its verdict, usefulness ratings, measurements, image to share, Markdown export. |
+| Settings | Profile, sensors, the rider's data (backup, restore, erase), coach AI, voice and sounds, with access to diagnostics. |
 
 Below 860 px, the start screen stacks; below 720 px, every section does. Below 520 px, the navigation moves under the application name. The floating window
 uses a dedicated layout from 300 px wide.

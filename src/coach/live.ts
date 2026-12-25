@@ -19,7 +19,7 @@ export interface LiveFacts {
   balancePercent: number;
   balanceTrend?: number;
   hr?: number;
-  /** Heart rate per watt now vs minutes 5–10 of the ride, in percent (see RaceSession.hrDriftPercent). */
+  /** Heart rate now vs minutes 5–10 of the ride at the same power, in percent (see RaceSession.hrDriftPercent). */
   hrDriftPct?: number;
   cadenceRpm?: number;
   speedKmh?: number;
@@ -45,6 +45,9 @@ export const SIGNALS: readonly Signal[] = ["power", "hr", "cadence"];
 /** Longest duration (s) allowed in coach requests. */
 export const MAX_DURATION_S = 86_400;
 export const BALANCE_PERCENT_BOUNDS = [-1000, 100] as const;
+/** A profile read from easy rides only is far too low: a hard race then goes under the floor, and must still get an answer. */
+export const boundedBalance = (percent: number) =>
+  Math.min(BALANCE_PERCENT_BOUNDS[1], Math.max(BALANCE_PERCENT_BOUNDS[0], Math.round(percent)));
 export const LIVE_BOUNDS = {
   powerW: [0, 3000],
   avg30sW: [0, 3000],
@@ -110,7 +113,10 @@ const NEAR_MAX_SHARE = 0.97;
 /** Riding easy (5 min and 30 s under 80 % and 85 % of CP) with the heart rate of a threshold effort. */
 const EASY_5MIN_OF_CP = 0.8;
 const EASY_30S_OF_CP = 0.85;
-/** Heart rate per watt up 10 % on the start of the ride: well past the 5 % usually read as decoupling. */
+/**
+ * Heart rate up 10 % on the start of the ride for the same power. No study sets the limit: in 82,303 marathon runners
+ * 10 % is where the drift stops being called low (Smyth et al. 2022). See docs/PHYSIOLOGY.md.
+ */
 const DRIFT_ALERT_PCT = 10;
 
 /**
@@ -167,7 +173,7 @@ export function buildLiveFacts(input: {
   acceptFilePower?: boolean;
 }): LiveFacts {
   const balance = Number.isFinite(input.balancePercent)
-    ? Math.min(BALANCE_PERCENT_BOUNDS[1], Math.max(BALANCE_PERCENT_BOUNDS[0], Math.round(input.balancePercent)))
+    ? boundedBalance(input.balancePercent)
     : 0;
   const facts: LiveFacts = { balancePercent: balance };
   const lost: Signal[] = [];

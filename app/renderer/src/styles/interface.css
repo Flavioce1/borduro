@@ -507,7 +507,8 @@
   .power-chart .hit:focus-visible { outline: none; }
   .power-chart .hit:focus-visible + .dot { stroke: var(--ring); }
 
-  .power-chart .curve[data-series="2"] { stroke: var(--series-2); }
+  /* Dashed: the two series have the same lightness, so color alone would not tell them apart. */
+  .power-chart .curve[data-series="2"] { stroke: var(--series-2); stroke-dasharray: 5 3.5; stroke-linecap: butt; animation: fade-in 700ms var(--ease-out) 500ms both; }
   .power-chart .dot[data-series="2"] { fill: var(--series-2); }
   .power-chart .load-bar { fill: var(--line-strong); transition: fill var(--dur-2) var(--ease-out); }
   .power-chart .load-bar[data-current="true"] { fill-opacity: 0.45; }
@@ -516,7 +517,7 @@
 
   .series-key { display: inline-flex; align-items: center; gap: 7px; vertical-align: top; }
   .series-key::before { content: ""; width: 14px; height: 3px; border-radius: 999px; background: var(--series); }
-  .series-key[data-series="2"]::before { background: var(--series-2); }
+  .series-key[data-series="2"]::before { border-radius: 0; background: linear-gradient(90deg, var(--series-2) 0 6px, transparent 6px 8px, var(--series-2) 8px); }
 
   .chart-tooltip {
     position: absolute;
@@ -595,6 +596,14 @@
   .race-curves .reader { position: absolute; cursor: crosshair; border-radius: 6px; }
   .race-curves .line-key { width: 12px; height: 2px; border-radius: 1px; background: var(--tone); }
 
+  /* The image to share: its preview beside what it shows, above it in a narrow window. */
+  .share-maker { display: grid; gap: 24px; }
+  .share-preview { width: 100%; max-width: 380px; overflow: hidden; border-radius: var(--radius-panel); box-shadow: var(--shadow-1); }
+  .share-preview > canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; }
+  @media (min-width: 760px) {
+    .share-maker { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; }
+  }
+
   .advice-mark {
     position: absolute;
     display: grid;
@@ -664,6 +673,10 @@
 
   .race-header { padding: 10px 16px 11px; }
   .race-header .metric-value { font-size: 38px; }
+  /* Read from the saddle, about a meter away: the figures that decide are the largest. */
+  .race-key .metric-value { font-size: 42px; }
+  .race-shell .metric-label { font-size: 13.5px; }
+  .race-shell .metric-unit { font-size: 14px; }
 
   .race-source {
     display: flex;
@@ -676,7 +689,7 @@
   }
 
   .live-value {
-    font-size: 21px;
+    font-size: 25px;
     font-weight: 620;
     font-stretch: 82%;
     line-height: 1.15;
@@ -701,7 +714,7 @@
     justify-content: space-between;
     gap: 8px;
     color: var(--ink-soft);
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 520;
     line-height: 1.25;
     white-space: nowrap;
@@ -880,4 +893,52 @@
     scroll-behavior: auto !important;
   }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/*
+ * More contrast, asked for in the system: hairlines and quiet text get the strength of the main ink.
+ * The race window can be dark on its own, hence the two themes.
+ */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-soft: #26382d;
+    --ink-faint: #3b4d41;
+    --line: #7d8d81;
+    --line-strong: #43564a;
+    --reserve: #7b5a12;
+  }
+  [data-theme="dark"], .stage {
+    --ink-soft: #d3dfd2;
+    --ink-faint: #b4c5b6;
+    --line: #567862;
+    --line-strong: #93b09b;
+  }
+  [data-theme="dark"] { --reserve: #e2b35a; }
+  .stage { --stage-ink-soft: #d3dfd2; --stage-line: rgb(238 241 214 / 0.45); }
+}
+
+/*
+ * Windows contrast themes replace every background by the system's. What is drawn with a background would vanish:
+ * these marks take the colors of the chosen theme instead.
+ */
+@media (forced-colors: active) {
+  .nav-blade, .race-progress > i, .bar-track > i, .echelon-gauge > i, .step-blades > i[data-on="true"],
+  .status-dot, .series-key::before, .line-key, .relief-rider > i::before, .plan-section > i,
+  [data-slot="progress-indicator"] { forced-color-adjust: none; background: CanvasText; }
+  .plan-section[data-kind="climb"] > i { background: Highlight; }
+  .status-dot { box-shadow: none; }
+  .series-key[data-series="2"]::before { background: linear-gradient(90deg, CanvasText 0 6px, transparent 6px 8px, CanvasText 8px); }
+  .race-progress, .bar-track, [data-slot="progress"] { outline: 1px solid CanvasText; }
+  .slider::-webkit-slider-runnable-track { forced-color-adjust: none; background: ButtonBorder; }
+  .slider::-webkit-slider-thumb { forced-color-adjust: none; background: ButtonText; }
+  /* Pressed, selected and switched on are shown with the system's selection color. */
+  .chip[aria-pressed="true"], [data-slot="toggle-group-item"][data-state="on"], [data-slot="switch"][data-state="checked"],
+  .step-item[aria-current="step"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  [data-slot="switch"] { outline: 1px solid ButtonBorder; }
+  [data-slot="switch-thumb"] { forced-color-adjust: none; background: ButtonText; }
+  [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] { background: HighlightText; }
+  .curve, .line, .relief-plot .line { forced-color-adjust: none; stroke: CanvasText !important; }
+  .cp-line { forced-color-adjust: none; stroke: Highlight !important; }
+  .axis-label, .plot-title, .cp-label { forced-color-adjust: none; fill: CanvasText !important; stroke: none !important; }
+  .power-chart .dot, .race-curves .dot, .load-bar { forced-color-adjust: none; fill: CanvasText; stroke: Canvas; }
 }

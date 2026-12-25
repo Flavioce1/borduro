@@ -25,6 +25,8 @@ export interface Exchange {
   /** The rider's feedback after the race. */
   useful?: boolean;
   question: string;
+  /** The question as saved in the journal, when it named a rider around. */
+  savedQuestion?: string;
   /** Text computed by the code, shown immediately. */
   quickText: string;
   verdict?: Verdict;
@@ -48,6 +50,8 @@ export interface AskOptions {
 export interface QuestionsOptions {
   /** Computes the facts of the answer, as the ride stands at `nowMs`. */
   prepare: (question: string, nowMs: number, targetRiderId: string | undefined) => Prepared;
+  /** The question without the names of the riders around: they are never saved. */
+  withoutRiders: (question: string) => string;
   /** Elapsed race time (s). */
   elapsedS: () => number;
   onChange: () => void;
@@ -92,7 +96,7 @@ export class Questions {
   journal(): RaceJournal["exchanges"] {
     return [...this.exchanges].reverse().map((e) => ({
       atS: Math.round(e.at),
-      question: e.question,
+      question: e.savedQuestion ?? e.question,
       quickText: e.quickText,
       ...(e.text !== undefined && { text: e.text }),
       ...(e.verdict !== undefined && { verdict: e.verdict }),
@@ -135,17 +139,19 @@ export class Questions {
     const repeated = this.repeated(question, now, options?.targetRiderId);
     if (repeated) return repeated;
     const prepared = this.prepare(question, now, options?.targetRiderId);
+    const savedQuestion = this.o.withoutRiders(question);
     const ex: Exchange = {
       at: this.o.elapsedS(),
       atMs: now,
       question,
+      ...(savedQuestion !== question && { savedQuestion }),
       quickText: prepared.kind === "ready" ? prepared.quickText : prepared.text,
       ...(options?.transcribeMs !== undefined && { transcribeMs: options.transcribeMs }),
     };
     this.exchanges.unshift(ex);
     this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") ex.refused = true;
-    else {
+    else if (prepared.kind === "ready") {
       this.o.save();
       const verdict = verdictOf(prepared.request);
       if (verdict) ex.verdict = verdict;

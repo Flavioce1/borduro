@@ -45,6 +45,58 @@ function readableFit(buffer: Buffer | ArrayBuffer): Buffer | ArrayBuffer {
   return copy;
 }
 
+/** The longest rides, recorded every second by the most talkative devices, stay well under both. */
+const MAX_FIT_BYTES = 32 * 1024 * 1024;
+const MAX_FIT_FIELDS = 10_000_000;
+
+/**
+ * Fields the parser would decode, counted by walking the messages the way it does, without decoding them.
+ * Stops past the limit, or where the parser stops with an error.
+ */
+function countFields(bytes: Uint8Array): number {
+  const at = (i: number) => bytes[i] ?? 0;
+  const dataSize = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(4, true);
+  const end = Math.min(bytes.length, at(0) + dataSize);
+  /** What each of the 16 local messages holds, as last defined. */
+  const layouts = new Map<number, { fields: number; size: number; leadingTimeSize: number }>();
+  let count = 0;
+  let i = at(0);
+  while (i < end && count <= MAX_FIT_FIELDS) {
+    const header = at(i);
+    const compressedTime = (header & 0x80) !== 0;
+    if (!compressedTime && (header & 0x40) !== 0) {
+      const hasDeveloperFields = (header & 0x20) !== 0;
+      const native = at(i + 5);
+      const developerStart = i + 6 + native * 3 + 1;
+      const developer = hasDeveloperFields ? at(developerStart - 1) : 0;
+      let size = 0;
+      for (let k = 0; k < native; k++) size += at(i + 7 + k * 3);
+      for (let k = 0; k < developer; k++) size += at(developerStart + 1 + k * 3);
+      const fields = native + developer;
+      // A compressed header carries the time itself: the time field, when first, is then not written.
+      layouts.set(header & 0x0f, { fields, size, leadingTimeSize: native > 0 && at(i + 6) === 253 ? at(i + 7) : 0 });
+      count += 1 + fields;
+      i += 6 + fields * 3 + (hasDeveloperFields ? 1 : 0);
+    } else {
+      const layout = layouts.get(compressedTime ? (header & 0x60) >> 5 : header & 0x0f);
+      if (!layout) break;
+      count += 1 + layout.fields;
+      i += 1 + layout.size - (compressedTime ? layout.leadingTimeSize : 0);
+    }
+  }
+  return count;
+}
+
+/**
+ * Throws for a file too heavy to be a ride. A FIT file declares its own layout and the parser has no limit: a damaged
+ * file must not freeze the app or fill its memory each time the rides are read.
+ */
+export function checkFitWeight(buffer: Uint8Array | ArrayBuffer): void {
+  const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : buffer;
+  if (bytes.length > MAX_FIT_BYTES) throw new Error("FIT file too large");
+  if (bytes.length >= 12 && countFields(bytes) > MAX_FIT_FIELDS) throw new Error("FIT file too heavy to read");
+}
+
 /** No ride lasts this long: a record further than this from the middle of the file has a wrong clock. */
 const MAX_FROM_MIDDLE_MS = 48 * 3_600_000;
 
@@ -72,7 +124,9 @@ export function parseFitDetailed(
 ): Promise<{ startMs: number | undefined; samples: Sample[] }> {
   const parser = new FitParser({ force: true, mode: "list" });
   return new Promise((resolve, reject) => {
-    parser.parse(readableFit(buffer) as never, (error: unknown, data: unknown) => {
+    const file = readableFit(buffer);
+    checkFitWeight(file);
+    parser.parse(file as never, (error: unknown, data: unknown) => {
       if (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
         return;

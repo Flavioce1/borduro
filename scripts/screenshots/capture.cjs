@@ -5,16 +5,18 @@
 //   SHOT_SET=setup   docs/images/setup.jpg         first-time setup, the "During the race" step
 //   SHOT_SET=dark    docs/images/profile-dark.jpg  power profile, dark theme
 //                    docs/images/review-dark.jpg   the curves of a race with the advice on them, dark theme
+//   SHOT_SET=share   docs/images/share-image.jpg   the image of that race to share (SHOT_THEME, SHOT_LANG)
 //   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
 //   SHOT_SET=plan    docs/images/pace-plan.jpg     the pace plan of the start screen (SHOT_THEME, SHOT_LANG)
+//   SHOT_SET=demo    docs/images/demo*.jpg        the demo: start screen, opening, on the climb, review (SHOT_LANG)
 //   SHOT_SET=relief  docs/images/race-relief.jpg   the race window on a route ridden before: the relief strip
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { app, BrowserWindow } = require("electron");
-const { reviewCurves, writeDemoData, writeLiveRide } = require("./demo-data.cjs");
+const { app, BrowserWindow, nativeImage } = require("electron");
+const { reviewCurves, reviewRoad, writeDemoData, writeLiveRide } = require("./demo-data.cjs");
 
 const SET = process.env.SHOT_SET;
 const OUT = path.resolve(process.env.SHOTS_DIR || path.join("docs", "images"));
@@ -62,7 +64,7 @@ function journal(newestRide) {
   const daysBefore = (days, h, m) => new Date(newestRide.getFullYear(), newestRide.getMonth(), newestRide.getDate() - days, h, m).toISOString();
   return [
     {
-      date: newestRide.toISOString(), raceDistanceM: 31600, ...reviewCurves(), bonked: false,
+      date: newestRide.toISOString(), raceDistanceM: 31600, ...reviewCurves(), road: reviewRoad(), bonked: false,
       exchanges: [
         { atS: 2310, question: "can I attack?", verdict: "no", quickText: "No. Reserve at 19%, 6 km to go: hold 240 W and wait for the last kilometer.", text: "Not now. You are at 19 percent with six kilometers left: hold 240 watts and keep it for the last kilometer.", ms: 1420, useful: true },
         { atS: 1502, question: "stay here or bridge?", verdict: "partial", quickText: "Partly. The gap is 8 s: 40 s at 330 W closes it, then recover in the wheel.", text: "You can bridge, but keep it short: forty seconds at 330 watts, then sit on the wheel.", ms: 1180, useful: true },
@@ -92,7 +94,7 @@ async function until(test, what) {
 }
 
 async function run() {
-  if (!["start", "setup", "dark", "race", "relief", "plan"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, race, relief or plan");
+  if (!["start", "setup", "dark", "share", "race", "relief", "plan", "demo"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, share, race, relief, plan or demo");
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
@@ -112,7 +114,7 @@ async function run() {
     activitiesDir, serverUrl: `http://127.0.0.1:${server.address().port}`, token: "shots",
     voiceEnabled: false, sfxEnabled: false, weightKg: 72, recentKm: [31.6, 42, 23.5],
   }));
-  if (SET === "dark") {
+  if (SET === "dark" || SET === "share") {
     for (const [i, race] of journal(newestRide).entries()) {
       await fs.writeFile(path.join(userData, "courses", `r${i}.json`), JSON.stringify({ source: "sensors", ...race }));
     }
@@ -173,6 +175,36 @@ async function run() {
     // The curves of the race with the advice on them, their heading just under the app bar.
     await ev('(() => { const h = [...document.querySelectorAll("main h2, main h3")].find((e) => /Race curves/.test(e.textContent)); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 84); })()');
     await shot("review-dark", 1200);
+    return;
+  }
+
+  if (SET === "demo") {
+    // The README keeps the climb only; the rest is written when looking at the screens in another folder.
+    const look = async (name, waitMs) => (process.env.SHOTS_DIR ? shot(name, waitMs) : pause(waitMs));
+    await look("demo-start", 2000);
+    await until(() => ev('(() => { const b = [...document.querySelectorAll("main header button")][0]; b?.click(); return !!b; })()'), "demo button");
+    await until(() => ev('!!document.querySelector(".race-shell")'), "race window");
+    await look("demo-open", 2500);
+    // On the climb, the reserve going down.
+    await pause(Number(process.env.SHOT_DEMO_S || 215) * 1000);
+    await shot("demo", 0);
+    await click(process.env.SHOT_LANG === "fr" ? "Terminer" : "Finish");
+    await pause(900);
+    await click(process.env.SHOT_LANG === "fr" ? "Confirmer" : "Confirm");
+    await look("demo-review", 2500);
+    return;
+  }
+
+  if (SET === "share") {
+    await click(process.env.SHOT_LANG === "fr" ? "Journal" : "History");
+    await until(() => ev('!!document.querySelector("main table tbody button")'), "history rows");
+    await ev('document.querySelector("main table tbody button").click()');
+    await until(() => ev('!!document.querySelector("[data-testid=share-image] button")'), "race review");
+    await ev('document.querySelector("[data-testid=share-image] button").click()');
+    await until(() => ev('document.querySelector(".share-preview canvas")?.width === 2160'), "image drawn");
+    // The three personal figures stay hidden, as they are for a rider who touches nothing.
+    const png = await ev('document.querySelector(".share-preview canvas").toDataURL("image/png")');
+    await save("share-image", nativeImage.createFromDataURL(png).resize({ width: 1080, quality: "best" }));
     return;
   }
 

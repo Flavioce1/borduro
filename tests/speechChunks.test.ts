@@ -34,6 +34,25 @@ describe("speech chunks", () => {
     ]);
   });
 
+  it("keeps the piece after a short opening short too, so the voice does not fall silent after its first word", () => {
+    expect(speechChunks("Oui : saute à 390 watts pendant 45 secondes, plus 8 secondes, il te restera 41 pour cent de réserve.")).toEqual([
+      "Oui :",
+      "saute à 390 watts pendant 45 secondes,",
+      "plus 8 secondes, il te restera 41 pour cent de réserve.",
+    ]);
+    // Nothing to gain after a longer opening, which plays long enough.
+    expect(speechChunks("À ta portée maintenant, plus 12 secondes, 260 watts, catégorie B.")).toEqual([
+      "À ta portée maintenant,",
+      "plus 12 secondes, 260 watts, catégorie B.",
+    ]);
+    // Never a crumb: "go now" and "hold on" stay with their neighbours.
+    expect(speechChunks("Yes: go now, they are six seconds ahead of you, hold on.")).toEqual(["Yes:", "go now, they are six seconds ahead of you, hold on."]);
+  });
+
+  it("does not count the colon of French as a word", () => {
+    expect(speechChunks("Oui : reste bien dans les roues maintenant.")).toEqual(["Oui : reste bien dans les roues maintenant."]);
+  });
+
   it("counts a figure as the several words the voice will say", () => {
     // Seven written words, but "340" is read "three hundred forty": long enough to cut.
     expect(speechChunks("Hold 340 W now, then sit in.")).toEqual(["Hold 340 W now,", "then sit in."]);

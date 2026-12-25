@@ -1,6 +1,7 @@
 import { ZwiftAdapter } from "../../src/game/zwift";
 import type { CourseMessage, GameProgressMessage, ZwiftRouteInfo } from "../shared/api";
 import { CourseService } from "./course";
+import type { ZwiftFolders } from "./platform";
 import { watchActivitiesDir, watchGameFile } from "./gameFile";
 import { rideClosed, watchZwiftLog } from "./zwiftLog";
 
@@ -16,6 +17,8 @@ export interface ZwiftWatchEvents {
 }
 
 export interface ZwiftWatchOptions {
+  /** Folders the game used before this one: their rides also tell the profile of a route. */
+  earlierDirs?: readonly string[];
   /** Index of the rides on each route, in the app's data folder. Without it no course profile is built. */
   courseIndexFile?: string;
   weightKg?: () => number | undefined;
@@ -31,6 +34,7 @@ export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, opti
   const course = options.courseIndexFile
     ? new CourseService({
         activitiesDir,
+        earlierDirs: options.earlierDirs ?? [],
         indexFile: options.courseIndexFile,
         weightKg: options.weightKg ?? (() => undefined),
         send: (m) => {
@@ -70,5 +74,25 @@ export function watchZwift(activitiesDir: string, events: ZwiftWatchEvents, opti
     stopFile();
     stopActivities();
     stopLog();
+  };
+}
+
+/**
+ * Watches the folder the game writes in, and moves to another one when the game does: installed or updated while
+ * Borduro is open, Zwift on Windows may start writing elsewhere.
+ */
+export function followZwift(folders: () => ZwiftFolders, watch: (folders: ZwiftFolders) => () => void, everyMs = 10_000): () => void {
+  let current = folders();
+  let stop = watch(current);
+  const timer = setInterval(() => {
+    const next = folders();
+    if (next.live === current.live) return;
+    stop();
+    current = next;
+    stop = watch(next);
+  }, everyMs);
+  return () => {
+    clearInterval(timer);
+    stop();
   };
 }
