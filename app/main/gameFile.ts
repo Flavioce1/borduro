@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isRecordingFit, parseFitDetailed } from "../../src/history/fit";
+import { isRecordingFit } from "../../src/history/fit";
 import { progressFromSamples } from "../../src/race/gameProgress";
 import type { Sample } from "../../src/types";
 import type { GameProgressMessage } from "../shared/api";
 import { GAME_FILE_WAITS_MS, retryWhileHeld } from "./heldFile";
+import { RecordingFit } from "./recordingFit";
 
 const WATCH_RETRY_MS = 5000;
 
@@ -161,6 +162,7 @@ function watchFitFile(
   let reading = false;
   let pendingMtimeMs: number | undefined;
   let stopped = false;
+  const ride = new RecordingFit();
 
   const read = async (mtimeMs: number) => {
     if (stopped) return;
@@ -173,7 +175,7 @@ function watchFitFile(
     previousMtimeMs = mtimeMs;
     try {
       const buffer = await retryWhileHeld(() => fs.promises.readFile(file), GAME_FILE_WAITS_MS);
-      const { startMs, samples } = await parseFitDetailed(buffer);
+      const { startMs, samples } = await ride.read(buffer);
       if (stopped) return;
       const progress = startMs === undefined ? undefined : progressFromSamples(startMs, samples, lastRecordMs);
       // Only the dated file tells: nothing is known of the header of the recovery copy once the ride is over.

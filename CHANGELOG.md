@@ -434,6 +434,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   ride: the distance to go was several hundred metres too long all race, and the finish was not detected.
 - The finish learned from the game's log is kept across a restart of Borduro and once Zwift saves the ride: the
   distance to go no longer jumps, and a race already finished stays finished.
+- On a very long route, Borduro no longer stops for a moment each time Zwift writes in its log: it searched for every
+  checkpoint again from the start of the ride, which took up to 0.2 s after six hours on 150 km.
 - A race resumed after a restart is still the one it was: Rouvy or MyWhoosh stays its game once closed, a cool-down after
   the finish is not added to its distance, and in a ride joined under way the earlier answers and alerts are no longer
   dated in the future, which kept new ones off the race window.
@@ -462,13 +464,21 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
   the rider goes on in another game.
+- On a route ridden before, Borduro builds the course profile when the ride has moved on, about every 40 s, no longer
+  each time Zwift writes in its log. With ten earlier rides of 150 km, it stopped for 0.1 s every few seconds.
 - The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
   change ignored the power until the clock caught up.
 - MyWhoosh read on its screen: its five numbers could all go missing for 3 to 6 s at a time because one letter of "km/h" was
   lost, and the distance nearly all along in a window of 2560 x 1440. Each text of a line is now read by itself, and the
   unit is recognized with a letter missing. Checked on a drawing of the game, not on a ride.
+- Numbers read on a game's screen: MyWhoosh's "21.1 km" could be shown as 1 km, the distance now has to be read the same
+  two ways. A distance stuck to its "km", a heart rate such as 144, a power such as 171 and Rouvy's zeros in a descent
+  are no longer left out. Checked on drawings of the games, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
+- Rouvy and MyWhoosh: Borduro's memory no longer grows for as long as the game's window is hidden, left on a menu or not
+  recognized. Each new try, two or three a minute, kept the last pictures of the one before: close to 5 MB for a window
+  of 1600 × 1000.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
 - Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
@@ -540,6 +550,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
+- Zwift's ride file is no longer decoded from its start each time the game adds to it, every 40 s: the longer the ride,
+  the longer everything else waited, up to 0.2 s after six hours.
 - Zwift's log: a line still being written is left for the next reading, instead of giving half a position; a route just
   chosen no longer shows the length of the one before; and positions of the day before are no longer dated today when
   the game stayed open overnight.
@@ -559,6 +571,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Live speed reacts faster: last ~16 s of positions instead of 30 s.
 - Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
 - Route length: a "Route stats" line written with a comma before the ascent was skipped.
+- On a route ridden many times, the course profile is built three to five times faster. Each earlier ride made it
+  longer: with ten rides of 150 km, or a hundred on a short loop, Borduro stopped for 0.1 s every 40 s.
 - Race on a route: the finish is no longer taken as lead-in + route length alone, which the game does not always
   follow (Douce France ends 525 m earlier). Borduro reads the route checkpoints and "Route complete" from Log.txt,
   keeps where each saved ride's route ended, and lays that finish on the checkpoints of the next ride on the route,
