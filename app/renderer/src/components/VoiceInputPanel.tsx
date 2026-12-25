@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { WhisperStatusMessage } from "../../../shared/api";
-import { t } from "../../../shared/i18n";
+import { getLanguage, t } from "../../../shared/i18n";
 import { MicrophoneTest } from "./MicrophoneTest";
 
 /** Voice questions cannot work, with or without a microphone: nothing to ask the system for. */
@@ -14,7 +14,9 @@ const WITHOUT_ENGINE: readonly WhisperStatusMessage["state"][] = ["engine-missin
  */
 export function useWhisperStatus() {
   const [status, setStatus] = useState<WhisperStatusMessage>();
+  const language = getLanguage();
 
+  // Asked again in a new language: the main process writes the sentence.
   useEffect(() => {
     let live = true;
     const off = window.coach.onWhisperStatus(setStatus);
@@ -28,7 +30,7 @@ export function useWhisperStatus() {
       live = false;
       off();
     };
-  }, []);
+  }, [language]);
 
   const download = useCallback(async () => {
     try {

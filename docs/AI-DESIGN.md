@@ -1,7 +1,7 @@
 # AI design
 
 This document explains how Borduro answers a question during a race or a training ride, which parts are
-deterministic, which part uses a language model, and why. It also lists what the coach knows about the rider, the
+deterministic, which part uses a language model, and why. It also lists what the coach knows about the rider, and the
 known limitations. How the system is evaluated is in [EVALUATION.md](EVALUATION.md).
 
 ## Problem

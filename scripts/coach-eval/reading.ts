@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gradesChart, type Theme } from "./charts";
 import type { Grade } from "./check";
-import { computedAnswers, interval, scoreAnswers, type AnswersFile, type ModelInfo, type Scored } from "./compare";
+import { interval, publishedComputedAnswers, scoreAnswers, type AnswersFile, type ModelInfo, type Scored } from "./compare";
 
 type ReaderGrade = "good" | "clumsy" | "beside" | "false";
 
@@ -51,7 +51,7 @@ const cache = new Map<string, Scored[]>();
 export function scriptGrade({ model, scenario, run }: Subject): Grade {
   let scored = cache.get(model);
   if (!scored) {
-    scored = model === "computed" ? computedAnswers() : scoreAnswers(readJson<AnswersFile>(`./results/answers/${model}.json`).answers);
+    scored = model === "computed" ? publishedComputedAnswers() : scoreAnswers(readJson<AnswersFile>(`./results/answers/${model}.json`).answers);
     cache.set(model, scored);
   }
   const found = scored.find((s) => s.scenario.name === scenario && s.run === run);

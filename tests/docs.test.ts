@@ -40,4 +40,16 @@ describe("documentation", () => {
     const unknown = DOCUMENTS.flatMap((document) => [...fs.readFileSync(document, "utf8").matchAll(/npm run ([a-z][\w:-]*)/g)].map((m) => m[1]!)).filter((name) => !(name in scripts));
     expect(unknown).toEqual([]);
   });
+
+  it("gives the results of the evaluation in the README, not older ones", () => {
+    /** The numbers in the rows of the table of results of a document, link targets left out. */
+    const figures = (document: string) => {
+      const table = /^\| Part \| Result .*\n(?:\|.*\n)+/m.exec(fs.readFileSync(document, "utf8").replace(/\r/g, ""))?.[0] ?? "";
+      return [...table.replace(/\]\([^)]*\)/g, "]").matchAll(/−?\d+(?:\.\d+)?/g)].map(([figure]) => figure);
+    };
+    const measured = figures("docs/EVALUATION.md");
+    const summary = figures("README.md");
+    expect(summary.length).toBeGreaterThan(0);
+    expect(summary.filter((figure) => !measured.includes(figure))).toEqual([]);
+  });
 });

@@ -345,8 +345,8 @@ function answerRivals(s: Situation, powerNow: number): Prepared {
   if (!rivals || now - rivals.updatedAtMs > RIVALS_STALE_MS) {
     return refuse(
       s.fr
-        ? "Pas de réponse : données des rivaux indisponibles. Lance Sauce for Zwift et active-le dans les réglages."
-        : "No answer: rider data unavailable. Start Sauce for Zwift and enable it in Settings.",
+        ? "Pas de réponse : je ne vois pas les autres coureurs. Je ne les lis que dans Zwift, avec Sauce for Zwift ouvert et activé dans les réglages."
+        : "No answer: I cannot see the other riders. I read them in Zwift only, with Sauce for Zwift running and enabled in Settings.",
     );
   }
   if (s.q.intent === "peloton") return answerPeloton(s, rivals);

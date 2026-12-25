@@ -9,8 +9,9 @@ Everything the app does, screen by screen. To see the coach at work first, with 
 | [Power profile](#power-profile) | [Asking a question](#asking-a-question) | [Image to share](#image-to-share) |
 | [Race or ride, and the pace plan](#race-or-ride) | [The coach speaks first](#the-coach-speaks-first) | [Your data](#your-data) |
 
-Options: [coach AI](#coach-ai) · [voices](#voices) · [handlebar remote](#handlebar-remote) · [Strava](#connect-strava) ·
-[language](#language) · [sound, motion and 3D](#sound-motion-and-3d)
+Options: [coach AI](#coach-ai) · [voices](#voices) · [handlebar remote](#handlebar-remote) ·
+[Rouvy and MyWhoosh](GAMES.md#rouvy-and-mywhoosh) · [Strava](#connect-strava) · [language](#language) ·
+[sound, motion and 3D](#sound-motion-and-3d)
 
 ## The demo
 
@@ -28,7 +29,8 @@ sensors, coach AI (optional), voice, race options, then a summary. Everything ca
 
 A race needs a power profile. It comes from your rides with power: from Zwift, from Strava, or `.fit` files you import in
 the step **Zwift rides**. No ride to give? Type your best average power over 5 and over 20 minutes in the step **Your
-profile**. A race then needs a source of power to start: a sensor, a ride open in Zwift, or a game read on screen.
+profile**. A race then needs a source of power to start: a sensor, a ride open in Zwift, or
+[Rouvy or MyWhoosh read on screen](GAMES.md#rouvy-and-mywhoosh).
 
 Sensors use the standard Bluetooth profiles: Cycling Power, Fitness Machine (read only: Borduro never controls the
 trainer) and Heart Rate. A sensor that drops out is reconnected by itself.
@@ -77,8 +79,8 @@ and speed. It has not been tried over a game in full screen yet: if you do not s
 Borduro does not know, the strip is simply not there.
 
 The distance left can be corrected by hand, and the screen stays awake. **Settings → Auto-start when you ride** (off by
-default) opens the window as soon as a ride is detected. If Borduro stops during a race, it offers to resume it for 10
-minutes, or up to 4 hours while Zwift still records the same ride. After that, the race goes to **History** as
+default) opens the window as soon as a ride is detected in your game. If Borduro stops during a race, it offers to resume
+it for 10 minutes, or up to 4 hours while Zwift still records the same ride. After that, the race goes to **History** as
 interrupted. The window works with a screen reader and with the system's "more contrast" setting.
 
 ### Asking a question
