@@ -16,6 +16,21 @@ describe("French text of the interface", () => {
   it("never lets a line start with a punctuation mark", () => {
     expect(Object.values(FR).filter((text) => / [;:!?%»]|« /.test(text))).toEqual([]);
   });
+
+  it("uses the words of cyclists, and one word for one thing", () => {
+    const avoided: [wrong: RegExp, right: string][] = [
+      [/\bsaut(?:e|er)\b/i, "faire la jonction (« sauter » is being dropped)"],
+      [/\bcram(?:e|é|er|és)(?!\p{L})/iu, "exploser, défaillance"],
+      [/\bdraft\b/i, "aspiration"],
+      [/\bhome trainers?\b/i, "home-trainer"],
+      [/\bcelui devant\b/i, "celui de devant"],
+      [/\bcoureurs autour(?! de moi)/i, "coureurs proches"],
+      [/(?<!\{)\brpm\b/i, "tr/min"],
+      [/(?<=\p{L} )Réglages(?! Système)/u, "les réglages, in lower case"],
+    ];
+    const found = written.flatMap((text) => avoided.filter(([wrong]) => wrong.test(text)).map(([, right]) => `${text} → ${right}`));
+    expect(found).toEqual([]);
+  });
 });
 
 describe("frenchSpaces", () => {

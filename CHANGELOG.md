@@ -196,6 +196,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 74 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- The French interface was read again text by text. It uses the words of cyclists ("faire la jonction", "aspiration",
+  "défaillance") and one word for one thing, and no longer reads like a translation.
 - The installers have names that say which computer they are for (`Borduro-0.1.0-mac-arm64.dmg`,
   `Borduro-0.1.0-windows-setup.exe`…). A **Release** workflow, started by hand, builds and checks them, writes their
   SHA-256 sums and can put them in a draft release.
