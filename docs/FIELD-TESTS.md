@@ -162,7 +162,10 @@ app in each `.dmg` and starts it. On a Mac that never had Borduro, with [INSTALL
 1. Download the `.dmg` with Safari, install it and open Borduro. Note the exact message and buttons of macOS, then
    whether **Open Anyway** works as written. "Damaged" instead means the signature is broken: nothing to publish.
 2. In the setup, note when macOS asks for the Documents folder. Refuse once: the step **Zwift rides** should say so.
-3. Connect a sensor and ask a question out loud: Bluetooth, then the microphone, are asked for once.
+3. Connect a sensor, then press **Test the microphone** in the setup: Bluetooth, then the microphone, are asked for once.
+   The test should wait for your answer before it listens, and a question out loud in a race should ask for nothing more.
+   Then turn the microphone off for Borduro in Privacy & Security: the test should say where to allow it. Allow it again,
+   and note whether Borduro must restart to hear you.
 4. Save an API key, then install another build over this one. Note whether macOS asks for the Mac password, and which
    permissions it asks for again.
 
@@ -186,8 +189,9 @@ no OneDrive account and no antivirus at work, and run Windows Server in English.
 3. Start a race with the game in full screen, then in a window. The race window should stay in front, without the game
    leaving full screen or stuttering.
 4. Pair the trainer and the strap in both apps. Note whether each keeps its values.
-5. Ask three questions with a real microphone while the game runs, and note the time until the answer. Then press the
-   remote's buttons with the game in front.
+5. In the setup, press **Test the microphone**, then again with the microphone turned off in the privacy settings of
+   Windows: it should say where to allow it, and work again as soon as it is. Ask three questions while the game runs,
+   and note the time until the answer. Then press the remote's buttons with the game in front.
 6. Save an API key, restart the PC, and check that the coach still answers. Shut Windows down during a race: at the next
    start Borduro should offer to resume it.
 7. Install the next version over this one with Borduro open, then uninstall it.
