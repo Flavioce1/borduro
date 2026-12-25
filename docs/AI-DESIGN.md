@@ -80,7 +80,8 @@ The ride's questions are decided the same way ([`hold.ts`](../src/coach/hold.ts)
   at or under it, `partial` within 10 % over it.
 - *Am I in the right zone?* The 3-minute power placed in Coggan's power zones, applied to CP instead of FTP
   (recovery under 55 %, endurance to 75 %, tempo to 90 %, threshold to 105 %, VO2 max to 120 %, anaerobic above).
-  With a zone named in the question: `go` in it, `partial` one zone off, `no` further.
+  With a zone named in the question: `go` in it, `partial` one zone off, `no` further. The rider hears a no for both: the
+  difference only serves the model.
 
 In a ride, "can I attack at 300 W?" becomes "how long can I hold 300 W?", since there is no finish to attack to. So it does
 in a race when the distance left or the speed is unknown, as without a game: the code then adds that the finish is left out.
@@ -328,6 +329,16 @@ did not understand is taught by adding it to the examples. On 200 questions seen
 the examples settled 16 of those left over, 15 of them rightly. An example must now be a little closer than it was
 then: spoken questions, half misheard, were taken for the wrong one too often. A trained classifier (logistic regression
 on the same words and letters) did about as well, 18 out of 19, but needs weights that nobody can read or correct.
+
+### What the rider hears without a model
+
+The computed answer starts with what was asked: a yes or a no for a decision, the time for "how long can I hold this?"
+("About 7 min at 300 W."), the power for "how hard can I go?" ("263 W at most for 20 min."). Times are rounded: a second
+more or less means nothing at this precision. When the power or the heart rate is lost, the answer says so.
+
+A free question gets the figure it asks for when the app holds it (heart rate, cadence, speed, watts, distance or time),
+or hears that it is lost or not known. For any other question the coach says that it cannot answer without a model,
+rather than reciting the state of the ride.
 
 ### Free questions
 

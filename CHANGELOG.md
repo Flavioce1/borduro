@@ -288,6 +288,17 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   length of the effort is the limit and not the reserve.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
+- Without a language model, the answers answer the question. "How long can I hold this?" gets the time first ("About 7 min
+  at 300 W.") and "how hard can I go?" the power, no longer "Yes" or "Partly" with a time to the second. "Am I in zone 2?"
+  is a no one zone off, no longer "Partly". A free question gets the figure it asks for (heart rate, cadence, speed,
+  watts, distance or time), or hears that it cannot be answered without a model: the coach used to recite the reserve and
+  the watts, whatever was asked.
+- An answer says that the power or the heart rate is lost, and that the reserve stands still since the last watts.
+- A question that has nothing to do with the race, such as a recipe or a timer, no longer gets a decision to push.
+- After "Stop riding now", a question about pushing gets the same warning again for five minutes. The reserve, which knows
+  nothing of a chest that hurts, used to answer it with a yes.
+- "Can I do 400 W for 2 minutes?" in the last minute of a race is judged to the finish line. It got a no with a higher
+  power allowed to the finish in the same sentence.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
   figures of another rider when a name was also a word of the question, or when two riders share a first name.
 - Questions: "drop to 200 watts", "increase my power by 30 watts" and "30 watts above my threshold" are read as the power
