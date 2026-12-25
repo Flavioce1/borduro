@@ -201,8 +201,6 @@ function ride(random: Random, trouble: Trouble, seconds = 240): RaceInProgress {
         const gap = random.chance(0.5) ? { samples: records } : { unavailable: "no-game-file" as const };
         engine = start({ state: JSON.parse(JSON.stringify(saved)) as RaceInProgress, gap });
         zwift = new ZwiftAdapter();
-        // Both closed: the distance the game had is no longer known.
-        reopened = false;
         read = { atMs: -Infinity, distanceM: 0 };
         sauceMs = -Infinity;
         told = true;

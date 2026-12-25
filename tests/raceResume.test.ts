@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RaceEngine } from "../app/renderer/src/race/engine";
+import type { RaceInProgress } from "../app/shared/api";
 import { AlertMonitor, reserveLowRule, milestoneRule, type AlertInput } from "../src/coach/alerts";
 import { RaceSession } from "../src/live/session";
+import type { GameProgress } from "../src/race/gameProgress";
+import type { ScreenReading } from "../src/screen/tracker";
 import {
   AUTOSAVE_INTERVAL_MS,
   AutosaveThrottle,
@@ -268,5 +272,66 @@ describe("learned finish across a restart", () => {
     again.restore(saved);
     expect(again.update(route, estimate, 20_500, 3_600_000).correctionM).toBe(-250);
     expect(again.update(route, estimate, 20_500, 3_601_000).correctionM).toBe(-275);
+  });
+});
+
+describe("a race read on the game's screen across a restart", () => {
+  const NOW = Date.UTC(2026, 11, 7, 18, 0, 0);
+  let onScreen: (r: ScreenReading) => void;
+  let onGame: (m: { progress: GameProgress }) => void;
+  const screen = (distanceM: number) => onScreen({ game: "mywhoosh", atMs: Date.now(), distanceM, distanceDecimals: 1, speedKmh: 36, trendSpeedKmh: 36 });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    const none = () => () => undefined;
+    vi.stubGlobal("window", {
+      coach: {
+        autosaveRace: async () => undefined,
+        onCoachDelta: none,
+        onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
+        onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
+        onScreenStatus: none,
+        screenStatus: async () => ({ state: "idle" }),
+        onRivals: none,
+        onCourse: none,
+        getLiveGame: async () => ({}),
+      },
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** A race of 40 km, 10 km into it, 34.8 km on the game's screen: Borduro is closed for `closedS` and opened again. */
+  function resumed(closedS: number): RaceEngine {
+    const race = (resume?: ConstructorParameters<typeof RaceEngine>[9]) => {
+      const engine = new RaceEngine(model, 40_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, resume);
+      engine.start();
+      return engine;
+    };
+    const before = race();
+    screen(24_800);
+    screen(34_800);
+    expect(before.progress()?.remainingM).toBeCloseTo(30_000);
+    const state = JSON.parse(JSON.stringify(before.inProgress())) as RaceInProgress;
+    before.stop();
+    vi.advanceTimersByTime(closedS * 1000);
+    return race({ state, gap: { unavailable: "no-game-file" } });
+  }
+
+  it("goes on from the distance on screen, with a Zwift ride left open and stopped", () => {
+    const engine = resumed(60);
+    onGame({ progress: { distanceM: 3000, speedKmh: 0, trendSpeedKmh: 0, lastSampleMs: Date.now(), rideStartMs: NOW - 3_600_000 } });
+    screen(35_400);
+    expect(engine.progress()?.remainingM).toBeCloseTo(29_400);
+    engine.stop();
+  });
+
+  it("counts from zero when the game was closed too and its distance started again", () => {
+    const engine = resumed(300);
+    screen(200);
+    expect(engine.progress()?.remainingM).toBeCloseTo(39_800);
+    engine.stop();
   });
 });

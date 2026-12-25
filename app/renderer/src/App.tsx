@@ -35,6 +35,8 @@ export function App() {
   const [journalVersion, bumpJournal] = useReducer((version: number) => version + 1, 0);
   /** The race left by the last session: offered to resume, or saved as interrupted (see src/race/resume.ts). */
   const [pending, setPending] = useState<PendingRace>();
+  /** Looked for on the disk, found or not: until then, the page of a race that crashed could start another over it. */
+  const [pendingRead, setPendingRead] = useState(false);
   /** What went wrong with that race, for the rider. */
   const [pendingError, setPendingError] = useState("");
   const [resuming, setResuming] = useState(false);
@@ -144,9 +146,10 @@ export function App() {
       (found) => {
         if (!active) return;
         setPending(found);
+        setPendingRead(true);
         if (found?.kind === "interrupted") bumpJournal();
       },
-      () => undefined,
+      () => { if (active) setPendingRead(true); },
     );
     return () => { active = false; };
   }, [settings?.setupDone]);
@@ -407,8 +410,8 @@ export function App() {
           profile={profile}
           weightKg={settings.weightKg}
           recentKm={settings.recentKm}
-          // Never over a form being filled in or the report of the race just ended.
-          autoStartRace={settings.autoStartRace && (screen === "before" || screen === "profile" || screen === "journal")}
+          // Never over a form being filled in or the report of the race just ended, nor before knowing whether a race waits.
+          autoStartRace={settings.autoStartRace && pendingRead && (screen === "before" || screen === "profile" || screen === "journal")}
           readScreen={settings.readGameScreen}
           onReadScreen={() => patchSettings({ readGameScreen: true })}
           lastRaceEndMs={lastRaceEndMs}
