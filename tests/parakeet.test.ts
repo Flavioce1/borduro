@@ -11,7 +11,7 @@ import { silentWav16k, WHISPER_MODELS, type WhisperStatus } from "../app/main/wh
 class FakeWorker implements ParakeetWorker {
   received: ParakeetRequest[] = [];
   killed = false;
-  private reply: (message: ParakeetReply) => void = () => undefined;
+  reply: (message: ParakeetReply) => void = () => undefined;
   private exit: (code: number) => void = () => undefined;
   constructor(
     readonly args: string[],
@@ -165,6 +165,8 @@ describe("Parakeet, the larger speech model", () => {
     expect(none.whisperDownloads()).toBe(1);
     const tiny = await voice({ installed: false, whisper: "tiny" });
     await tiny.input.download();
+    // Whisper warms up after its download: it must not outlive the test, whose folder goes away.
+    await tiny.input.warmUp();
     expect(tiny.whisperDownloads()).toBe(1);
     const unsupported = await voice({ addon: false, whisper: "base" });
     expect((await unsupported.input.status()).action).toBeUndefined();
@@ -187,9 +189,10 @@ describe("Parakeet, the larger speech model", () => {
 
   it.skipIf(process.platform === "win32")("lets whisper answer while the model is still loading, then takes over", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { input, parakeet, workers } = await voice({ behaviour: { load: 250 }, whisper: "base", loadTimeoutMs: 10_000 });
+    const { input, parakeet, workers } = await voice({ behaviour: { load: "silent" }, whisper: "base", loadTimeoutMs: 60_000 });
     input.race(true);
     for (let i = 0; i < 3; i++) expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "How long can I hold this?" });
+    workers[0]!.reply({ type: "ready" });
     await parakeet.start().ready;
     expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "Can I attack?" });
     expect(workers).toHaveLength(1);
