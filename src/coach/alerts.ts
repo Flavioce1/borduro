@@ -3,7 +3,7 @@ import { maxPowerFor } from "../engine/shortEfforts";
 import { featuresAhead, MIN_LENGTH_M, type FeatureAhead } from "../race/ahead";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { CLIMB_READ_M, trusted, type CourseContext } from "./ahead";
-import { cautionText } from "./answer";
+import { cautionText, fmtDuration } from "./answer";
 import { holdSeconds, RIDE_HORIZON_S } from "./hold";
 import type { Language } from "./language";
 import { cautions, stopCaution, type Caution, type LiveFacts } from "./live";
@@ -392,12 +392,12 @@ export function cautionRule(): AlertRule {
 const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back" | "fileBack", Record<Language, string>>> = {
   power: {
     lost: { en: "Power signal lost: the numbers are paused.", fr: "Signal de puissance perdu : les chiffres sont en pause." },
-    fileBack: { en: "Recorded power is available again.", fr: "La puissance enregistrée est de nouveau disponible." },
+    fileBack: { en: "Recorded power is available again.", fr: "La puissance enregistrée par le jeu est revenue." },
     back: { en: "Power is back: the numbers are live again.", fr: "La puissance est revenue : les chiffres repartent." },
   },
   hr: {
     lost: { en: "Heart rate signal lost.", fr: "Signal cardio perdu." },
-    fileBack: { en: "Recorded heart rate is available again.", fr: "Le cardio enregistré est de nouveau disponible." },
+    fileBack: { en: "Recorded heart rate is available again.", fr: "Le cardio enregistré par le jeu est revenu." },
     back: { en: "Heart rate is back.", fr: "Le cardio est revenu." },
   },
 };
@@ -639,8 +639,8 @@ function overCpText(f: AlertFrame, holdS: number): string {
   const minutes = OVER_CP_AFTER_S / 60;
   const lasts = holdS < 60
     ? fr ? "moins d’une minute" : "less than a minute"
-    : fr ? `environ ${Math.round(holdS / 60)} min` : `about ${Math.round(holdS / 60)} min`;
+    : fr ? `environ ${fmtDuration(Math.round(holdS / 60) * 60, "fr")}` : `about ${Math.round(holdS / 60)} min`;
   return fr
-    ? `Au-dessus de ta puissance critique depuis ${minutes} minutes : à ce rythme, tu tiens encore ${lasts}.`
+    ? `Au-dessus de ton seuil depuis ${minutes} min : à ce rythme, tu tiens encore ${lasts}.`
     : `Above your critical power for ${minutes} minutes: at this pace you can hold ${lasts} more.`;
 }

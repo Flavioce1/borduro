@@ -61,9 +61,21 @@ export function unitsInWords(text: string, language: Language = "en"): string {
   return out;
 }
 
+/** A unit in the plural after 0, 1 or a decimal under 2, where French has none: "0 seconde", "1,5 kilomètre". */
+const FRENCH_UNDER_TWO = new RegExp(String.raw`(?<![\d.,])([01](?:[.,]\d{1,2})? (?:${UNITS.map((unit) => unit.fr[0].split(/[ -]/)[0]).join("|")}))s(?!\p{L})`, "gu");
+
+/** What French does to a figure and its unit in words. */
+const frenchFigures = (text: string) =>
+  text
+    .replace(/(\d),0(?!\d)/g, "$1")
+    .replace(/\b(d|qu)e 1(?=\s\p{L})/giu, "$1'1")
+    .replace(FRENCH_UNDER_TWO, "$1");
+
 export function toSpokenText(text: string, language: Language = "en"): string {
   const words = WORDS[language];
   const out = text
+    // French is shown with no-break spaces before ":" and inside "320 W".
+    .replace(/[\u00a0\u202f]/g, " ")
     // Markdown, emoji and quotation marks are never read well.
     .replace(/[*_#`]/g, "")
     .replace(/\p{Extended_Pictographic}/gu, "")
@@ -77,8 +89,8 @@ export function toSpokenText(text: string, language: Language = "en"): string {
       const parts = [Number(min) && `${Number(min)} min`, Number(s) && `${Number(s)} s`].filter(Boolean);
       return parts.join(" ") || "0 s";
     })
-    // "1h05", and "20-min best", where the unit is not after a space.
-    .replace(/(?<![\p{L}\d])(\d{1,2})\s?h\s?(\d{2})(?!\d)/gu, (_match, h: string, min: string) => (Number(min) ? `${h} h ${Number(min)} min` : `${h} h`))
+    // "1h05", "1 h 12 min", and "20-min best", where the unit is not after a space.
+    .replace(/(?<![\p{L}\d])(\d{1,2})\s?h\s?(\d{2})(?!\d)(?:\s?min(?!\p{L}))?/gu, (_match, h: string, min: string) => (Number(min) ? `${h} h ${Number(min)} min` : `${h} h`))
     .replace(/(\d)-min(?!\p{L})/gu, "$1-minute")
     // "5 min 0 s", copied from the facts by a model.
     .replace(/(?<=\d min) 0 s(?![\p{L}\d])/gu, "")
@@ -90,13 +102,15 @@ export function toSpokenText(text: string, language: Language = "en"): string {
     .replace(new RegExp(String.raw`(^|[\s(])\+\s?(?=\d)`, "g"), `$1${words.plus} `)
     .replace(new RegExp(String.raw`(^|[\s(])[−-]\s?(?=\d)`, "g"), `$1${words.minus} `)
     .replace(/\bcat\.\s*/gi, `${words.category} `)
+    // "450 m D+" is the climbing.
+    .replace(/(\d(?:\s?k?m)? )?\bD\+/g, (match, length?: string) => (language === "fr" ? `${length ? `${length}de ` : ""}dénivelé` : match))
     .replace(/(?<![\p{L}\d])([A-E])\+/gu, `$1 ${words.plus}`)
     .replace(/\bmax\b\.?/gi, "maximum");
 
   const spoken = unitsInWords(out, language);
-  return (language === "fr" ? spoken.replace(/\b(d|qu)e 1(?=\s\p{L})/giu, "$1'1") : spoken)
-    // "2 min 30 s" is said "two minutes thirty". Other seconds, or a figure right after, keep the word.
-    .replace(/(\d+ minutes?) (15|[2-5][05]) seconde?s(?!\s*\d)/g, "$1 $2")
+  return (language === "fr" ? frenchFigures(spoken) : spoken)
+    // "2 min 30 s" is said "two minutes thirty", and "1 h 30 min" "une heure trente". Others, or a figure right after, keep the word.
+    .replace(/(\d+ (?:minutes?|heures?)) (15|[2-5][05]) (?:seconde?s|minutes)(?!\s*\d)/g, "$1 $2")
     // A unit away from its number: "les 10 prochains km".
     .replace(/(?<![\p{L}\d])km(?![\p{L}\d/])/gu, language === "fr" ? "kilomètres" : "kilometers")
     // Separators meant for the eye become short pauses.
@@ -105,6 +119,8 @@ export function toSpokenText(text: string, language: Language = "en"): string {
     .replace(/\s*\)\s*(?=[.,;:!?]|$)/g, "")
     .replace(/\s*\)\s*/g, ", ")
     .replace(/\s+([,.;:!?])/g, (_m, mark: string) => (language === "fr" && /[;:!?]/.test(mark) ? ` ${mark}` : mark))
+    // « je peux attaquer ? », « où j’en suis ? » without its quotes.
+    .replace(/ ([!?])[,.]/g, " $1")
     .replace(/,\s*,/g, ",")
     .replace(/,\s*([.;:!?])/g, "$1")
     .replace(/\s{2,}/g, " ")
