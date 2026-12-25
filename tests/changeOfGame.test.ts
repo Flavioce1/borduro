@@ -168,6 +168,110 @@ describe("a race that goes on in another game", () => {
     }
   });
 
+  /** The first file of a Zwift ride comes 40 s after its start. */
+  const zwiftBegins = (metresPerSecond = 10) => {
+    const rideStartMs = Date.now();
+    wait(40);
+    zwift(40 * metresPerSecond, { rideStartMs });
+    return rideStartMs;
+  };
+
+  it.each(games)("goes on from %s in Zwift, its first seconds included", (game) => {
+    start(40_000);
+    runs(game);
+    shows(game, 0);
+    shows(game, 6000);
+    runs();
+    wait(20);
+    runs("zwift");
+    wait(20);
+    const rideStartMs = zwiftBegins();
+    // 34 km to go otherwise, once 90 s had gone by: 400 m missing until the finish.
+    expect(kmToGo()).toBeCloseTo(33.6);
+    expect(engine.liveSpeedKmh()).toBe(36);
+    zwift(1400, { rideStartMs });
+    expect(kmToGo()).toBeCloseTo(32.6);
+  });
+
+  it("goes on in Zwift as soon as the rider moves there, a ride left standing still on screen", () => {
+    start(40_000);
+    runs("rouvy");
+    shows("rouvy", 6000);
+    shows("rouvy", 7000);
+    const rideStartMs = Date.now();
+    for (let s = 0; s < 40; s++) {
+      wait(1);
+      shows("rouvy", 7000, { speedKmh: 0 });
+    }
+    runs("zwift");
+    zwift(400, { rideStartMs });
+    expect(kmToGo()).toBeCloseTo(38.6);
+  });
+
+  it("goes on in Zwift, Borduro opened again in between", () => {
+    start(40_000);
+    runs("mywhoosh");
+    shows("mywhoosh", 0);
+    shows("mywhoosh", 6000);
+    reopen(20);
+    runs("zwift");
+    zwiftBegins();
+    expect(kmToGo()).toBeCloseTo(33.6);
+  });
+
+  it("counts the first seconds of the next ride once Zwift was closed or its ride left", () => {
+    start(40_000);
+    runs("zwift");
+    zwift(0);
+    zwift(12_000);
+    zwift(12_000, { saved: true });
+    runs();
+    wait(90);
+    runs("zwift");
+    zwiftBegins();
+    expect(kmToGo()).toBeCloseTo(27.6);
+  });
+
+  it("follows the distance typed during the first seconds of the ride in Zwift", () => {
+    start(40_000);
+    runs("rouvy");
+    shows("rouvy", 0);
+    shows("rouvy", 6000);
+    runs("zwift");
+    wait(100);
+    const rideStartMs = Date.now();
+    wait(30);
+    engine.calibrateRemainingKm(30);
+    wait(10);
+    zwift(400, { rideStartMs });
+    expect(kmToGo()).toBeCloseTo(30);
+  });
+
+  it("keeps the clock of a race joined on screen when it goes on in Zwift", () => {
+    start(40_000, { join: true });
+    runs("mywhoosh");
+    shows("mywhoosh", 6000);
+    wait(300);
+    runs("zwift");
+    zwiftBegins();
+    expect(engine.elapsedS()).toBeCloseTo(340);
+  });
+
+  it("adds up the road of a ride without a finish, on to Zwift and to its next ride", () => {
+    start(0, { mode: "ride" });
+    runs("rouvy");
+    shows("rouvy", 0);
+    shows("rouvy", 6000);
+    runs("zwift");
+    const rideStartMs = zwiftBegins();
+    zwift(1400, { rideStartMs, saved: true });
+    wait(60);
+    zwiftBegins();
+    expect(engine.doneM()).toBeCloseTo(7800);
+    engine.stop();
+    expect(engine.journal().road?.distanceM).toBeCloseTo(7800);
+  });
+
   it("adds up the road of a ride without a finish", () => {
     start(0, { mode: "ride" });
     shows("rouvy", 0);
