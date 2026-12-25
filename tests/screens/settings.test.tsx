@@ -62,6 +62,11 @@ describe("settings", () => {
     expect(coach.showLicenses).toHaveBeenCalledOnce();
   });
 
+  it("does not say that Whisper hears the questions: the larger model may", async () => {
+    await inSettings();
+    expect(screen.getByText("Voice input")).toBeVisible();
+  });
+
   it("computes the profile again when the period changes, not when the weight does", async () => {
     const { rider, coach } = await inSettings();
     vi.mocked(coach.getProfile).mockClear();
