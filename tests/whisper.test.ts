@@ -196,6 +196,11 @@ describe("whisper-cli arguments", () => {
 
   it("treats punctuation alone as silence", () => {
     expect(cleanWhisperOutput("\n ...")).toBe("");
+    expect(cleanWhisperOutput(" *bruit de la pause*")).toBe("");
+    for (const breath of ["Oh", "Hmm.", "Euh...", "Ah !", "Mm"]) expect(cleanWhisperOutput(breath)).toBe("");
+    for (const question of ["Go ?", "Hum, je tiens ?", "Oh, can I attack?"]) expect(cleanWhisperOutput(question)).toBe(question);
+    expect(cleanWhisperOutput("*clap* *clap* J'attaque ?")).toBe("J'attaque ?");
+    expect(cleanWhisperOutput("Je suis à 175<unk>, c'est trop.")).toBe("Je suis à 175 , c'est trop.");
     expect(cleanWhisperOutput(" Est-ce que je peux attaquer ?")).toBe("Est-ce que je peux attaquer ?");
   });
 

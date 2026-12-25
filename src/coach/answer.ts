@@ -9,7 +9,7 @@ import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
-import { readable } from "./heard";
+import { readable, readableQuestion } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
@@ -123,7 +123,8 @@ interface Situation {
  * (shown right away, and kept if the server does not respond).
  */
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
-  if (saysUnwell(readable(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
+  // Read both ways: "He looks fine. Chest hurts." is two sentences, "I feel. Dizzy." is one cut in two.
+  if (saysUnwell(readable(question)) || saysUnwell(readableQuestion(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
   const s = readSituation(question, ctx);
   // These two can do without a power reading.
   if (s.q.intent === "unknown") return answerFree(s);
