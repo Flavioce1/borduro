@@ -240,6 +240,8 @@ All notable changes to this project are documented here. The format follows
   afterwards, and the side panel opens inside the screen.
 - The file of an earlier Zwift ride, or a warm-up left for the menu without being saved, is no longer taken for the ride
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
+- The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
+  line"), nor a plain yes when the answer is "only for two minutes", "wait" or "you are not in that zone".
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
