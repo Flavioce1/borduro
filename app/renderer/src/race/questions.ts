@@ -18,6 +18,9 @@ const SLOW_FAILURE_MS = 3000;
 const SLOW_FAILURES = 2;
 const MODEL_PAUSE_MS = 60_000;
 
+/** "Stop riding now", and call for help if it does not pass within a few minutes: for that long, nothing takes it back. */
+const STOP_HOLDS_MS = 5 * 60_000;
+
 export interface Exchange {
   /** When the question was asked, in race time (s). */
   at: number;
@@ -73,12 +76,15 @@ export class Questions {
   private lastTargetRiderId: string | undefined;
   private slowFailures = 0;
   private modelPausedAtMs: number | undefined;
+  /** The last time the rider said they feel unwell, and what they were told. */
+  private stopSaid: { atMs: number; text: string } | undefined;
 
   constructor(private readonly o: QuestionsOptions) {}
 
   /** Puts back the questions of a race saved before a restart; its race clock started at `clockStartMs`. */
   restore(saved: RaceJournal["exchanges"], clockStartMs: number): void {
     for (const e of saved) {
+      if (isUnwellText(e.quickText)) this.stopSaid = { atMs: clockStartMs + e.atS * 1000, text: e.quickText };
       this.exchanges.unshift({
         at: e.atS,
         atMs: clockStartMs + e.atS * 1000,
@@ -191,11 +197,23 @@ export class Questions {
 
   private prepare(question: string, now: number, targetRiderId: string | undefined): Prepared {
     try {
-      return this.o.prepare(question, now, targetRiderId);
+      return this.afterStop(this.o.prepare(question, now, targetRiderId), now);
     } catch (e) {
       console.error("Could not prepare answer:", e);
       return { kind: "refuse", text: t("Could not compute an answer.") };
     }
+  }
+
+  /** The reserve knows nothing of a chest that hurts: soon after "stop riding now", a question about pushing gets it again. */
+  private afterStop(prepared: Prepared, nowMs: number): Prepared {
+    if (prepared.kind !== "ready") {
+      if (isUnwellText(prepared.text)) this.stopSaid = { atMs: nowMs, text: prepared.text };
+      return prepared;
+    }
+    const { kind } = prepared.request;
+    const pushing = kind === "attack" || kind === "bridge" || kind === "hold";
+    if (!pushing || !this.stopSaid || nowMs - this.stopSaid.atMs >= STOP_HOLDS_MS) return prepared;
+    return { kind: "alone", text: this.stopSaid.text };
   }
 
   /** Has the model phrase the answer; the text computed by the code stays when it fails. */
