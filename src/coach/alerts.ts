@@ -1,7 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { maxPowerFor } from "../engine/shortEfforts";
 import { featuresAhead, MIN_LENGTH_M, type FeatureAhead } from "../race/ahead";
-import { STEP_M } from "../race/course";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { CLIMB_READ_M, trusted, type CourseContext } from "./ahead";
 import { cautionText } from "./answer";
@@ -557,11 +556,9 @@ export function climbAheadRule(): AlertRule {
 }
 
 function climbToAnnounce({ profile, positionM }: CourseContext, finishM: number | undefined): FeatureAhead | undefined {
-  const { features, knownToM } = featuresAhead(profile, positionM, CLIMB_READ_M, finishM !== undefined ? { untilM: finishM } : {});
+  const { features } = featuresAhead(profile, positionM, CLIMB_READ_M, finishM !== undefined ? { untilM: finishM } : {});
   const climb = features.find((x) => x.kind === "climb" && !x.underway);
-  if (!climb || climb.inM > CLIMB_FROM_M || climb.inM < CLIMB_UNTIL_M) return undefined;
-  const cut = climb.endM > knownToM - STEP_M && (finishM === undefined || knownToM < finishM - STEP_M);
-  return cut ? undefined : climb;
+  return climb && !climb.cut && climb.inM <= CLIMB_FROM_M && climb.inM >= CLIMB_UNTIL_M ? climb : undefined;
 }
 
 function climbText(f: AlertFrame, climb: FeatureAhead, finishM: number | undefined): string {

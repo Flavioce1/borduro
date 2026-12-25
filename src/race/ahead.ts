@@ -1,4 +1,5 @@
-import { altitudeAt, altitudesBetween, STEP_M, type CourseProfile } from "./course";
+import { altitudeAt, altitudesBetween, END_MARGIN_M, STEP_M, type CourseProfile } from "./course";
+import { nominalFinishM } from "./routeFinish";
 import { courseSeconds, type RoadModel } from "./timeToFinish";
 
 /**
@@ -43,6 +44,8 @@ export interface CourseFeature {
 export interface FeatureAhead extends CourseFeature {
   /** Distance from the rider to its start, metres (0 when underway). */
   inM: number;
+  /** The known road stops on it, before the finish or the end of the route: it goes on, nobody knows how far. */
+  cut?: true;
   /** Seconds to ride it at the power given, when a road model is given. */
   estS?: number;
 }
@@ -196,6 +199,9 @@ export function featuresAhead(
   const series = altitudesBetween(course, seriesFrom, toM);
   const knownToM = Math.min(toM, seriesFrom + Math.max(0, series.altM.length - 1) * STEP_M);
   if (knownToM <= fromM) return { features: [], knownToM: fromM };
+  // The points are read every 20 m: the known road can end up to a step after the last one, or just before it, where the
+  // altitude is held level (altitudeAt) and a climb that goes on seems to end one step sooner.
+  const stopsShort = knownToM < toM && knownToM + STEP_M < (options.untilM ?? nominalFinishM(course.route)) - END_MARGIN_M;
   const features: FeatureAhead[] = [];
   for (const f of detectFeatures({ fromM: seriesFrom, stepM: STEP_M, altM: series.altM })) {
     if (f.endM <= fromM) continue;
@@ -206,6 +212,7 @@ export function featuresAhead(
     // Under way, the rider is on a known stretch: only the part still to ride counts.
     const gainM = underway ? (altitudeAt(course, f.endM) as number) - (altitudeAt(course, fromM) as number) : f.gainM;
     const item: FeatureAhead = { ...f, startM, lengthM, gainM, gradePct: (gainM / lengthM) * 100, underway, inM: startM - fromM };
+    if (stopsShort && f.endM > knownToM - 2 * STEP_M) item.cut = true;
     if (options.powerW !== undefined && options.road) {
       const s = courseSeconds(course, startM, f.endM, options.powerW, options.road);
       if (s !== undefined) item.estS = s;
