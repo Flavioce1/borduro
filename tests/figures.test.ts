@@ -52,6 +52,8 @@ describe("figuresIn", () => {
   it("gives both ends of a range their unit", () => {
     expect(read("143 to 195 W")).toEqual(["143 W", "195 W"]);
     expect(read("entre cent quarante-trois et 195 watts")).toEqual(["143 W", "195 W"]);
+    expect(read("between two hundred and two hundred and seventy-two watts")).toEqual(["200 W", "272 W"]);
+    expect(read("one hundred and two thousand watts")).toEqual(["102000 W"]);
     expect(read("two or three minutes")).toEqual(["120 s", "180 s"]);
     expect(read("since minutes 5 to 10")).toEqual(["300 s", "600 s"]);
   });

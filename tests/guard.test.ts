@@ -61,6 +61,27 @@ describe("faithful", () => {
     expect(faithful("Watch your heart rate at 260 watts.", status)).toBe(true);
   });
 
+  it("does not let a reserve below zero be said as what is left", () => {
+    const rivals = { updatedAtMs: 0, source: "sauce" as const, nearby: [{ id: "1", name: "A", gapS: 9, powerW: 330, speedKmh: 42 }] };
+    const context = { model: { cp: 260, wPrime: 20_000 }, power: { status: "ok" as const, value: 250 }, avg30s: 250, speedKmh: 40, rivals, nowMs: 0 };
+    const bridge = prepareAnswer("should I bridge?", { ...context, balanceJ: 2_000 });
+    if (bridge.kind !== "ready" || bridge.request.kind !== "bridge") throw new Error("No bridge answer");
+    // Bridging would cost more than what is left: the reserve after it is below zero.
+    const debt = -bridge.request.facts.afterBridgeBalancePercent;
+    expect(debt).toBeGreaterThan(20);
+    for (const text of [`No, stay in the group: you'd only have ${debt} percent left.`, `Non, reste dans le groupe, il te resterait ${debt} %.`]) {
+      expect(faithful(text, bridge.request), text).toBe(false);
+    }
+    for (const text of [`No, stay: you'd finish at minus ${debt} percent.`, `Non, tu finirais à -${debt} %.`, "No, your reserve is at 10 percent."]) {
+      expect(faithful(text, bridge.request), text).toBe(true);
+    }
+    const status = prepareAnswer("how am I doing?", { ...context, balanceJ: -2_400 });
+    if (status.kind !== "ready") throw new Error(status.text);
+    expect(faithful(status.quickText, status.request)).toBe(true);
+    expect(faithful("You still have 12 percent in the tank.", status.request)).toBe(false);
+    expect(faithful("Your reserve is negative, 12 percent below zero.", status.request)).toBe(true);
+  });
+
   it("accepts the rounding of speech, not more", () => {
     // The answer holds for 7 min 5 s.
     const hold = requestFor("how long can I hold 300 W?", "ride (French): how long at 300 W");

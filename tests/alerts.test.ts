@@ -139,6 +139,15 @@ describe("reserve back", () => {
     expect(said[0]?.text).toBe("Reserve back to 60%: you can go again.");
   });
 
+  it("leaves the reserve alone once the finish line is crossed", () => {
+    const r = new Ride();
+    const arrived = { remainingM: 0, speedKmh: 30 };
+    expect(rules(r.ride(5, { pct: 30, progress: { remainingM: 300, speedKmh: 50 } }))).toEqual(["reserve-below-50"]);
+    // Emptied in the last metres, then back up while riding home: no power to hold, and nothing to go for again.
+    expect(r.ride(300, { pct: 8, progress: arrived })).toEqual([]);
+    expect(r.ride(600, { pct: 70, progress: arrived })).toEqual([]);
+  });
+
   it("says nothing when the reserve never dipped", () => {
     const r = new Ride();
     r.ride(5, { pct: 45 });
@@ -227,6 +236,28 @@ describe("sensor lost and back", () => {
     expect(r.ride(10, { live: powerLost })).toEqual([]);
     r.ride(10);
     expect(r.ride(20, { live: powerLost })).toEqual([]);
+  });
+});
+
+describe("a signal lost before the app was restarted", () => {
+  const silent = { pct: 80, mode: "ride", progress: null } as const;
+
+  it("is said to be back", () => {
+    const before = new Ride();
+    expect(before.ride(10, { ...silent, live: powerLost }).map((a) => a.rule)).toEqual(["power-lost"]);
+
+    const after = new Ride();
+    after.monitor.restore(JSON.parse(JSON.stringify(before.monitor.snapshot())));
+    after.t = 300;
+    // Still lost past the cooldown: the rider knows.
+    expect(after.ride(20, { ...silent, live: powerLost })).toEqual([]);
+    expect(after.ride(10, silent).map((a) => a.rule)).toEqual(["power-back"]);
+  });
+
+  it("is not made up from a damaged memory", () => {
+    const after = new Ride();
+    after.monitor.restore({ heard: {}, rules: { "signal-power": "nonsense" } });
+    expect(after.ride(10, silent)).toEqual([]);
   });
 });
 

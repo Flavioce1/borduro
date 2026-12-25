@@ -76,6 +76,8 @@ export interface AlertFrame extends AlertInput {
   /** True when power is fresh, so the balance and the power averages describe now. */
   powerFresh: boolean;
   balancePercent: number;
+  /** Race: the finish line is crossed. What is left of the reserve is then no longer the coach's business. */
+  arrived: boolean;
   /** A warning sign that overrides any push (see stopCaution): no alert may then encourage a harder effort. */
   caution?: Caution;
   /**
@@ -240,6 +242,7 @@ function toFrame(input: AlertInput): AlertFrame {
     ...input,
     powerFresh: input.live.powerW !== undefined,
     balancePercent: (input.balanceJ / input.model.wPrime) * 100,
+    arrived: input.mode === "race" && input.progress !== undefined && input.progress.remainingM <= 0,
     ...(caution && { caution }),
     finishPowerW: () => (finish ??= { powerW: powerToFinish(input) }).powerW,
   };
@@ -279,7 +282,7 @@ export function reserveLowRule(levels: readonly number[] = RESERVE_LEVELS): Aler
   let percent = 100;
   return {
     check(f) {
-      if (!f.powerFresh) return undefined;
+      if (!f.powerFresh || f.arrived) return undefined;
       percent = f.balancePercent;
       for (const level of levels) if (percent >= level + RESERVE_REARM_POINTS) armed.set(level, true);
       const crossed = levels.filter((level) => armed.get(level) && percent < level);
@@ -324,7 +327,7 @@ export function reserveBackRule(): AlertRule {
   let dipped = false;
   return {
     check(f) {
-      if (!f.powerFresh) return undefined;
+      if (!f.powerFresh || f.arrived) return undefined;
       if (f.balancePercent < RESERVE_DIP) dipped = true;
       if (!dipped || f.balancePercent < RESERVE_BACK || f.caution) return undefined;
       return {
@@ -453,6 +456,12 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
       } else {
         lostSaid = false;
       }
+    },
+    key: `signal-${signal}`,
+    save: () => lostSaid,
+    load(saved) {
+      // Restarting the app is what a rider tries on a lost signal: its "back" is then what they wait for.
+      if (typeof saved === "boolean") lostHandled = lostSaid = saved;
     },
   };
 }

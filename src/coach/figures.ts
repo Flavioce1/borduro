@@ -143,7 +143,8 @@ function readNumber(tokens: Token[], start: number): Read | undefined {
     const small = SMALL.get(w);
     const tens = TENS.get(w);
     const cur: number | undefined = part;
-    if (read && w === "and" && /^(?:hundred|thousand)$/.test(lastWord) && (SMALL.has(word(j + 1)) || TENS.has(word(j + 1)))) {
+    // Not "two hundred and two hundred fifty", the two ends of a range.
+    if (read && w === "and" && /^(?:hundred|thousand)$/.test(lastWord) && (SMALL.has(word(j + 1)) || TENS.has(word(j + 1))) && word(j + 2) !== "hundred") {
       lastWord = "and";
       i = j + 1;
       continue;
