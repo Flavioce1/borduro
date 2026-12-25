@@ -120,7 +120,7 @@ the race journal.
 | `form` | Freshness band: fresh, normal, tired, very-tired | one of the four |
 | `hrAtCp` | Usual heart rate at CP | 60–230 bpm |
 | `maxHrSeen` | Highest heart rate seen in two years (best 10-second average) | 80–240 bpm |
-| `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
+| `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden to the finish with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
 
 **Training load** ([`src/engine/load.ts`](../src/engine/load.ts)). The load of a ride is hours × (NP / CP)² × 100,
 the TSS formula with critical power standing in for FTP (with the default safety margin it reads about 12 % above a

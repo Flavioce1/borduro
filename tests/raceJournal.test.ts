@@ -158,6 +158,12 @@ describe("race history for the coach", () => {
   it("does not take the distance typed for a distance ridden when no game was seen", () => {
     expect(raceRecords([{ ...race, sensorsOnly: true }])).toEqual([{ durationS: 3000, distanceM: 0, minBalancePercent: 18 }]);
   });
+
+  it("leaves out a race given up on the way, not one whose finish line came earlier than typed", () => {
+    // 32 km typed: the game can put its line up to 1.6 km away from there.
+    const after = (distanceM: number, durationS: number): RaceJournal => ({ ...race, summary: { ...race.summary, durationS }, road: { distanceM } });
+    expect(raceRecords([after(17_000, 1500), after(30_500, 2900), after(32_000, 3100)]).map((r) => r.durationS)).toEqual([2900, 3100]);
+  });
 });
 
 describe("isReplaySource", () => {
