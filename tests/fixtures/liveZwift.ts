@@ -150,6 +150,18 @@ export class LiveZwift {
     this.write(this.file, fitBytes(this.startMs as number, this.samples, false), nowMs);
   }
 
+  /** The rider goes back to the menu without saving the ride: the game writes nothing more of it. */
+  leaveRide(nowMs: number): void {
+    this.line(nowMs, "INFO LEVEL: [GameState] ZSF_RIDE -> ZSF_DROPIN_SCREEN");
+    this.writeLog(nowMs);
+  }
+
+  /** The rider opens a ride from the menu. */
+  openRide(nowMs: number): void {
+    this.line(nowMs, "INFO LEVEL: [GameState] ZSF_DROPIN_SCREEN -> ZSF_RIDE");
+    this.writeLog(nowMs);
+  }
+
   private logProgress(nowMs: number, route: SimRoute, distanceM: number): boolean {
     const n = route.checkpoints;
     // Checkpoint 1 ends the lead-in, checkpoint N is the finish; the ones between are evenly spread.

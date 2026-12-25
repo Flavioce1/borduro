@@ -277,6 +277,48 @@ describe("a route ridden twice", () => {
   });
 });
 
+describe("a ride left in the game without being saved", () => {
+  /** The road is known from an earlier ride; then a warm-up on it, left for the menu, and the ride of the race. */
+  async function warmedUp(): Promise<void> {
+    await ready(EARLY_LOOP);
+    await rideOnce(EARLY_LOOP);
+    await live.wait(300);
+    live.zwift.chooseRoute(EARLY_LOOP, live.nowMs);
+    live.zwift.openRide(live.nowMs);
+    live.zwift.startRide(live.nowMs);
+    await live.ride(() => live.zwift.distanceM > 3000);
+    live.zwift.leaveRide(live.nowMs);
+    await live.wait(30);
+  }
+
+  async function raceToTheFinish(): Promise<void> {
+    const { seen, each } = follow();
+    await live.ride(untilToGo(5000), each);
+    expect(errorM()).toBeLessThan(HUD_TOLERANCE_M);
+    await live.ride(() => live.zwift.distanceM > 10_700, each);
+    expectFinishAtTheLine(seen);
+  }
+
+  it("says nothing of the race started in the next one", async () => {
+    await warmedUp();
+    live.zwift.openRide(live.nowMs);
+    live.zwift.startRide(live.nowMs);
+    let s = 0;
+    await live.ride(() => ++s === 10);
+    live.start(10_500);
+    await raceToTheFinish();
+  }, 30_000);
+
+  it("says nothing of the race either when Start is pressed in the menu", async () => {
+    await warmedUp();
+    live.start(10_500);
+    await live.wait(20);
+    live.zwift.openRide(live.nowMs);
+    live.zwift.startRide(live.nowMs);
+    await raceToTheFinish();
+  }, 30_000);
+});
+
 describe("the computer asleep during a race", () => {
   it("counts the sleep as a gap, never as riding", async () => {
     await ready(PLAIN_LOOP);

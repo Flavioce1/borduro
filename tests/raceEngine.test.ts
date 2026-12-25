@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as answerModule from "../src/coach/answer";
 import { setLanguage } from "../app/shared/i18n";
 import { RaceEngine } from "../app/renderer/src/race/engine";
+import type { RaceInProgress } from "../app/shared/api";
 import type { GameProgress } from "../src/race/gameProgress";
 import type { RivalsSnapshot } from "../src/rivals/types";
 
@@ -198,6 +199,24 @@ describe("distance to go corrected by the rider", () => {
     engine.stop();
   });
 
+  it("still follows Sauce after a restart when the game started another ride, without a correction by the rider", () => {
+    const before = raceEngine();
+    onGame({ progress: game(2000, { rideStartMs: START - 600_000 }) });
+    vi.advanceTimersByTime(5000);
+    // The warm-up is over, the event begins: another ride file.
+    onGame({ progress: game(50, { rideStartMs: Date.now() - 5000 }) });
+    onRivals(sauce(12_000));
+    expect(remainingKm(before)).toBeCloseTo(12);
+    const state = JSON.parse(JSON.stringify(before.inProgress())) as RaceInProgress;
+    before.stop();
+    const engine = new RaceEngine(model, 20_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, { state, gap: { unavailable: "no-game-file" } });
+    engine.start();
+    onGame({ progress: game(100, { rideStartMs: state.resume.rideStartMs }) });
+    onRivals(sauce(11_950));
+    expect(remainingKm(engine)).toBeCloseTo(11.95);
+    engine.stop();
+  });
+
   it("goes down at the recent speed while the game writes nothing, then follows the game again", () => {
     const engine = raceEngine();
     onGame({ progress: game(10_000) });
@@ -216,6 +235,22 @@ describe("distance to go corrected by the rider", () => {
     vi.advanceTimersByTime(10_000);
     onGame({ progress: game(12_500) });
     expect(remainingKm(engine)).toBeCloseTo(1.8);
+    engine.stop();
+  });
+
+  it("does not take the file of last week's ride for the ride just joined", () => {
+    // Joined before the game's first write: only the recovery copy of an earlier ride is there.
+    const engine = new RaceEngine(model, 20_000, { kind: "sensors", fromRideStart: true }, () => undefined);
+    engine.start();
+    const lastWeek = START - 7 * 86_400_000;
+    onGame({ progress: game(31_000, { lastSampleMs: lastWeek, rideStartMs: lastWeek - 3_600_000 }) });
+    vi.advanceTimersByTime(40_000);
+    expect(engine.elapsedS()).toBeCloseTo(40);
+    onGame({ progress: game(500, { rideStartMs: START - 10_000 }) });
+    expect(engine.elapsedS()).toBeCloseTo(50);
+    expect(remainingKm(engine)).toBeCloseTo(19.5);
+    // The finish learned from the game's log still counts for this race.
+    expect(engine.inProgress().resume.finishLine?.manual).not.toBe(true);
     engine.stop();
   });
 

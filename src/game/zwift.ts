@@ -81,7 +81,8 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
     this.lastFit = m;
     if (m.progress) this.distance.onFit(m.progress);
     // Back in the menu, the last write of the file is where the ride ended.
-    const update = this.closed ? { ...m, ...(m.progress && { progress: { ...m.progress, speedKmh: 0 } }) } : (this.withEstimate(m, nowMs) ?? m);
+    const left = startMs !== undefined && startMs === currentMs;
+    const update = this.closed ? { ...m, ...(m.progress && { progress: { ...m.progress, speedKmh: 0, ...(left && { saved: true }) } }) } : (this.withEstimate(m, nowMs) ?? m);
     if (update.progress && m.progress?.fileRecords) update.progress.fileRecords = m.progress.fileRecords;
     return update;
   }
@@ -93,13 +94,19 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
 
   /**
    * Whether the rider is back in the game's menu. A ride left without being saved writes nothing more: without this,
-   * its distance would go on at the recent speed. Returns the message that stops it, once.
+   * its distance would go on at the recent speed. Returns the message that stops it, once: that ride is as over as a
+   * saved one, and says nothing of a race started from the menu.
    */
   onRideClosed(closed: boolean, nowMs: number): M | undefined {
     if (closed === this.closed) return undefined;
     const last = closed ? this.tick(nowMs) : undefined;
     this.closed = closed;
-    return last?.progress && { ...last, progress: { ...last.progress, speedKmh: 0 } };
+    if (!closed) {
+      // The next ride writes its own file: until then, its positions must not move the distance of the one left.
+      this.lastFit = undefined;
+      this.distance = new LiveDistance();
+    }
+    return last?.progress && { ...last, progress: { ...last.progress, speedKmh: 0, saved: true } };
   }
 
   /** Message to send every second between two file writes, or undefined when nothing is recent enough. */
