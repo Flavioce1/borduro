@@ -61,4 +61,21 @@ describe("the numbers of a race read on screen", () => {
     expect(engine.journal().summary.avgPower).toBeCloseTo(275, -1);
     engine.stop();
   });
+
+  it("does not take the seconds between two readings for a lost sensor", () => {
+    const engine = race();
+    const status = () => {
+      const { power, hr, cadence } = engine.readings.snapshot(Date.now());
+      return [power.status, hr.status, cadence.status];
+    };
+    onScreen(reading());
+    // A slow computer: one picture in three seconds, and as long to read it.
+    vi.advanceTimersByTime(4900);
+    expect(status()).toEqual(["ok", "ok", "ok"]);
+    // The window shows them no longer than that either: everything read on screen stops being current at once.
+    vi.advanceTimersByTime(200);
+    expect(status()).toEqual(["stale", "stale", "stale"]);
+    expect(engine.onScreen(Date.now())).toBeUndefined();
+    engine.stop();
+  });
 });

@@ -34,10 +34,11 @@ export function inRange(metric: Metric, value: number): boolean {
 }
 
 export class LiveReadings {
-  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number }>();
+  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number; staleMs: number }>();
 
-  set(metric: Metric, value: number, nowMs: number, fileUntilMs?: number): void {
-    this.last.set(metric, { value, atMs: nowMs, fileUntilMs });
+  /** `staleMs`: how long the value can be used, when its source is slower than a sensor. */
+  set(metric: Metric, value: number, nowMs: number, fileUntilMs?: number, staleMs = LIMITS[metric].staleMs): void {
+    this.last.set(metric, { value, atMs: nowMs, fileUntilMs, staleMs });
   }
 
   /** Forgets a metric: it reads as missing until a new value arrives. */
@@ -49,12 +50,11 @@ export class LiveReadings {
     const entry = this.last.get(metric);
     if (!entry) return { status: "missing" };
     const ageMs = nowMs - entry.atMs;
-    const { staleMs } = LIMITS[metric];
     if (!inRange(metric, entry.value)) {
       return { status: "aberrant", lastRaw: entry.value, ageMs };
     }
     const file = entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs ? { fileActive: true } : {};
-    if (ageMs > staleMs) return { status: "stale", lastRaw: entry.value, ageMs, ...file };
+    if (ageMs > entry.staleMs) return { status: "stale", lastRaw: entry.value, ageMs, ...file };
     return { status: "ok", value: entry.value, lastRaw: entry.value, ageMs, ...file };
   }
 

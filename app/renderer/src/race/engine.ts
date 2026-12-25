@@ -18,7 +18,7 @@ import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import { inRange, LiveReadings } from "../../../../src/sensors/liveReadings";
+import { inRange, LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
 import type { GapUnavailable, RaceInProgress, RaceJournal, ResumeMessage, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
@@ -430,15 +430,17 @@ export class RaceEngine {
       }, Date.now());
     }
     const t = this.clock.now() - Math.max(0, Date.now() - r.atMs) / 1000;
+    // A picture can take seconds to read, or not be read at all: used for as long as the window shows them.
+    const set = (metric: Metric, value: number) => this.readings.set(metric, value, r.atMs, undefined, SCREEN_FRESH_MS);
     if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
       this.lastScreenPowerMs = r.atMs;
-      this.readings.set("power", r.powerW, r.atMs);
+      set("power", r.powerW);
       this.session.addPower(r.powerW, t, true);
-      if (r.cadence !== undefined) this.readings.set("cadence", r.cadence, r.atMs);
+      if (r.cadence !== undefined) set("cadence", r.cadence);
     }
     // 0: the game has no heart rate sensor.
     if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
-      this.readings.set("hr", r.hr, r.atMs);
+      set("hr", r.hr);
       this.session.addHr(r.hr, t);
     }
   }
