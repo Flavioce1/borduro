@@ -411,6 +411,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   unit is recognized with a letter missing. Checked on a drawing of the game, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
+- Rouvy and MyWhoosh: Borduro's memory no longer grows for as long as the game's window is hidden, left on a menu or not
+  recognized. Each new try, two or three a minute, kept the last pictures of the one before: close to 5 MB for a window
+  of 1600 × 1000.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
   clock counts, 64 s.
 - Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
