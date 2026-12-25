@@ -412,6 +412,69 @@ describe("a game that falls silent, or starts another ride", () => {
     engine.stop();
   });
 
+  /** A race of 1 km ridden at 300 W, then `coolDownS` seconds at 100 W past the finish. */
+  function raceWithCoolDown(coolDownS: number) {
+    const engine = new RaceEngine(model, 1000, { kind: "sensors" }, () => undefined);
+    engine.start();
+    const rideStartMs = Date.now();
+    const at = (s: number, watts: number) => {
+      vi.advanceTimersByTime(1000);
+      onPower("power", watts, performance.now() / 1000);
+      onGame({ progress: { distanceM: 10 * s, speedKmh: 36, trendSpeedKmh: 36, rideStartMs, lastSampleMs: Date.now() } });
+    };
+    for (let s = 0; s <= 100 + coolDownS; s++) at(s, s <= 100 ? 300 : 100);
+    return { engine, at, rideStartMs };
+  }
+
+  it("leaves the cool-down out of the summary and the curves", () => {
+    const { engine } = raceWithCoolDown(300);
+    const atFinish = engine.journal();
+    expect(atFinish.summary.avgPower).toBe(300);
+    expect(Math.abs(atFinish.summary.durationS - 100)).toBeLessThanOrEqual(2);
+    expect(atFinish.trace?.power.every((watts) => watts === 300)).toBe(true);
+    // Still so in the race saved at the end, and in one resumed after the finish.
+    const state = JSON.parse(JSON.stringify(engine.inProgress())) as RaceInProgress;
+    engine.stop();
+    expect(engine.journal()).toEqual(atFinish);
+    const resumed = new RaceEngine(model, 1000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, { state, gap: { unavailable: "no-game-file" } });
+    resumed.start();
+    for (let s = 0; s < 60; s++) {
+      vi.advanceTimersByTime(1000);
+      onPower("power", 80, performance.now() / 1000);
+    }
+    resumed.stop();
+    expect(resumed.journal()).toMatchObject({ summary: atFinish.summary, trace: atFinish.trace });
+  });
+
+  it("measures the race to the end when the distance typed was too short", () => {
+    const { engine, at } = raceWithCoolDown(0);
+    for (let s = 101; s <= 110; s++) at(s, 300);
+    // The rider corrects it, 100 m past what Borduro took for the finish.
+    engine.calibrateRemainingKm(0.4);
+    for (let s = 111; s <= 150; s++) at(s, 400);
+    for (let s = 151; s <= 200; s++) at(s, 100);
+    engine.stop();
+    const { summary, trace } = engine.journal();
+    expect(Math.abs(summary.durationS - 150)).toBeLessThanOrEqual(2);
+    expect(trace?.power.at(-1)).toBe(400);
+  });
+
+  it("measures the race to the game's own line when it lies past the distance typed", () => {
+    const { engine, at, rideStartMs } = raceWithCoolDown(0);
+    const route = { name: "Loop", routeM: 900, leadinM: 100 };
+    for (let s = 101; s <= 200; s++) {
+      // Route complete at 1160 m, when 1000 m were expected.
+      const done = s >= 116;
+      onCourse({ rideStartMs, route, finish: { finishM: done ? 1160 : 1000, nominalM: 1000, basis: done ? "complete" : "nominal", completions: done ? 1 : 0 } });
+      at(s, done ? 100 : 400);
+    }
+    engine.stop();
+    const { summary, trace, road } = engine.journal();
+    expect(Math.abs(summary.durationS - 116)).toBeLessThanOrEqual(2);
+    expect(trace?.power.at(-2)).toBe(400);
+    expect(Math.abs((road?.distanceM ?? 0) - 1160)).toBeLessThanOrEqual(20);
+  });
+
   it("goes on in the ride found after a restart, whether its distance starts again from zero or not", () => {
     const { engine: before } = silentRace();
     const state = JSON.parse(JSON.stringify(before.inProgress())) as RaceInProgress;
