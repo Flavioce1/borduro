@@ -293,6 +293,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
   answered with the watts of an attack.
 - First-time setup: going back keeps the values typed in the step.
+- A model is no longer told that the reserve will be empty when a short record, or fatigue, stops the effort first.
 - First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
   one before.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
