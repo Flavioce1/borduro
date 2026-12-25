@@ -34,7 +34,10 @@ describe("a rider who feels unwell", () => {
       He looks fine. Chest hurts.
       They're gone. Chest pain.
       He is strong. Nausea.
-      I feel. Dizzy.`],
+      I feel. Dizzy.
+      Dizzy, can I hold this?
+      Can I hold this? Dizzy.
+      Really light-headed. Do I go on?`],
     ["fr", /^Arrête de pédaler/, `
       je me sens mal
       je me sens vraiment pas bien
@@ -81,6 +84,7 @@ describe("a rider who feels unwell", () => {
       tight group ahead?
       will I blow up?
       that attack was sick
+      Dizzy attacks, do I follow?
       is he going to throw up?
       j'ai mal aux jambes
       j'ai les jambes qui brûlent
