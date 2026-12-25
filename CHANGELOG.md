@@ -279,6 +279,14 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
   line"), nor a plain yes when the answer is "only for two minutes", "wait" or "you are not in that zone".
+- That check no longer takes "jusqu'à l'arrivée", "until the finish" or "below your best minute" for the limit of a yes:
+  "Oui, tu peux tenir 362 watts jusqu'à l'arrivée" could be read aloud when the power holds for two minutes only.
+- "You can hold 362 watts to the finish" is checked like "Yes, you can hold 362 watts to the finish": without the word yes, it
+  went through when the power holds for two minutes, or not at all.
+- "Not now" and "pas encore" are refused when the computed answer is a yes, like "no".
+- "Il te reste moins de 12 %" is refused when the reserve is 12 % below zero: "moins" alone was taken for the minus sign.
+- "Yes, bridge now and recover in the group" is refused when the answer is to wait for the reserve to refill first, and
+  "saute maintenant" when it is to stay.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
