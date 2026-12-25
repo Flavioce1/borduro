@@ -77,6 +77,23 @@ describe("rivals and groups (phase 4)", () => {
     expect(said("je saute ?", "fr")).toBe("Non : reste dans ton groupe, boucher 8 s à 378 W pendant 1 min 40 s, c'est plus que ce que tu peux tenir.");
   });
 
+  it("does not tell the rider to wait for a better moment when the finish comes first", () => {
+    const said = (remainingM: number, gapS: number, language: "en" | "fr" = "en") => {
+      const answer = prepareAnswer(language === "fr" ? "je saute ?" : "should I bridge?", {
+        model: { cp: 260, wPrime: 22_000 }, power: { status: "ok", value: 250 }, avg30s: 250, balanceJ: 22_000, nowMs: 0, language,
+        progress: { remainingM, speedKmh: 40 },
+        rivals: { updatedAtMs: 0, source: "sauce", nearby: [{ id: "1", name: "A", gapS, powerW: 270, speedKmh: 40 }] },
+      });
+      return answer.kind === "ready" ? answer.quickText : answer.text;
+    };
+    // 500 m at 40 km/h is 45 s; closing 4 s takes 53 s, closing 18 s takes 2 min 11 s.
+    expect(said(500, 4)).toBe("No: stay in your group, there is not enough road left to close 4 s.");
+    expect(said(500, 18)).toBe("No: stay in your group, there is not enough road left to close 18 s.");
+    expect(said(500, 4, "fr")).toBe("Non : reste dans ton groupe, il ne reste pas assez de route pour boucher 4 s.");
+    expect(said(5000, 4)).toMatch(/^Yes: bridge at/);
+    expect(said(5000, 18)).toMatch(/^Partly: .*, wait for a better moment\.$/);
+  });
+
   it("assesses the level of a rival ahead without exposing their personal name", () => {
     const facts = assessRival({ rider: nearby[0]!, myCpW: 250, myWeightKg: 70 });
     expect(facts.level).toBe("stronger");

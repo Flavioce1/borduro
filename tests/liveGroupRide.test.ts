@@ -85,7 +85,8 @@ describe("a ride in a group, with its stops and its sprints", () => {
     await ask("what's ahead?", "can I attack?", "how far to the finish?", "how many watts can I hold to the finish?");
     expect(answers[0]).toMatch(/^Climb in [\d.]+ km: 1\.\d km at (4\.\d|5)%\.$/);
     expect(answers[1]).toMatch(/^(Yes|Partly): 263 W for/);
-    expect(answers.join(" ")).not.toMatch(/finish|to go|the line/i);
+    expect(answers[2]).toMatch(/^I don't know your distance to go\./);
+    expect([answers[0], answers[1], answers[3]].join(" ")).not.toMatch(/finish|to go|the line/i);
     // Three minutes of rest after a sprint.
     expect((reserve[STOPS[1][1] - 1] ?? 0) - (reserve[STOPS[1][0]] ?? 0)).toBeGreaterThan(20);
 

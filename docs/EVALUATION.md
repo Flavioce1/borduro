@@ -119,8 +119,9 @@ the current checks. Each share comes with a 95 % interval, found by drawing the 
 models are compared on the same situations: three answers to one question are not three independent proofs.
 
 **The score to beat is the one of no model at all.** The computed answers, which the app reads when there is no model or
-when it rejects what the model said, go through the same checks. None is wrong, but many hold too many figures or, for a free
-question, only give the state of the ride.
+when it rejects what the model said, go through the same checks. None is wrong, but many hold too many figures. For a free
+question they only gave the state of the ride, until reading them [changed the
+wording](COACH-MODELS.md#method).
 
 **Fourteen models were compared this way**, then the best ones were read: [COACH-MODELS.md](COACH-MODELS.md) says which one to
 take, why no small model beats the computed answers yet, and what this taught about judging a model.

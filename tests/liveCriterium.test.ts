@@ -107,7 +107,7 @@ describe("a short criterium", () => {
     // Half a minute into the third attack: how long the reserve lasts, to the second or so.
     const engine = live.engine as RaceEngine;
     const { quickText } = await engine.ask("how long can I hold this?");
-    const [, watts, leftS] = (/^No: (\d+) W for (\d+) s at most/.exec(quickText) ?? []).map(Number);
+    const [, leftS, watts] = (/^About (\d+) s at (\d+) W/.exec(quickText) ?? []).map(Number);
     expect(watts, quickText).toBe(420);
     expect(Math.abs((leftS as number) - race.reference.balanceJ / (420 - MODEL.cp))).toBeLessThan(2);
     await race.rideTo(route.leadinM + LAPS * route.routeM + 300);
