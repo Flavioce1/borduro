@@ -143,6 +143,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
   charts, and with the computed answer read when there is no model. The numbers said in words count as much as those in
   digits.
+- A comparison of fourteen free models small enough to run beside a game ([COACH-MODELS.md](docs/COACH-MODELS.md)), with
+  the 2,058 answers they gave. None beats the answers the app computes without a model: read one by one, 25 to 44 % of
+  what the rider hears with a model holds something false, against 4 % without.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
