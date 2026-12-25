@@ -49,6 +49,8 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
   private lastFit: M | undefined;
   /** Start of the last ride the game saved: it is over. */
   private savedRideMs = -Infinity;
+  /** Start of the last ride the game was closed or crashed on. */
+  private cutRideMs: number | undefined;
   private closed = false;
   private profile: CourseProfile | undefined;
 
@@ -74,7 +76,7 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
       this.savedRideMs = startMs ?? this.savedRideMs;
       this.lastFit = undefined;
       this.distance = new LiveDistance();
-      return m;
+      return this.isCut(startMs) ? { ...m, progress: { ...m.progress, cut: true } } : m;
     }
     // A new Zwift ride starts from scratch.
     if (startMs !== undefined && startMs !== currentMs) this.distance = new LiveDistance();
@@ -82,7 +84,7 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
     if (m.progress) this.distance.onFit(m.progress);
     // Back in the menu, the last write of the file is where the ride ended.
     const left = startMs !== undefined && startMs === currentMs;
-    const update = this.closed ? { ...m, ...(m.progress && { progress: { ...m.progress, speedKmh: 0, ...(left && { saved: true }) } }) } : (this.withEstimate(m, nowMs) ?? m);
+    const update = this.closed ? { ...m, ...(m.progress && { progress: { ...m.progress, speedKmh: 0, ...(left && { saved: true, ...(this.isCut(startMs) && { cut: true }) }) } }) } : (this.withEstimate(m, nowMs) ?? m);
     if (update.progress && m.progress?.fileRecords) update.progress.fileRecords = m.progress.fileRecords;
     return update;
   }
@@ -95,11 +97,12 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
   /**
    * Whether the rider is back in the game's menu. A ride left without being saved writes nothing more: without this,
    * its distance would go on at the recent speed. Returns the message that stops it, once: that ride is as over as a
-   * saved one, and says nothing of a race started from the menu.
+   * saved one, and says nothing of a race started from the menu. `opened`: that menu is the one of a game just opened,
+   * which was closed or crashed in the middle of the ride.
    */
-  onRideClosed(closed: boolean, nowMs: number): M | undefined {
+  onRideClosed(closed: boolean, nowMs: number, opened = false): M | undefined {
     if (closed === this.closed) return undefined;
-    const last = closed ? this.endedAt(nowMs) : undefined;
+    const last = closed ? this.endedAt(opened, nowMs) : undefined;
     this.closed = closed;
     if (!closed) {
       // The next ride writes its own file: until then, its positions must not move the distance of the one left.
@@ -110,19 +113,26 @@ export class ZwiftAdapter<M extends ZwiftFileMessage = ZwiftFileMessage> impleme
   }
 
   /**
-   * Zwift was closed, or crashed: nothing it writes says so. The ride ends where it was last known, once, and starts
-   * again with the next write of a ride file.
+   * Zwift was closed, or crashed: nothing it writes says so. The ride ends where it was last written, once, and starts
+   * again with the next write of a ride file. One the rider ended before is not cut short.
    */
   onGameClosed(): M | undefined {
-    const last = this.endedAt(this.distance.lastKnownMs ?? 0);
+    const last = this.closed ? undefined : this.endedAt(true);
     this.lastFit = undefined;
     return last;
   }
 
-  private endedAt(nowMs: number): M | undefined {
-    const last = this.tick(nowMs);
-    return last?.progress && { ...last, progress: { ...last.progress, speedKmh: 0, saved: true } };
+  /** The end of the ride under way. Silent for a while (the game crashed), it ended where the game last wrote it. */
+  private endedAt(cut: boolean, nowMs?: number): M | undefined {
+    const last = this.lastFit;
+    const now = last && nowMs !== undefined ? this.distance.estimate(nowMs) : undefined;
+    const end = last && (now && !now.estimated ? now : this.distance.lastWritten());
+    if (last && cut) this.cutRideMs = last.progress?.rideStartMs;
+    return last && end && { ...last, writeIntervalS: undefined, progress: { ...end, speedKmh: 0, saved: true, ...(cut && { cut: true }) } };
   }
+
+  /** The rider did not end that ride, even if the game saves it once opened again. */
+  private isCut = (rideStartMs: number | undefined): boolean => rideStartMs !== undefined && rideStartMs === this.cutRideMs;
 
   /** Message to send every second between two file writes, or undefined when nothing is recent enough. */
   tick(nowMs: number): M | undefined {

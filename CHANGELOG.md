@@ -282,6 +282,14 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
   line"), nor a plain yes when the answer is "only for two minutes", "wait" or "you are not in that zone".
+- That check no longer takes "jusqu'à l'arrivée", "until the finish" or "below your best minute" for the limit of a yes:
+  "Oui, tu peux tenir 362 watts jusqu'à l'arrivée" could be read aloud when the power holds for two minutes only.
+- "You can hold 362 watts to the finish" is checked like "Yes, you can hold 362 watts to the finish": without the word yes, it
+  went through when the power holds for two minutes, or not at all.
+- "Not now" and "pas encore" are refused when the computed answer is a yes, like "no".
+- "Il te reste moins de 12 %" is refused when the reserve is 12 % below zero: "moins" alone was taken for the minus sign.
+- "Yes, bridge now and recover in the group" is refused when the answer is to wait for the reserve to refill first, and
+  "saute maintenant" when it is to stay.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
@@ -289,8 +297,19 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Questions: "drop to 200 watts", "increase my power by 30 watts" and "30 watts above my threshold" are read as the power
   they mean, "stay in zone 2" is about the zone, "wait for the sprint" about attacking, and "how long to the finish?" is no
   longer taken for how long the effort can last.
+- A short scene said before or after a question no longer answers for it: "They look tired. Do I go?" and "J'attaque ? C'est
+  plat." are about attacking, no longer about the group or the road, and "500 m. Sprint now?" counts the distance to go.
+- A gap told the way riders say it is no longer an effort of that length: "ils sont à 10 secondes, j'y vais ?" got "yes: you
+  can hold 340 W for 10 s". It is about bridging, and a rider who holds the gap ("I've got 20 seconds on them, do I push?")
+  is answered about an attack to the finish.
+- "Ils attaquent, faut suivre ?", "on suit ?" and "can I hop back on the group?" are about bridging too, "is everything OK?"
+  gets the reserve, and "il faut quoi maintenant ?" no longer gets the numbers of the rider ahead.
+- "Should I attack in 2 km?", "how long do I need to recover?" and "can I recover before the sprint?" go to the model, like
+  "can I attack in 5 minutes?": the coach answered about the watts of the moment.
+- Numbers in questions: "je lève le pied de 20 watts ?" and "should I ease up by 20 watts?" are about 20 W less, "I'm at 300,
+  20 watts more?" about 20 W more, and "is 280 too much?" about 280 W.
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
-  answered with the watts of an attack.
+  answered with the watts of an attack. So is one who only says "Dizzy, can I hold this?".
 - First-time setup: going back keeps the values typed in the step.
 - First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
   one before.
@@ -348,6 +367,16 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - One power gets one answer: the alert over critical power, "how long can I hold this?" and "should I bridge?" now count the
   rider's best short efforts and the limit of long ones, like the other answers. A power just over critical was promised for
   hours, and a bridge got a yes at a power the coach refused when asked about it.
+- "Can I hold this to the finish?" is judged against the finish, like "can I hold 320 W?": 500 m from the line, the coach
+  answered "Partly: 320 W for 2 min 9 s at most" instead of yes.
+- Told "267 W max to the finish", a rider who asks "can I hold 267 W?" gets a yes: the maximum is shown rounded, and nearly
+  one time in two the coach answered "Partly: 267 W for 14 min 42 s at most" with 15 minutes to go.
+- "300 watts, too much?" no longer gets a yes when the power holds, nor a no when it does not: the coach gives the figures
+  alone ("you can hold 250 W to the finish"). The same for "will I crack at this pace?" and "is it too early to attack?".
+- "Am I above threshold?" is no longer answered like "am I at threshold?": it got a yes just below it, and a no far above.
+  The coach says the zone and the power of the moment.
+- "How long can I hold 800 W?" is answered with the seconds, no longer with "800 W empties your reserve in 11 s": the best
+  efforts end that sprint with nearly half of the reserve left.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - The model is no longer given a finish that does not exist: asked "can I hold 400 watts for two minutes?" in a ride, it read
@@ -400,6 +429,13 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - In a race of many short laps, the distance to go no longer drifts by 50 m or more after the second lap.
 - The relief kept with a race goes up to the finish on a road never ridden before: its last 40 seconds were missing, and
   the highest point of the image to share was too low after a finish at a summit.
+- Two races in a row on the same Zwift route: the second one no longer ends as soon as it starts, and it knows the finish
+  seen in the first ride, even when that ride was not saved.
+- A race started in Borduro during the cool-down of the one before, or begun again after giving up, counts from the start
+  of its own ride to its own finish. It was up to 690 m short in the simulated races.
+- When Zwift crashes or is closed during a race, the distance to go stops with the rider instead of running down to the
+  finish, and the first metres of the ride that follows are counted.
+- The automatic start no longer opens a race in the cool-down of the one just finished.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
@@ -444,6 +480,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
+- The setup counted the files, not what they hold: it promised a profile that rides without power, or too short, cannot
+  give. It now computes the profile before it ends, says when the rides are not enough and names the other ways to start;
+  the start screen then opens the settings, where they all are. An imported ride of a few minutes counts too: files under
+  10 KB were left out without a word.
 - Short efforts are capped by the rider's best 5 s and 1 min: no more "4264 W at most" near the line.
 - Without a power meter, questions are answered between two writes of the game's activity file, with the age of the
   power, instead of being refused most of the time.
@@ -456,6 +496,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   before it holds the rider back; a second loss of power is announced too.
 - Strava: one ride in error no longer stops the synchronization of the older ones.
 - Race window: the answer is readable when only the race is in dark theme.
+- Race window: "Heart rate at your highest, ease off" stays on screen when it comes before the answer to "am I in zone 3?".
+  It was read aloud and cut from the text.
 - A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
 - The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.

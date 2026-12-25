@@ -22,8 +22,9 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "La langue des écrans, des réponses du coach et des questions à la voix.",
   "Borduro builds your power profile from the rides Zwift saves on this computer. The folder is found automatically when Zwift is installed in the usual place.":
     "Borduro calcule ton profil de puissance à partir des sorties que Zwift enregistre sur cet ordinateur. Le dossier est trouvé tout seul quand Zwift est installé à l’emplacement habituel.",
-  "No Zwift, or no rides yet? You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.":
-    "Pas de Zwift, ou pas encore de sortie ? Tu peux démarrer quand même : importe des fichiers .fit, exportés de Garmin par exemple, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes à l’étape suivante.",
+  "No Zwift, or no rides yet?": "Pas de Zwift, ou pas encore de sortie ?",
+  "You can still start: import .fit files, exported from Garmin for example, connect Strava, or type your best 5 and 20-minute powers in the next step.":
+    "Tu peux démarrer quand même : importe des fichiers .fit, exportés de Garmin par exemple, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes à l’étape suivante.",
   "Borduro is not allowed to read this folder. On a Mac, allow it in System Settings → Privacy & Security → Files & Folders, then restart Borduro.":
     "Borduro n’a pas l’autorisation de lire ce dossier. Sur un Mac, autorise-le dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis relance Borduro.",
   "Optional": "Facultatif",

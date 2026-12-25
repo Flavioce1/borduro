@@ -130,11 +130,9 @@ export class LiveDistance {
     }
   }
 
-  /** Time of the last position or file record (ms): from then on, the distance is only an estimate. */
-  get lastKnownMs(): number | undefined {
-    const { fit } = this;
-    const last = this.points.at(-1);
-    return fit && last && this.odoAt(fit.lastSampleMs) !== undefined ? last.atMs : fit?.lastSampleMs;
+  /** Distance and speed at the last file record or position: where the game last wrote the rider. */
+  lastWritten(): GameProgress | undefined {
+    return this.fit && this.estimate(Math.max(this.fit.lastSampleMs, this.points.at(-1)?.atMs ?? 0));
   }
 
   /** Distance and speed at `nowMs`, or undefined when there is nothing recent enough to rely on. */

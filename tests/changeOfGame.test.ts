@@ -219,17 +219,18 @@ describe("a race that goes on in another game", () => {
     expect(kmToGo()).toBeCloseTo(33.6);
   });
 
-  it("counts the first seconds of the next ride once Zwift was closed or its ride left", () => {
+  // Closed in the middle of a ride, Zwift cut it short: the race goes on. A ride the rider ended was not the race.
+  it.each([[true, 27.6], [false, 39.6]])("counts the first seconds of the next ride once Zwift was closed (ride cut short: %s)", (cut, km) => {
     start(40_000);
     runs("zwift");
     zwift(0);
     zwift(12_000);
-    zwift(12_000, { saved: true });
+    zwift(12_000, { saved: true, ...(cut && { cut }) });
     runs();
     wait(90);
     runs("zwift");
     zwiftBegins();
-    expect(kmToGo()).toBeCloseTo(27.6);
+    expect(kmToGo()).toBeCloseTo(km);
   });
 
   it("follows the distance typed during the first seconds of the ride in Zwift", () => {
