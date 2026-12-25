@@ -272,9 +272,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   20 s. Borduro now asks it to answer at once.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
-- Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
-  page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
-  afterwards, and the side panel opens inside the screen.
+- Windows: the race window asks to stay in front of a full-screen game, also when the race starts with the game in front
+  (not yet tried with a real game). Its page has its full size inside the title bar and borders, a maximized window
+  shrinks for the race and is maximized again afterwards, and the side panel opens inside the screen.
 - The file of an earlier Zwift ride, or a warm-up left for the menu without being saved, is no longer taken for the ride
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the

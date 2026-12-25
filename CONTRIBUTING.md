@@ -19,7 +19,7 @@ npm run server:fake   # coach server with a simulated model
 npm run dev           # desktop app
 ```
 
-Node.js 22 or later is required. No API key is needed for development: choose **Borduro server** in **Settings → Coach
+Node.js 22.15 or later is required. No API key is needed for development: choose **Borduro server** in **Settings → Coach
 AI** (its address and token are already filled in), and the simulated model streams answers built from the facts. Use
 **Try a demo** on the start screen if you have no sensors.
 
@@ -70,8 +70,9 @@ These rules keep the coach trustworthy. Pull requests that break them will be as
 - TypeScript in strict mode; `npm run typecheck` must pass.
 - `npm run lint` must pass. Its rules are few, each with its reason in [eslint.config.mjs](eslint.config.mjs).
 - Small, focused modules. Comments explain *why*, not *what*.
-- The user interface, the coach (questions and answers) and the documentation are in English. Follow
-  [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
+- The code and the documentation are in English. Every text of the interface also has its French in
+  `app/shared/i18n/fr/`: `npm test` names the missing ones. The coach answers in both languages.
+- The look follows [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 
 ## Pull requests
 
