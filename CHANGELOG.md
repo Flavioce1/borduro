@@ -497,6 +497,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Live speed reacts faster: last ~16 s of positions instead of 30 s.
 - Questions: a speed ("38 km/h") was read as a remaining distance; "an hour" is now understood as a duration.
 - Route length: a "Route stats" line written with a comma before the ascent was skipped.
+- On a route ridden many times, the course profile is built three to five times faster. Each earlier ride made it
+  longer: with ten rides of 150 km, or a hundred on a short loop, Borduro stopped for 0.1 s every 40 s.
 - Race on a route: the finish is no longer taken as lead-in + route length alone, which the game does not always
   follow (Douce France ends 525 m earlier). Borduro reads the route checkpoints and "Route complete" from Log.txt,
   keeps where each saved ride's route ended, and lays that finish on the checkpoints of the next ride on the route,
