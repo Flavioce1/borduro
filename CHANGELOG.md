@@ -292,6 +292,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
   answered with the watts of an attack.
 - First-time setup: going back keeps the values typed in the step.
+- First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
+  one before.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
@@ -427,6 +429,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Without a power meter, questions are answered between two writes of the game's activity file, with the age of the
   power, instead of being refused most of the time.
 - A profile without a real 5-minute or 20-minute effort says so on the start and profile screens.
+- Rides that cannot give a profile (no power meter, too short) say what is missing, in the language of the rider, instead of
+  an English "A 5-min or 20-min effort is missing."; imported files that cannot be read are no longer blamed on Zwift's
+  folder.
 - Training load: a stop during a ride no longer lowers its normalized power (the saved rides are read once more).
 - A rider named "Al" is no longer recognized inside another word; the highest heart rate seen needs several rides
   before it holds the rider back; a second loss of power is announced too.
