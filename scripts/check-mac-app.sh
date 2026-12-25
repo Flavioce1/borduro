@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the macOS app inside each installer of dist/: a complete signature on both architectures, and a start of the
-# one this Mac can run. Used by CI after packaging.
+# Checks the macOS app inside each installer of dist/: a complete signature on both architectures, permission requests
+# in French on a Mac in French, and a start of the one this Mac can run. Used by CI after packaging.
 set -euo pipefail
 
 work="$(mktemp -d)"
@@ -20,6 +20,13 @@ eject() {
   hdiutil detach "$mount" >/dev/null
 }
 
+cat >"$work/reason.js" <<'EOS'
+ObjC.import("Foundation");
+function run([app]) {
+  return ObjC.unwrap($.NSBundle.bundleWithPath(app).objectForInfoDictionaryKey("NSMicrophoneUsageDescription"));
+}
+EOS
+
 started=0
 for image in "${images[@]}"; do
   echo "== $image"
@@ -35,6 +42,14 @@ for image in "${images[@]}"; do
   echo "$verdict"
   if grep -qiE "code has no resources|sealed resource|invalid signature|not signed at all|damaged" <<<"$verdict"; then
     echo "macOS finds the signature broken: a downloaded copy would be called damaged." >&2
+    exit 1
+  fi
+
+  # Why Borduro asks for the microphone, as macOS says it to a rider in French.
+  reason="$(osascript -l JavaScript "$work/reason.js" "$work/Borduro.app" -AppleLanguages "(fr)")"
+  echo "$reason"
+  if ! grep -q "bouton du micro" <<<"$reason"; then
+    echo "The permission requests are not in French on a Mac in French." >&2
     exit 1
   fi
 

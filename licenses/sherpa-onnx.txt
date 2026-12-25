@@ -1,7 +1,7 @@
 sherpa-onnx 2.0.4
 
-Runs the natural voice. Its npm packages carry no license text, so this file gives the licenses of sherpa-onnx and of the
-libraries compiled into it. ONNX Runtime, a separate library file, has its own texts.
+Runs the natural voice and the larger speech model. Its npm packages carry no license text, so this file gives the
+licenses of sherpa-onnx and of the libraries compiled into it. ONNX Runtime, a separate library file, has its own texts.
 
 Component                   License                 Source
 sherpa-onnx 2.0.4           Apache-2.0              https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.4
