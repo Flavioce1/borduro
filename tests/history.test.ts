@@ -349,6 +349,26 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
       expect(await computeProfile(zwiftDir, { ...options, typedBests: typed(0) })).toMatchObject({ rides: 0, skipped: 1 });
     });
 
+    it("makes the profile when the rides cannot give one: no power meter, or too short", async () => {
+      const { zwiftDir, downloads, importDir } = await setup();
+      const start = now - 5 * 86_400_000;
+      const profile = (typedBests?: ReturnType<typeof typed>) => computeProfile(zwiftDir, { ...options, extraDirs: [importDir], typedBests });
+      const add = async (name: string, content: Buffer) => {
+        await fs.writeFile(path.join(downloads, name), content);
+        expect(await importFitFiles([path.join(downloads, name)], importDir)).toBe(1);
+        await expect(profile()).rejects.toThrow();
+      };
+      // What a bike computer writes without a power meter.
+      await add("outdoor.fit", rideFile(start, 0xffff, 0xffff));
+      const alone = await profile(typed(0));
+      expect(alone).toMatchObject({ curve: [], typed: typed(0), usedAllHistory: false });
+      // 17 minutes on a trainer, under the powers typed.
+      await add("short.fit", fitFile(Array.from({ length: 1020 }, (_, i) => ({ atS: Math.floor(start / 1000) + i, distanceM: i * 10, power: 220 })), false));
+      const both = await profile(typed(0));
+      expect(both).toMatchObject({ model: alone.model, typed: typed(0), usedAllHistory: false });
+      expect(both.curve.map((point) => point.windowS)).toEqual([5, 60, 300]);
+    });
+
     it("keeps the better of each power, and says which ones were typed", async () => {
       const { zwiftDir } = await setup();
       await saveRide(zwiftDir, 5, 340, 240);
