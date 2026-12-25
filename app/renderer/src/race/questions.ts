@@ -252,4 +252,4 @@ function verdictOf(request: CoachRequest): Verdict | undefined {
   return v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
 }
 
-const isVerdict = (value: string | undefined): value is Verdict => value === "go" || value === "partial" || value === "no";
+export const isVerdict = (value: string | undefined): value is Verdict => value === "go" || value === "partial" || value === "no";

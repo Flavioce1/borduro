@@ -259,7 +259,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "No": "Non",
   "useful": "utile",
   "not useful": "pas utile",
-  "alert": "alerte",
   "“{question}”": "« {question} »",
   "Could not save the changes.": "Impossible d’enregistrer les modifications.",
   "Could not delete this race.": "Impossible de supprimer cette course.",
