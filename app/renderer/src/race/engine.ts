@@ -439,8 +439,9 @@ export class RaceEngine {
     }
     if (r.cadence) this.cadenceOnScreen = true;
     if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) this.readings.setOnScreen("cadence", r.cadence, r.atMs);
-    // 0: the game has no heart rate sensor.
-    if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
+    // 0: the game has no heart rate sensor, or has lost it.
+    if (r.hr === 0) this.readings.lostInGame("hr");
+    else if (r.hr !== undefined && r.atMs - this.lastBleHrMs > 5000) {
       this.readings.setOnScreen("hr", r.hr, r.atMs);
       this.session.addHr(r.hr, t);
     }

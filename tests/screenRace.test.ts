@@ -125,6 +125,27 @@ describe("the numbers of a race read on screen", () => {
     engine.stop();
   });
 
+  it.each([
+    ["en", "Heart rate signal lost.", "Heart rate is back."],
+    ["fr", "Signal cardio perdu.", "Le cardio est revenu."],
+  ] as const)("says that the strap is lost when the game falls to 0 bpm (%s)", (language, lost, back) => {
+    setLanguage(language);
+    const engine = race(40_000, true);
+    const ride = (seconds: number, hr: number) => {
+      for (let s = 0; s < seconds; s++) {
+        onScreen(reading({ hr }));
+        vi.advanceTimersByTime(1000);
+      }
+    };
+    ride(30, 150);
+    ride(60, 0);
+    expect(engine.readings.get("hr", Date.now())).toMatchObject({ status: "stale" });
+    expect(engine.readings.get("hr", Date.now())).not.toHaveProperty("onScreen");
+    ride(30, 151);
+    expect(engine.alerts.map((a) => a.text)).toEqual([lost, back]);
+    engine.stop();
+  });
+
   it("gives the coach the cadence of the game when the trainer sends none, and never over the trainer's", async () => {
     await connect("power");
     const engine = race();

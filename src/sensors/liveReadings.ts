@@ -50,6 +50,11 @@ export class LiveReadings {
     this.last.set(metric, { value, atMs, onScreen: true });
   }
 
+  /** The game is read, and no longer has this sensor: it is the sensor that is lost. */
+  lostInGame(metric: Metric): void {
+    delete this.last.get(metric)?.onScreen;
+  }
+
   /** Forgets a metric: it reads as missing until a new value arrives. */
   clear(metric: Metric): void {
     this.last.delete(metric);
