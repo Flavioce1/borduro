@@ -103,6 +103,26 @@ describe("answers on a known road", () => {
     expect(message).toContain("Next climb before the finish: in 1 km, 2 km at 4%.");
   });
 
+  it("judges a power to the top of the climb over the time to that top, not to the finish", () => {
+    const facts = (question: string, context: AnswerContext) => {
+      const r = prepareAnswer(question, context);
+      if (r.kind !== "ready") throw new Error(r.text);
+      expect(roundTrip(r.request)).toEqual(r.request);
+      return r.request;
+    };
+    const loopStart: AnswerContext = { ...ctx, course: { profile: loop, road, positionM: LEADIN_M + 3500 }, progress: { remainingM: 6000, speedKmh: 40 } };
+    const top = facts("Can I hold 260 W to the top?", loopStart) as Extract<CoachRequest, { kind: "attack" }>;
+    const all = facts("Can I hold 260 W?", loopStart) as Extract<CoachRequest, { kind: "attack" }>;
+    // 1 km at 5 % left to climb, then a descent and flat road to the finish.
+    expect(top.facts.targetDurationS).toBeGreaterThan(120);
+    expect(top.facts.targetDurationS).toBeLessThan(all.facts.remainingS / 2);
+    const power = facts("Quelle puissance jusqu'en haut ?", loopStart) as Extract<CoachRequest, { kind: "hold" }>;
+    expect(power.facts.durationS).toBeLessThan(all.facts.remainingS / 2);
+    expect(power.facts.durationAssumed).toBeUndefined();
+    // Road unknown: how long that power holds, rather than a verdict to the finish.
+    expect(facts("Can I hold 260 W to the top?", ctx)).toMatchObject({ kind: "hold", facts: { powerW: 260 } });
+  });
+
   it("keeps distance ÷ speed when the profile does not reach the finish", () => {
     const r = prepareAnswer("can I attack?", { ...ctx, course, progress: { remainingM: 5000, speedKmh: 40 } });
     if (r.kind !== "ready") throw new Error();

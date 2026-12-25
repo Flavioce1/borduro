@@ -111,13 +111,21 @@ export function readPower(question: string): Powers {
   return target ? { targetPower: Number(target) } : {};
 }
 
+const SPAN = String.raw`(?<![\d.,])\d+(?:[.,]\d+)? ?(?:min(?:ute)?s?|mn|s(?:ec(?:onde?)?s?)?)`;
 /** A time that is not the length of the effort asked about: "in 2 minutes", "for 40 minutes already", "after 1 hour". */
 const NOT_AN_EFFORT =
   /\b(?:in|dans|after|apres|depuis|since|ca fait|il y a|y a|every|toutes les|been(?: \w+){0,5}|(?:roul|tien|pedal)\w* depuis) (?:about |environ |the last |les )?\d+(?:[.,]\d+)? ?(?:min(?:ute)?s?|mn|h(?:eure|our)?s?|s(?:ec(?:onde?)?s?)?)\b(?: ?\d{1,2}\b(?! ?(?:k|w|m)))?/g;
 
+/** A gap to other riders, or a wait: "8 s ahead", "a gap of 8 s", "now or wait 2 min". Not an effort either. */
+const GAP_OR_WAIT = new RegExp(
+  String.raw`\b(?:gap|ecart) (?:of |is |est |de |est de |a )*${SPAN}\b|${SPAN} (?:gap|d'ecart|de trou|ahead|in front|up the road|behind|devant|derriere|d'avance|de retard)\b` +
+    String.raw`|\b(?:wait|attend|patient)\w*(?: for| another| encore)? ${SPAN}\b`,
+  "g",
+);
+
 /** Length of the effort asked about, in seconds: "for 2 min", "90 s", "2 min 30", "for 2:30". */
 export function readDurationS(question: string): number | undefined {
-  const q = question.replace(NOT_AN_EFFORT, " ");
+  const q = question.replace(NOT_AN_EFFORT, " ").replace(GAP_OR_WAIT, " ");
   const seconds = (m: RegExpMatchArray | null, unit: number, then = 0) =>
     m?.[1] ? Math.round(decimal(m[1]) * unit + (m[2] ? Number(m[2]) * then : 0)) : 0;
   const total =

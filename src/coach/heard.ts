@@ -21,6 +21,7 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/\b(la|cette|une|prochaine|derniere) (?:brosse|boss)\b/g, "$1 bosse"],
   [/\b(?:le |la |les |l')?(?:chapp?ee?s?|echapee?s?)\b/g, "l'echappee"],
   [/\bde vent\b/g, "devant"],
+  [/\bcombien tant\b/g, "combien de temps"],
   [/\bpell?e(?:tt?| t)on\b/g, "peloton"],
   [/\ba la tack\b/g, "a l'attaque"],
   [/\bdu jeu\b/g, "du jus"],
@@ -52,6 +53,9 @@ const HOMOPHONES: readonly [RegExp, string][] = [
   [/\bam i coach(?:ed)?\b/g, "am i cooked"],
   [/\bw per min(?:ute)?\b/g, "w for 1 min"],
   [/\bfridge\b/g, "bridge"],
+  [/\bnot (?=\d+ w off\b)/g, "knock "],
+  [/\bi'm sad (?=at \d)/g, "i'm sat "],
+  [/\b(how long|combien de temps)\W+a (?=\d)/g, "$1 at "],
   [/\bexcel(?:l?e)?[ -]?rate\b/g, "accelerate"],
   [/\bstain (?=it|this|that)/g, "sustain "],
   [/(?<=\b(?:totally|completely|all) )spend\b/g, "spent"],
@@ -96,7 +100,12 @@ const joinPieces = (text: string) => (text.split(" ").length <= ONE_BREATH ? tex
 
 const replaceAll = (text: string, table: readonly [RegExp, string][]) => table.reduce((t, [pattern, to]) => t.replace(pattern, to), text);
 
-const withoutHesitations = (text: string) => writeNumbers(text).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
+/** "3 cent cinquante watts", "trocent cinquante": a hundred half in digits, or badly spelled. */
+const HUNDREDS = ["deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf"];
+const wholeHundreds = (text: string) =>
+  text.replace(/\b([2-9]) ?(?=cents? \p{L})/giu, (_, n: string) => `${HUNDREDS[Number(n) - 2]} `).replace(/\btro(?:is|s)?cents?\b/gi, "trois cent");
+
+const withoutHesitations = (text: string) => writeNumbers(wholeHundreds(text)).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
 const repaired = (said: string) => replaceAll(replaceAll(said.replace(SAID_AGAIN, "$1"), HOMOPHONES), NUMBERS);
 
 /** What the rider said, sentence by sentence: "He looks fine. Chest hurts." is about two people. */

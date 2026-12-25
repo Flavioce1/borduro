@@ -45,6 +45,8 @@ const COMME_CA = oneOf(w`
 const HOW_MUCH_TIME = oneOf(w`how (?:much )?long(?:er)?|how much time|how many (?:more )?(?:minutes?|mins?)`);
 const COMBIEN_DE_TEMPS = oneOf(w`(?<!(?:tiens|tenir|tient|garde|garder|durer|rouler) )combien de (?:temps|minutes?)(?: (?:il|me|nous|faut|reste))*`);
 
+const A_TIME = w`\d+(?:[.,]\d+)? ?(?:min(?:ute)?s?|mn|sec(?:onde?)?s?|s)`;
+
 /** The state of a rider. */
 const TIRED = oneOf(w`
   cooked|cactus|worn out|running out|exhausted|smashed|broken|on (?:my|his|her|their) knees|toast|gassed|tired|dead|done|dying|
@@ -132,6 +134,13 @@ export const OTHER: Rule = ["unknown", words(w`
   (?<!(?:elle|il|ca) (?:fait|dure|monte) )combien de (?:km|kilometres?|bornes|tours|metres)(?! (?:de )?(?:${BOSSE}))
   (?:je|on) (?:roule|suis|tourne|pedale) a combien|combien de watts (?:je|j'|on) (?:fais|suis|developpe|sors|pousse|envoie)
   (?:what'?s|what is) the (?:gap|time gap)|(?:c'est quoi|quel est) l'ecart
+  how(?:'?s| is) my (?:cadence|speed|power|watts|heart ?rate|hr|pulse)
+  comment (?:est |va )?(?:ma|mon) (?:cadence|vitesse|puissance|cardio)|(?:ma|mon) (?:cadence|vitesse|puissance|cardio)(?: est| elle est| il est)? comment
+  comment (?:est |va )?(?:la )?(?:cadence|vitesse)|elle est comment ma (?:cadence|vitesse|puissance)
+  (?:pedal\w*|spinning) too (?:slow\w*|fast|quick\w*)|(?:mouline|pedale|tourne les jambes) (?:trop|pas assez) (?:vite|lentement)
+  # An attack for later: the coach only judges the one made now.
+  ${CAN_I} (?:\w+ )?(?:attack|go|push|sprint|jump|launch|kick)(?: (?!now|or|for|at)\w+)? in ${A_TIME}(?! or now)
+  (?:${JE_PEUX} (?:\w+ )?(?:attaquer|partir|sprinter|accelerer|y aller|lancer)|j'attaque|j'y vais|je pars)(?: (?!maintenant|ou|pendant|a)\w+)? dans ${A_TIME}(?! ou maintenant)
 `)];
 
 /** A named climb, or what comes next on the road. */
@@ -195,6 +204,14 @@ export const WAIT_TO_ATTACK: Rule = ["attack", words(w`
   attend(?:s|re)? (?:le |la |l'|les |cette |ce )?(?:derniere?s? |prochaine? )?(?:sprint|arrivee|fin|km|kilometres?|borne|${BOSSE})
 `)];
 
+/** A gap to riders ahead, in seconds: "8 seconds, do I go?" is about closing it, not about an effort of 8 s. */
+export const GAP_AHEAD = words(w`
+  (?:gap|ecart) (?:of |is |est |de |est de |a )*\d+ ?(?:sec(?:onde?)?s?|s|min(?:ute)?s?)
+  \d+ ?(?:sec(?:onde?)?s?|s|min(?:ute)?s?) (?:gap|d'ecart|de trou|ahead|in front|up the road|devant)
+`);
+/** The rider holds the gap, or it is behind them. */
+export const MY_GAP = words(w`i(?:'?ve)?(?: have| got)|we(?:'?ve)?(?: have| got)|j'ai|on a|behind|derriere|d'avance`);
+
 /** Going with the others or not, in the first person: it wins over what the question says they do ("they're off, do I follow?"). */
 export const I_FOLLOW: Rule = ["bridge", words(w`
   (?:group|bunch|guys|riders|break) (?:\w+ ){0,3}(?:can i|do i) (?:reach|catch|get to|make)|(?:get|jump|go) over to (?:them|the)|(?:sit|stay|ride) behind (?:these|those|them|this|the)|in (?:that|the) break,? do i
@@ -225,6 +242,13 @@ export const I_FOLLOW: Rule = ["bridge", words(w`
 export const NEXT_CLIMB: Rule = ["ahead", words(w`
   (?:next|last|final|any|any more|more|another|many) (?:\w+ )?(?:${CLIMB}|wall)
   (?:prochaine?s?|derniere?s?) (?:\w+ )?${BOSSE}|to the (?:top|summit)
+`)];
+
+/** Whether to rest: the reserve says it, not the zone of the moment. Resting before something is for later. */
+export const RECOVER: Rule = ["status", words(w`
+  (?:${CAN_I}|do i need to|(?:is it )?time to|need to) (?:\w+ )?(?:recover|rest|take a (?:break|breather|rest))(?=\W*$| (?:now|yet|here|a (?:bit|little)|for a (?:bit|while)))
+  (?:${JE_PEUX}|(?:j'ai )?besoin de|(?:c'est )?le moment de) (?:me |m')?(?:un peu )?(?:recuperer|recup|reposer|souffler)(?=\W*$| (?:maintenant|la|ici|un peu|encore))
+  je (?:me repose|recupere|souffle)(?=\W*$| (?:maintenant|la|ici|un peu))
 `)];
 
 /** Someone else: one rider, or several. */
@@ -267,8 +291,11 @@ export const HIM: Rule = ["rival", words(w`
   (?:niveau|forme|puissance) (?:de |du |d')(?!moi|autres|la\b|groupe|peloton|paquet|jambes|energie|fatigue|reserve|forme|
     batterie|pointe|seuil)[a-z]+
   niveau devant|plus (?:fort|frais|cuit) que moi
+  ^(?:et |est-ce que )?(?!tout |cela |qui |que |comment |rien |tempo |seuil )[a-z]{3,} est (?:\w+ )?${FATIGUE}
 `)];
 export const THEM: Rule = ["peloton", words(w`
+  who (?:should|do|must|shall) (?:i|we) (?:watch|mark|look out for|worry about|be careful of)|who to (?:watch|mark)
+  (?:je|on) (?:surveille|marque) qui|qui (?:est-ce que )?(?:je |on |faut )?(?:dois |doit |faut )?(?:surveiller|surveille|marquer)
   (?:quick|fast|strong|slow|hard|tough|easy) (?:bunch|group|pack|field)|(?:riders|people|guys|group) (?:of|at|on) my (?:level|own level)|(?:gens|groupe|coureurs|mecs|gars) (?:de|a) mon niveau|groupe (?:de |d')(?!devant|derriere|tete)\w+
   (?:what about|how about|and) (?:them|the rest|the others|these guys|the group|the bunch)
   the rest (?:look|looking|of|tired|strong|${TIRED})
@@ -351,6 +378,11 @@ const POWER_TO_HOLD = w`
 /** Asks for a power ("how hard can I go for 5 min?"), not for a time. */
 export const HOW_HARD = words(POWER_TO_HOLD);
 export const HOLD: Rule = ["hold", words(HOW_LONG + POWER_TO_HOLD)];
+/** How far the effort goes, when that is a climb and not the finish: "300 W to the top?". */
+export const TO_THE_TOP = words(w`
+  (?:to|till?|until|up to) the (?:top|summit)(?! \d)|(?:the|this) whole (?:climb|hill)|up (?:the|this|that) (?:whole )?(?:climb|hill|kicker|ramp|slope)
+  jusqu'(?:tout )?(?:en haut|au sommet|a la bascule|au col)|toute (?:la|cette) ${BOSSE}
+`);
 /** Keeping the current effort: a yes or a no about the power of the moment, not about a harder one. */
 export const KEEP: Rule = ["hold", words(w`
   will i (?:cope|survive|manage|last|make it|be ok|be okay|be fine)|(?:i wonder )?how long i can|je reste comme ca|je tiens comme ca|(?:if )?nothing changes

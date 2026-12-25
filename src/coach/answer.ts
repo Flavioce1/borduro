@@ -6,7 +6,7 @@ import { clusterRivals } from "../rivals/groups";
 import type { RivalsSnapshot } from "../rivals/types";
 import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
-import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
+import { buildAheadFacts, nextClimb, topClock, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable, readableQuestion } from "./heard";
@@ -295,9 +295,11 @@ function answerZone(s: Situation, powerNow: number): Prepared {
 function answerHold(s: Situation, powerNow: number): Prepared {
   const { ctx, q } = s;
   const current = ctx.avg30s ?? powerNow;
+  const top = q.toTop && s.course ? topClock(s.course) : undefined;
+  const durationS = q.durationS ?? top?.(maxPowerOnCourse(ctx.model, ctx.balanceJ, top, ctx.rider));
   const facts =
-    q.targetPower === undefined && (q.durationS !== undefined || q.horizon)
-      ? decideHorizon(ctx.model, ctx.balanceJ, current, q.durationS ?? s.remainingS ?? RIDE_HORIZON_S, q.durationS === undefined, ctx.rider)
+    q.targetPower === undefined && (durationS !== undefined || q.horizon)
+      ? decideHorizon(ctx.model, ctx.balanceJ, current, durationS ?? s.remainingS ?? RIDE_HORIZON_S, durationS === undefined, ctx.rider)
       : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
   return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
 }
@@ -381,14 +383,17 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
   const base = ctx.avg30s ?? powerNow;
   const targetPower = Math.max(0, Math.round(q.targetPower ?? base + (q.deltaPower ?? ctx.defaultDeltaW ?? DEFAULT_ATTACK_DELTA_W)));
 
-  if (q.durationS !== undefined) return answerTimedAttack(s, targetPower, q.durationS);
+  const topS = q.toTop && s.course ? topClock(s.course)?.(targetPower) : undefined;
+  const durationS = q.durationS ?? (topS && Math.min(Math.max(1, Math.round(topS)), MAX_DURATION_S));
+  if (durationS !== undefined) return answerTimedAttack(s, targetPower, durationS);
 
+  // A ride has no finish to attack to, and the top of an unknown climb is not the finish: "can I attack?" becomes "how
+  // long can I hold that power?".
+  if (q.toTop || ((remainingM === undefined || remainingM <= 0) && s.mode === "ride")) {
+    const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
+    return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
+  }
   if (remainingM === undefined || remainingM <= 0) {
-    // A ride has no finish to attack to: "can I attack?" becomes "how long can I hold that power?".
-    if (s.mode === "ride") {
-      const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
-      return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
-    }
     return refuse(
       s.fr
         ? "Pas de réponse : distance restante inconnue. Dis par exemple « il reste 5 km »."

@@ -18,7 +18,7 @@ export interface Example {
 
 /** How many examples vote, and how sure the vote must be. Chosen on questions written after the examples. */
 const VOTERS = 3;
-const SURE = 0.3;
+const SURE = 0.35;
 /** One or two words say too little to be compared. */
 const FEWEST_WORDS = 3;
 
