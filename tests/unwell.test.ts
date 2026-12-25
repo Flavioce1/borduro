@@ -13,6 +13,9 @@ describe("a rider who feels unwell", () => {
       I feel really dizzy, can I attack?
       I'm feeling a bit light-headed
       I don't feel well
+      I feel terrible
+      I'm feeling really bad, can I attack?
+      I feel awful
       I feel sick
       I think I'm going to faint
       I'm about to pass out
@@ -64,6 +67,9 @@ describe("a rider who feels unwell", () => {
   it("is not seen in the ordinary suffering of a race, nor in what the others do", () => {
     const ordinary = lines(`
       my legs hurt
+      my legs feel terrible
+      I feel bad in the legs
+      I feel bad for him
       I'm cooked
       I'm dying here
       I feel empty

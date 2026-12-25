@@ -44,8 +44,11 @@ export function readRemainingKm(q: string): number | undefined {
 const WATTS = String.raw`(?<![\d.,])(\d{1,4})(?: ?w)\b(?! ?/ ?k)`;
 const MORE = String.raw`(?:more|extra|harder|higher|de plus|en plus|de mieux|de rab|supplementaires?|above(?! (?:cp|ftp|threshold|my)))`;
 const LESS = String.raw`(?:less|fewer|lower|easier|de moins|en moins)`;
-const RAISE = String.raw`(?:another|an extra|extra|(?<!\bau )(?<!\bau)plus|add(?:ing)?|up(?: by)?|(?:increase|raise|go up|lift)(?: \w+)? by|r?ajout\w*|(?:mont|augment|accel|remont)\w* de|(?:en )?remet\w*|(?:en )?rajout\w*)`;
-const CUT = String.raw`(?:minus|moins|down(?: by)?|(?:drop|lower|reduce|cut|ease off|back off|shave|take off|knock off)(?: \w+)?(?: by)?|(?:baiss|descend|redui|diminu|retir|enlev|lach|perd)\w*(?: un peu)?(?:,? (?:genre|disons|de))?|lever le pied de)`;
+/** "Increase MY POWER by 30 W": what changes, said between the verb and the change. */
+const WHAT = String.raw`(?: (?:(?:my|the|ma|la|mon|le) |l')(?:power|output|effort|pace|watts?|puissance|allure|rythme))?`;
+const RAISE = String.raw`(?:another|an extra|extra|(?<!\bau )(?<!\bau)plus|add(?:ing)?|up(?: by)?|(?:increase|raise|go up|lift)(?:${WHAT}| \w+) by|r?ajout\w*|(?:mont|augment|accel|remont)\w*${WHAT} de|(?:en )?remet\w*|(?:en )?rajout\w*)`;
+// Not "drop to 200 W": that is the power to come down to.
+const CUT = String.raw`(?:minus|moins|down(?: by)?|(?:drop|lower|reduce|cut|ease off|back off|shave|take off|knock off)(?: (?!to\b)\w+|${WHAT} by)?(?: by)?|(?:baiss|descend|redui|diminu|retir|enlev|lach|perd)\w*(?:${WHAT} de|(?: un peu)?(?:,? (?:genre|disons|de))?)|lever le pied de)`;
 const MORE_POWER: readonly RegExp[] = [
   new RegExp(String.raw`\+ ?${WATTS}`),
   new RegExp(String.raw`${WATTS} ${MORE}\b`),
@@ -83,13 +86,22 @@ const BARE_POWER: readonly RegExp[] = [
   /\b(?:min(?:ute)?s? (?:of|at|a|de)|would|will) ([1-9]\d\d)\b/,
 ];
 
+/** "30 W above my threshold": counted from the threshold, neither a power of 30 W nor 30 W more than now. */
+const FROM_THRESHOLD = new RegExp(
+  String.raw`${WATTS} (?:(above|over|more than|higher than|de plus que|plus haut que|au[- ]?dessus|sur)|under|below|less than|lower than|de moins que|(?:au|en)[- ]?dessous|sous)` +
+    String.raw` (?:de |du |d')?(?:my |the |mon |ma |le |la |l')?(?:threshold|ftp|cp|critical power|seuil|puissance critique)\b`,
+);
+
 export interface Powers {
   targetPower?: number;
   deltaPower?: number;
+  overThreshold?: number;
 }
 
-/** The power asked about: a change ("80 W more") or a power to reach ("at 320 W"). */
+/** The power asked about: a change ("80 W more"), a power to reach ("at 320 W") or one counted from the threshold. */
 export function readPower(question: string): Powers {
+  const [, watts, above] = question.match(FROM_THRESHOLD) ?? [];
+  if (watts) return { overThreshold: above ? Number(watts) : -Number(watts) };
   const asked = SCENE.reduce((q, scene) => q.replace(scene, " "), question.replace(OTHER_NUMBERS, " ")).replace(/\s+/g, " ");
   const less = first(asked, LESS_POWER)?.[1];
   if (less) return { deltaPower: -Number(less) };

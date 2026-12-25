@@ -16,6 +16,8 @@ const UNWELL = new RegExp(
   w`(?<![a-z\d])(?:${[
     // English.
     w`${FEEL} (?:dizzy|faint|light-?headed|woozy|unwell|ill|sick|nauseous|nauseated|queasy|shaky|disoriented|confused)`,
+    // "Je me sens mal", said in English. "My legs feel terrible" and "I feel bad for him" are not.
+    w`i(?:'?m| am)? (?:\w+ )?feel(?:ing)? (?:(?:a bit|really|very|so|pretty|quite) )*(?:terrible|awful|horrible|bad)(?! (?:for|about|leaving|letting)|(?: \w+){0,3} legs)`,
     w`(?:don'?t|do not|not|never) (?:feel|feeling) (?:\w+ )?(?:well|good|right)|something(?:'?s| is)? (?:\w+ )?wrong with my (?:heart|chest|breathing)`,
     w`${GOING_TO} (?:faint|pass out|passing out|black out|blacking out|throw(?:ing)? up|puke|puking|vomit|vomiting|sick|collapse)`,
     w`(?:i'?m|i) (?:keep )?(?:fainting|blacking out|passing out|throwing up|vomiting|seeing (?:stars|double|spots|black))`,

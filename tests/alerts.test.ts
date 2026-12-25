@@ -10,6 +10,7 @@ import {
   type CoachAlert,
 } from "../src/coach/alerts";
 import type { CourseContext } from "../src/coach/ahead";
+import { prepareAnswer } from "../src/coach/answer";
 import type { LiveFacts } from "../src/coach/live";
 import type { RiderFacts } from "../src/coach/rider";
 import { DEFAULT_RIDE_PARAMS } from "../src/game/virtualSpeed";
@@ -47,6 +48,8 @@ class Ride {
   t = 0;
   gate: AlertGate = { busy: false };
 
+  constructor(private readonly who = rider) {}
+
   /** Rides `seconds` in the situation; returns the alerts said meanwhile. */
   ride(seconds: number, s: Situation = {}): (CoachAlert & { atS: number })[] {
     const said: (CoachAlert & { atS: number })[] = [];
@@ -61,7 +64,7 @@ class Ride {
           model,
           balanceJ: (pct / 100) * model.wPrime,
           live: { balancePercent: Math.round(pct), ...(s.live ?? freshPower) },
-          rider,
+          rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
           ...(s.course && { course: s.course }),
         },
@@ -372,6 +375,16 @@ describe("ride: above critical power", () => {
     const said = r.ride(2, { mode: "ride", progress: null, pct: 60, live: hard });
     // 12 kJ at 50 W over CP: 240 s.
     expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more."]);
+  });
+
+  it("gives the same time as the answer to a question, the rider's best efforts included", () => {
+    const sprinter = { ...rider, best5sW: 700, best1minW: 400 };
+    const live = { powerW: 500, avg30sW: 500, hr: 160 };
+    const r = new Ride(sprinter);
+    const said = r.ride(301, { mode: "ride", progress: null, pct: 100, live });
+    const answer = prepareAnswer("how long can I hold this?", { model, balanceJ: model.wPrime, mode: "ride", rider: sprinter, power: { status: "ok", value: 500 }, avg30s: 500 });
+    expect(answer.kind === "ready" && answer.quickText).toBe("Partly: 500 W for 32 s at most.");
+    expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace your reserve lasts less than a minute more."]);
   });
 
   it("starts over when power is lost, and never in a race", () => {

@@ -21,6 +21,8 @@ export interface ParsedQuestion {
   targetPower?: number;
   /** Change of power: "+80 W", "plus 80 watts", "80 W de plus"; negative for "80 W less", "baisser de 80 W". */
   deltaPower?: number;
+  /** Power counted from the rider's threshold: "30 W above my threshold"; negative for "below". */
+  overThreshold?: number;
   /** Distance to the finish, only when the question says so: "5 km to go", "4.5 km left", "il reste 4,5 km". */
   remainingKm?: number;
   /** Target effort duration: "for 2 min", "90 s", "2 min 30", "pendant 2 min". */
@@ -43,11 +45,11 @@ export function parseQuestion(text: string, { unseen = false }: { unseen?: boole
   const q = readableQuestion(text);
   const remainingKm = readRemainingKm(q);
   const durationS = readDurationS(q);
-  const { targetPower, deltaPower } = readPower(q);
+  const { targetPower, deltaPower, overThreshold } = readPower(q);
   const zone = readZone(q);
   const intent =
     intentOf(q, {
-      power: targetPower !== undefined,
+      power: targetPower !== undefined || overThreshold !== undefined,
       change: deltaPower !== undefined,
       timed: durationS !== undefined,
       zone: zone !== undefined,
@@ -60,6 +62,7 @@ export function parseQuestion(text: string, { unseen = false }: { unseen?: boole
     ...(durationS !== undefined && { durationS }),
     ...(deltaPower !== undefined && { deltaPower }),
     ...(targetPower !== undefined && { targetPower }),
+    ...(overThreshold !== undefined && { overThreshold }),
     ...(zone !== undefined && { zone }),
     ...(intent === "hold" && HOW_HARD.test(q) && { horizon: true }),
   };

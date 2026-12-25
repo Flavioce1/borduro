@@ -41,6 +41,10 @@ const COMME_CA = oneOf(w`
     vitesse)
 `);
 
+/** Asks for a time: how long an effort can last, or what is left of the race. */
+const HOW_MUCH_TIME = oneOf(w`how (?:much )?long(?:er)?|how much time|how many (?:more )?(?:minutes?|mins?)`);
+const COMBIEN_DE_TEMPS = oneOf(w`(?<!(?:tiens|tenir|tient|garde|garder|durer|rouler) )combien de (?:temps|minutes?)(?: (?:il|me|nous|faut|reste))*`);
+
 /** The state of a rider. */
 const TIRED = oneOf(w`
   cooked|cactus|worn out|running out|exhausted|smashed|broken|on (?:my|his|her|their) knees|toast|gassed|tired|dead|done|dying|
@@ -116,6 +120,14 @@ export const OTHER: Rule = ["unknown", words(w`
   how fast (?:am|are) (?:i|we)
   how (?:far|many (?:miles|k|km|kilomet(?:er|re)s?|laps))(?! (?:is |to |till |until )?(?:the |this |
     that )?${CLIMB})(?: \w+){0,3}(?: (?:go|left|done|finish|end|line|ridden|gone|did|in|remaining|rest))?
+  # The time left in the race, or to recover: not how long an effort can last.
+  ${HOW_MUCH_TIME}(?: (?:is it|is there|left|to go|still|now|more|(?:do )?(?:i|we) have))* (?:to|until|till|before|from) (?:the |
+    we )?(?:finish|line|end(?! of (?:the|this|that|my) (?!race|ride)))
+  ${HOW_MUCH_TIME}(?: is| are)? (?:left|remaining|to go)(?=\W*$| in (?:the|this) (?:race|ride))
+  ${COMBIEN_DE_TEMPS} (?:avant|jusqu'a|d'ici) (?:l'|la |le )?(?:arrivee|ligne|fin|bout)(?! (?:de |du )(?:la |cette |ce |l')?${BOSSE})
+  (?:(?<!(?:me|en) )reste (?:encore )?combien de (?:temps|minutes?)|combien de (?:temps|minutes?)(?: il)? reste(?:-t-il)?)(?=\W*$)
+  ${HOW_MUCH_TIME} (?:to|until|till|before)(?: \w+){0,4} (?:recover\w*|recharged?|refill\w*|full|fresh)
+  ${COMBIEN_DE_TEMPS} (?:pour|avant)(?: \w+){0,3} (?:recuper\w*|recharg\w*|rempli\w*)
   how long have i been|how many watts am i|what (?:power|watts?) am i
   (?<!(?:elle|il|ca) (?:fait|dure|monte) )combien de (?:km|kilometres?|bornes|tours|metres)(?! (?:de )?(?:${BOSSE}))
   (?:je|on) (?:roule|suis|tourne|pedale) a combien|combien de watts (?:je|j'|on) (?:fais|suis|developpe|sors|pousse|envoie)
@@ -177,6 +189,12 @@ export const ROAD: Rule = ["ahead", words(w`
   combien (?:de \w+ )?(?:jusqu'(?:en haut|au sommet)|avant (?:le sommet|la bascule))
   (?:quand|ou) (?:est )?(?:le |la )?(?:sommet|bascule)|(?:le )?sommet (?:est |c'est )?(?:loin|encore|dans|quand|a combien)
 `)];
+/** Attacking now or later on the road: only "wait for them" is about the others. */
+export const WAIT_TO_ATTACK: Rule = ["attack", words(w`
+  wait(?:ing)? for (?:the |this |that )?(?:last |final |next )?(?:sprint|finish|end|k|km|kilomet(?:er|re)s?|mile|${CLIMB})
+  attend(?:s|re)? (?:le |la |l'|les |cette |ce )?(?:derniere?s? |prochaine? )?(?:sprint|arrivee|fin|km|kilometres?|borne|${BOSSE})
+`)];
+
 /** Going with the others or not, in the first person: it wins over what the question says they do ("they're off, do I follow?"). */
 export const I_FOLLOW: Rule = ["bridge", words(w`
   (?:group|bunch|guys|riders|break) (?:\w+ ){0,3}(?:can i|do i) (?:reach|catch|get to|make)|(?:get|jump|go) over to (?:them|the)|(?:sit|stay|ride) behind (?:these|those|them|this|the)|in (?:that|the) break,? do i
@@ -355,7 +373,7 @@ export const KEEP: Rule = ["hold", words(w`
 `)];
 
 export const BRIDGE: Rule = ["bridge", words(w`
-  bridg\w*|stay(?:ing)? (?:here|put|in|with (?:this|my|the|them)|on (?:this|the|his|that) wheel)|si?t (?:in|up)
+  bridg\w*|stay(?:ing)? (?:here|put|in(?! (?:zone|z ?\d))|with (?:this|my|the|them)|on (?:this|the|his|that) wheel)|si?t (?:in|up)
   (?:jump|get|go|come|ride) across|(?:jump|get|go|move) (?:back )?up to (?:the|them|that|him)
   clos(?:e|ing) (?:it|that|this|them|the|down)(?: \w+)?|(?:the|this|that) gap|catch(?:ing)?|chas(?:e|ing)(?: \w+)?
   (?:re)?join (?:them|the|that|up)

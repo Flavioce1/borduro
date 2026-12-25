@@ -246,6 +246,13 @@ All notable changes to this project are documented here. The format follows
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
+- The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
+  figures of another rider when a name was also a word of the question, or when two riders share a first name.
+- Questions: "drop to 200 watts", "increase my power by 30 watts" and "30 watts above my threshold" are read as the power
+  they mean, "stay in zone 2" is about the zone, "wait for the sprint" about attacking, and "how long to the finish?" is no
+  longer taken for how long the effort can last.
+- A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
+  answered with the watts of an attack.
 - First-time setup: going back keeps the values typed in the step.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
@@ -286,6 +293,9 @@ All notable changes to this project are documented here. The format follows
   while the Cycling Power profile is silent.
 - A heart rate repeated without skin contact is no longer taken for a measurement. A sensor that only sends impossible
   values no longer keeps the game's numbers out, and one impossible value no longer hides the good one before it.
+- One power gets one answer: the alert over critical power, "how long can I hold this?" and "should I bridge?" now count the
+  rider's best short efforts and the limit of long ones, like the other answers. A power just over critical was promised for
+  hours, and a bridge got a yes at a power the coach refused when asked about it.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
 - Small local models warn far less often about a heart rate that is fine: the rule about warnings is
