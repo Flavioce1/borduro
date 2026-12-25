@@ -259,7 +259,7 @@ export class CourseService {
       r.route && r.finish && name !== ride?.file && sameRoute(key, r.route) ? [r.finish] : [],
     );
     const live =
-      rideStartMs !== undefined && ride ? rideCheckpoints(progressOfRide(log, route, now), ride.samples, rideStartMs) : undefined;
+      rideStartMs !== undefined && ride ? rideCheckpoints(progressOfRide(log, route, rideStartMs, now), ride.samples, rideStartMs) : undefined;
     const finish = estimateFinish(key, live, learned);
     const weightKg = this.options.weightKg();
     const params = weightKg !== undefined ? { ...DEFAULT_RIDE_PARAMS, riderKg: weightKg } : undefined;
