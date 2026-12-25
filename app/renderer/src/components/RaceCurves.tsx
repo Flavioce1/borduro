@@ -82,7 +82,7 @@ function placeMarks(marks: readonly AdviceMark[], xFor: (atS: number) => number)
  * The whole race on one time axis: power, heart rate and reserve, each on its own scale, with the coach's advice at
  * the moment it was given. The pointer or the arrow keys read the values; the table underneath gives them all.
  */
-export function RaceCurves({ trace, marks }: { trace: RaceTrace; marks: readonly AdviceMark[] }) {
+export function RaceCurves({ trace, marks, ride }: { trace: RaceTrace; marks: readonly AdviceMark[]; ride: boolean }) {
   const [ref, width] = useWidth();
   const [step, setStep] = useState<number>();
   const [active, setActive] = useState<AdviceMark>();
@@ -155,7 +155,7 @@ export function RaceCurves({ trace, marks }: { trace: RaceTrace; marks: readonly
   return (
     <section className="panel panel-pad min-w-0" aria-labelledby="report-curves" data-testid="race-curves">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 className="section-title" id="report-curves">{t("Race curves")}</h2>
+        <h2 className="section-title" id="report-curves">{ride ? t("Ride curves") : t("Race curves")}</h2>
         {kinds.length > 0 && (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label={t("Advice on the curves")}>
             {kinds.map((kind) => (

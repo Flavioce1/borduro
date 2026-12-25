@@ -284,6 +284,26 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     }
   });
 
+  it("says what imported rides lack for a profile, in the app language", async () => {
+    const { zwiftDir, downloads, importDir } = await setup();
+    const file = path.join(downloads, "outdoor.fit");
+    // What a bike computer writes without a power meter.
+    await fs.writeFile(file, rideFile(Date.now() - 86_400_000, 0xffff, 0xffff));
+    expect(await importFitFiles([file], importDir)).toBe(1);
+    const profile = () => computeProfile(zwiftDir, { windowDays: 90, extraDirs: [importDir] });
+    await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder.");
+    setLanguage("fr");
+    await expect(profile()).rejects.toThrow("il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures.");
+  });
+
+  it("names the folder of the imported files it cannot read, not the game's", async () => {
+    const { zwiftDir, downloads, importDir } = await setup();
+    const file = path.join(downloads, "damaged.fit");
+    await fs.writeFile(file, Buffer.alloc(12_000, 0x41));
+    expect(await importFitFiles([file], importDir)).toBe(1);
+    await expect(computeProfile(zwiftDir, { extraDirs: [importDir] })).rejects.toThrow(`No usable rides in ${importDir} (1 unreadable file).`);
+  });
+
   it("does not count an imported ride again when it is also on Strava", async () => {
     const { zwiftDir, downloads, importDir } = await setup();
     const startMs = Date.now() - 5 * 86_400_000;

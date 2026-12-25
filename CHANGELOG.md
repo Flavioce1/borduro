@@ -219,6 +219,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the decision in words with the one reason worth giving, chosen by the code. A small local model follows the two
   numbers and wording rules more often, and no longer mixes up the limits it was given.
 - Only one Borduro runs at a time: opening it again brings its window forward.
+- The setup and the race window speak to a rider without Zwift too: the sensors work with or without a game, the automatic
+  start waits for a ride in a game, and the riders around come from Zwift only, with Sauce for Zwift. The coach says so
+  too when it is asked about them.
 - CI drives the real app from setup to review on made-up rides, builds the server's Docker image and asks it a
   question. `npm run test:e2e` no longer needs, nor reads, a Zwift folder.
 - The start and setup screens now show a road bike mounted directly on a folding smart trainer,
@@ -272,9 +275,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   20 s. Borduro now asks it to answer at once.
 - Numbers in questions: "1,200 watts" was read as 200 W and "10 W/kg" as 10 W, "half an hour" as an hour, and "1 h 30",
   "one minute" or "500 m to go" were ignored.
-- Windows: the race window stays in front of a full-screen game, also when the race starts with the game in front. Its
-  page has its full size inside the title bar and borders, a maximized window shrinks for the race and is maximized again
-  afterwards, and the side panel opens inside the screen.
+- Windows: the race window asks to stay in front of a full-screen game, also when the race starts with the game in front
+  (not yet tried with a real game). Its page has its full size inside the title bar and borders, a maximized window
+  shrinks for the race and is maximized again afterwards, and the side panel opens inside the screen.
 - The file of an earlier Zwift ride, or a warm-up left for the menu without being saved, is no longer taken for the ride
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
@@ -289,6 +292,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
   answered with the watts of an attack.
 - First-time setup: going back keeps the values typed in the step.
+- First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
+  one before.
 - A race left unfinished is no longer erased by a double click on Discard: the confirmation needs a second, separate click.
   When saving or discarding it fails, the message says so instead of "Could not resume the race".
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
@@ -434,6 +439,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Without a power meter, questions are answered between two writes of the game's activity file, with the age of the
   power, instead of being refused most of the time.
 - A profile without a real 5-minute or 20-minute effort says so on the start and profile screens.
+- Rides that cannot give a profile (no power meter, too short) say what is missing, in the language of the rider, instead of
+  an English "A 5-min or 20-min effort is missing."; imported files that cannot be read are no longer blamed on Zwift's
+  folder.
 - Training load: a stop during a ride no longer lowers its normalized power (the saved rides are read once more).
 - A rider named "Al" is no longer recognized inside another word; the highest heart rate seen needs several rides
   before it holds the rider back; a second loss of power is announced too.
@@ -441,6 +449,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Race window: the answer is readable when only the race is in dark theme.
 - Race window: "Heart rate at your highest, ease off" stays on screen when it comes before the answer to "am I in zone 3?".
   It was read aloud and cut from the text.
+- A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
+- The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
 - A double click no longer goes through the confirmation of "Finish" and "Delete"; "Disconnect Strava" now asks.
 - Settings: leaving with unsaved changes asks what to do; saving no longer undoes a change of theme.
