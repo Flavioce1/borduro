@@ -12,6 +12,7 @@
  * compare models with compare.ts. --parallel N asks N questions at once, which is faster but makes the times mean
  * nothing: they are then left out. --temperature applies to local models only (0.3 unless set, "none" for the
  * server's own).
+ * --only French keeps the situations whose name holds this text.
  * The scenarios are synthetic. With a local model nothing leaves the computer; a cloud provider receives the
  * scenarios and bills each run to the key.
  */
@@ -35,6 +36,7 @@ const { values: args, positionals } = parseArgs({
     parallel: { type: "string", default: "1" },
     temperature: { type: "string", default: "0.3" },
     out: { type: "string" },
+    only: { type: "string", default: "" },
   },
 });
 
@@ -220,7 +222,7 @@ function summary(model: string, runs: number, results: Result[], timed: boolean)
   const score = (test: (r: Result) => boolean, among = results) => `${among.filter((r) => !r.error && test(r)).length}/${among.length}`;
   const tokens = answered.flatMap((r) => r.promptTokens ?? []);
   return [
-    `\nModel ${model}, ${SCENARIOS.length} scenarios, ${runs} run${runs > 1 ? "s" : ""}`,
+    `\nModel ${model}, ${new Set(results.map((r) => r.scenario)).size} scenarios, ${runs} run${runs > 1 ? "s" : ""}`,
     ...(timed
       ? [
           `  first words: median ${Math.round(median(answered.map((r) => r.firstMs)))} ms, worst ${Math.round(Math.max(0, ...answered.map((r) => r.firstMs)))} ms`,
@@ -254,11 +256,12 @@ async function main() {
   const { model, ask } = chooseModel();
   const timed = parallel === 1;
   // One language after the other, as with a real rider: the server keeps the instructions it has just read.
-  const cases = SCENARIOS.map((scenario) => ({ scenario, ...requestOf(scenario) })).sort(
+  const cases = SCENARIOS.filter((s) => s.name.includes(args.only)).map((scenario) => ({ scenario, ...requestOf(scenario) })).sort(
     (a, b) => Number(a.request.language === "fr") - Number(b.request.language === "fr"),
   );
   // Warm-up: loads a local model so the first scenario is not charged for it, and stops early on a wrong key or model.
-  const { error } = await ask(cases[0]!.request, 0);
+  if (!cases[0]) throw new Error(`No situation has "${args.only}" in its name.`);
+  const { error } = await ask(cases[0].request, 0);
   if (error) throw new Error(error);
 
   const results: Result[] = [];

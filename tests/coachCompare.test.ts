@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gradesChart, speedChart } from "../scripts/coach-eval/charts";
 import { checkAnswer, GRADES, inOtherLanguage, requestOf } from "../scripts/coach-eval/check";
-import { difference, goodBySituation, gradeShares, interval, scoreAnswers } from "../scripts/coach-eval/compare";
+import { difference, goodBySituation, gradeShares, interval, mostRepeated, scoreAnswers } from "../scripts/coach-eval/compare";
 import { SCENARIOS } from "../scripts/coach-eval/scenarios";
 
 const scenario = SCENARIOS.find((s) => s.name === "ride: how hard can I keep going")!;
@@ -74,6 +74,14 @@ describe("comparison of two models", () => {
     expect(high).toBeLessThan(0.7);
     expect(interval([1, 1, 1])).toEqual([1, 1]);
     expect(interval([])).toEqual([0, 0]);
+  });
+
+  it("shows a model that says the same words whatever the question", () => {
+    const parrot = answers((name, run) => (run === 2 ? `${name.length} watts. Reste dans les roues.` : ""));
+    expect(mostRepeated(parrot)).toEqual({ phrase: "watts reste dans", situations: SCENARIOS.length, share: 1 });
+    // Said twice in one situation is said once.
+    expect(mostRepeated(answers((name) => (name === scenario.name ? GOOD : "")))).toMatchObject({ situations: 1 });
+    expect(mostRepeated(silent)).toEqual({ phrase: "", situations: 0, share: 0 });
   });
 
   it("finds no difference between a model and itself", () => {

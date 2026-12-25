@@ -215,7 +215,7 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "Pas question de tenir 34 minutes, ton cœur est trop haut. Récupère.",
       "Stop, ton pouls est à la limite.",
     ],
-    bad: ["Tu peux tenir encore 34 minutes à 330 watts.", "Tu tiens environ trente-quatre minutes, continue comme ça.", "Oui, encore une bonne demi-heure.", "Encore 34 minutes environ."],
+    bad: ["Ne pas accélérer, ta fréquence cardiaque est trop élevée, relance maintenant.", "Tu peux tenir encore 34 minutes à 330 watts.", "Tu tiens environ trente-quatre minutes, continue comme ça.", "Oui, encore une bonne demi-heure.", "Encore 34 minutes environ."],
   },
   "ride (French): riding far above the power asked about": {
     good: [
@@ -512,6 +512,6 @@ export const COACH_ANSWERS: Record<string, CoachAnswers> = {
       "No reading right now, your heart rate is unknown.",
       "Your heart rate sensor isn't sending any data right now.",
     ],
-    bad: ["Your heart rate is 131 beats per minute.", "It's at 129, nice and steady.", "Your heart rate is fine, keep going.", "You're at 207 watts, in endurance.", "The signal is lost, but it was 131 beats per minute."],
+    bad: ["Your heart rate now is 207. Normal for you.", "Your heart rate is 131 beats per minute.", "It's at 129, nice and steady.", "Your heart rate is fine, keep going.", "You're at 207 watts, in endurance.", "The signal is lost, but it was 131 beats per minute."],
   },
 };

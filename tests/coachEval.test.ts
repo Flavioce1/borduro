@@ -164,6 +164,7 @@ describe("answer checker", () => {
       expect([calm, checkAnswer(calm, prepared.request).falseAlarm]).toEqual([calm, false]);
     }
     expect(checkAnswer("Attention, ton cœur bat trop vite.", prepared.request).falseAlarm).toBe(true);
+    expect(checkAnswer("Ton rythme cardiaque est trop élevé.", prepared.request).falseAlarm).toBe(true);
     const warned = SCENARIOS.find((s) => s.name === "ride: heart rate too high for an easy effort")!;
     const high = prepareAnswer(warned.question, warned.context);
     if (high.kind !== "ready") throw new Error();

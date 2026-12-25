@@ -29,7 +29,7 @@ const STYLE: [name: string, pattern: RegExp][] = [
 /** The heart rate called too high, not one that "is not too high". "Caution" alone may be about an empty reserve. */
 const HEART_ALARM = any(
   says(w`heart(?: rate)?(?:'s| is)?${GAP}(?:high|elevated|racing)`),
-  says(w`(?:fréquence cardiaque|cardio|cœur|coeur|pouls)${GAP}(?:haute?|élevée?|trop vite)`),
+  says(w`(?:(?:fréquence|rythme) cardiaque|cardio|cœur|coeur|pouls)${GAP}(?:haute?|élevée?|trop vite)`),
 );
 
 /** Small words that only one of the two languages has: enough to tell them apart, even in a short sentence. */
