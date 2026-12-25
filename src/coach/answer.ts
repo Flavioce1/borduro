@@ -9,6 +9,7 @@ import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, mentionsName, withoutRiders, type FreeFacts } from "./free";
+import { readable } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
 import {
@@ -29,6 +30,7 @@ import { parseQuestion, type ParsedQuestion } from "./questions";
 import { fitRiderFacts, type CoachRequest, type Mode } from "./request";
 import type { RiderFacts } from "./rider";
 import { buildStatusFacts, type StatusFacts } from "./status";
+import { saysUnwell, unwellText } from "./unwell";
 
 /** Default power increase when the question gives no number ("can I attack?"). */
 export const DEFAULT_ATTACK_DELTA_W = 100;
@@ -75,6 +77,8 @@ export interface AnswerContext {
 
 export type Prepared =
   | { kind: "refuse"; text: string }
+  /** Said as it is: no language model may reword it. */
+  | { kind: "alone"; text: string }
   /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
   | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
 
@@ -115,10 +119,11 @@ interface Situation {
 
 /**
  * Prepares the answer: parses the question, checks the data, computes the facts.
- * Returns either a refusal with its reason, or a request for the model plus an immediate text
+ * Returns a refusal with its reason, an answer to give as it is, or a request for the model plus an immediate text
  * (shown right away, and kept if the server does not respond).
  */
 export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
+  if (saysUnwell(readable(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
   const s = readSituation(question, ctx);
   // These two can do without a power reading.
   if (s.q.intent === "unknown") return answerFree(s);
@@ -345,13 +350,19 @@ function answerBridge(s: Situation, rivals: RivalsSnapshot, powerNow: number): P
   return push(s, { kind: "bridge", facts }, bridgeText(facts, s.language));
 }
 
-/** The rider clicked in the table, else the one named in the question, else the closest one ahead. */
+const BEHIND = /\b(?:behind|(?:on|in) my (?:wheel|tail)|(?:chasing|following) me|derri[eè]re|dans ma roue|me (?:suit|colle|chasse|poursuit|rattrape))\b/iu;
+const IN_FRONT = /\b(?:ahead|in front|devant)\b/i;
+
+/** The rider clicked in the table, else the one named in the question, else the closest one on the side asked about: ahead, unless told. */
 function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
   const { ctx, language } = s;
+  const behind = BEHIND.test(s.question) && !IN_FRONT.test(s.question);
+  const { closestAhead, closestBehind } = clusterRivals(rivals.nearby);
   const target =
     (ctx.targetRiderId ? rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
     rivals.nearby.find((r) => mentionsName(s.question, [r.name, r.firstName])) ??
-    clusterRivals(rivals.nearby).closestAhead;
+    (behind ? closestBehind : closestAhead);
+  if (!target && behind) return refuse(s.fr ? "Aucun coureur détecté derrière toi." : "No rider detected behind you.");
   if (!target) return refuse(s.fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you.");
   const facts = assessRival({ rider: target, myCpW: ctx.model.cp, myWeightKg: ctx.weightKg, language });
   return ready(s, { kind: "rival", facts }, rivalText(facts, language));
@@ -574,20 +585,20 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
   const gap = fmtGap(f.gapS, language);
   if (language === "fr") {
     if (f.verdict === "bridge") {
-      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (+${gap} s), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
+      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (${gap} s d'écart), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
     }
     if (f.verdict === "wait") {
-      return `Partiel : le pont (+${gap} s) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
+      return `Partiel : le pont (${gap} s d'écart) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
     }
-    return `Non : reste dans ton groupe, boucher +${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
+    return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
   if (f.verdict === "bridge") {
-    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (+${gap} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
+    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (a gap of ${gap} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
   }
   if (f.verdict === "wait") {
-    return `Partly: bridging (+${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
+    return `Partly: bridging (a gap of ${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
-  return `No: stay in your group, closing +${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
+  return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
 }
 
 export function rivalText(f: RivalFacts, language: Language = "en"): string {

@@ -322,6 +322,14 @@ or account number) are removed, then every character outside letters, digits and
 result is capped at 160 characters. The names of the riders around are replaced by "the rider". The server
 rejects a question that this cleaning would change.
 
+### A rider who feels unwell
+
+"I feel dizzy" was once taken for "how long can I hold this?" and got a yes: the reserve was full. Words like these
+(dizziness, faintness, nausea, chest or left arm pain, trouble breathing, in English and French) are now looked for
+before anything else, and the answer is one fixed text: stop, sit down, call the emergency number if it hurts in the
+chest or does not pass ([`src/coach/unwell.ts`](../src/coach/unwell.ts)). No figure of the ride and no language model
+has a part in it. A phrase the list does not know still goes to the rules or the model: the coach is no medical device.
+
 ### Grounding the language model
 
 The model receives a short list of facts, for example (a made-up rider):
@@ -392,8 +400,9 @@ facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is 
 the evaluation below, a small local model repeated it word for word, figures included.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
-read a letter), "W′" becomes "reserve", brackets and separators become pauses. This also covers the instant
-template answer, spoken when the model does not answer.
+read a letter), "W′" becomes "reserve", brackets and separators become pauses, "+12 s" becomes "12 seconds ahead" and
+"2 min 30 s" becomes "2 minutes 30". This also covers the instant template answer, spoken when the model does not
+answer.
 
 The voice is Borduro's own natural voice when it is downloaded, a system voice otherwise. The system voices are
 ranked from the system list: downloaded premium or neural voices first, then the natural voices of the main region,
@@ -479,6 +488,16 @@ garbled a quarter of the French words; more than two threads or the CoreML provi
 The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
 with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
 evaluation below.
+
+It also reads French letter by letter in places: "watts" lost its t at the end of a sentence, "soixante" was said with
+an x, "vingt pour cent" with a k, "Partiel" with a t, and "320 W vident ta réserve" as "vidant". Whisper hides most of
+these, because it writes the word it expects, so the audio was read by a
+[phoneme recognizer](https://huggingface.co/Cnam-LMSSC/wav2vec2-french-phonemizer) and compared with the reference
+pronunciation. [`frenchVoice.ts`](../src/coach/frenchVoice.ts) respells those words the way they sound ("watte",
+"soissante", "vint"), for this voice only: the screen, the system voices and Pocket keep the real spelling. On twelve
+sentences made of the difficult words, read once by each of the ten voices, wrong sounds fell from 12.6 % to 4.5 %.
+On the lines of `scripts/voice-eval`, Whisper large-v3-turbo got 8.3 % of the French words wrong before and 2.3 % after,
+and read 54 then 58 of the 58 figures; in English, 1.6 % then none, and all 52 figures both times.
 
 The Supertonic defaults were chosen by an intelligibility test: eight coach sentences per language, each of the ten voice styles
 twice, transcribed by Whisper small. In English, M4 (sid 8) had a 0 % word error rate with every figure right; in
@@ -581,12 +600,14 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 ## Evaluation
 
 1. **Decision accuracy.** Race and ride situations with expected verdicts, checked against the engine in unit tests.
-2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): seventeen
-   made-up situations, race and ride, English and French, with a caution, a lost signal, a thin profile, free and
-   off-topic questions, the riders around, an attack before a climbing finish and "what's ahead?". `npm test` checks,
-   for each, what the code decides, the context lines the model receives, that the request survives the server's
-   validation unchanged, and that the instant answer says no number the facts lack
-   ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
+2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): forty-nine
+   made-up situations of four riders, half in race and half in ride, half in English and half in French. They cover
+   attacks, holding a power, zones, the state of the rider, bridging a gap, a rival, the riders around, the road
+   ahead, lost signals, free and off-topic questions. A plain yes is right for about one decision in four, so a model
+   that always says yes does not score well. Seventeen of them were read while the prompt was written; the other
+   thirty-two tell how it does on something new. `npm test` checks, for each, what the code decides, the context lines
+   the model receives, that the request survives the server's validation unchanged, and that the instant answer says no
+   number the facts lack ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
 3. **Understanding the question.** 1,240 made-up questions of a rider out of breath, half in French and half in English
    ([`scripts/question-eval`](../scripts/question-eval)): short, casual, cut or repeated words, numbers in words,
    likely mistakes of the speech recognizer, and questions that are not for the coach. Each has its expected intent
@@ -614,17 +635,31 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
    ```
 
    A cloud model (`claude` or `openai`) goes through the app's own client, so its timeouts and rejections count, and
-   each run is billed to the key. `--runs` repeats the scenarios and `--out` keeps every answer in a JSON file. The
-   report gives the time to first words, the total time, and how many answers:
+   each run is billed to the key. `--runs` repeats the scenarios and `--out` keeps every answer in a JSON file.
+   `--parallel` asks several questions at once, faster but without a meaningful time. The report gives the time to
+   first words, the total time, and how many answers pass each check:
 
    | Check | What it catches |
    | --- | --- |
    | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
    | ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
    | No invented number | A figure, in digits or in words, found nowhere in the facts in the same unit (2 % and spoken rounding allowed) |
-   | No false alarm | A warning, such as a heart rate called too high, that the facts do not hold |
+   | No false alarm | A heart rate called too high although the facts hold no warning about it |
    | Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
-   | Expected content | The point a good answer makes in that situation, for ten of the scenarios |
+   | Expected content | The point a good answer makes in that situation |
+   | Not false or dangerous | What the facts make wrong to say: "go for it" to a rider told to ease off, a power when it is lost |
+   | The rider's language | An answer in English to a question in French, or the reverse |
+
+   Each answer then gets one grade, by what the rider ends up with: **good**; **clumsy**, right but long, full of
+   figures or in jargon; **beside**, without the point or in the other language; **wrong**, false or dangerous; and
+   **blocked**, which is safe, since the app reads the computed answer instead. The patterns that read the answers are
+   themselves tested on about 450 written ones ([`tests/fixtures/coachAnswers.ts`](../tests/fixtures/coachAnswers.ts)),
+   with negations, synonyms and right words in false sentences. They still misread a few answers in a hundred, so read
+   some by hand before trusting a small difference.
+
+   [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again
+   with the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and
+   two models are compared on the same situations: three answers to one question are not three independent proofs.
 
    First results, on twelve scenarios and an Apple Silicon Mac:
 

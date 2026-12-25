@@ -201,8 +201,11 @@ describe("history", () => {
     races.push(race({ exchanges: [{ atS: 1301, question: "How am I doing?", quickText: "Reserve at 60%.", useful: true }] }), race({ date: "2026-03-01T18:00:00.000Z" }));
     await rider.click(button("History"));
     const saved = await screen.findByRole("table", { name: "Saved races" });
+    document.documentElement.scrollTop = 400;
     await rider.click(within(saved).getAllByRole("button")[0]!);
     expect(screen.getByText("Reserve at 60%.")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(document.documentElement.scrollTop).toBe(0);
 
     await rider.dblClick(button("Delete"));
     expect(coach.deleteRace).not.toHaveBeenCalled();
@@ -210,5 +213,15 @@ describe("history", () => {
     await rider.click(button("Confirm delete"));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Race history");
     expect(within(screen.getByRole("table", { name: "Saved races" })).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("opens every screen from its top, with the keyboard on its title", async () => {
+    const { rider } = await openApp();
+    for (const name of ["Profile", "History", "Settings", "Start"]) {
+      document.documentElement.scrollTop = 400;
+      await rider.click(button(name));
+      expect(document.documentElement.scrollTop).toBe(0);
+      expect(document.activeElement?.tagName).toBe("H1");
+    }
   });
 });
