@@ -55,7 +55,7 @@ export function PacePlanLine({ status }: { status: PlanStatus }) {
 /** The race before it starts: the power to aim for on each stretch, the time it takes and the reserve it leaves. */
 export function PacePlanPanel({ plan }: { plan: PacePlan }) {
   return (
-    <Panel className="rise mt-6 grid gap-4" id={PANEL_ID} aria-labelledby="pace-plan" data-testid="pace-plan">
+    <Panel className="rise mt-6 grid grid-cols-1 gap-4" id={PANEL_ID} aria-labelledby="pace-plan" data-testid="pace-plan">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="section-title" id="pace-plan">{t("Pace plan")}</h2>
         <p className="text-[13px] text-muted-foreground">{t("Estimate")}</p>
