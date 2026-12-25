@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { eraseIfRequested, requestErase, RIDER_DATA } from "../app/main/erase";
+import { SettingsStore } from "../app/main/settingsStore";
 
 let root: string;
 let userData: string;
@@ -39,6 +40,23 @@ it("erases the rider's data, once, and leaves the downloaded models", async () =
   await fs.writeFile(path.join(userData, "settings.json"), "{}");
   expect(await eraseIfRequested(userData)).toBeUndefined();
   expect(await fs.readdir(userData)).toContain("settings.json");
+});
+
+it("also erases the unreadable settings kept aside, which can hold a key", async () => {
+  const file = path.join(userData, "settings.json");
+  await fs.writeFile(file, '{ "openaiKey": "sk-typed-by-hand", }');
+  const store = await SettingsStore.load(file);
+  store.update({ weightKg: 70 });
+  await store.flush();
+  const holdsKey = async () => {
+    const names = await fs.readdir(userData, { recursive: true, withFileTypes: true });
+    const texts = await Promise.all(names.filter((e) => e.isFile()).map((e) => fs.readFile(path.join(e.parentPath, e.name), "utf8")));
+    return texts.some((text) => text.includes("sk-typed-by-hand"));
+  };
+  expect(await holdsKey()).toBe(true);
+  await requestErase(userData);
+  expect(await eraseIfRequested(userData)).toEqual([]);
+  expect(await holdsKey()).toBe(false);
 });
 
 it("also erases what stayed in the folder of the app's former name, or it would come back", async () => {

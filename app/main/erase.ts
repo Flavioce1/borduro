@@ -8,6 +8,7 @@ import { removeUnfinishedWrites } from "./raceJournal";
  */
 export const RIDER_DATA = [
   "settings.json",
+  "settings.json.damaged", // settings the app could not read, kept aside (see BackgroundWriter): keys can be in them
   "strava.json",
   "race-in-progress.json",
   "courses",
