@@ -7,8 +7,9 @@ import { courseSeconds, type RoadModel } from "./timeToFinish";
  *
  * Detection: the altitude is read every 20 m; turning points are kept only when the road has gone up or down by
  * TURN_M since the last one (small bumps are ignored), each rise between two turning points is a climb candidate,
- * two rises separated by a short, shallow dip are one climb, and the flat ends are trimmed. A climb needs a gain of
- * MIN_GAIN_M, an average grade of MIN_GRADE_PCT and a length of MIN_LENGTH_M; descents mirror it.
+ * two rises separated by a short, shallow dip are one climb, two rises separated by a longer flat are two, and the flat
+ * ends are trimmed. A climb needs a gain of MIN_GAIN_M, an average grade of MIN_GRADE_PCT and a length of MIN_LENGTH_M;
+ * descents mirror it.
  */
 
 export const MIN_GAIN_M = 15;
@@ -19,7 +20,7 @@ const TURN_M = 3;
 /** A dip this small between two rises does not split a climb. */
 const MERGE_DIP_M = 6;
 const MERGE_DIP_LENGTH_M = 500;
-/** Ends flatter than this (over 100 m) are trimmed off a climb or descent. */
+/** Ends flatter than this (over 100 m) are trimmed off a climb or descent; a flat longer than a dip can be splits it. */
 const FLAT_END_PCT = 1;
 /** How far back to look for a climb the rider is already on. */
 const LOOK_BACK_M = 3000;
@@ -118,10 +119,35 @@ export function detectFeatures(series: Series): CourseFeature[] {
   }
 
   const span = Math.max(1, Math.round(100 / stepM));
-  const out: CourseFeature[] = [];
-  for (const s of swings) {
+  const steepOn = (s: Swing) => {
     const up = alt(s.to) > alt(s.from);
-    const steep = (i: number, j: number) => ((up ? 1 : -1) * (alt(j) - alt(i))) / ((j - i) * stepM) * 100 >= FLAT_END_PCT;
+    return (i: number, j: number) => ((up ? 1 : -1) * (alt(j) - alt(i))) / ((j - i) * stepM) * 100 >= FLAT_END_PCT;
+  };
+  // A false flat, kilometres of plain, then a mountain: without a dip in between it is one swing, but not one climb.
+  // The flat is measured without its last 100 m, partly on the slope: a dip merged above is not split again.
+  const parts = swings.flatMap((s) => {
+    const steep = steepOn(s);
+    const cut: Swing[] = [];
+    let from = s.from;
+    let flatFrom: number | undefined;
+    for (let i = s.from; i + span <= s.to; i++) {
+      if (!steep(i, i + span)) {
+        flatFrom ??= i;
+        continue;
+      }
+      if (flatFrom !== undefined && (i - flatFrom - span) * stepM > MERGE_DIP_LENGTH_M) {
+        cut.push({ from, to: flatFrom });
+        from = i;
+      }
+      flatFrom = undefined;
+    }
+    return [...cut, { from, to: s.to }];
+  });
+
+  const out: CourseFeature[] = [];
+  for (const s of parts) {
+    const up = alt(s.to) > alt(s.from);
+    const steep = steepOn(s);
     let from = s.from;
     let to = s.to;
     // Over 100 m first (a bump in a flat stretch is not the start), then step by step to the first steep step.
