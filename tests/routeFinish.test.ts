@@ -37,7 +37,7 @@ function readRide(log: string, ride: [string, number][], start: string, date: [n
   if (!route) throw new Error("no route");
   const until = untilClock ? clockMs(y, m, d, untilClock) : endMs;
   const samples = samplesThrough(ride, startMs, y, m, d).filter((s) => startMs + s.t * 1000 <= until);
-  const events = progressOfRide(parsed, route, until);
+  const events = progressOfRide(parsed, route, startMs, until);
   const key: RouteKey = { name: route.name, ...(route.worldId !== undefined && { worldId: route.worldId }), routeM: route.routeM, leadinM: route.leadinM };
   return { key, events, checkpoints: rideCheckpoints(events, samples, startMs) };
 }

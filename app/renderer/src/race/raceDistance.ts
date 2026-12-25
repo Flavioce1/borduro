@@ -44,6 +44,8 @@ export interface RaceDistanceOptions {
   startedAt: number;
   /** The rider's own figures from Sauce, undefined when absent or stale. */
   sauce: (nowMs: number) => RivalsSnapshot["self"];
+  /** The rider is known not to be riding: no longer pedalling, or the game was closed. */
+  still: () => boolean;
   /** Adds a line to the race's notes. */
   note: (text: string) => void;
 }
@@ -70,6 +72,8 @@ export class RaceDistance {
   private clockRideStartMs: number | undefined;
   /** Distance to go when the race was saved, to anchor it again if the game started another ride meanwhile. */
   private resumedRemainingM: number | undefined;
+  /** While the game writes nothing: the last distance estimated, and the metres of it counted while the rider was still. */
+  private silence: { distanceM: number; stillM: number } | undefined;
 
   constructor(private readonly o: RaceDistanceOptions) {
     if (o.fromRideStart) this.startDistanceM = 0;
@@ -136,7 +140,8 @@ export class RaceDistance {
   }
 
   /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
-  onGame(p: GameProgress, now: number): boolean {
+  onGame(read: GameProgress, now: number): boolean {
+    const p = this.held(read);
     // The game being ridden is the one on screen: a file that another one left says nothing. Only a rider who moves
     // in Zwift, once the screen has been silent for a while, has changed games.
     const fromScreen = !p.screen && this.game?.screen ? this.game : undefined;
@@ -167,7 +172,8 @@ export class RaceDistance {
       this.anchorRideStartMs = p.rideStartMs;
     }
     if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
-      this.anchorAgain(now);
+      if (this.leftBeforeFinish()) this.startOver();
+      else this.anchorAgain(now, this.resumedRemainingM, p.distanceM);
     }
     // Saved, the ride is over: its distance stays where it ended.
     this.game = p.saved ? { ...p, speedKmh: 0, trendSpeedKmh: 0 } : p;
@@ -177,16 +183,58 @@ export class RaceDistance {
   }
 
   /**
-   * The game started another ride (it restarted while the race was saved): the start distance belongs to the old
-   * file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
+   * While the game writes nothing, its distance goes on at the recent speed. Not for a rider who stopped, or whose game
+   * was closed: they would cross the finish line standing next to the bike.
    */
-  private anchorAgain(now: number, lastKnownM = this.resumedRemainingM): void {
-    const remainingM = this.progress()?.remainingM ?? lastKnownM;
+  private held(p: GameProgress): GameProgress {
+    if (!p.estimated || p.saved) {
+      this.silence = undefined;
+      return p;
+    }
+    const before = p.rideStartMs === this.game?.rideStartMs ? this.silence : undefined;
+    const still = this.o.still();
+    const stillM = (before?.stillM ?? 0) + (before && still ? Math.max(0, p.distanceM - before.distanceM) : 0);
+    this.silence = { distanceM: p.distanceM, stillM };
+    return { ...p, distanceM: p.distanceM - stillM, ...(still && { speedKmh: 0, trendSpeedKmh: 0 }) };
+  }
+
+  /** The rider ended the game's ride themselves, saved or not, with some of the race still to go. */
+  private leftBeforeFinish(): boolean {
+    return this.game?.saved === true && !this.game.cut && (this.progress()?.remainingM ?? 0) > 0;
+  }
+
+  /**
+   * The ride they ended was a warm-up, the cool-down of the race before, or a race given up: the race is the one they
+   * began since, from its start to its own finish line.
+   */
+  private startOver(): void {
+    this.startDistanceM = 0;
+    this.manual = undefined;
+    this.finishLine.restore({ laps: undefined, targetM: 0, appliedM: 0, manual: false });
+    this.o.note("The rider began another ride: the race counts from its start.");
+  }
+
+  /**
+   * The game started another ride (it restarted while the race was saved): the start distance belongs to the old
+   * file. The race is anchored again on the distance to go it had, less what was ridden of the new ride (`riddenM`)
+   * before it was known, and the learned finish no longer applies.
+   */
+  private anchorAgain(now: number, lastKnownM = this.resumedRemainingM, riddenM = 0): void {
+    const knownM = this.progress()?.remainingM ?? lastKnownM;
+    const remainingM = knownM && Math.max(0, knownM - this.uncountedM(knownM, riddenM, now));
     this.startDistanceM = undefined;
     if (this.o.mode === "race" && remainingM !== undefined) this.manual = { remainingM, atMs: now };
     // That distance already includes the correction learned on the old file: it must not be added a second time.
     this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
     this.o.note("The game started another ride: distance anchored again.");
+  }
+
+  /** What the distance to go does not hold yet of the metres of a new ride: all of them, if it stood still since the old one. */
+  private uncountedM(remainingM: number, riddenM: number, now: number): number {
+    if ((this.game && !this.game.saved) || (this.o.sauce(now)?.remainingM !== undefined && !this.corrected)) return 0;
+    const formerM = (this.startDistanceM ?? 0) + this.o.raceDistanceM + this.finishState(now).correctionM - remainingM;
+    // The game may also have taken the old ride up again where it was.
+    return riddenM < formerM ? riddenM : riddenM - formerM;
   }
 
   /** Sets the start of the race on the game's odometer. */
