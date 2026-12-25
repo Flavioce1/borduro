@@ -16,6 +16,8 @@ const RIDE_JUST_STARTED_MS = 60_000;
 const SCREEN_FRESH_MS = 5000;
 /** Read on screen, a ride this short when Start is pressed, or when the rider changes games, is raced from its start. */
 const RIDE_JUST_STARTED_M = 500;
+/** No rider goes faster for long (m/s). */
+const MAX_SPEED_MS = 25;
 
 /** Time it takes to open a game and start riding in it: until then, the distance is still where the last one left it. */
 const START_AGAIN_MS = 60_000;
@@ -185,12 +187,10 @@ export class RaceDistance {
     // Nor is one that nobody has ridden for a while: Zwift leaves its recovery copy on disk, which is read at each launch.
     if (!p.screen && lagS >= MAX_FILE_LAG_S && p.rideStartMs !== this.anchorRideStartMs) return false;
     if (this.o.fromRideStart && !fromScreen) this.clockRideStartMs ??= p.rideStartMs;
-    // A game closed and opened again is read afresh: nothing says its ride is a new one, except its distance.
-    const reopened = p.distanceM <= RIDE_JUST_STARTED_M && p.distanceM < (this.game?.distanceM ?? 0);
     const over = this.finishLine.finished;
     if (p.screen && this.cameFromAnotherGame(p)) {
       if (!over) this.goOnIn(p, lagS);
-    } else if (p.screen && this.game && (reopened || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
+    } else if (p.screen && this.game && (this.startedAgain(p, this.game) || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
       // The distance on screen started again from zero: the warm-up is over, the race counts from there.
       this.startDistanceM = 0;
       this.anchorRideStartMs = p.rideStartMs;
@@ -206,6 +206,15 @@ export class RaceDistance {
     if ((this.startDistanceM === undefined || this.manual) && lagS < 90) this.align(p, lagS, now);
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     return true;
+  }
+
+  /**
+   * Did the distance on screen start again from zero? Read afresh in a game opened again, or once its numbers are no
+   * longer hidden, only the distance says so: shorter than the last one, and within what was ridden meanwhile.
+   */
+  private startedAgain(p: GameProgress, last: GameProgress): boolean {
+    const sinceS = Math.max(0, p.lastSampleMs - last.lastSampleMs) / 1000;
+    return p.distanceM < last.distanceM && p.distanceM <= RIDE_JUST_STARTED_M + MAX_SPEED_MS * sinceS;
   }
 
   /** Was the race in another game than this one, on screen or in Zwift? After a restart too. */

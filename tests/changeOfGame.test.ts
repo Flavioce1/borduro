@@ -400,3 +400,47 @@ describe("a game closed during the race", () => {
     expect(kmToGo()).toBeCloseTo(27.9);
   });
 });
+
+describe("a race that starts again from zero in the same game", () => {
+  const hidden: [number, number][] = [[60, 600], [120, 1200], [280, 2800]];
+
+  it.each(games)("counts from there after a warm-up, though its first distance is read late, in %s", (game) => {
+    for (const [seconds, distanceM] of hidden) {
+      start(40_000);
+      shows(game, 4000);
+      wait(100);
+      shows(game, 5000);
+      wait(seconds);
+      // 41 to 43 km to go otherwise, until the finish: the distance of the race taken off the start of the warm-up.
+      shows(game, distanceM);
+      expect(kmToGo()).toBeCloseTo((40_000 - distanceM) / 1000);
+      wait(10);
+      shows(game, distanceM + 100);
+      expect(kmToGo()).toBeCloseTo((39_900 - distanceM) / 1000);
+      engine.stop();
+    }
+  });
+
+  it.each(games)("counts from there once Borduro is opened again, in %s", (game) => {
+    for (const [seconds, distanceM] of hidden) {
+      start(40_000);
+      shows(game, 4000);
+      wait(100);
+      shows(game, 5000);
+      reopen(seconds);
+      shows(game, distanceM);
+      expect(kmToGo()).toBeCloseTo((40_000 - distanceM) / 1000);
+      engine.stop();
+    }
+  });
+
+  it("goes on in the same ride when the rider rode on while the numbers were hidden", () => {
+    start(40_000);
+    shows("mywhoosh", 0);
+    wait(600);
+    shows("mywhoosh", 6000);
+    wait(300);
+    shows("mywhoosh", 9200);
+    expect(kmToGo()).toBeCloseTo(30.8);
+  });
+});
