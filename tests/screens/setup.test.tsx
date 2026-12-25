@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
+import { t } from "../../app/shared/i18n";
 import type { Settings } from "../../app/shared/settings";
 import { connectPower, openApp } from "./app";
 import { bluetooth } from "./bluetooth";
@@ -41,6 +42,16 @@ describe("first-time setup", () => {
     const { rider } = await firstLaunch();
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     expect(await screen.findByRole("button", { name: "Continuer" })).toBeVisible();
+  });
+
+  it("says what the voice questions need in the language chosen", async () => {
+    // The main process writes this sentence, in the language of the moment.
+    const { rider } = await firstLaunch({}, {
+      whisperStatus: async () => ({ ready: true, state: "ready", message: t("Voice questions ready. Speech stays on this computer.") }),
+    });
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    await rider.click(await screen.findByRole("button", { name: /Voix/ }));
+    expect(await screen.findByText(/Ta voix reste sur cet ordinateur/)).toBeVisible();
   });
 
   it("stays on the step while a value is wrong", async () => {
@@ -197,6 +208,18 @@ describe("first-time setup", () => {
     await rider.click(jump("Summary"));
     await step("Summary");
     await waitFor(() => expect(summaryOf("Sensors")).toHaveTextContent("KICKR"));
+  });
+
+  it("tells a rider without Zwift what works for them, and what to leave aside", async () => {
+    const { rider } = await firstLaunch();
+    await rider.click(jump("Sensors"));
+    await step("Sensors");
+    expect(screen.getByText(/Borduro only reads them, with or without a game\.$/)).toBeVisible();
+    await rider.click(jump("During the race"));
+    await step("During the race");
+    expect(screen.getByText("Opens the race window as soon as a ride is detected in your game.")).toBeVisible();
+    expect(screen.getByText(/^Zwift only: .+ Without Zwift, leave this option as it is\.$/)).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Read nearby riders" })).toBeChecked();
   });
 
   // A rejection left unhandled fails the run: these also check that the failure stops at the message.

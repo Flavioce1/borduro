@@ -1,0 +1,4 @@
+/* What macOS shows a rider in French when Borduro asks for a permission. English: extendInfo in electron-builder.yml. */
+"NSBluetoothAlwaysUsageDescription" = "Borduro lit tes capteurs de puissance, de cardio et de cadence pendant tes courses. Il ne les commande jamais.";
+"NSDocumentsFolderUsageDescription" = "Borduro lit les sorties que Zwift range dans ton dossier Documents, pour calculer ton profil de puissance.";
+"NSMicrophoneUsageDescription" = "Borduro n’enregistre ta question que quand tu appuies sur le bouton du micro, puis la transcrit sur cet ordinateur.";

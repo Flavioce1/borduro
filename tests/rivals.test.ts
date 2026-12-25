@@ -116,6 +116,14 @@ describe("rivals and groups (phase 4)", () => {
   });
 
   it.each([
+    ["en", "how are the others?", "I read them in Zwift only"],
+    ["fr", "celui devant est-il fort ?", "Je ne les lis que dans Zwift"],
+  ] as const)("says where the other riders come from when none are read (%s)", (language, question, where) => {
+    const answer = prepareAnswer(question, { model: { cp: 260, wPrime: 22000 }, power: { status: "ok", value: 245 }, balanceJ: 19000, language });
+    expect(answer).toMatchObject({ kind: "refuse", text: expect.stringContaining(where) as string });
+  });
+
+  it.each([
     ["is the rider behind me strong?", "-6 s"],
     ["he's on my wheel, is he tired?", "-6 s"],
     ["le mec derrière il est fort ?", "-6 s"],
