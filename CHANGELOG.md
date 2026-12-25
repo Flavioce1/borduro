@@ -289,8 +289,19 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Questions: "drop to 200 watts", "increase my power by 30 watts" and "30 watts above my threshold" are read as the power
   they mean, "stay in zone 2" is about the zone, "wait for the sprint" about attacking, and "how long to the finish?" is no
   longer taken for how long the effort can last.
+- A short scene said before or after a question no longer answers for it: "They look tired. Do I go?" and "J'attaque ? C'est
+  plat." are about attacking, no longer about the group or the road, and "500 m. Sprint now?" counts the distance to go.
+- A gap told the way riders say it is no longer an effort of that length: "ils sont à 10 secondes, j'y vais ?" got "yes: you
+  can hold 340 W for 10 s". It is about bridging, and a rider who holds the gap ("I've got 20 seconds on them, do I push?")
+  is answered about an attack to the finish.
+- "Ils attaquent, faut suivre ?", "on suit ?" and "can I hop back on the group?" are about bridging too, "is everything OK?"
+  gets the reserve, and "il faut quoi maintenant ?" no longer gets the numbers of the rider ahead.
+- "Should I attack in 2 km?", "how long do I need to recover?" and "can I recover before the sprint?" go to the model, like
+  "can I attack in 5 minutes?": the coach answered about the watts of the moment.
+- Numbers in questions: "je lève le pied de 20 watts ?" and "should I ease up by 20 watts?" are about 20 W less, "I'm at 300,
+  20 watts more?" about 20 W more, and "is 280 too much?" about 280 W.
 - A rider who says "I feel terrible" or "I feel awful" is told to stop, like one who says "I don't feel well": the coach
-  answered with the watts of an attack.
+  answered with the watts of an attack. So is one who only says "Dizzy, can I hold this?".
 - First-time setup: going back keeps the values typed in the step.
 - First-time setup and Settings: the state of the voice questions is written in the language just chosen, no longer in the
   one before.
