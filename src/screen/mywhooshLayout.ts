@@ -155,7 +155,8 @@ export function speedText(image: Bitmap, speedUnit: Box): Box | undefined {
 /** The distance: the number between its icon and its unit, with the unit when they are too close to be told apart. */
 export function distanceText(image: Bitmap, speedUnit: Box, distanceUnit: Box): Box | undefined {
   const { texts, box, digitHeight } = stripText(image, speedUnit, speedUnit.x + speedUnit.w, distanceUnit.x + distanceUnit.w);
-  const i = texts.findLastIndex((t) => (t.from + t.to) / 2 < distanceUnit.x);
+  // Its middle does not say it: "0.4km" may be one text, half of it unit.
+  const i = texts.findLastIndex((t) => t.from < distanceUnit.x - digitHeight / 4);
   const [icon, text] = [texts[i - 1], texts[i]];
   // Nothing that close: the icon was taken for the start of the number ("2.0" for "0").
   return icon && text && text.from - icon.to < ICON_GAP * digitHeight ? box(text, icon.to) : undefined;

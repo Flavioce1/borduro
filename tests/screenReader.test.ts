@@ -86,8 +86,8 @@ describe("reading a game's display", () => {
 
 describe("locating the values of MyWhoosh", () => {
   /** The layout measured on the game: a white bar with an icon against each value, a dark strip under it. */
-  function picture(options: { icons?: number; iconGap?: number; landscape?: number } = {}) {
-    const { icons = 3, iconGap = 4, landscape = 120 } = options;
+  function picture(options: { icons?: number; iconGap?: number; landscape?: number; distance?: [number, number][] } = {}) {
+    const { icons = 3, iconGap = 4, landscape = 120, distance = [[290, 13], [311, 10], [323, 10], [342, 24]] } = options;
     const image: Bitmap = { width: 480, height: 120, data: new Uint8Array(480 * 120 * 4).fill(landscape), order: "rgba" };
     const fill = (x: number, y: number, w: number, h: number, level: number) => {
       for (let row = y; row < y + h; row++) image.data.fill(level, (row * 480 + x) * 4, (row * 480 + x + w) * 4);
@@ -100,7 +100,7 @@ describe("locating the values of MyWhoosh", () => {
       return { from: x + 27 + iconGap, to: x + 27 + iconGap + 30 };
     });
     fill(110, 82, 270, 28, 50);
-    for (const [x, w] of [[120, 14], [142, 10], [156, 34], [230, 40], [290, 13], [311, 10], [323, 10], [342, 24]] as const) fill(x, 89, w, 14, 255);
+    for (const [x, w] of [[120, 14], [142, 10], [156, 34], [230, 40], ...distance] as const) fill(x, 89, w, 14, 255);
     return { image, digits };
   }
   const unit: Box = { x: 156, y: 83, w: 34, h: 26 };
@@ -129,6 +129,10 @@ describe("locating the values of MyWhoosh", () => {
       holds(speedText(image, unit), 142, 190, 134);
       holds(distanceText(image, unit, { x: 341, y: 83, w: 26, h: 26 }), 311, 333, 303);
     }
+  });
+
+  it("finds a distance stuck to its unit, and no wider than it", () => {
+    holds(distanceText(picture({ distance: [[290, 13], [311, 10], [323, 10], [336, 24]] }).image, unit, { x: 333, y: 83, w: 28, h: 26 }), 311, 333, 303);
   });
 
   it("finds the unit of the speed when the average power is glued to it", () => {
