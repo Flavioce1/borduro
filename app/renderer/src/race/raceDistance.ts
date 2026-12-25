@@ -1,4 +1,5 @@
 import type { CourseContext } from "../../../../src/coach/ahead";
+import type { GameApp } from "../../../../src/game/running";
 import { estimateRemaining, MAX_FILE_LAG_S, type GameProgress } from "../../../../src/race/gameProgress";
 import { FinishLine, type FinishLineSnapshot, type FinishLineState } from "../../../../src/race/routeFinish";
 import type { RiddenStretch } from "../../../../src/race/ridden";
@@ -13,7 +14,7 @@ const RIDE_JUST_STARTED_MS = 60_000;
 
 /** A number read on the game's screen this recently is shown as it is; an older one moves on at the recent speed. */
 const SCREEN_FRESH_MS = 5000;
-/** Read on screen, a ride this short when Start is pressed is raced from its start. */
+/** Read on screen, a ride this short when Start is pressed, or when the rider changes games, is raced from its start. */
 const RIDE_JUST_STARTED_M = 500;
 
 /** A gradient read from the game file is passed on for this long after its record. */
@@ -70,13 +71,15 @@ export class RaceDistance {
   private clockRideStartMs: number | undefined;
   /** Distance to go when the race was saved, to anchor it again if the game started another ride meanwhile. */
   private resumedRemainingM: number | undefined;
+  /** And the distance done, in a ride: it has no finish. */
+  private resumedDoneM: number | undefined;
 
   constructor(private readonly o: RaceDistanceOptions) {
     if (o.fromRideStart) this.startDistanceM = 0;
   }
 
-  /** Distance anchor and corrections of a race saved before a restart. */
-  restore(r: RaceResumeState, savedAtMs: number): void {
+  /** Distance anchor and corrections of a race saved before a restart, in the given game when it is not Zwift. */
+  restore(r: RaceResumeState, savedAtMs: number, game?: GameApp): void {
     this.startDistanceM = r.startDistanceM;
     // The race went on while the app was closed: the typed distance catches up as soon as a speed is known.
     if (r.manualRemainingM !== undefined) this.manual = { remainingM: r.manualRemainingM, atMs: savedAtMs };
@@ -85,8 +88,10 @@ export class RaceDistance {
     this.anchorRideStartMs = r.rideStartMs;
     if (this.o.fromRideStart) this.clockRideStartMs = r.rideStartMs;
     this.resumedRemainingM = r.remainingM;
+    this.resumedDoneM = r.doneM;
     // The game may have been closed too: its next distance is compared with the one it had, as if Borduro had stayed open.
-    if (r.lastOnScreen) this.game = { ...r.lastOnScreen, lastSampleMs: Math.min(Date.now(), r.lastOnScreen.lastSampleMs), screen: true };
+    // Races saved before the distance said which game it was read in: that of the race.
+    if (r.lastOnScreen) this.game = { ...(game && { game }), ...r.lastOnScreen, lastSampleMs: Math.min(Date.now(), r.lastOnScreen.lastSampleMs), screen: true };
     if (r.finishLine) this.finishLine.restore(r.finishLine);
   }
 
@@ -147,24 +152,19 @@ export class RaceDistance {
     // Nor is one that nobody has ridden for a while: Zwift leaves its recovery copy on disk, which is read at each launch.
     if (!p.screen && lagS >= MAX_FILE_LAG_S && p.rideStartMs !== this.anchorRideStartMs) return false;
     if (this.o.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
-    if (p.screen && this.game && !this.game.screen) {
-      // Anchored so far on the file of another game, whose distance has nothing to do with this one.
-      this.startDistanceM = this.o.fromRideStart ? 0 : undefined;
-      this.anchorRideStartMs = undefined;
-      // Nor has the finish of the route ridden there.
-      this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
+    // A game closed and opened again is read afresh: nothing says its ride is a new one, except its distance.
+    const reopened = p.distanceM <= RIDE_JUST_STARTED_M && p.distanceM < (this.game?.distanceM ?? 0);
+    if (p.screen && this.cameFromAnotherGame(p)) {
+      if (!this.finishLine.finished) this.goOnIn(p);
+    } else if (p.screen && this.game && (reopened || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
+      // The distance on screen started again from zero: the warm-up is over, the race counts from there.
+      this.startDistanceM = 0;
+      this.anchorRideStartMs = p.rideStartMs;
     }
     // The rider went on in Zwift: its odometer has nothing to do with the distance that was on screen.
     if (fromScreen && this.startDistanceM !== undefined) {
       this.anchorRideStartMs = undefined;
       this.anchorAgain(now, Math.max(0, this.o.raceDistanceM - (fromScreen.distanceM - this.startDistanceM)));
-    }
-    // A game closed and opened again is read afresh: nothing says its ride is a new one, except its distance.
-    const reopened = p.distanceM <= RIDE_JUST_STARTED_M && p.distanceM < (this.game?.distanceM ?? 0);
-    if (p.screen && this.game?.screen && (reopened || (p.rideStartMs !== undefined && p.rideStartMs !== this.game.rideStartMs))) {
-      // The distance on screen started again from zero: the warm-up is over, the race counts from there.
-      this.startDistanceM = 0;
-      this.anchorRideStartMs = p.rideStartMs;
     }
     if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
       this.anchorAgain(now);
@@ -174,6 +174,34 @@ export class RaceDistance {
     if ((this.startDistanceM === undefined || this.manual) && lagS < 90) this.align(p, lagS, now);
     if (p.rideStartMs !== undefined && this.startDistanceM !== undefined) this.anchorRideStartMs = p.rideStartMs;
     return true;
+  }
+
+  /** Was the race in another game than this one, on screen or in Zwift? After a restart too. */
+  private cameFromAnotherGame(p: GameProgress): boolean {
+    if (!this.game) return this.anchorRideStartMs !== undefined;
+    return !this.game.screen || (this.game.game !== undefined && this.game.game !== p.game);
+  }
+
+  /**
+   * The race goes on in the game now on screen: the distance it was anchored on so far, in another game, has nothing to
+   * do with this one. A ride that begins here is the race; one already under way takes it up where it was.
+   */
+  private goOnIn(p: GameProgress): void {
+    const doneM = this.lastDoneM();
+    this.startDistanceM = p.distanceM <= RIDE_JUST_STARTED_M ? 0 : doneM === undefined ? undefined : p.distanceM - doneM;
+    this.anchorRideStartMs = undefined;
+    // Nor has the finish of the route ridden there.
+    this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
+    this.o.note("The rider went on in another game: distance anchored again.");
+  }
+
+  /** What was done of the race when its distance was last known, however long ago. */
+  private lastDoneM(): number | undefined {
+    // Nothing more was ridden there.
+    if (this.game) this.game = { ...this.game, saved: true };
+    if (this.o.mode === "ride") return this.ridden()?.distanceM ?? this.resumedDoneM;
+    const remainingM = this.progress()?.remainingM ?? this.resumedRemainingM;
+    return remainingM === undefined ? undefined : this.o.raceDistanceM - remainingM;
   }
 
   /**

@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isRaceInProgress } from "../app/main/raceInProgress";
+import { RaceEngine } from "../app/renderer/src/race/engine";
+import type { CourseMessage, RaceInProgress, RideMode } from "../app/shared/api";
+import type { GameProgress } from "../src/race/gameProgress";
+import type { ScreenGame } from "../src/screen/display";
+import type { ScreenReading } from "../src/screen/tracker";
+
+/** The race window, told by hand what the games show and write. */
+let onScreen: (r: ScreenReading) => void;
+let onGame: (m: { progress: GameProgress }) => void;
+let onCourse: (c: CourseMessage) => void;
+let engine: RaceEngine;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: 1_800_000_000_000 });
+  vi.stubGlobal("window", {
+    coach: {
+      autosaveRace: async () => undefined,
+      onCoachDelta: () => () => undefined,
+      onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
+      onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
+      onScreenStatus: () => () => undefined,
+      screenStatus: async () => ({ state: "idle" }),
+      onRivals: () => () => undefined,
+      onCourse: (cb: typeof onCourse) => ((onCourse = cb), () => undefined),
+      getLiveGame: async () => ({}),
+    },
+  });
+});
+afterEach(() => {
+  engine.stop();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const model = { cp: 250, wPrime: 20_000 };
+const wait = (seconds: number) => vi.advanceTimersByTime(seconds * 1000);
+function start(raceDistanceM: number, { mode = "race" as RideMode, join = false } = {}): void {
+  engine = new RaceEngine(model, raceDistanceM, { kind: "sensors", ...(join && { fromRideStart: true }) }, () => undefined, undefined, undefined, undefined, mode);
+  engine.start();
+}
+/** Borduro stops dead, and the race goes on `seconds` later from what was saved. */
+function reopen(seconds: number, change: (state: RaceInProgress) => void = () => undefined): void {
+  const state = JSON.parse(JSON.stringify(engine.inProgress())) as RaceInProgress;
+  engine.stop();
+  change(state);
+  expect(isRaceInProgress(state)).toBe(true);
+  wait(seconds);
+  const { source, raceDistanceM, mode } = state.resume;
+  engine = new RaceEngine(model, raceDistanceM, source.kind === "sensors" ? source : { kind: "sensors" }, () => undefined, undefined, undefined, undefined, mode, false, { state, gap: { unavailable: "no-game-file" } });
+  engine.start();
+}
+const shows = (game: ScreenGame, distanceM: number, over: Partial<ScreenReading> = {}) =>
+  onScreen({ game, atMs: Date.now(), distanceM, distanceDecimals: 2, speedKmh: 36, ...over });
+const zwift = (distanceM: number, over: Partial<GameProgress> = {}) =>
+  onGame({ progress: { distanceM, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: 1_800_000_000_000, ...over } });
+const kmToGo = () => (engine.progress()?.remainingM ?? Number.NaN) / 1000;
+const other = (game: ScreenGame): ScreenGame => (game === "rouvy" ? "mywhoosh" : "rouvy");
+const games = ["rouvy", "mywhoosh"] as const;
+
+describe("a race that goes on in another game", () => {
+  it.each(games)("keeps the distance to go when the ride of the other game is already under way, from %s", (game) => {
+    start(3000);
+    shows(game, 0);
+    shows(game, 310);
+    wait(40);
+    // 0.6 km to go otherwise: the start of the first ride, 0, taken off the distance of the second.
+    shows(other(game), 2400);
+    expect(kmToGo()).toBeCloseTo(2.69);
+    shows(other(game), 2900);
+    expect(kmToGo()).toBeCloseTo(2.19);
+  });
+
+  it("keeps it there and back", () => {
+    start(40_000);
+    shows("mywhoosh", 0);
+    shows("mywhoosh", 6000);
+    shows("rouvy", 12_000);
+    shows("rouvy", 13_000);
+    expect(kmToGo()).toBeCloseTo(33);
+    shows("mywhoosh", 6000);
+    expect(kmToGo()).toBeCloseTo(33);
+    shows("mywhoosh", 6500);
+    expect(kmToGo()).toBeCloseTo(32.5);
+  });
+
+  it.each(games)("keeps it over a restart of Borduro, from %s, whatever version saved the race", (game) => {
+    for (const saved of [() => undefined, (state: RaceInProgress) => delete state.resume.lastOnScreen?.game]) {
+      start(3000);
+      shows(game, 0);
+      shows(game, 400);
+      reopen(30, saved);
+      shows(other(game), 1220);
+      expect(kmToGo()).toBeCloseTo(2.6);
+      shows(other(game), 1320);
+      expect(kmToGo()).toBeCloseTo(2.5);
+      engine.stop();
+    }
+  });
+
+  it("takes a race saved without the name of its game for one that goes on in the same", () => {
+    const unnamed = (state: RaceInProgress) => {
+      delete state.resume.lastOnScreen?.game;
+      delete state.journal.game;
+    };
+    start(40_000);
+    shows("rouvy", 3000);
+    shows("rouvy", 5000);
+    reopen(30, unnamed);
+    shows("rouvy", 5300);
+    expect(kmToGo()).toBeCloseTo(37.7);
+    reopen(30, unnamed);
+    shows("rouvy", 100);
+    expect(kmToGo()).toBeCloseTo(39.9);
+  });
+
+  it("keeps the distance to go typed by the rider", () => {
+    start(40_000);
+    shows("rouvy", 6000);
+    engine.calibrateRemainingKm(5);
+    shows("rouvy", 6500);
+    shows("mywhoosh", 12_000);
+    expect(kmToGo()).toBeCloseTo(4.5);
+  });
+
+  it.each(games)("goes on from Zwift in %s", (game) => {
+    start(40_000);
+    zwift(0);
+    zwift(12_000);
+    wait(60);
+    // Back to 40 km otherwise.
+    shows(game, 7000);
+    expect(kmToGo()).toBeCloseTo(28);
+    shows(game, 8000);
+    expect(kmToGo()).toBeCloseTo(27);
+  });
+
+  it.each(games)("goes on from Zwift in %s, Borduro opened again in between", (game) => {
+    start(40_000);
+    zwift(0);
+    zwift(12_000);
+    reopen(30);
+    // 33 km to go otherwise: the start of the ride in Zwift, 0, taken off the distance of the other game.
+    shows(game, 7000);
+    expect(kmToGo()).toBeCloseTo(28);
+    shows(game, 8000);
+    expect(kmToGo()).toBeCloseTo(27);
+  });
+
+  it("does not start again once the finish is crossed in Zwift, for the cool-down in another game", () => {
+    start(3000);
+    zwift(0);
+    const finish = { finishM: 3000, nominalM: 3000, basis: "complete" as const, completions: 1 };
+    onCourse({ rideStartMs: 1_800_000_000_000, route: { name: "Loop", routeM: 2700, leadinM: 300 }, finish });
+    zwift(3000);
+    expect(engine.progress()).toMatchObject({ remainingM: 0, finished: true });
+    for (const distanceM of [0, 200, 4000]) {
+      shows("mywhoosh", distanceM);
+      expect(engine.progress()).toMatchObject({ remainingM: 0, finished: true });
+    }
+  });
+
+  it("adds up the road of a ride without a finish", () => {
+    start(0, { mode: "ride" });
+    shows("rouvy", 0);
+    shows("rouvy", 400);
+    shows("mywhoosh", 1220);
+    shows("mywhoosh", 1320);
+    engine.stop();
+    expect(engine.journal().road?.distanceM).toBeCloseTo(500);
+  });
+
+  it.each(games)("counts the race from the start of a ride that begins in the other game, from %s", (game) => {
+    start(3000);
+    shows(game, 0);
+    shows(game, 400);
+    shows(other(game), 0);
+    expect(kmToGo()).toBeCloseTo(3);
+    shows(other(game), 200);
+    expect(kmToGo()).toBeCloseTo(2.8);
+  });
+});

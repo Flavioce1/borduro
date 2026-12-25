@@ -181,9 +181,9 @@ export class RaceEngine {
    */
   private restore({ state, gap }: ResumeMessage): ResumeReport {
     const r = state.resume;
-    this.distance.restore(r, state.savedAtMs);
-    this.notes = [...r.notes, "Resumed after a restart."];
     const { journal } = state;
+    this.distance.restore(r, state.savedAtMs, isGameApp(journal.game) ? journal.game : undefined);
+    this.notes = [...r.notes, "Resumed after a restart."];
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     // Closed after the finish: the cool-down is still not part of the race.
@@ -426,6 +426,7 @@ export class RaceEngine {
         trendSpeedKmh: r.trendSpeedKmh ?? r.speedKmh ?? 0,
         lastSampleMs: r.atMs,
         screen: true,
+        game: r.game,
         ...(r.rideStartMs !== undefined && { rideStartMs: r.rideStartMs }),
       }, Date.now());
     }

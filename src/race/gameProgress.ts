@@ -1,3 +1,4 @@
+import type { GameApp } from "../game/running";
 import type { TimedPower } from "./resume";
 import type { Sample } from "../types";
 
@@ -22,6 +23,8 @@ export interface GameProgress {
   estimated?: boolean;
   /** Read on the game's screen: this is the very number it shows, not to be moved on while it is fresh. */
   screen?: boolean;
+  /** The game whose screen it is. */
+  game?: GameApp;
   /** Latest readings from the file (automatic fallback when no Bluetooth sensor is connected). */
   lastPowerW?: number;
   lastHr?: number;
