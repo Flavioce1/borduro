@@ -362,7 +362,8 @@ and a system prompt that tells it to cite only those numbers, to compute nothing
 context, the one that changes the advice. A `CAUTION` line overrides everything. Before calling the model, the
 request is rebuilt field by field from an allow-list with numeric bounds, in the app and again on the server.
 Unknown fields and out-of-range values are rejected; the only text accepted is the cleaned free question. This
-protects against prompt injection through data, and keeps personal data out of the prompt (nearby riders appear
+protects against prompt injection through data (not against a rider who types instructions in a free question: the model
+is only told to coach the ride), and keeps personal data out of the prompt (nearby riders appear
 as "rider ahead", never by name; there is no date, place or ride series).
 
 ### Bring your own model

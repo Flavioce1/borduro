@@ -9,9 +9,9 @@ faster.
 
 | Part | Result | Measured on | What it does not prove |
 | --- | --- | --- | --- |
-| [Decisions](#1-the-decisions) | All as expected, checked at each change of the code | 49 made-up situations | That the rules suit a given rider |
+| [Decisions](#1-the-decisions) | All as expected, checked at each change of the code | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
 | [Understanding](#2-understanding-the-question) | 75 % of the questions read right, 11 % taken for another | 300 typed questions set aside | How real riders ask |
-| [Words of a small local model](#3-the-words-of-the-model) | 35 good answers out of 72, none wrong | 24 situations in French × 3, qwen2.5:3b, graded by a script | How the default model does. The same situations chose the prompt |
+| [Words of a small local model](#3-the-words-of-the-model) | 35 good answers out of 72, none graded wrong | 24 situations in French × 3, qwen2.5:3b, graded by a script | How the default model does. The same situations chose the prompt |
 | [Reserve](#4-the-reserve) | Reads −13 % on average when it should read 0; typical error of 25 points | 13 cyclists of a published study | The error with a profile taken from past rides |
 | [Distance](#5-the-distance) | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved rides, replayed | Other routes, a ride under way |
 | [Voice](#6-the-voice) | Every figure understood by a speech recognizer | 44 lines the coach says | That a rider hears them over a fan |
@@ -53,7 +53,7 @@ added to the examples. The last set was written at the start and only scored, ne
 another intent or a wrong number: a sure answer to something the rider did not ask. Twice as many questions now get a
 computed answer, and the share taken for another question has not moved: it is the next thing to improve.
 
-**Limits.** The 300 questions were made the same way as the examples the rules learned from, so they are probably easier than
+**Limits.** With 300 questions, the 95 % interval goes from 70 to 80 %. They were made the same way as the examples the rules learned from, so they are probably easier than
 the questions of a stranger. A test now fails when their score drops, which means that later changes are, in part, chosen on
 them. Off-topic questions are the weak spot: 6 out of 36 get a computed answer about the ride. The "after" figures of the
 first three batches come from versions of the rules that are no longer in the repository; the last line can be run again.
@@ -82,7 +82,8 @@ which is safe, since the app reads the computed answer instead.
 ([`tests/fixtures/coachAnswers.ts`](../tests/fixtures/coachAnswers.ts)), with negations, synonyms and right words in false
 sentences, and can still misread one: read some by hand before trusting a small difference. It also shares blind spots
 with the app: "no invented number" uses the same code as the [check on each answer](AI-DESIGN.md#limitations), and "≤ 2
-numbers" counts digits, not numbers written in words.
+numbers" counts digits, not numbers written in words. Neither sees a real figure in the wrong place (the rider's best minute
+given as the power to hold to the line), so "none wrong" means none that the script can see.
 
 [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again with
 the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and two
@@ -169,8 +170,8 @@ moment a rider gives up: the reserve should then read 0. Replayed on the interva
 in 2025, the formula reads −13 % on average, with a typical error of 25 points for one rider. The formula used before
 December 2026 read −95 %. The table and the sources are in [PHYSIOLOGY.md](PHYSIOLOGY.md#recovery-of-the-reserve).
 
-**Limit.** The formula was chosen on these 13 riders, so they cannot confirm it. Their critical power came from a
-laboratory test; Borduro takes it from the best efforts of past rides, which adds an error nobody has measured.
+**Limit.** The formula was chosen on these 13 riders, so they cannot confirm it. Their critical power came from the
+study's own tests; Borduro takes it from the best efforts of past rides, which adds an error nobody has measured.
 
 ## 5. The distance
 
@@ -180,7 +181,7 @@ game's log.
 | Measure | Result | Measured on | Limit |
 | --- | --- | --- | --- |
 | Distance during the ride | Median error 1.3 m, 15 m at the 95th percentile. With the game's file alone, on one ride: 108 m and 854 m | 8 saved rides replayed on 21 December 2026, against the game's own distance | The code has changed since, and was not measured again |
-| Finish line, first ride on a route | Off by 15 to 184 m on most routes; on the worst one, 524 m, now 46 to 116 m | 8 saved rides whose log holds the finish | |
+| Finish line, first ride on a route | Off by 15 to 184 m on most routes and 524 m on one, now 46 to 116 m. On a climb portal, over 3 km | 8 saved rides whose log holds the finish | |
 | Finish line, on a route already ridden | Off by 0 to 1 m | The same rides against their own record | An upper bound: no route was ridden twice |
 | Time to the finish on a known course | Off by a median of 0.5 %, against 22.9 % for distance ÷ speed | 4 simulated rides without draft | They use the app's own speed model with other settings: they show that the correction works, not how well it does in a game |
 | Distance from power alone (sensors only) | About 7 % short; 24 % off without the grade, on a hilly course | 4 simulated rides | The same. Never fed to the coach |
@@ -195,7 +196,8 @@ Scripts: [`live-distance-benchmark.ts`](../scripts/live-distance-benchmark.ts) a
 [`scripts/voice-eval`](../scripts/voice-eval) reads 44 lines the coach says with the app's own code, times them, and has
 Whisper write down what it hears. On a cloud machine with four cores and no graphics card, the first word comes after
 0.50 s in French and 0.48 s in English (medians). Whisper large-v3-turbo found every figure (58 of 58 in French, 52 of 52
-in English), and got 2.3 % of the French words wrong and none of the English ones. How the voices were chosen is in
+in English), and got 2.3 % of the French words wrong and none of the English ones. **Limit:** Whisper writes the word it
+expects, so it hides most wrong sounds. How the voices were chosen is in
 [AI-DESIGN.md](AI-DESIGN.md#the-natural-voice).
 
 ## 7. On the bike
@@ -217,7 +219,7 @@ are not enough rated races yet to say anything. What was tried on real rides, an
 
 ```sh
 npm test                                          # decisions, facts and checks (no model needed)
-npx tsx scripts/question-eval/run.ts              # typed questions (--errors lists what went wrong)
+npx tsx scripts/question-eval/run.ts              # typed questions (add "examples --errors" to list what went wrong)
 npx tsx scripts/course-benchmark.ts --synthetic   # time to the finish
 npx tsx scripts/coach-eval/run.ts qwen2.5:3b      # words of a local model, with Ollama
 ANTHROPIC_API_KEY=… npx tsx scripts/coach-eval/run.ts --provider claude --model claude-haiku-4-5 --runs 3

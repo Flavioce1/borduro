@@ -8,6 +8,8 @@
 **A real-time AI race coach for indoor cycling.** Ask *"can I attack?"* out loud in the middle of an online race, and hear
 a short answer based on your live power, your fatigue and the distance left.
 
+**Status:** works in the demo and in tests. On a real ride, only the sensors, the distance and the clock have been checked.
+
 <p align="center">
   <img src="docs/images/demo.gif" alt="The race window during the demo: the coach answers Partly before the climb, announces the climb, warns that the reserve is under 50 %, then answers No after it" width="30%">
   &nbsp;
@@ -31,31 +33,31 @@ riding flat out. So Borduro splits the job:
 | **The model may say** | *"Yes, go now. 320 watts will hold to the line, about three minutes."* |
 | **The app refuses, and keeps its own answer** | *"Yes, go now. 350 watts will hold to the line."* No fact says 350 |
 
-A made-up situation, run through the app's code. The model never sees the raw data and never does the math. Without any
-model, the coach still answers.
+The model never sees the raw data and never does the math. Without any model, the coach still answers. (*Reserve*: the
+energy left for efforts too hard to hold for long.)
+
+This made-up situation went through the app's code. It also shows a gap that is still open, a real figure in the wrong
+place: *"480 watts will hold to the line"* would pass, because 480 W is this rider's best minute.
 
 ## What is hard, and what was done
 
 | Difficulty | Answer |
 | --- | --- |
 | A wrong number costs the race | Physiology models compute every figure, and each sentence of the model is [checked against the facts](docs/AI-DESIGN.md#limitations) before it is shown or spoken |
-| Small local models repeat what they are given | The facts are [worded the way a coach talks](docs/AI-DESIGN.md#written-for-the-ear), and the prompt holds no example to copy |
+| Small local models repeat what they are given | The facts are [worded the way a coach talks](docs/AI-DESIGN.md#written-for-the-ear), and the prompt holds no example. Taking out its example words cut one stock phrase [from 52 answers in 72 to none](docs/EVALUATION.md#what-the-measures-changed) |
 | A rider out of breath does not make clean sentences | Speech recognition on the computer, repair of its usual mistakes, [rules, then the closest known questions](docs/AI-DESIGN.md#why-rules-for-intent-detection) |
-| Seconds count | The computed answer shows at once; the model's sentence replaces it as it streams in |
-| Health and ride data are private | Raw data stays on the computer. The model gets [a short list of rounded facts](docs/AI-DESIGN.md#grounding-the-language-model), rebuilt from an allow-list, which also blocks prompt injection |
+| Health and ride data are private | Raw data stays on the computer. The model gets [a short list of rounded facts](docs/AI-DESIGN.md#grounding-the-language-model), rebuilt from an allow-list. Your own words go with them, cleaned, only when no rule understands the question |
 | Sensors drop out | A stale value is left out and said to be lost, never guessed |
 
 ```mermaid
 flowchart LR
-  Q["Question<br/>voice or key"] --> P["Understand<br/>rules, then examples"]
-  S["Sensors, game files,<br/>past rides"] --> E["Compute<br/>power, reserve, road ahead"]
-  P --> D["Decide<br/>yes / partly / no + figures"]
-  E --> D
+  P["Your question,<br/>understood by rules"] --> D["Code decides<br/>yes, partly, no<br/>+ figures"]
+  E["Your power, reserve<br/>and the road ahead"] --> D
   D --> A["Computed answer<br/>shown at once"]
   D -- "facts only" --> M["Language model<br/>phrases"]
-  M --> G{"Check against<br/>the facts"}
-  G -- "faithful" --> V["Spoken answer"]
-  G -- "not faithful" --> A
+  M --> G{"Same figures,<br/>same decision?"}
+  G -- "no" --> A
+  G -- "yes" --> V["Spoken answer"]
   A -- "no model, or refused" --> V
 ```
 
@@ -67,13 +69,13 @@ own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DES
 | Part | Result | Measured on | What it does not prove |
 | --- | --- | --- | --- |
 | Understanding a question | **75 % read right**, 11 % taken for another (34 % and 12 % with the first rules) | 300 typed questions set aside, made up for the project | How real riders ask |
-| Decisions | All as expected, checked at each change | 49 made-up situations | That the rules suit a given rider |
-| Phrasing by a small local model | **35 good answers out of 72, none wrong**, the others clumsy or beside the point | 24 situations in French × 3, qwen2.5:3b, graded by a script | How other models do. The same situations chose the prompt |
-| Energy reserve | **−13 % on average when it should read 0**, typical error of 25 points | 13 cyclists of a published study | The error with your own profile |
-| Live distance | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved Zwift rides, replayed | Other routes, a ride under way |
+| Decisions | All as expected, checked at each change | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
+| Phrasing by a small local model | **35 good answers out of 72, none graded wrong**, the others clumsy, beside the point or refused by the app | 24 situations in French × 3, qwen2.5:3b, graded by a script | How other models do. The same situations chose the prompt |
+| Energy reserve | **Reads −13 % on average when riders give up**, where it should read 0; typical error of 25 points | 13 cyclists of a published study | Your own profile. The formula was chosen on these riders |
+| Live distance | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved Zwift rides, replayed | Other routes, a ride under way. The code has changed since |
 
-**Not measured yet:** any cloud model, real voices recorded on a trainer, and whether the advice helps on the bike. Methods,
-failures found on the way and limits: [EVALUATION.md](docs/EVALUATION.md). The formulas against ten published studies:
+**Not measured yet:** any cloud model (the server's default included), real voices recorded on a trainer, and whether the
+advice helps on the bike. Methods, failures found on the way and limits: [EVALUATION.md](docs/EVALUATION.md). The formulas against ten published studies:
 [PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
 ## Try it
@@ -90,7 +92,8 @@ npm run dev
 Press **Try a demo** on the first screen: a made-up rider rides a race of about 8 minutes. Press **Attack?** before and after
 the climb, and see the coach change its mind.
 
-To ride with it, follow the [user guide](docs/USER-GUIDE.md). There is no version to download yet;
+To ride with it, follow the [user guide](docs/USER-GUIDE.md); voice questions need
+[one more step](docs/USER-GUIDE.md#asking-a-question). There is no version to download yet;
 [DEPLOYMENT.md](docs/DEPLOYMENT.md) says how to build the installers.
 
 ## What it does
@@ -128,8 +131,6 @@ What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was t
 
 In the code, [`src/engine`](src/engine) computes, [`src/coach`](src/coach) understands, decides and checks,
 [`src/race`](src/race) follows the race, [`app/`](app) is the desktop app and [`server/`](server) the optional server.
-
-Next steps: measure cloud models and real voices, and check Rouvy and MyWhoosh on real rides.
 
 ## Contributing, citing, license
 
