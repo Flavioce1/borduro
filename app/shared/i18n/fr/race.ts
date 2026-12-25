@@ -81,6 +81,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "A finish line: the coach manages your reserve to it.": "Avec une ligne d’arrivée : le coach t’aide à gérer ta réserve jusqu’au bout.",
   "No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.":
     "Aucun jeu détecté sur cet ordinateur : la distance ne se décomptera pas. Ouvre ton jeu, ou choisis « Sortie ».",
+  "{game} is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.":
+    "{game} n’est pas lu : la distance ne se décomptera pas. Choisis « Afficher ses chiffres », ou « Sortie ».",
 
   // During the race
   "Yes": "Oui",
@@ -150,7 +152,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Other": "Autre",
   "Details": "Détails",
   "Group ahead": "Groupe devant",
-  "Zwift lag": "Retard de Zwift",
+  "{game} lag": "Retard de {game}",
   "Response": "Réponse",
   "computed locally": "calcul local",
   "Correct the remaining distance (km)": "Corriger la distance restante (km)",
@@ -176,6 +178,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Analyze peloton": "Analyser le peloton",
   "No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).":
     "Aucun coureur détecté pour le moment. Sur Zwift, les coureurs proches s’affichent ici quand l’app Sauce for Zwift tourne (nom, drapeau, watts, cardio, cadence, aspiration).",
+  "Borduro does not see the other riders in {game}.": "Borduro ne voit pas les autres coureurs dans {game}.",
+  "Borduro sees no game on this computer, so no other riders either.": "Borduro ne voit aucun jeu sur cet ordinateur, donc pas les autres coureurs.",
   "Nearby riders, live": "Coureurs proches en direct",
   "Gap": "Écart",
   "HR / Cad.": "FC / Cad.",

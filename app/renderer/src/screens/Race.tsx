@@ -10,6 +10,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Verdict } from "../../../../src/coach/decide";
+import { GAME_NAMES } from "../../../../src/game/running";
 import type { NearbyRider } from "../../../../src/rivals/types";
 import type { Reading } from "../../../../src/sensors/liveReadings";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -62,6 +63,7 @@ export function alertTitle(rule: string): string {
   if (rule.startsWith("reserve")) return t("Reserve");
   if (rule.startsWith("caution")) return t("Heart rate");
   if (rule.endsWith("-lost")) return t("Signal lost");
+  if (rule.endsWith("-unread")) return t("Not read");
   if (rule.endsWith("-back")) return t("Signal back");
   if (rule === "over-cp") return t("Pace");
   if (rule === "climb-ahead") return t("Climb ahead");
@@ -224,6 +226,8 @@ export function Race({
   const doneM = ride || otherGame ? engine.doneM() : undefined;
   const doneText = doneM === undefined ? "—" : screen?.distanceM !== undefined ? fmtFixed(doneM / 1000, screen.distanceDecimals ?? 1) : `${otherGame ? "≈ " : ""}${fmtKm(doneM)}`;
   const finished = progress?.finished === true;
+  // Without the game's distance, the one left is worked out from the last speed; without any speed, it stays as typed.
+  const estimated = !progress?.still && (progress?.estimated === true || (otherGame && screen?.distanceM === undefined));
   // Past the finish line, the strip stays as it was: the road beyond is not part of the race.
   const lastRelief = useRef<Relief | undefined>(undefined);
   if (!finished) {
@@ -236,20 +240,24 @@ export function Race({
   useEffect(() => {
     if (demoDone) onFinish();
   }, [demoDone]);
-  // The game logged the finish: the end of the race is offered straight away.
+  // The game logged the finish, or the distance the rider typed for another game is done: the end is offered straight away.
+  const over = finished || (otherGame && progress !== undefined && progress.remainingM <= 0);
   useEffect(() => {
-    if (finished) end.arm();
-  }, [finished]);
+    if (over) end.arm();
+  }, [over]);
   const readings = engine.readings.snapshot(now);
   const { power } = readings;
-  const shown = (sensor: Reading, value: number | undefined): Reading => (value === undefined ? sensor : { status: "ok", value });
+  // A game without the sensor shows 0: what the engine has then, from the rider's own sensors, or nothing.
+  const shown = (sensor: Reading, value: number | undefined): Reading => (value ? { status: "ok", value } : sensor);
   const hr = shown(readings.hr, screen?.hr);
   const cadence = shown(readings.cadence, screen?.cadence);
-  const speed = engine.liveSpeedKmh();
+  // Read on screen, the speed is that of now or unknown: the engine's own would be an older one, or an average.
+  const speed = otherGame ? undefined : engine.liveSpeedKmh();
   const powerNow = screen?.powerW ?? power.value;
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
-  const reserve = engine.session.balancePercent;
+  // Outside Zwift, the power may never come: nothing is then known of the reserve.
+  const reserve = (otherGame || engine.sensorsOnly) && engine.session.startT === undefined ? undefined : engine.session.balancePercent;
   const title = alert ? alertTitle(alert.rule)
     : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
   const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : pending && last?.unanswered ? undefined : last?.quickText);
@@ -269,8 +277,8 @@ export function Race({
     return true;
   });
   const source = engine.sourceLabel();
-  // Without a game, the distance stays unknown, or as the rider typed it.
-  const notCounted = !ride && !demo && (progress ? progress.still === true : engine.game === undefined);
+  // Without a game, or in one whose distance is not read, it stays unknown, or as the rider typed it.
+  const notCounted = !ride && !demo && (progress ? progress.still === true : engine.game !== "zwift");
 
   function send() {
     const value = question.trim();
@@ -350,7 +358,7 @@ export function Race({
           <div className="race-figures flex flex-wrap items-end justify-between gap-2">
             {ride
               ? <Metric label={t("Distance")} value={doneText} unit="km" />
-              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !progress.still && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
+              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${estimated && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
             {!ride && doneM !== undefined && <Metric label={t("Distance")} value={doneText} unit="km" />}
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
@@ -400,8 +408,8 @@ export function Race({
 
         <section className="race-key grid grid-cols-2 gap-3 border-t px-4 py-2" aria-label={t("Key measures")}>
           <Metric label={t("W′ reserve")} value={<AnimatedNumber value={reserve} format={fmtInt} />} unit="%">
-            <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve) / 100 } as CSSProperties} /></div>
-            {reserve < 0 && <p className="text-[13px] text-muted-foreground">{t("Beyond your profile")}</p>}
+            <div className="echelon-gauge mt-1.5" aria-hidden><i style={{ "--value": clampPercent(reserve ?? 0) / 100 } as CSSProperties} /></div>
+            {reserve !== undefined && reserve < 0 && <p className="text-[13px] text-muted-foreground">{t("Beyond your profile")}</p>}
           </Metric>
           <Metric label={t("Power · 30 s")} value={<AnimatedNumber value={avg30} format={fmtInt} />} unit="W">
             <p className="text-[13px] text-muted-foreground">{power.status === "ok" ? t("{power} W now", { power: fmtInt(powerNow ?? 0) }) : readingText(power)}</p>
@@ -493,8 +501,8 @@ export function Race({
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                   {!ride && <><dt className="text-muted-foreground">{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd></>}
                   {groupAhead && <><dt className="text-muted-foreground">{t("Group ahead")}</dt><dd>{groupAhead}</dd></>}
-                  {!demo && progress && progress.lagS >= 20 && (
-                    <><dt className="text-muted-foreground">{t("Zwift lag")}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
+                  {engine.game && progress && progress.lagS >= 20 && (
+                    <><dt className="text-muted-foreground">{t("{game} lag", { game: GAME_NAMES[engine.game] })}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
                   )}
                   {responseTime && <><dt className="text-muted-foreground">{t("Response")}</dt><dd>{responseTime} s{last?.error ? ` · ${t("computed locally")}` : ""}</dd></>}
                 </dl>
@@ -546,10 +554,10 @@ export function Race({
               <TableBody>
                 <TableRow>
                   <TableCell className="font-[640]">
-                    {power.status === "ok" && power.value !== undefined ? `${fmtInt(power.value)} W` : "—"}
-                    {power.status === "ok" && power.value !== undefined && engine.myWeightKg && (
+                    {power.status === "ok" && powerNow !== undefined ? `${fmtInt(powerNow)} W` : "—"}
+                    {power.status === "ok" && powerNow !== undefined && engine.myWeightKg && (
                       <span className="ml-1 font-normal text-muted-foreground">
-                        ({fmtDecimal(power.value / engine.myWeightKg)})
+                        ({fmtDecimal(powerNow / engine.myWeightKg)})
                       </span>
                     )}
                   </TableCell>
@@ -559,7 +567,9 @@ export function Race({
                   <TableCell>{readingText(hr, "bpm")}</TableCell>
                   <TableCell>{readingText(cadence, t("rpm"))}</TableCell>
                   <TableCell className="text-right">
-                    {progress && progress.speedKmh > 0 ? `${fmtDecimal(progress.speedKmh)} km/h` : "—"}
+                    {otherGame
+                      ? screen?.speedKmh !== undefined ? `${fmtFixed(screen.speedKmh, screen.speedDecimals ?? 0)} km/h` : "—"
+                      : progress && progress.speedKmh > 0 ? `${fmtDecimal(progress.speedKmh)} km/h` : "—"}
                   </TableCell>
                 </TableRow>
               </TableBody>
@@ -600,7 +610,11 @@ export function Race({
             </div>
             {riders.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                {t("No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).")}
+                {engine.sensorsOnly
+                  ? t("Borduro sees no game on this computer, so no other riders either.")
+                  : engine.game && otherGame
+                    ? t("Borduro does not see the other riders in {game}.", { game: GAME_NAMES[engine.game] })
+                    : t("No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).")}
               </p>
             ) : (
               <div>
@@ -735,6 +749,6 @@ function LiveValue({ label, reading, unit }: { label: string; reading: Reading; 
 function readingText(reading: Reading, unit = ""): string {
   if (reading.status === "ok" && reading.value !== undefined) return `${fmtInt(reading.value)} ${unit}`.trim();
   if (reading.status === "missing") return t("No data");
-  if (reading.status === "stale") return reading.fileActive ? t("Waiting for file") : t("Signal lost");
+  if (reading.status === "stale") return reading.fileActive ? t("Waiting for file") : reading.onScreen ? t("Not read") : t("Signal lost");
   return t("Value rejected");
 }

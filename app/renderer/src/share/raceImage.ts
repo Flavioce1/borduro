@@ -63,6 +63,9 @@ function distanceFigure(race: RaceJournal): Figure | undefined {
   return undefined;
 }
 
+/** Outside Zwift, the power may never have come: no time was measured, and nothing is known of the reserve. */
+export const neverMeasured = (race: RaceJournal) => (race.game !== undefined || race.sensorsOnly === true) && race.summary.durationS === 0;
+
 export function raceImage(race: RaceJournal, options: ShareOptions, weightKg?: number): RaceImage {
   const { avgPower, durationS } = race.summary;
   const { road, trace } = race;
@@ -72,7 +75,7 @@ export function raceImage(race: RaceJournal, options: ShareOptions, weightKg?: n
 
   const figures: Figure[] = [
     ...(distance ? [distance] : []),
-    { label: t("Time ridden"), value: fmtClock(durationS) },
+    ...(neverMeasured(race) ? [] : [{ label: t("Time ridden"), value: fmtClock(durationS) }]),
     ...(avgPower !== undefined ? [{ label: t("Average power"), value: fmtInt(avgPower), unit: "W" }] : []),
   ];
   const personal: Figure[] = [
