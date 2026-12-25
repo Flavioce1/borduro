@@ -7,7 +7,7 @@ import type { RivalsSnapshot } from "../rivals/types";
 import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, climbGoesOn, nextClimb, topClock, trusted, type AheadFacts, type CourseContext } from "./ahead";
-import { decide, decideForDuration, withoutFinish, type CoachFacts, type FinishBasis } from "./decide";
+import { decide, decideForDuration, withoutFinish, type CoachFacts, type FinishBasis, type Verdict } from "./decide";
 import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable, readableQuestion } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
@@ -79,8 +79,11 @@ export type Prepared =
   | { kind: "refuse"; text: string }
   /** Said as it is: no language model may reword it. */
   | { kind: "alone"; text: string }
-  /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
-  | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
+  /**
+   * `verdict`: the headline `quickText` starts with ("Yes", "Oui"), absent when it has none.
+   * `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it.
+   */
+  | { kind: "ready"; request: CoachRequest; quickText: string; verdict?: Verdict; note?: string };
 
 const fmtDuration = (s: number) => {
   const t = Math.round(s);
@@ -259,7 +262,21 @@ function ready(s: Situation, request: CoachRequest, quickText: string, caveat?: 
   const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
   const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
   const note = [caveat, powerNote].filter(Boolean).join(" ");
-  return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
+  const verdict = HEADLINE.test(quickText) ? headlineOf(request) : undefined;
+  return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(verdict && { verdict }), ...(note && { note }) };
+}
+
+/** "About 7 min at 300 W." answers "how long?": it has a decision behind it, and no yes or no in front. */
+const HEADLINE = /^(?:Yes|Partly|No|Oui|Partiel|Non) ?: /;
+
+/** The headline of an answer that carries a decision. */
+function headlineOf(request: CoachRequest): Verdict | undefined {
+  if (request.kind === "attack" || request.kind === "hold") return request.facts.verdict;
+  // "Am I in zone 2?": one zone off is a no.
+  if (request.kind === "zone") return request.facts.verdict === "partial" ? "no" : request.facts.verdict;
+  if (request.kind !== "bridge") return undefined;
+  const v = request.facts.verdict;
+  return v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
 }
 
 /**
@@ -308,7 +325,7 @@ function answerAhead(s: Situation): Prepared {
 function answerStatus(s: Situation): Prepared {
   const { ctx, language } = s;
   const facts = buildStatusFacts({ ...ctx, hr: s.hrValue, remainingS: s.mode === "race" ? s.remainingS : undefined, bests: ctx.rider });
-  return ready(s, { kind: "status", facts }, withCaution(statusText(facts, language), s.stop, language));
+  return ready(s, { kind: "status", facts }, withCaution(statusText(facts, language), s.stop, language) + hrLost(s.live, language));
 }
 
 /** "Am I above threshold?" is not "am I at threshold?": a yes or a no would answer the second. The zone alone tells both. */
@@ -337,7 +354,16 @@ function answerHold(s: Situation, powerNow: number): Prepared {
   const facts = pace
     ? decideHorizon(ctx.model, ctx.balanceJ, current, durationS ?? s.remainingS ?? RIDE_HORIZON_S, durationS === undefined, ctx.rider)
     : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
-  return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
+  if (pace && q.horizon) return push(s, { kind: "hold", facts }, paceText(facts, spanOf(facts, s), s.language));
+  const asksTime = !pace && HOW_LONG.test(readableQuestion(s.question));
+  return push(s, { kind: "hold", facts }, (asksTime ? timeText : holdText)(facts, s.language, s.live.balancePercent));
+}
+
+/** What a power to hold is for: the finish when the time is the one left to it, else the duration, exact only when asked. */
+function spanOf({ durationS = 0, durationAssumed }: HoldFacts, { q, fr, remainingS }: Situation): string {
+  if (durationAssumed && remainingS !== undefined && durationS === Math.max(1, Math.round(remainingS))) return fr ? "jusqu'à l'arrivée" : "to the finish";
+  const span = q.durationS !== undefined || durationAssumed ? fmtDuration(durationS) : aboutTime(durationS, fr);
+  return fr ? `sur ${span}` : `for ${span}`;
 }
 
 /** Questions about the other riders: they all need fresh rider data. */
@@ -486,6 +512,12 @@ function withCaution(text: string, caution: Caution | undefined, language: Langu
   return caution ? `${capitalize(cautionText(caution, language))} ${text}` : text;
 }
 
+/** Without a heart rate no warning sign can show: an answer on the state of the rider says so. */
+function hrLost(live: LiveFacts, language: Language): string {
+  if (!live.lost?.includes("hr")) return "";
+  return language === "fr" ? " Signal cardio perdu." : " Heart rate signal lost.";
+}
+
 function describe(r: Reading, language: Language): string {
   if (language === "fr") {
     if (r.status === "missing") return "aucune mesure de puissance";
@@ -546,6 +578,37 @@ export function statusText(f: StatusFacts, language: Language = "en"): string {
   return `Reserve ${f.balancePercent}%.${finish}`;
 }
 
+/** A time as people say it, no more exact than what is known of it: "45 s", "2 and a half minutes", "7 min", "65 min". */
+function aboutTime(s: number, fr: boolean): string {
+  if (s < 60) return `${Math.round(s / 5) * 5} s`;
+  if (s < 300) {
+    const halves = Math.round(s / 30);
+    const min = Math.floor(halves / 2);
+    if (halves % 2 === 0) return `${min} min`;
+    return fr ? `${min} min et demie` : min === 1 ? "a minute and a half" : `${min} and a half minutes`;
+  }
+  const step = s < 1200 ? 1 : 5;
+  return `${Math.round(s / 60 / step) * step} min`;
+}
+
+/** "How long can I hold this?": the time first. When the power cannot be held at all, there is none to give: it is a no. */
+export function timeText(f: HoldFacts, language: Language = "en", balancePercent = 0): string {
+  const fr = language === "fr";
+  if (f.holdS === undefined) return fr ? `Longtemps : ${f.powerW} W ne vident pas ta réserve.` : `A long time: ${f.powerW} W doesn't drain your reserve.`;
+  if (f.holdS === 0) return holdText(f, language, balancePercent);
+  const easeOff = f.verdict === "no" && f.current ? (fr ? ", lève le pied" : ", ease off") : "";
+  if (f.holdS < 10) return fr ? `Quelques secondes à ${f.powerW} W${easeOff}.` : `A few seconds at ${f.powerW} W${easeOff}.`;
+  const time = aboutTime(f.holdS, fr);
+  return fr ? `Environ ${time} à ${f.powerW} W${easeOff}.` : `About ${time} at ${f.powerW} W${easeOff}.`;
+}
+
+/** "How hard can I go?": the power first, then what it is for. */
+export function paceText(f: HoldFacts, span: string, language: Language = "en"): string {
+  const over = f.verdict !== "go";
+  if (language === "fr") return `${f.maxPowerW} W maximum ${span}${over ? ", lève le pied" : ""}.`;
+  return `${f.maxPowerW} W at most ${span}${over ? ", ease off" : ""}.`;
+}
+
 export function holdText(f: HoldFacts, language: Language = "en", balancePercent = 0): string {
   const fr = language === "fr";
   if (f.maxPowerW !== undefined && f.durationS !== undefined) {
@@ -586,12 +649,17 @@ export function zoneText(f: ZoneFacts, language: Language = "en"): string {
   const range = f.targetToW !== undefined ? `${f.targetFromW}–${f.targetToW} W` : fr ? `plus de ${f.targetFromW} W` : `over ${f.targetFromW} W`;
   const target = fr ? `la zone ${f.targetZone}, c'est ${range}` : `zone ${f.targetZone} is ${range}`;
   if (f.verdict === "go") return fr ? `Oui : ${here}.` : `Yes: ${here}.`;
-  return `${fr ? (f.verdict === "partial" ? "Partiel :" : "Non :") : f.verdict === "partial" ? "Partly:" : "No:"} ${here}, ${target}.`;
+  return `${fr ? "Non :" : "No:"} ${here}, ${target}.`;
 }
 
 /** The instant answer to a free question: the state of the ride in one line (the model answers the question itself). */
 export function freeText(f: FreeFacts, live: LiveFacts, rider: RiderFacts | undefined, caution: Caution | undefined, language: Language = "en"): string {
   const fr = language === "fr";
+  // The reserve stands still since the last watts, and so does every power counted from it.
+  if (live.lost?.includes("power")) {
+    const frozen = fr ? `Signal de puissance perdu : réserve figée à ${live.balancePercent} %.` : `Power signal lost: reserve frozen at ${live.balancePercent}%.`;
+    return withCaution(frozen, caution, language) + hrLost(live, language);
+  }
   const parts = [fr ? `Réserve ${live.balancePercent} %` : `Reserve ${live.balancePercent}%`];
   const effort = effortPower(live);
   if (effort !== undefined) {
@@ -602,7 +670,7 @@ export function freeText(f: FreeFacts, live: LiveFacts, rider: RiderFacts | unde
       ? fr ? `${f.maxPowerToFinishW} W max jusqu'à l'arrivée` : `${f.maxPowerToFinishW} W max to the finish`
       : fr ? `${f.maxPower20minW} W max sur 20 min` : `${f.maxPower20minW} W max for 20 min`,
   );
-  return withCaution(`${parts.join(" · ")}.`, caution, language);
+  return withCaution(`${parts.join(" · ")}.`, caution, language) + hrLost(live, language);
 }
 
 /** "Climb in 2.1 km: 1.4 km at 4.2%, about 4 min." The first feature ahead, or the finish, or a quiet road. */

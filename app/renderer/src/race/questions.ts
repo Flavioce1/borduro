@@ -167,8 +167,7 @@ export class Questions {
     this.lastTargetRiderId = options?.targetRiderId;
     if (prepared.kind === "refuse") ex.refused = true;
     else if (prepared.kind === "ready") {
-      const verdict = verdictOf(prepared.request);
-      if (verdict) ex.verdict = verdict;
+      if (prepared.verdict) ex.verdict = prepared.verdict;
       if (this.o.phrased) {
         this.o.save();
         this.o.onChange();
@@ -260,14 +259,6 @@ export class Questions {
     if (answered) this.slowFailures = 0;
     else if (tookMs >= SLOW_FAILURE_MS && ++this.slowFailures >= SLOW_FAILURES) this.modelPausedAtMs = Date.now();
   }
-}
-
-/** The headline of an answer that carries a decision. */
-function verdictOf(request: CoachRequest): Verdict | undefined {
-  if (request.kind === "attack" || request.kind === "hold" || request.kind === "zone") return request.facts.verdict;
-  if (request.kind !== "bridge") return undefined;
-  const v = request.facts.verdict;
-  return v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
 }
 
 const isVerdict = (value: string | undefined): value is Verdict => value === "go" || value === "partial" || value === "no";

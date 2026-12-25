@@ -424,7 +424,7 @@ describe("ride: above critical power", () => {
     const r = new Ride(sprinter);
     const said = r.ride(301, { mode: "ride", progress: null, pct: 100, live });
     const answer = prepareAnswer("how long can I hold this?", { model, balanceJ: model.wPrime, mode: "ride", rider: sprinter, power: { status: "ok", value: 500 }, avg30s: 500 });
-    expect(answer.kind === "ready" && answer.quickText).toBe("Partly: 500 W for 32 s at most.");
+    expect(answer.kind === "ready" && answer.quickText).toBe("About 30 s at 500 W.");
     expect(said.map((a) => a.text)).toEqual(["Above your critical power for 5 minutes: at this pace you can hold less than a minute more."]);
   });
 
