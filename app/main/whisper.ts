@@ -8,6 +8,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { getLanguage, t, type Language } from "../shared/i18n";
 import { MODEL_RENAME_WAITS_MS, renameWithRetry } from "./raceJournal";
+import { downloadProblem } from "./voiceModel";
 
 const execFileAsync = promisify(execFile);
 
@@ -321,7 +322,7 @@ export function describeWhisper(facts: WhisperFacts): WhisperStatus {
         state: "download-failed",
         action: "retry",
         ...paths,
-        message: t("The speech model could not be downloaded: {error}.", { error: download.error }),
+        message: t("The speech model could not be downloaded. {error} In the meantime, ask with the buttons or the keyboard.", { error: download.error }),
       };
     }
     return {
@@ -513,9 +514,7 @@ async function downloadOnce(spec: WhisperModelSpec, tmp: string, options: Requir
   });
   // A full or read-only disk cannot be fixed by retrying; a stalled or cut connection can.
   const failure = () =>
-    writeError
-      ? new DownloadError(writeError.message, false)
-      : new DownloadError(controller.signal.aborted ? t("the download stalled") : t("check your Internet connection"), true);
+    writeError ? new DownloadError(downloadProblem(writeError, spec.bytes), false) : new DownloadError(t("Check your Internet connection."), true);
   try {
     let res: Response;
     try {
@@ -525,7 +524,7 @@ async function downloadOnce(spec: WhisperModelSpec, tmp: string, options: Requir
     }
     if (!res.ok || !res.body) {
       const retry = res.status >= 500 || res.status === 408 || res.status === 429;
-      throw new DownloadError(t("the server answered {status}", { status: res.status }), retry);
+      throw new DownloadError(t("Download refused ({status}).", { status: res.status }), retry);
     }
     const total = Number(res.headers.get("content-length")) || spec.bytes;
     let received = 0;
@@ -564,7 +563,7 @@ async function downloadOnce(spec: WhisperModelSpec, tmp: string, options: Requir
   options.onProgress?.({ phase: "verifying", percent: 99 });
   const size = (await fsp.stat(tmp)).size;
   if (size !== spec.bytes || (await sha256File(tmp)) !== spec.sha256) {
-    throw new DownloadError(t("the file arrived damaged"), true);
+    throw new DownloadError(t("The file arrived damaged."), true);
   }
 }
 
@@ -588,7 +587,7 @@ export async function downloadWhisperModel(
       if (name.startsWith(`${spec.file}.`) && name.endsWith(".tmp")) await fsp.rm(path.join(modelsDir, name), { force: true });
     }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: downloadProblem(e, spec.bytes) };
   }
   for (let attempt = 1; attempt <= opts.attempts; attempt++) {
     const tmp = `${target}.${randomUUID()}.tmp`;
@@ -599,7 +598,7 @@ export async function downloadWhisperModel(
       return { ok: true, modelPath: target };
     } catch (e) {
       await fsp.rm(tmp, { force: true }).catch(() => undefined);
-      error = e instanceof Error ? e.message : String(e);
+      error = downloadProblem(e, spec.bytes);
       if (e instanceof DownloadError && !e.retry) break;
       if (attempt < opts.attempts) await new Promise((resolve) => setTimeout(resolve, opts.retryDelayMs * attempt));
     }

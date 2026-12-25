@@ -66,6 +66,16 @@ class RetryableError extends Error {}
 /** The rider reads why a download failed: the program's own words ("fetch failed", "terminated") would not help them. */
 const cutOff = (e: unknown) => (e instanceof RetryableError ? e : new RetryableError(t("Check your Internet connection.")));
 
+/** Why a download failed, for the rider: what the system says of its files ("EACCES: permission denied") goes to the console. */
+export function downloadProblem(e: unknown, bytes: number): string {
+  const { code, message } = e as NodeJS.ErrnoException;
+  if (code === "ENOSPC") return t("There is not enough space on the disk: the model takes {mb} MB.", { mb: Math.round(bytes / 1e6) });
+  // Only the system gives a code: what the download itself finds wrong is already in plain words.
+  if (!code) return message;
+  console.error("Model not written:", e);
+  return t("Borduro cannot write in its data folder.");
+}
+
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
@@ -243,8 +253,7 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
     if ((e as NodeJS.ErrnoException).code === "ENOSPC") {
       // Left full, the disk could not save the settings nor the race in progress either.
       await Promise.all(spec.files.map((file) => fsp.rm(path.join(dir, `${file.name}.part`), { force: true }).catch(() => undefined)));
-      return { ok: false, error: t("There is not enough space on the disk: the model takes {mb} MB.", { mb: Math.round(total / 1e6) }) };
     }
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: downloadProblem(e, total) };
   }
 }

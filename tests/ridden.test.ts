@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CourseProfile } from "../src/race/course";
-import { isRiddenRoad, RELIEF_POINTS, riddenRoad } from "../src/race/ridden";
+import { completeStretch, isRiddenRoad, RELIEF_POINTS, riddenRoad } from "../src/race/ridden";
 
 /** 10 km that climb 1 m every 20 m, known up to `knownM`. */
 const profile = (knownM: number, confidence: CourseProfile["confidence"] = "medium"): CourseProfile => ({
@@ -28,6 +28,17 @@ describe("the road kept with a race", () => {
     expect(riddenRoad({ distanceM: 10_000, profile: profile(4000), fromM: 0, toM: 10_000 })).toEqual({ distanceM: 10_000 });
     expect(riddenRoad({ distanceM: 10_000, profile: profile(10_000, "low"), fromM: 0, toM: 10_000 })).toEqual({ distanceM: 10_000 });
     expect(riddenRoad({ distanceM: 0, profile: profile(10_000), fromM: 0, toM: 0 })).toEqual({ distanceM: 0 });
+  });
+
+  it("is completed after the line by the same road only, and no more once its end is known", () => {
+    const held = { distanceM: 10_000, route: "Demo Hills", profile: profile(9600), fromM: 0, toM: 10_000 };
+    const later = { ...held, distanceM: 10_300, profile: profile(10_000), toM: 10_300 };
+    const completed = completeStretch(held, later);
+    expect(completed).toEqual({ ...held, profile: later.profile });
+    expect(riddenRoad(completed).altM?.at(-1)).toBe(500);
+    // Another route, another ride of the game, nothing any more: the road stays that of the race.
+    for (const other of [{ ...later, route: "Elsewhere" }, { ...later, fromM: -200 }, undefined]) expect(completeStretch(held, other)).toBe(held);
+    expect(completeStretch(completed, { ...later, profile: profile(10_000, "low") })).toBe(completed);
   });
 
   it("keeps a name it can read back", () => {

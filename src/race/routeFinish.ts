@@ -74,6 +74,8 @@ const ANCHOR_TOLERANCE_SHARE = 0.02;
 const SAME_LEADIN_M = 20;
 /** Two earlier rides further apart than this on the finish are not used for the start screen. */
 const PREFILL_SPREAD_M = 100;
+/** The log has whole seconds: a "Route complete" is mapped up to one second of riding away from the line. */
+const LOG_SECOND_M = 15;
 
 export const nominalFinishM = (route: RouteKey): number => route.leadinM + route.routeM;
 
@@ -148,12 +150,19 @@ export function finishRecord(route: RouteKey, ride: RideCheckpoints): FinishReco
   };
 }
 
-/** Mean ride metres between this ride's "Route complete", when it logged several and they look like laps. */
+/**
+ * Mean ride metres between this ride's "Route complete", when it logged several and they look like laps. Undefined
+ * while the log's whole seconds explain the difference with the route's length: every lap left would repeat it, and
+ * a race of ten short laps would see its finish move by 100 m.
+ */
 function measuredLap(route: RouteKey, ride: RideCheckpoints): number | undefined {
   const done = ride.completionsM.filter((d): d is number => d !== null);
   if (done.length < 2) return undefined;
-  const lapM = ((done[done.length - 1] as number) - (done[0] as number)) / (done.length - 1);
-  return Math.abs(lapM - route.routeM) <= MAX_FINISH_SHIFT_SHARE * route.routeM ? lapM : undefined;
+  const laps = done.length - 1;
+  const lapM = ((done[laps] as number) - (done[0] as number)) / laps;
+  const offM = Math.abs(lapM - route.routeM);
+  if (offM * laps <= LOG_SECOND_M) return undefined;
+  return offM <= MAX_FINISH_SHIFT_SHARE * route.routeM ? lapM : undefined;
 }
 
 /**

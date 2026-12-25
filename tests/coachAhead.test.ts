@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { aheadText, prepareAnswer, type AnswerContext } from "../src/coach/answer";
-import { buildAheadFacts, MAX_FEATURES, nextClimb, type CourseContext } from "../src/coach/ahead";
+import { buildAheadFacts, MAX_FEATURES, nextClimb, topClock, type CourseContext } from "../src/coach/ahead";
 import { buildContext, buildMessage } from "../src/coach/prompt";
 import { parseQuestion } from "../src/coach/questions";
 import { validateCoachRequest, type CoachRequest } from "../src/coach/request";
 import { buildCourse, type AltitudeTrack, type CourseProfile, type RouteKey } from "../src/race/course";
+import { courseSeconds } from "../src/race/timeToFinish";
 import { DEFAULT_RIDE_PARAMS } from "../src/game/virtualSpeed";
 import { finishAltitude, FINISH_ROUTE_M, LEADIN_M, LOOP_M, loopRideAltitude } from "./fixtures/syntheticCourse";
 
@@ -28,6 +29,20 @@ describe("coach facts", () => {
     expect(facts).toEqual({ withinKm: 1, features: [{ kind: "climb", inKm: 0, lengthKm: 1, gradePct: 4, estS: expect.any(Number) }], finishInKm: 1, powerW: 260 });
     const many = buildAheadFacts(at(0), {});
     expect(many?.features.length).toBeLessThanOrEqual(MAX_FEATURES);
+  });
+
+  it("gives a climb of more than 10 km its whole length, and its whole time to the top", () => {
+    // 2 km on the flat, then 14 km at 6 %.
+    const route: RouteKey = { name: "Long Climb", routeM: 16_000, leadinM: 0 };
+    const altitude = (m: number) => (m < 2000 ? 0 : 0.06 * (m - 2000));
+    const profile = buildCourse({ route }, [{ route, track: track(altitude, 16_000) }]) as CourseProfile;
+    const facts = buildAheadFacts(at(1000, profile), { finishM: 16_000, powerW: 250 });
+    expect(facts).toMatchObject({ withinKm: 10, features: [{ kind: "climb", inKm: 1, lengthKm: 14, gradePct: 6 }] });
+    expect(facts?.finishInKm).toBeUndefined();
+    expect(nextClimb(at(3000, profile), 16_000)).toMatchObject({ inKm: 0, lengthKm: 13, gradePct: 6 });
+    expect(topClock(at(3000, profile))?.(250)).toBeCloseTo(courseSeconds(profile, 3000, 16_000, 250, road) as number, 0);
+    // A climb that starts further than 10 km is still too far to be said.
+    expect(nextClimb(at(1000, buildCourse({ route: finishRoute }, [{ route: finishRoute, track: track((m) => finishAltitude(m - 1500), FINISH_ROUTE_M) }]) as CourseProfile))).toBeUndefined();
   });
 
   it("gives the next climb for the context, before the finish in a race", () => {
@@ -121,6 +136,34 @@ describe("answers on a known road", () => {
     expect(power.facts.durationAssumed).toBeUndefined();
     // Road unknown: how long that power holds, rather than a verdict to the finish.
     expect(facts("Can I hold 260 W to the top?", ctx)).toMatchObject({ kind: "hold", facts: { powerW: 260 } });
+  });
+
+  it("does not take the end of the known road for the top of a climb", () => {
+    // 10 km at 6 % from 2 km to the finish, which the earlier ride left 3 km up.
+    const route: RouteKey = { name: "Half Climbed", routeM: 12_000, leadinM: 0 };
+    const altitude = (m: number) => 0.06 * Math.max(0, m - 2000);
+    const known = (toM: number): CourseContext => ({ profile: buildCourse({ route }, [{ route, track: track(altitude, toM) }]) as CourseProfile, road, positionM: 4500 });
+    const race: AnswerContext = { ...ctx, progress: { remainingM: 7500, speedKmh: 15 } };
+    const quick = (question: string, more: Partial<AnswerContext> = {}) => {
+      const r = prepareAnswer(question, { ...race, ...more });
+      if (r.kind !== "ready") throw new Error(r.text);
+      return r;
+    };
+    // The top is as unknown as on a road never ridden: not 500 m away, for an all-out effort.
+    for (const question of ["how hard can I go to the top?", "can I hold 340 W to the top?"]) {
+      expect(quick(question, { course: known(5000) }).quickText).toBe(quick(question).quickText);
+    }
+    expect(nextClimb(known(5000), 12_000)).toBeUndefined();
+    const ahead = quick("what's ahead?", { course: known(5000) });
+    expect(ahead.quickText).toBe("On a climb: 0.5 km at 6%. The known road stops there, the climb goes on.");
+    expect(ahead.note).toBe("The known road stops there, the climb goes on.");
+    expect(quick("qu'est-ce qui arrive ?", { course: known(5000), language: "fr" }).quickText).toBe(
+      "Montée en cours : encore 500 m à 6 %. La montée continue après, mais je ne connais pas la suite.",
+    );
+    // Known to the end of the route, with a finish a little further.
+    const whole = { course: known(12_000), progress: { remainingM: 7650, speedKmh: 15 } };
+    expect(quick("what's ahead?", whole).quickText).toMatch(/^On a climb: 7\.5 km at 6%, about \d+ min \d+ s\.$/);
+    expect(quick("how hard can I go to the top?", whole).quickText).toMatch(/^Yes: up to 25\d W for (2\d|3\d) min/);
   });
 
   it("keeps distance ÷ speed when the profile does not reach the finish", () => {
