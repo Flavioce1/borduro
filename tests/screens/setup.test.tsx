@@ -51,7 +51,7 @@ describe("first-time setup", () => {
     });
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     await rider.click(await screen.findByRole("button", { name: /Voix/ }));
-    expect(await screen.findByText(/La parole reste sur cet ordinateur/)).toBeVisible();
+    expect(await screen.findByText(/Ta voix reste sur cet ordinateur/)).toBeVisible();
   });
 
   it("stays on the step while a value is wrong", async () => {
