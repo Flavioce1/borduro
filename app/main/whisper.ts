@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { getLanguage, t, type Language } from "../shared/i18n";
+import { fileProblem } from "./fileProblem";
 import { MODEL_RENAME_WAITS_MS, renameWithRetry } from "./raceJournal";
 
 const execFileAsync = promisify(execFile);
@@ -321,7 +322,7 @@ export function describeWhisper(facts: WhisperFacts): WhisperStatus {
         state: "download-failed",
         action: "retry",
         ...paths,
-        message: t("The speech model could not be downloaded: {error}.", { error: download.error }),
+        message: t("The speech model could not be downloaded: {error}.", { error: download.error.replace(/\.$/, "") }),
       };
     }
     return {
@@ -514,7 +515,7 @@ async function downloadOnce(spec: WhisperModelSpec, tmp: string, options: Requir
   // A full or read-only disk cannot be fixed by retrying; a stalled or cut connection can.
   const failure = () =>
     writeError
-      ? new DownloadError(writeError.message, false)
+      ? new DownloadError(fileProblem(writeError) ?? t("unknown error"), false)
       : new DownloadError(controller.signal.aborted ? t("the download stalled") : t("check your Internet connection"), true);
   try {
     let res: Response;
@@ -588,7 +589,7 @@ export async function downloadWhisperModel(
       if (name.startsWith(`${spec.file}.`) && name.endsWith(".tmp")) await fsp.rm(path.join(modelsDir, name), { force: true });
     }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: fileProblem(e) ?? t("unknown error") };
   }
   for (let attempt = 1; attempt <= opts.attempts; attempt++) {
     const tmp = `${target}.${randomUUID()}.tmp`;
@@ -599,7 +600,7 @@ export async function downloadWhisperModel(
       return { ok: true, modelPath: target };
     } catch (e) {
       await fsp.rm(tmp, { force: true }).catch(() => undefined);
-      error = e instanceof Error ? e.message : String(e);
+      error = e instanceof DownloadError ? e.message : (fileProblem(e) ?? t("unknown error"));
       if (e instanceof DownloadError && !e.retry) break;
       if (attempt < opts.attempts) await new Promise((resolve) => setTimeout(resolve, opts.retryDelayMs * attempt));
     }

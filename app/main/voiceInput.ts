@@ -76,7 +76,7 @@ export class VoiceInput {
     if (whisper.state !== "ready" || action) return whisper;
     if (model === "downloading") return { ...rest, state: "downloading", percent, message: t("Downloading the speech model, {percent}%.", { percent }) };
     const message = downloadError
-      ? t("The speech model could not be downloaded: {error}.", { error: downloadError })
+      ? t("The speech model could not be downloaded: {error}.", { error: downloadError.replace(/\.$/, "") })
       : t("Voice questions ready. A more accurate speech model is available ({size}).", { size: t("{n} MB", { n: PARAKEET_MB }) });
     return { ...rest, action: "upgrade", message };
   }

@@ -56,6 +56,12 @@ const MAX_TEXT = 1000;
 /** After this many consecutive crashes the neural voice stays off until the rider asks to try again. */
 const MAX_CRASHES = 2;
 
+/** The engine only has words of its own, in English: they go to the log. */
+const notStarted = (reason: unknown): string => {
+  console.error("Natural voice not started:", reason);
+  return t("Its engine did not start.");
+};
+
 interface Pending {
   resolve: (result: NeuralSynthesisResult) => void;
   chunk?: (samples: Float32Array) => void;
@@ -198,7 +204,7 @@ export class NeuralVoiceService {
         worker = this.options.fork();
       } catch (e) {
         this.stopWorker();
-        this.fail(e instanceof Error ? e.message : String(e));
+        this.fail(notStarted(e));
         resolve(false);
         return;
       }
@@ -217,7 +223,7 @@ export class NeuralVoiceService {
           resolve(true);
         } else {
           this.stopWorker();
-          this.fail(reply.type === "error" ? reply.message : t("Unexpected answer from the natural voice."));
+          this.fail(reply.type === "error" ? notStarted(reply.message) : t("Unexpected answer from the natural voice."));
           resolve(false);
         }
       };
@@ -262,8 +268,9 @@ export class NeuralVoiceService {
       if (reply.type === "end") pending.resolve({ ok: true, streamed: true });
       else pending.resolve({ ok: true, samples: reply.samples, sampleRate: reply.sampleRate, ms: reply.ms });
     } else {
-      // One sentence failed but the engine still runs: the system voice reads it, and the Settings say why.
-      this.set({ engineError: reply.message });
+      // One sentence failed but the engine still runs: the system voice reads it, and the Settings say so.
+      console.error("Natural voice, sentence not read:", reply.message);
+      this.set({ engineError: t("engine error") });
       pending.resolve({ ok: false, error: reply.message });
     }
   }

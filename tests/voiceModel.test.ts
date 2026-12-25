@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NeuralModelSpec } from "../app/shared/neuralVoice";
 import { downloadModel, isModelInstalled, type FetchLike } from "../app/main/voiceModel";
+import { setLanguage } from "../app/shared/i18n";
 
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 const bytes = (n: number, seed: number) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31 + seed) % 256));
@@ -38,6 +39,7 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-voice-"));
 });
 afterEach(() => {
+  setLanguage("en");
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -123,6 +125,17 @@ describe("neural voice download", () => {
     const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });
     expect(result).toEqual({ ok: false, error: "Download refused (404)." });
     expect(server.calls).toHaveLength(1);
+  });
+
+  it("says why in the language of the rider, not with the words of the system", async () => {
+    setLanguage("fr");
+    const cut = () => new Response(new ReadableStream({ pull: (body) => body.error(new TypeError("terminated")) }));
+    for (const fetch of [async () => Promise.reject(new TypeError("fetch failed")), async () => cut()]) {
+      expect(await downloadModel(dir, SPEC, { ...fast, fetch })).toEqual({ ok: false, error: "Vérifie ta connexion Internet." });
+    }
+    const full = vi.spyOn(fs.promises, "mkdir").mockRejectedValueOnce(Object.assign(new Error("ENOSPC: no space left on device, mkdir"), { code: "ENOSPC" }));
+    expect(await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch })).toEqual({ ok: false, error: "Le disque est plein." });
+    full.mockRestore();
   });
 
   it("refuses a file larger than announced", async () => {

@@ -51,6 +51,10 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "the server answered {status}": "le serveur a répondu {status}",
   "the file arrived damaged": "le fichier est arrivé abîmé",
   "unknown error": "erreur inconnue",
+  "the disk is full": "le disque est plein",
+  "the system refuses access to the file": "le système refuse l’accès au fichier",
+  "another program is using the file": "un autre programme utilise le fichier",
+  "error {code}": "erreur {code}",
   "{n} MB": "{n} Mo",
   "The speech engine is missing from this copy of Borduro. Reinstall Borduro to ask by voice.":
     "Le moteur vocal manque dans cette copie de Borduro. Réinstalle Borduro pour poser tes questions à la voix.",
@@ -83,6 +87,8 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   // Natural voice (app/main/neuralVoice.ts, app/main/voiceModel.ts)
   "Invalid request.": "Requête invalide.",
   "The natural voice took too long to start.": "La voix naturelle a mis trop de temps à démarrer.",
+  "Its engine did not start.": "Son moteur n’a pas démarré.",
+  "engine error": "erreur du moteur",
   "Unexpected answer from the natural voice.": "Réponse inattendue de la voix naturelle.",
   "The natural voice stopped unexpectedly (code {code}).": "La voix naturelle s’est arrêtée de façon inattendue (code {code}).",
   "Unknown voice.": "Voix inconnue.",

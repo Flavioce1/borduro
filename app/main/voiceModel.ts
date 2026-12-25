@@ -4,6 +4,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import type { NeuralModelSpec } from "../shared/neuralVoice";
 import { t } from "../shared/i18n";
+import { asSentence, fileProblem } from "./fileProblem";
 import { MODEL_RENAME_WAITS_MS, renameWithRetry } from "./raceJournal";
 
 /**
@@ -61,7 +62,12 @@ export async function sha256File(file: string): Promise<string> {
 
 const sizeOf = async (file: string) => (await fsp.stat(file).catch(() => undefined))?.size ?? 0;
 
-class RetryableError extends Error {}
+/** Its message is for the rider; any other error only has the system's own words, in English. */
+class DownloadError extends Error {}
+class RetryableError extends DownloadError {}
+
+/** `fetch` only has its own words ("fetch failed", "terminated"), whatever cut the connection. */
+const connectionLost = () => new RetryableError(asSentence(t("check your Internet connection")));
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -135,10 +141,10 @@ async function fetchFile(
         );
       } catch (e) {
         if (signal?.aborted) throw e;
-        throw e instanceof RetryableError ? e : new RetryableError(e instanceof Error ? e.message : String(e));
+        throw e instanceof RetryableError ? e : connectionLost();
       }
       if (res.status >= 500 || res.status === 429) throw new RetryableError(t("Download refused ({status}).", { status: res.status }));
-      if (!res.ok || !res.body) throw new Error(t("Download refused ({status}).", { status: res.status }));
+      if (!res.ok || !res.body) throw new DownloadError(t("Download refused ({status}).", { status: res.status }));
       // A server that ignores the range sends the whole file again: start over.
       if (have > 0 && res.status !== 206) {
         onBytes(-have);
@@ -158,7 +164,7 @@ async function fetchFile(
           const { done, value } = await withStallTimeout(reader.read(), stallTimeoutMs, controller, file.name);
           if (done) break;
           received += value.byteLength;
-          if (received > file.size) throw new Error(t("{file} is larger than expected.", { file: file.name }));
+          if (received > file.size) throw new DownloadError(t("{file} is larger than expected.", { file: file.name }));
           if (writeError) throw writeError;
           if (!out.write(value)) await Promise.race([new Promise<void>((resolve) => out.once("drain", () => resolve())), closed]);
           onBytes(value.byteLength);
@@ -171,7 +177,7 @@ async function fetchFile(
         if (writeError) throw writeError;
         if (!retryable) throw e;
         // A connection cut or stalled mid-file keeps what arrived: the next attempt resumes from there.
-        throw e instanceof RetryableError ? e : new RetryableError(e.message);
+        throw e instanceof RetryableError ? e : connectionLost();
       } finally {
         void reader.cancel().catch(() => undefined);
       }
@@ -237,6 +243,6 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
     options.onProgress?.(100);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: e instanceof DownloadError ? e.message : asSentence(fileProblem(e) ?? t("unknown error")) };
   }
 }

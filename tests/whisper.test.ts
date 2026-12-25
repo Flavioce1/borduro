@@ -303,6 +303,22 @@ describe("speech model download", () => {
   });
 });
 
+describe("a disk that refuses the speech model", () => {
+  it("is explained in the language of the rider, not with the words of the system", async () => {
+    setLanguage("fr");
+    const mkdir = vi.spyOn(fs, "mkdir").mockRejectedValue(Object.assign(new Error("EACCES: permission denied, mkdir"), { code: "EACCES" }));
+    expect(await downloadWhisperModel(dir)).toEqual({ ok: false, error: "le système refuse l’accès au fichier" });
+    mkdir.mockRestore();
+
+    // The file cannot be created: its folder is a file.
+    await touch(path.join(dir, "models", "ggml-base-q5_1.bin.part"));
+    const spec = { ...WHISPER_MODELS.base, file: "ggml-base-q5_1.bin.part/model" };
+    const fetchImpl = async () => new Response("x");
+    // ENOTDIR, or ENOENT on Windows.
+    expect((await downloadWhisperModel(dir, spec, { fetchImpl, retryDelayMs: 1 })).error).toMatch(/^erreur ENO[A-Z]+$/);
+  });
+});
+
 describe("a model file held by an antivirus", () => {
   it("is moved into place as soon as it is free, without a second download", async () => {
     const payload = Buffer.from("fake ggml model");

@@ -13,6 +13,7 @@ import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
+import { fileProblem } from "./fileProblem";
 import { computeProfile, importFitFiles, isRefused, listGameRides, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, appMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
@@ -1033,7 +1034,8 @@ void app.whenReady().then(async () => {
   try {
     await loadStores();
   } catch (error) {
-    dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: error instanceof Error ? error.message : String(error) }));
+    console.error("Settings not read:", error);
+    dialog.showErrorBox("Borduro", t("Borduro could not read its settings: {error}", { error: fileProblem(error) ?? t("unknown error") }));
     app.quit();
     return;
   }
