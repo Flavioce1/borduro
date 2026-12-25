@@ -270,8 +270,8 @@ missing or implausible, or when the rider's weight is not set. The plan is not s
 `featuresAhead(course, fromM, withinM, { untilM, powerW, road })` is a pure function that lists the climbs and
 descents ahead, with their distance, length, average grade, the rest of a climb the rider is on, and the time each
 takes at a power; an alert rule can call it on its own. Detection reads the altitude every 20 m, keeps turning
-points that move by at least 3 m, merges two rises separated by a short shallow dip, trims flat ends, and keeps
-climbs of at least 15 m, 300 m and 2 %.
+points that move by at least 3 m, merges two rises separated by a short shallow dip (500 m), splits a rise at a longer
+flat (under 1 %), trims flat ends, and keeps climbs of at least 15 m, 300 m and 2 %.
 
 "What's ahead?" / "qu'est-ce qui arrive ?" sends:
 

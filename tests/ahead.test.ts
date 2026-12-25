@@ -39,6 +39,17 @@ describe("detectFeatures", () => {
     expect(f[0]?.gainM).toBeCloseTo(96, -1);
   });
 
+  it("splits a climb at a long flat, not at a dip of 500 m", () => {
+    // 700 m at 1.5 %, 3.5 km of plain, then 5 km at 7 %: the climb starts at its foot, not at the false flat.
+    const mountain = (d: number) => (d < 1000 ? 0 : d < 1700 ? 0.015 * (d - 1000) : d < 5200 ? 10.5 : 10.5 + 0.07 * (Math.min(d, 10_200) - 5200));
+    expect(detectFeatures(series(mountain, 10_600)).map((f) => [f.kind, f.startM, f.endM])).toEqual([["climb", 5200, 10_200]]);
+    const steps = (d: number) => 0.06 * (Math.min(Math.max(d, 1000), 2000) - 1000) + 0.06 * (Math.min(Math.max(d, 4000), 5000) - 4000);
+    expect(detectFeatures(series(steps, 6000)).map((f) => [f.startM, f.endM])).toEqual([[1000, 2000], [4000, 5000]]);
+    // 100 m up, 20 m down over 500 m, 100 m up.
+    const dip = (d: number) => (d < 2000 ? 0.05 * d : d < 2500 ? 100 - 0.04 * (d - 2000) : 80 + 0.05 * (d - 2500));
+    expect(detectFeatures(series(dip, 4500)).map((f) => [f.startM, f.endM])).toEqual([[0, 4500]]);
+  });
+
   it("leaves out a short or small rise", () => {
     const short = (d: number) => (d < 1000 ? 0 : d < 1200 ? 0.1 * (d - 1000) : 20);
     expect(detectFeatures(series(short, 3000))).toEqual([]);
