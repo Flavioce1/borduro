@@ -5,6 +5,10 @@ export const FR_SHARE: Record<string, string> = {
     "Une image de cette course avec son parcours, ses chiffres et sa courbe de puissance. Elle est créée sur cet ordinateur et rien n’est envoyé.",
   "A picture of this ride with its course, figures and power curve. It is made on this computer and nothing is sent.":
     "Une image de cette sortie avec son parcours, ses chiffres et sa courbe de puissance. Elle est créée sur cet ordinateur et rien n’est envoyé.",
+  "A picture with the figures and the power curve. It is made on this computer and nothing is sent.":
+    "Une image avec les chiffres et la courbe de puissance. Elle est créée sur cet ordinateur et rien n’est envoyé.",
+  "A picture with the figures. It is made on this computer and nothing is sent.":
+    "Une image avec les chiffres. Elle est créée sur cet ordinateur et rien n’est envoyé.",
   "Create the image": "Créer l’image",
   "Show on the image": "À montrer sur l’image",
   "Average heart rate": "Cardio moyen",

@@ -293,6 +293,20 @@ describe("a race without a game", () => {
     const saved = await screen.findByRole("table", { name: "Saved races" });
     expect(within(saved).getAllByText(/km target$/).map((label) => label.textContent)).toEqual(["Sensors only · 20.0 km target", "Zwift live · 23.5 km target"]);
   });
+
+  it("speaks neither of Zwift nor of a course, and gives no reserve before the first power", async () => {
+    const { rider } = await openApp({ recentKm: [20] });
+    await connectPower(rider);
+    await rider.click(button("Start the race"));
+    expect(measures()).toHaveTextContent("W′ reserve—%");
+    await pedal(200);
+    await waitFor(() => expect(measures()).toHaveTextContent("W′ reserve100%"));
+    await rider.click(button(/Show the Nearby riders/));
+    expect(screen.getByRole("main")).toHaveTextContent("Borduro sees no game on this computer, so no other riders either.");
+    expect(screen.getByRole("main")).not.toHaveTextContent(/Zwift|Sauce/);
+    await finish(rider);
+    expect(await screen.findByTestId("share-image")).toHaveTextContent("A picture with the figures. It is made on this computer");
+  });
 });
 
 describe("history", () => {

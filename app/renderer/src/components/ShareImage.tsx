@@ -11,17 +11,21 @@ import { averageHr, describeImage, fmtWeight, imageName, NOTHING_PERSONAL, raceI
 /** Makes an image of the race to save or copy. Nothing is drawn until the rider asks for it. */
 export function ShareImage({ race }: { race: RaceJournal }) {
   const [open, setOpen] = useState(false);
-  const ride = race.mode === "ride";
+  // The courses of Rouvy and MyWhoosh are not known, still less that of a game that was not seen. A power that was never
+  // read has no curve.
+  const holds = race.game || race.sensorsOnly
+    ? raceImage(race, NOTHING_PERSONAL).power
+      ? t("A picture with the figures and the power curve. It is made on this computer and nothing is sent.")
+      : t("A picture with the figures. It is made on this computer and nothing is sent.")
+    : race.mode === "ride"
+      ? t("A picture of this ride with its course, figures and power curve. It is made on this computer and nothing is sent.")
+      : t("A picture of this race with its course, figures and power curve. It is made on this computer and nothing is sent.");
   return (
     <section className="panel panel-pad grid min-w-0 gap-4" aria-labelledby="report-image" data-testid="share-image">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h2 className="section-title" id="report-image">{t("Image to share")}</h2>
-          <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">
-            {ride
-              ? t("A picture of this ride with its course, figures and power curve. It is made on this computer and nothing is sent.")
-              : t("A picture of this race with its course, figures and power curve. It is made on this computer and nothing is sent.")}
-          </p>
+          <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">{holds}</p>
         </div>
         {!open && <Button type="button" variant="outline" onClick={() => setOpen(true)}><ImageIcon aria-hidden />{t("Create the image")}</Button>}
       </div>
