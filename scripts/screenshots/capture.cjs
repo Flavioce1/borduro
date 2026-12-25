@@ -6,10 +6,11 @@
 //   SHOT_SET=dark    docs/images/profile-dark.jpg  power profile, dark theme
 //                    docs/images/review-dark.jpg   the curves of a race with the advice on them, dark theme
 //   SHOT_SET=share   docs/images/share-image.jpg   the image of that race to share (SHOT_THEME, SHOT_LANG)
-//   SHOT_SET=race    docs/images/race.jpg          the race window after "Attack?", on the demo ride
 //   SHOT_SET=plan    docs/images/pace-plan.jpg     the pace plan of the start screen (SHOT_THEME, SHOT_LANG)
 //   SHOT_SET=demo    docs/images/demo*.jpg        the demo: start screen, opening, on the climb, review (SHOT_LANG)
+//   SHOT_SET=film    docs/images/demo.gif          the first five minutes of the demo, sped up (needs ffmpeg)
 //   SHOT_SET=relief  docs/images/race-relief.jpg   the race window on a route ridden before: the relief strip
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const os = require("node:os");
@@ -24,8 +25,10 @@ const OUT = path.resolve(process.env.SHOTS_DIR || path.join("docs", "images"));
 const MAX_WIDTH = 1600;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The demo film: this many frames over these seconds of race, asking "Attack?" before the climb and after it. */
+const FILM = { frames: 150, seconds: 300, fps: 12, width: 640, holdS: 2.2, asks: [30, 268] };
+
 /** Fake coach server: the race window's sentence is built only from the facts the app sent. */
-let lastFacts;
 let lastReply = "";
 let screenKm = 0;
 const spokenDuration = (seconds) => {
@@ -45,12 +48,7 @@ const server = http.createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   if (req.method === "POST") {
-    try {
-      lastFacts = JSON.parse(raw);
-    } catch {
-      lastFacts = undefined;
-    }
-    lastReply = replyFromFacts(lastFacts);
+    lastReply = replyFromFacts(JSON.parse(raw));
     res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
     res.write(`event: done\ndata: ${JSON.stringify({ text: lastReply, modelMs: 600 })}\n\n`);
     return res.end();
@@ -94,7 +92,8 @@ async function until(test, what) {
 }
 
 async function run() {
-  if (!["start", "setup", "dark", "share", "race", "relief", "plan", "demo"].includes(SET)) throw new Error("SHOT_SET must be start, setup, dark, share, race, relief, plan or demo");
+  const sets = ["start", "setup", "dark", "share", "relief", "plan", "demo", "film"];
+  if (!sets.includes(SET)) throw new Error(`SHOT_SET must be one of ${sets.join(", ")}`);
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "borduro-shots-"));
   const userData = path.join(work, "userData");
   await fs.mkdir(path.join(userData, "courses"), { recursive: true });
@@ -111,7 +110,8 @@ async function run() {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   await fs.writeFile(path.join(userData, "settings.json"), JSON.stringify({
     setupDone: SET !== "setup", theme: SET === "dark" ? "dark" : process.env.SHOT_THEME || "light", language: process.env.SHOT_LANG || "en",
-    activitiesDir, serverUrl: `http://127.0.0.1:${server.address().port}`, token: "shots",
+    // Nothing listens there for the film: a visitor who has just installed Borduro has no coach AI either.
+    activitiesDir, serverUrl: `http://127.0.0.1:${SET === "film" ? 9 : server.address().port}`, token: "shots",
     voiceEnabled: false, sfxEnabled: false, weightKg: 72, recentKm: [31.6, 42, 23.5],
   }));
   if (SET === "dark" || SET === "share") {
@@ -137,14 +137,25 @@ async function run() {
     // Park the mouse away from the buttons, so that no hover state shows.
     win.webContents.sendInputEvent({ type: "mouseMove", x: 3, y: 300 });
     await pause(waitMs);
-    await save(name, await win.webContents.capturePage());
+    // Without a graphics card, what is drawn runs late on the page: wait until two pictures in a row are the same.
+    let image = await win.webContents.capturePage();
+    for (let i = 0; i < 20; i++) {
+      const before = image.toBitmap();
+      await pause(500);
+      image = await win.webContents.capturePage();
+      if (image.toBitmap().equals(before)) break;
+    }
+    await save(name, image);
   };
   win.setContentSize(1060, 790);
 
   if (SET === "setup") {
     await until(() => ev('/First-time setup/.test(document.body.innerText)'), "setup");
-    for (let step = 1; step < 8; step++) await click("Continue");
-    await until(() => ev('/Step 8 of/.test(document.body.innerText)'), "step 8");
+    // One step at a time: a step that saves what it holds disables the button until it is done.
+    for (let step = 2; step <= 8; step++) {
+      await until(() => click("Continue"), `continue to step ${step}`);
+      await until(() => ev(`/Step ${step} of/.test(document.body.innerText)`), `step ${step}`);
+    }
     await shot("setup", 2600);
     return;
   }
@@ -195,6 +206,39 @@ async function run() {
     return;
   }
 
+  if (SET === "film") {
+    // The demo as a visitor finds it: no AI is set up, so every answer is the one the code computes.
+    const { frames, seconds, holdS, asks } = FILM;
+    await until(() => ev('(() => { const b = [...document.querySelectorAll("main header button")][0]; b?.click(); return !!b; })()'), "demo button");
+    await until(() => ev('!!document.querySelector(".race-shell")'), "race window");
+    win.webContents.sendInputEvent({ type: "mouseMove", x: 3, y: 300 });
+    const dir = path.join(work, "film");
+    await fs.mkdir(dir);
+    const list = [];
+    const start = Date.now();
+    const left = [...asks];
+    for (let i = 0; i < frames; i++) {
+      const atS = (i * seconds) / frames;
+      await pause(start + atS * 1000 - Date.now());
+      const asked = left.length > 0 && atS >= left[0];
+      if (asked) {
+        left.shift();
+        await click("Attack?");
+        await pause(700);
+      }
+      const file = path.join(dir, `${String(i).padStart(4, "0")}.png`);
+      const image = await win.webContents.capturePage();
+      await fs.writeFile(file, image.resize({ width: FILM.width, quality: "best" }).toPNG());
+      list.push(`file '${file}'`, `duration ${asked ? holdS : 1 / FILM.fps}`);
+    }
+    list.push(list.at(-2));
+    await fs.writeFile(path.join(dir, "list.txt"), list.join("\n"));
+    const filter = "split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle";
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", path.join(dir, "list.txt"), "-vsync", "vfr", "-filter_complex", filter, path.join(OUT, "demo.gif")]);
+    console.log("demo.gif");
+    return;
+  }
+
   if (SET === "share") {
     await click(process.env.SHOT_LANG === "fr" ? "Journal" : "History");
     await until(() => ev('!!document.querySelector("main table tbody button")'), "history rows");
@@ -222,29 +266,8 @@ async function run() {
     return;
   }
 
-  // Race: ask "Attack?" until the figures on screen are those the sentence was built from (the replay moves on).
-  await until(() => ev('!document.querySelector("main form button[type=submit]").disabled'), "ready");
-  await click("Start the race");
-  await until(() => ev('/Demo/.test(document.body.innerText)'), "race window");
-  await pause(8000);
-  const read = () => ev('(() => { const t = document.querySelector(".race-shell").innerText; return { km: Number((t.match(/Remaining\\s*([\\d.]+)\\s*km/) || [])[1]), reserve: Number((t.match(/reserve\\s*(\\d+)\\s*%/) || [])[1]) }; })()');
-  for (let attempt = 0; attempt < 8; attempt++) {
-    screenKm = (await read()).km;
-    const before = lastReply;
-    await click("Attack?");
-    await until(async () => lastReply !== before && (await ev(`document.body.innerText.includes(${JSON.stringify(lastReply.slice(-24))})`)), "reply");
-    // A live Zwift ride shows this source label; the demo replay shows "Demo".
-    await ev('document.querySelector(".race-source span").textContent = "Zwift live"');
-    await pause(900);
-    const image = await win.webContents.capturePage();
-    const now = await read();
-    if (now.reserve === lastFacts.facts.balancePercent && Math.round(now.km) === Math.round(screenKm)) {
-      await save("race", image);
-      return;
-    }
-    await pause(2500);
-  }
-  throw new Error("the race window never matched the sentence");
+  // start, setup, dark... each set returns once its image is saved.
+  throw new Error(`nothing was taken for ${SET}`);
 }
 
 run().then(

@@ -92,7 +92,9 @@ All notable changes to this project are documented here. The format follows
   figures spelled out for the voice. System voices stay as the fallback, used silently whenever the natural voice is
   missing or fails, with the reason shown in Settings.
 - `npm run screenshots` retakes the README images from the built app with a made-up rider
-  ([scripts/screenshots](scripts/screenshots)).
+  ([scripts/screenshots](scripts/screenshots)), and its `film` set films the demo.
+- A shorter README. The details moved to a [user guide](docs/USER-GUIDE.md), a page on [each game](docs/GAMES.md) and an
+  [evaluation page](docs/EVALUATION.md) that says how each part is measured, and what the result does not prove.
 
 - Live distance between two writes of the game's activity file, from the rider positions the game logs
   about every 8 seconds; the activity file stays the exact reference.

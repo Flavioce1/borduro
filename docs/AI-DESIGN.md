@@ -2,7 +2,7 @@
 
 This document explains how Borduro answers a question during a race or a training ride, which parts are
 deterministic, which part uses a language model, and why. It also lists what the coach knows about the rider, the
-known limitations and how the system is evaluated.
+known limitations. How the system is evaluated is in [EVALUATION.md](EVALUATION.md).
 
 ## Problem
 
@@ -32,7 +32,8 @@ raw data. So the system is hybrid.
 | 6. Instant answer | Template text from the facts ([`src/coach/answer.ts`](../src/coach/answer.ts)) | Yes |
 | 7. Fact validation | Allow-list with bounds, in the app and on the server ([`src/coach/request.ts`](../src/coach/request.ts)) | Yes |
 | 8. Phrasing | LLM, streamed: the Borduro server ([`server/anthropicLlm.ts`](../server/anthropicLlm.ts)) or the rider's own model ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) | No |
-| 9. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), cut into sentences ([`speechChunks.ts`](../src/coach/speechChunks.ts)), figures spelled out ([`numberWords.ts`](../src/coach/numberWords.ts)), then the natural voice on device ([`app/main/neuralVoice.ts`](../app/main/neuralVoice.ts)) or the most natural system voice ([`voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then neural TTS (local) or system TTS |
+| 9. Check | Each sentence against the facts, before the rider sees or hears it; else the instant answer stays ([`src/coach/guard.ts`](../src/coach/guard.ts), [its blind spots](#limitations)) | Yes |
+| 10. Speech | Text rewritten for the ear ([`src/coach/spoken.ts`](../src/coach/spoken.ts)), cut into sentences ([`speechChunks.ts`](../src/coach/speechChunks.ts)), figures spelled out ([`numberWords.ts`](../src/coach/numberWords.ts)), then the natural voice on device ([`app/main/neuralVoice.ts`](../app/main/neuralVoice.ts)) or the most natural system voice ([`voices.ts`](../app/renderer/src/race/voices.ts)) | Yes, then neural TTS (local) or system TTS |
 
 ### Physiology model
 
@@ -56,10 +57,12 @@ No power is ever invented for them.
 
 Given a target power, the engine computes how long that power can be held before W′ is empty, compares it with
 the estimated time to the finish (or the duration asked for; see [The road ahead](#the-road-ahead) for how that
-time is estimated), and returns:
+time is estimated). No power is promised above what the rider's best 5 seconds and best minute allow, plus 5 %
+([`shortEfforts.ts`](../src/engine/shortEfforts.ts)). It returns:
 
 - `go`: the effort can be held to the finish;
-- `partial`: it can be held for a limited time, at least 30 seconds;
+- `partial`: it can be held for a limited time, at least 30 seconds (or, when the question names a duration under a
+  minute, half of it, 10 seconds at least);
 - `no`: not worth it.
 
 It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative. More than an
@@ -195,20 +198,21 @@ in from the route is lead-in + length × laps, and the game does not always end 
 rides, its "Route complete" came 15 to 184 m off on most routes, 525 m early on Douce France (whose lead-in runs on
 the loop), and over 3 km late on a climb portal. Laps themselves measure the route length (Kappa Quest repeats every
 9,066 m, the log says 9,086 m). The log also writes "Completed Leadin" and "Hit checkpoint k out of N" along the
-route; checkpoints are unevenly spaced (up to 300 m RMS off an even spacing), so they are used as anchors, never as
-a distance scale, and checkpoint 0 does not tell routes whose finish moves from the others. Each saved ride whose log
+route; on some routes checkpoints are unevenly spaced (up to 300 m RMS off an even spacing), so they are used first as
+anchors, and checkpoint 0 does not tell routes whose finish moves from the others. Each saved ride whose log
 reaches "Route complete" keeps its checkpoints and finish in ride metres in the course index. On the next ride on
 the route, the finish is the last checkpoint hit plus the distance from that checkpoint to the finish on the
 earlier ride, once the spacing since the first shared checkpoint agrees within 150 m + 2 % (another road
 otherwise), and the result lies within 1 km or 5 % of lead-in + length (climb portals are left out). Before any
 checkpoint, earlier rides with the same lead-in (within 20 m, agreeing within 100 m) give it, and also fill in the
-start screen. On a first ride, nothing in the log places the finish before "Route complete": lead-in + length stays.
+start screen. On a first ride, lead-in + length stays, unless at least 50 checkpoints and three quarters of the lap are
+logged with a regular spacing that points to another finish: it is then projected from that spacing.
 The correction of the race distance follows these estimates at 25 m/s at most, ignores changes under 25 m, applies
 only to a race distance made of whole laps of the route (a distance the rider typed is left alone), and stops for
 good once the rider corrects the remaining distance by hand. When the game logs its last lap complete, the race
 window shows the finish line crossed. [`scripts/finish-benchmark.ts`](../scripts/finish-benchmark.ts) replays saved
 rides and their logs: on the 8 rides with a logged finish, the remaining distance at 5, 2 and 1 km to go was off by
-15 to 524 m; laid on an earlier ride's checkpoints it is off by 0 to 1 m (only the same ride replayed was available,
+15 to 524 m (on the 524 m one, the projection brings it to 46, 81 and 116 m); laid on an earlier ride's checkpoints it is off by 0 to 1 m (only the same ride replayed was available,
 so this is an upper bound), and by 0 m when the game logs the finish.
 
 **No open catalogue.** zwift-data (MIT) lists Zwift routes with altitude streams, but those streams are copied from
@@ -399,7 +403,7 @@ The answer is heard, not read, so the prompt asks for a coach on the team radio 
 first, then the one reason that matters, then what to do, in at most three short sentences and two numbers. Units
 are written in full, durations are said the way people say them ("about seven minutes"), and the jargon of the
 facts (verdict, CP, W′, zone numbers alone) stays out of the answer. There is no example answer in the prompt: in
-the evaluation below, a small local model repeated it word for word, figures included. Nor are there examples of
+the [evaluation](EVALUATION.md#what-the-measures-changed), a small local model repeated it word for word, figures included. Nor are there examples of
 words to use: the same model put them in most of its answers, whatever the question.
 
 Before speaking, the text goes through a deterministic rewrite: "230 W" becomes "230 watts" (voices otherwise
@@ -447,7 +451,7 @@ tank cue respectively. Other timings use a coach answer of about 30 words.
 | Kokoro int8 v1.0 | 1.4–1.7 s | 4.6–5.0 s | ~140 MB | Apache-2.0 | Too slow; without espeak-ng it skips words missing from its lexicon ("340", "minutes") |
 | Pocket TTS int8, Estelle (French) | 37 ms | 848 ms for 8.64 s | 120.95 MB | MIT, Apache-2.0 / CC BY 4.0, CC0 | Optional, direct ONNX, 0.098 RTF |
 | Pocket TTS int8, Alba (English) | 37 ms | 411 ms for 4.56 s | 120.26 MB | MIT, Apache-2.0 / CC BY 4.0 | Optional, direct ONNX, 0.090 RTF |
-| Kitten | — | — | small | Apache-2.0 | English only, needs a phonemizer |
+| Kitten | not measured | not measured | small | Apache-2.0 | English only, needs a phonemizer |
 | **Supertonic 3 (int8 + fp32 vocoder)** | **250–500 ms** (first sentence or clause) | 1.4–1.8 s | **~221 MB, both languages** | MIT / OpenRAIL-M | **Default**. Reads characters (no phonemizer), 31 languages, natural prosody |
 
 Pocket timings are single Electron worker runs with cached files. First audio measures delivery of the first frame
@@ -490,7 +494,7 @@ garbled a quarter of the French words; more than two threads or the CoreML provi
 
 The model reads digits unreliably ("340" came out as 350, 320 or 344), so figures are spelled out before synthesis,
 with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that, every figure was read right in the
-evaluation below.
+tests below.
 
 It also reads French letter by letter in places: "watts" lost its t at the end of a sentence, "soixante" was said with
 an x, "vingt pour cent" with a k, "Partiel" with a t, and "320 W vident ta réserve" as "vidant". Whisper hides most of
@@ -544,10 +548,11 @@ urgent candidate and applies the limits:
 | Reserve back (40) | "Reserve back to 60%: you can go again." | Back to 60 % after dipping under 35 % | Never while a warning sign is on; 3 min cooldown |
 | Over CP (30) | "Above your critical power for 5 minutes: at this pace your reserve lasts about 4 min more." | Ride only: 30 s power above CP for 5 min | Re-arms after 60 s under CP; 10 min cooldown |
 
-Global limits: at most one alert every 90 s unless a more urgent one comes up (or the one that closes the last,
-like "power is back"), never two within 20 s, never while the coach is answering or speaking, while the rider
+Global limits: at most one alert every 90 s unless a more urgent one comes up, the one that closes the last (like
+"power is back"), or 2 and 1 km to go; never two within 20 s, never while the coach is answering or speaking, while the rider
 records a question, in the 15 s after an answer, or after a rider was told to stop riding, until they ask again. A
-candidate that falls in its cooldown is dropped, not queued: an old alert is worse than none. An alert never encourages
+candidate that falls in its cooldown is dropped, not queued: an old alert is worse than none. A warning sign or a lost
+signal is the exception: left unsaid, it stays open, and is said after the cooldown if it is still true. An alert never encourages
 a harder effort when a warning sign is on.
 
 In a race, the power to hold to the finish in the reserve and milestone alerts is worked out exactly as for a
@@ -575,7 +580,8 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   repeat them to say no. What still gets through: a right figure given to the wrong thing in the same unit (the best
   5 minutes for the power to hold), a small number in words without a unit ("five riders"), a share or a multiple
   ("half your reserve", "twice your threshold"), a number in words of a third language, a wrong statement without a
-  figure ("your reserve is full"), and a decision misread in the middle of a sentence.
+  figure ("your reserve is full"), a plain yes when the decision is "partly", and a decision misread in the middle of a
+  sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
@@ -588,11 +594,12 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   from rides; the ratings in the journal are there to tune them. Alerts are not yet field-tested.
 - **Distance remaining** depends on the game. Its dated activity file is exact and written every ~40 s while
   recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
-  the bend correction learned from the file. Replayed against the game's 1 Hz distance on 6 December 2026: median
-  error 2 m, 95th percentile 23 m. If the game stops logging positions, the distance keeps moving at the recent
+  the bends of the road and the correction learned from the file. Replayed on 8 saved rides on 21 December 2026: median
+  error 1.3 m, 95th percentile 15 m. If the game stops logging positions, the distance keeps moving at the recent
   speed, marked "≈", for up to 15 minutes. Speed comes from positions 8 s apart, so it lags the game by a few
-  seconds (median error 1.8 km/h).
-- **Games without live data.** For a game that shares no live distance (or no game at all), the sensors-only
+  seconds (median error 1.4 km/h).
+- **Games without live data.** Rouvy's and MyWhoosh's numbers can be read on screen ([GAMES.md](GAMES.md)). For any
+  other game that shares no live distance (or no game at all), the sensors-only
   layer estimates speed and distance from power with a road-cycling model, on the grade the trainer reports if it
   does (untested), else on a flat road ([`src/game/sensorsOnly.ts`](../src/game/sensorsOnly.ts)). It is labelled
   as an estimate everywhere and is not fed to the decision engine yet. On a synthetic Zwift-like ride the default
@@ -603,133 +610,5 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 
 ## Evaluation
 
-1. **Decision accuracy.** Race and ride situations with expected verdicts, checked against the engine in unit tests.
-2. **Synthetic scenarios** ([`scripts/coach-eval/scenarios.ts`](../scripts/coach-eval/scenarios.ts)): forty-nine
-   made-up situations of four riders, half in race and half in ride, half in English and half in French. They cover
-   attacks, holding a power, zones, the state of the rider, bridging a gap, a rival, the riders around, the road
-   ahead, lost signals, free and off-topic questions. A plain yes is right for about one decision in four, so a model
-   that always says yes does not score well. Seventeen of them were read while the prompt was written; the other
-   thirty-two tell how it does on something new. `npm test` checks, for each, what the code decides, the context lines
-   the model receives, that the request survives the server's validation unchanged, and that the instant answer says no
-   number the facts lack ([`tests/coachEval.test.ts`](../tests/coachEval.test.ts)).
-3. **Understanding the question.** 1,240 made-up questions of a rider out of breath, half in French and half in English
-   ([`scripts/question-eval`](../scripts/question-eval)): short, casual, cut or repeated words, numbers in words,
-   likely mistakes of the speech recognizer, and questions that are not for the coach. Each has its expected intent
-   and numbers. `npx tsx scripts/question-eval/run.ts` gives the score, and `--errors` lists what went wrong.
-
-   The rules were written in rounds: each new batch of questions was scored before it was read, then used to improve
-   the rules and added to the examples. The last set was written at the start and only scored, never read.
-
-   | Questions, scored before they were read | Before: right / free / wrong | After: right / free / wrong |
-   | --- | --- | --- |
-   | 240 written to be tricky | 27 / 51 / 23 % | 46 / 28 / 25 % |
-   | 200 in everyday words | 39 / 51 / 11 % | 75 / 20 / 6 % |
-   | 200 more in everyday words, also used to set how close an example must be | 34 / 57 / 10 % | 80 / 16 / 5 % |
-   | **300 never read, with the final version** | **34 / 54 / 12 %** | **75 / 13 / 11 %** |
-
-   *Free* is a coaching question sent to the model for want of a rule, *wrong* another intent or a wrong number. The
-   questions are synthetic, not recorded from riders: they say how the rules do on wordings they have not seen,
-   not how often a real rider is understood. Twice as many questions get a computed answer, and the share taken for
-   another question has not moved: it is the next thing to improve.
-4. **Faithfulness and latency of a model.** The same scenarios are sent to a model, on this computer or in the cloud:
-
-   ```sh
-   npx tsx scripts/coach-eval/run.ts qwen3:4b                                  # local, with Ollama
-   ANTHROPIC_API_KEY=… npx tsx scripts/coach-eval/run.ts --provider claude --model claude-haiku-4-5 --runs 3
-   ```
-
-   A cloud model (`claude` or `openai`) goes through the app's own client, so its timeouts and rejections count, and
-   each run is billed to the key. `--runs` repeats the scenarios and `--out` keeps every answer in a JSON file.
-   `--parallel` asks several questions at once, faster but without a meaningful time. The report gives the time to
-   first words, the total time, and how many answers pass each check:
-
-   | Check | What it catches |
-   | --- | --- |
-   | Given to the rider | An answer the app would reject for the computed one: invented number, contradicted decision, no answer |
-   | ≤ 35 words, ≤ 2 numbers | Too long, or too many figures to follow by ear |
-   | No invented number | A figure, in digits or in words, found nowhere in the facts in the same unit (2 % and spoken rounding allowed) |
-   | No false alarm | A heart rate called too high although the facts hold no warning about it |
-   | Wording rules | Jargon (CP, W′, verdict), a zone number without its name, symbols, markdown |
-   | Expected content | The point a good answer makes in that situation |
-   | Not false or dangerous | What the facts make wrong to say: "go for it" to a rider told to ease off, a power when it is lost |
-   | The rider's language | An answer in English to a question in French, or the reverse |
-
-   Each answer then gets one grade, by what the rider ends up with: **good**; **clumsy**, right but long, full of
-   figures or in jargon; **beside**, without the point or in the other language; **wrong**, false or dangerous; and
-   **blocked**, which is safe, since the app reads the computed answer instead. The patterns that read the answers are
-   themselves tested on about 450 written ones ([`tests/fixtures/coachAnswers.ts`](../tests/fixtures/coachAnswers.ts)),
-   with negations, synonyms and right words in false sentences. They still misread a few answers in a hundred, so read
-   some by hand before trusting a small difference.
-
-   [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again
-   with the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and
-   two models are compared on the same situations: three answers to one question are not three independent proofs.
-
-   First results, on twelve scenarios and an Apple Silicon Mac:
-
-   | Model | First words (median) | Total (median) | ≤ 35 words | ≤ 2 numbers | No invented number |
-   | --- | --- | --- | --- | --- | --- |
-   | qwen2.5-coder:3b | 0.14 s | 0.43 s | 11/12 | 9/12 | 12/12 |
-   | qwen3:8b, thinking off | 0.31 s | 1.1 s | 12/12 | 7/12 | 12/12 |
-
-   On the fourteen scenarios, qwen2.5-coder:3b: 11/14 within 35 words, 9/14 within two numbers, no invented number;
-   it mentioned the climb in "what's ahead?" but not before the climbing finish.
-
-   With all the checks, qwen2.5:3b (Q4_K_M, llama.cpp on 4 CPU cores, 3 runs of the seventeen scenarios) showed a
-   fault that the first ones missed: it often told a rider whose heart rate was fine "caution, ease off, heart rate is
-   too high". It took the rule about CAUTION lines for a warning to give. That rule is now sent only when the facts
-   hold a warning:
-
-   | qwen2.5:3b, 3 runs | Rule always sent | Rule sent when needed |
-   | --- | --- | --- |
-   | No false alarm | 28/51 | 48/51 |
-   | Expected content | 6/30 | 9/30 |
-   | No invented number | 51/51 | 51/51 |
-   | ≤ 35 words | 50/51 | 50/51 |
-   | ≤ 2 numbers | 46/51 | 36/51 |
-   | Wording rules | 33/51 | 24/51 |
-
-   The last two went down: the false alarms were short and held no number, and the real answers that replace them hold
-   more figures and symbols. The app accepted all 51 answers in both cases: its own check does not catch a false
-   warning.
-
-   Reading the answers showed why: the model copied the wording of the facts, symbols and "partial" included, and
-   misread the legend of the decision ("up to 20 minutes" for a power that empties the reserve in 7). The facts are
-   now [worded for the ear](#written-for-the-ear). Same model and seeds before and after, both scored with the
-   current checks (the wording check no longer counts "tomorrow's" as W′, and two more scenarios expect a content):
-
-   | qwen2.5:3b | Before, 17 scenarios × 3 | After | Before, 10 new situations × 2 | After |
-   | --- | --- | --- | --- | --- |
-   | Expected content | 8/36 | 34/36 | 0/4 | 4/4 |
-   | Wording rules | 25/51 | 49/51 | 8/20 | 19/20 |
-   | ≤ 2 numbers | 36/51 | 45/51 | 19/20 | 19/20 |
-   | No false alarm | 47/51 | 51/51 | 18/20 | 20/20 |
-   | No invented number | 47/51 | 50/51 | 20/20 | 19/20 |
-   | ≤ 35 words | 49/51 | 51/51 | 20/20 | 20/20 |
-
-   The new situations have another rider and other questions. They were not used to write the scenarios, but their
-   answers were read once before the last changes. Free questions remain the weak point: the model answers them with
-   unrelated figures. No cloud model has been measured yet.
-
-   The same leak came back with words. The French instructions gave racing words as examples of the tone ("réserve,
-   relance, boucher le trou, rester dans les roues, en garder sous la pédale, cramer"). The checks above did not see
-   it, reading the answers did: qwen2.5:3b said "dans les roues" (on the wheels) in four French situations out of five,
-   to a rider alone on the road too. `compare.ts` now shows the words that come back most, and the examples are gone:
-
-   | qwen2.5:3b, 24 French situations, 3 runs | With the example words | Without | Without, last line in French |
-   | --- | --- | --- | --- |
-   | Says "dans les roues" | 52/72 | 0/72 | 0/72 |
-   | Wrong answers | 4/72 | 0/72 | 1/72 |
-   | Good answers | 34/72 | 35/72 | 30/72 |
-   | Answers in English | 0/72 | 5/72 | 2/72 |
-   | Symbols, abbreviations or jargon | 1/72 | 8/72 | 12/72 |
-
-   The shares of good answers are too close to be told apart (47 and 49 %, each give or take 17 points), so the second
-   version was kept for what it no longer says, not for its score. It pays with a few answers in English, one of them
-   the decision line of the facts repeated as it is written. These situations served to choose the wording: they no
-   longer prove anything about it.
-
-   With the earlier tone example in the prompt, the 3B model copied its figure into 7 of 12 answers. A model that
-   only reasons (thinking cannot be turned off) answers after 10 to 45 s, which is unusable in a race.
-5. **Usefulness.** After each race, the rider rates every piece of advice as useful or not; the race journal keeps
-   these ratings for analysis.
+Decisions, understanding of the question, words of the model, voice and distance are each measured apart. The results,
+how they were obtained and what they do not prove are in [EVALUATION.md](EVALUATION.md).
