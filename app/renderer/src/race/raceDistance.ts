@@ -78,10 +78,13 @@ export class RaceDistance {
     this.startDistanceM = r.startDistanceM;
     // The race went on while the app was closed: the typed distance catches up as soon as a speed is known.
     if (r.manualRemainingM !== undefined) this.manual = { remainingM: r.manualRemainingM, atMs: savedAtMs };
-    this.corrected = r.manualRemainingM !== undefined || r.finishLine?.manual === true;
+    // Races saved before it was kept: a distance typed, or a finish that no longer follows the game's log.
+    this.corrected = r.corrected ?? (r.manualRemainingM !== undefined || r.finishLine?.manual === true);
     this.anchorRideStartMs = r.rideStartMs;
     if (this.o.fromRideStart) this.clockRideStartMs = r.rideStartMs;
     this.resumedRemainingM = r.remainingM;
+    // The game may have been closed too: its next distance is compared with the one it had, as if Borduro had stayed open.
+    if (r.lastOnScreen) this.game = { ...r.lastOnScreen, lastSampleMs: Math.min(Date.now(), r.lastOnScreen.lastSampleMs), screen: true };
     if (r.finishLine) this.finishLine.restore(r.finishLine);
   }
 
@@ -90,11 +93,13 @@ export class RaceDistance {
   }
 
   /** The anchor on the game's odometer, as saved with the race. */
-  anchorSnapshot(): Pick<RaceResumeState, "rideStartMs" | "startDistanceM" | "manualRemainingM"> {
+  anchorSnapshot(): Pick<RaceResumeState, "rideStartMs" | "startDistanceM" | "manualRemainingM" | "corrected" | "lastOnScreen"> {
     return {
       ...(this.anchorRideStartMs !== undefined && { rideStartMs: this.anchorRideStartMs }),
       ...(this.startDistanceM !== undefined && { startDistanceM: this.startDistanceM }),
       ...(this.manual && { manualRemainingM: this.manual.remainingM }),
+      corrected: this.corrected,
+      ...(this.game?.screen && { lastOnScreen: this.game }),
     };
   }
 

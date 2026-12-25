@@ -148,10 +148,14 @@ export interface RaceResumeState {
   startDistanceM?: number;
   /** Remaining distance typed by the rider while the game's distance was unknown. */
   manualRemainingM?: number;
+  /** The last distance read on the game's screen, when it is the one the race counts from. */
+  lastOnScreen?: GameProgress;
   /** Where the game puts the finish, as learned from its log. */
   finishLine?: FinishLineSnapshot;
   /** Metres added to the race distance by the learned finish when saved. */
   correctionM: number;
+  /** The rider corrected the distance to go: Sauce's figure no longer replaces it. */
+  corrected?: boolean;
   /** Shown when the race was saved: distance to go (race), distance ridden (ride). */
   remainingM?: number;
   doneM?: number;
