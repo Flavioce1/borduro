@@ -159,7 +159,7 @@ function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
   if (!profile) return <p className="text-sm text-muted-foreground" role="status">{t("Reading your Zwift rides…")}</p>;
   if (profile.ok) return null;
   return (
-    <Alert variant="destructive" className="break-all">
+    <Alert variant="destructive" className="wrap-anywhere">
       <AlertDescription>{profile.error}</AlertDescription>
     </Alert>
   );
