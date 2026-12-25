@@ -177,6 +177,9 @@ All notable changes to this project are documented here. The format follows
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the
   moment, no longer about 100 W more, and "I'm at 250 W, can I attack?" no longer asks about 250 W.
+- The installers have names that say which computer they are for (`Borduro-0.1.0-mac-arm64.dmg`,
+  `Borduro-0.1.0-windows-setup.exe`…). A **Release** workflow, started by hand, builds and checks them, writes their
+  SHA-256 sums and can put them in a draft release.
 - CI installs, updates, uninstalls and drives the app on Windows as a rider would, with the real installer and portable
   version. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) says what a rider sees and where the data is.
 - Contributors: `npm run lint` finds forgotten promises, unhandled cases and dead code, and `npm run test:coverage` fails when

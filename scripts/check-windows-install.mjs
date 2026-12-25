@@ -19,8 +19,8 @@ const built = (pattern) => {
   assert.ok(name, `no ${pattern} in ${dist}`);
   return path.join(dist, name);
 };
-const setup = built(/^Borduro Setup .*\.exe$/);
-const portable = built(/^Borduro \d.*\.exe$/);
+const setup = built(/-windows-setup\.exe$/);
+const portable = built(/-windows-portable\.exe$/);
 const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
 
 const PORT = 9338;
