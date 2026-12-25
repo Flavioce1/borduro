@@ -7,7 +7,7 @@ import type { RivalsSnapshot } from "../rivals/types";
 import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, climbGoesOn, nextClimb, topClock, trusted, type AheadFacts, type CourseContext } from "./ahead";
-import { decide, decideForDuration, withoutFinish, type CoachFacts, type FinishBasis } from "./decide";
+import { decide, decideForDuration, withoutFinish, type CoachFacts, type FinishBasis, type Verdict } from "./decide";
 import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable, readableQuestion } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
@@ -79,8 +79,11 @@ export type Prepared =
   | { kind: "refuse"; text: string }
   /** Said as it is: no language model may reword it. */
   | { kind: "alone"; text: string }
-  /** `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it. */
-  | { kind: "ready"; request: CoachRequest; quickText: string; note?: string };
+  /**
+   * `verdict`: the headline `quickText` starts with ("Yes", "Oui"), absent when it has none.
+   * `note`: a sentence the rider must get whoever phrases the answer; `quickText` already ends with it.
+   */
+  | { kind: "ready"; request: CoachRequest; quickText: string; verdict?: Verdict; note?: string };
 
 const fmtDuration = (s: number) => {
   const t = Math.round(s);
@@ -259,7 +262,18 @@ function ready(s: Situation, request: CoachRequest, quickText: string, caveat?: 
   const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
   const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
   const note = [caveat, powerNote].filter(Boolean).join(" ");
-  return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(note && { note }) };
+  const verdict = headlineOf(request);
+  return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(verdict && { verdict }), ...(note && { note }) };
+}
+
+/** The headline of an answer that carries a decision. */
+function headlineOf(request: CoachRequest): Verdict | undefined {
+  if (request.kind === "attack" || request.kind === "hold") return request.facts.verdict;
+  // "Am I in zone 2?": one zone off is a no.
+  if (request.kind === "zone") return request.facts.verdict === "partial" ? "no" : request.facts.verdict;
+  if (request.kind !== "bridge") return undefined;
+  const v = request.facts.verdict;
+  return v === "bridge" ? "go" : v === "wait" ? "partial" : "no";
 }
 
 /**
@@ -586,7 +600,7 @@ export function zoneText(f: ZoneFacts, language: Language = "en"): string {
   const range = f.targetToW !== undefined ? `${f.targetFromW}–${f.targetToW} W` : fr ? `plus de ${f.targetFromW} W` : `over ${f.targetFromW} W`;
   const target = fr ? `la zone ${f.targetZone}, c'est ${range}` : `zone ${f.targetZone} is ${range}`;
   if (f.verdict === "go") return fr ? `Oui : ${here}.` : `Yes: ${here}.`;
-  return `${fr ? (f.verdict === "partial" ? "Partiel :" : "Non :") : f.verdict === "partial" ? "Partly:" : "No:"} ${here}, ${target}.`;
+  return `${fr ? "Non :" : "No:"} ${here}, ${target}.`;
 }
 
 /** The instant answer to a free question: the state of the ride in one line (the model answers the question itself). */

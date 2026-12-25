@@ -265,6 +265,12 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(fr.quickText).toBe("Non : zone 4 (seuil) à 240 W, la zone 2, c'est 138–188 W.");
   });
 
+  it("answers no when the effort is one zone off, in the words and in the headline", () => {
+    const ask = (question: string, language: "en" | "fr") => prepareAnswer(question, { ...base, avg3min: 200, language });
+    expect(ask("am I in zone 2?", "en")).toMatchObject({ verdict: "no", quickText: "No: zone 3 (tempo) at 200 W, zone 2 is 138–188 W." });
+    expect(ask("je suis en zone 2 ?", "fr")).toMatchObject({ verdict: "no", quickText: "Non : zone 3 (tempo) à 200 W, la zone 2, c'est 138–188 W." });
+  });
+
   it("says the zone, without a yes nor a no, when asked on which side of it the rider is", () => {
     // Critical power: 250 W.
     const said = (question: string, avg3min: number, language: "en" | "fr" = "en") => {
