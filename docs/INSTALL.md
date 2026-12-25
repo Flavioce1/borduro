@@ -129,12 +129,12 @@ On a computer managed by a company or a school, the administrator may also have 
 
 1. **Try the demo first.** On the first screen, press **Try a demo**: a made-up race of about 8 minutes. It needs no
    trainer, no game and no AI key, and nothing of it is saved.
-2. **Then follow the setup**, nine short steps. Only one thing is required: rides with power, to compute your profile.
-   They can come from:
-   - Zwift: the folder is found by itself;
-   - [Strava](USER-GUIDE.md#connect-strava): optional, a few steps to connect it;
-   - neither? In the step **Zwift rides**, press **Import .fit** and choose your files, for example exported from Garmin
-     Connect.
+2. **Then follow the setup**, nine short steps. Only one thing is required: what Borduro computes your profile from. One of
+   these is enough:
+   - rides in Zwift: the folder is found by itself;
+   - rides with power on [Strava](USER-GUIDE.md#connect-strava): a few steps to connect it;
+   - `.fit` files, for example exported from Garmin Connect: in the step **Zwift rides**, press **Import .fit**;
+   - none of these? In the step **Your profile**, type your best average power over 5 and over 20 minutes.
 3. **Coach AI: you can press Continue.** Without any AI key, your computer works out every figure, decision and alert,
    and the coach says them. An AI model only puts the answers into more natural words, and answers free questions such
    as *"should I eat now?"*. Add your own key or a local model whenever you like in **Settings → Coach AI**.
@@ -188,7 +188,7 @@ below: it still holds the voices and the speech model.
 | --- | --- |
 | macOS: no **Open Anyway** button | Open Borduro once more, press **Done**, then look again in Privacy & Security |
 | "Borduro is not allowed to read this folder" (macOS) | Allow the Documents folder for Borduro in **Privacy & Security → Files & Folders**, then restart Borduro |
-| **Build my profile** cannot be pressed | Borduro has no ride yet: connect Strava, or import `.fit` files in the step **Zwift rides** |
+| **Build my profile** cannot be pressed | Borduro has nothing to compute your profile from yet: import `.fit` files in the step **Zwift rides**, connect Strava, or type your best 5 and 20-minute powers in the step **Your profile** |
 | "No server answered at this address" after **Save and test** | "Borduro server" is for people who run their own. Choose **No AI** in **Who phrases the answers**: the coach works without one |
 | "No sensor found" or "The sensor did not answer" | Turn the pedals or put the strap on. Check that no other app, phone or bike computer is connected to the sensor: some accept one connection only. Then press **Connect** again |
 | "Borduro is not allowed to use Bluetooth" (macOS) | Allow Borduro in **Privacy & Security → Bluetooth**, then restart Borduro |

@@ -1,5 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
-import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
+import { maxPowerFor, shortLimitKnown, type ShortBests } from "../engine/shortEfforts";
 import type { NearbyRider, RivalsSnapshot } from "../rivals/types";
 import { holdSeconds } from "./hold";
 import type { Language } from "./language";
@@ -142,7 +142,7 @@ export function buildFreeFacts(
     maxPower5minW: forDuration(300),
     maxPower20minW: forDuration(1200),
   };
-  if (input.remainingS !== undefined && input.remainingS > 0) {
+  if (input.remainingS !== undefined && input.remainingS > 0 && shortLimitKnown(input.remainingS, input.bests)) {
     facts.maxPowerToFinishW = forDuration(input.remainingS);
   }
   if (input.avg30s !== undefined) {

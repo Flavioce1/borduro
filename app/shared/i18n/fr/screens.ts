@@ -69,7 +69,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "First-time setup": "Première installation",
   "Zwift rides": "Sorties Zwift",
   "Looking for the folder…": "Recherche du dossier…",
-  "Folder not found": "Dossier introuvable",
+  "No Zwift folder found": "Aucun dossier Zwift trouvé",
   "No FIT rides found": "Aucune sortie FIT trouvée",
   "Choose folder": "Choisir un dossier",
   "Build my profile": "Calculer mon profil",
@@ -181,6 +181,30 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Best efforts by duration": "Meilleurs efforts par durée",
   "Duration": "Durée",
   "Power relative to the best effort": "Puissance relative au meilleur effort",
+
+  // Powers typed by the rider
+  "Best powers (optional)": "Meilleures puissances (facultatif)",
+  "To start without any ride: your best average power over 5 and over 20 minutes.":
+    "Pour démarrer sans aucune sortie : ta meilleure puissance moyenne sur 5 et sur 20 minutes.",
+  "Best 5 minutes": "5 meilleures minutes",
+  "Best 20 minutes": "20 meilleures minutes",
+  "Enter both powers, or leave both empty.": "Saisis les deux puissances, ou laisse les deux champs vides.",
+  "Enter powers between {min} and {max} W.": "Saisis des puissances entre {min} et {max} W.",
+  "Your best 5 minutes must be higher than your best 20, and less than twice as much.":
+    "Tes 5 meilleures minutes doivent dépasser tes 20 meilleures, sans atteindre le double.",
+  "With your safety margin: critical power {cp} W, W′ reserve {reserve} kJ.":
+    "Avec ta marge de sécurité : puissance critique {cp} W, réserve W′ {reserve} kJ.",
+  "Typed on {date}, they count like a ride of that day: past your profile period, your newer rides take over.":
+    "Saisies le {date}, elles comptent comme une sortie de ce jour-là : passé la période du profil, tes sorties plus récentes prennent le relais.",
+  "Where to find them?": "Où les trouver ?",
+  "If Strava, Garmin Connect or Zwift shows you a power curve, read it at 5 and at 20 minutes.":
+    "Si Strava, Garmin Connect ou Zwift t’affiche une courbe de puissance, lis-la à 5 et à 20 minutes.",
+  "You do not know them? Ride 5 minutes flat out, then 20 minutes flat out on another day or after a real rest. Type the average power of each, or import the .fit files.":
+    "Tu ne les connais pas ? Roule 5 minutes à fond, puis 20 minutes à fond un autre jour ou après une vraie récupération. Saisis la puissance moyenne de chaque effort, ou importe les fichiers .fit.",
+  "5 and 20-minute powers typed by you on {date}": "Puissances sur 5 et 20 minutes saisies par toi le {date}",
+  "5-minute power typed by you on {date}": "Puissance sur 5 minutes saisie par toi le {date}",
+  "20-minute power typed by you on {date}": "Puissance sur 20 minutes saisie par toi le {date}",
+  "Only what you rode shows here, not the powers you typed.": "Seuls les efforts de tes sorties s’affichent ici, pas les puissances que tu as saisies.",
 
   // Progress, week after week
   "Progress": "Progression",
