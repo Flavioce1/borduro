@@ -138,6 +138,34 @@ describe("answers on a known road", () => {
     expect(facts("Can I hold 260 W to the top?", ctx)).toMatchObject({ kind: "hold", facts: { powerW: 260 } });
   });
 
+  it("does not take the end of the known road for the top of a climb", () => {
+    // 10 km at 6 % from 2 km to the finish, which the earlier ride left 3 km up.
+    const route: RouteKey = { name: "Half Climbed", routeM: 12_000, leadinM: 0 };
+    const altitude = (m: number) => 0.06 * Math.max(0, m - 2000);
+    const known = (toM: number): CourseContext => ({ profile: buildCourse({ route }, [{ route, track: track(altitude, toM) }]) as CourseProfile, road, positionM: 4500 });
+    const race: AnswerContext = { ...ctx, progress: { remainingM: 7500, speedKmh: 15 } };
+    const quick = (question: string, more: Partial<AnswerContext> = {}) => {
+      const r = prepareAnswer(question, { ...race, ...more });
+      if (r.kind !== "ready") throw new Error(r.text);
+      return r;
+    };
+    // The top is as unknown as on a road never ridden: not 500 m away, for an all-out effort.
+    for (const question of ["how hard can I go to the top?", "can I hold 340 W to the top?"]) {
+      expect(quick(question, { course: known(5000) }).quickText).toBe(quick(question).quickText);
+    }
+    expect(nextClimb(known(5000), 12_000)).toBeUndefined();
+    const ahead = quick("what's ahead?", { course: known(5000) });
+    expect(ahead.quickText).toBe("On a climb: 0.5 km at 6%. The known road stops there, the climb goes on.");
+    expect(ahead.note).toBe("The known road stops there, the climb goes on.");
+    expect(quick("qu'est-ce qui arrive ?", { course: known(5000), language: "fr" }).quickText).toBe(
+      "Montée en cours : 0,5 km à 6 %. La route connue s'arrête là, la montée continue.",
+    );
+    // Known to the end of the route, with a finish a little further.
+    const whole = { course: known(12_000), progress: { remainingM: 7650, speedKmh: 15 } };
+    expect(quick("what's ahead?", whole).quickText).toMatch(/^On a climb: 7\.5 km at 6%, about \d+ min \d+ s\.$/);
+    expect(quick("how hard can I go to the top?", whole).quickText).toMatch(/^Yes: up to 25\d W for (2\d|3\d) min/);
+  });
+
   it("keeps distance ÷ speed when the profile does not reach the finish", () => {
     const r = prepareAnswer("can I attack?", { ...ctx, course, progress: { remainingM: 5000, speedKmh: 40 } });
     if (r.kind !== "ready") throw new Error();

@@ -273,12 +273,16 @@ takes at a power; an alert rule can call it on its own. Detection reads the alti
 points that move by at least 3 m, merges two rises separated by a short shallow dip (500 m), splits a rise at a longer
 flat (under 1 %), trims flat ends, and keeps climbs of at least 15 m, 300 m and 2 %.
 
+A climb on which the known road stops, because the earlier ride was left there, has no known top: it is marked, it gets
+no time and is not in the context of the other questions, "how hard can I go to the top?" is answered as on an unknown
+road, and "what's ahead?" ends with "The known road stops there, the climb goes on.", whoever words the answer.
+
 "What's ahead?" / "qu'est-ce qui arrive ?" sends:
 
 | Fact | Meaning | Bounds |
 | --- | --- | --- |
 | `withinKm` | How far the profile was read: to the finish, 10 km, or where the known road ends | 0–100 km |
-| `features` | At most three that start within `withinKm`, each to its own end: `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort | at most 3; 0–100 km, −40 to 40 %, up to a day |
+| `features` | At most three that start within `withinKm`, each to its own end: `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort when its end is known | at most 3; 0–100 km, −40 to 40 %, up to a day |
 | `finishInKm` | Race: the finish, when it lies within `withinKm` | 0–100 km |
 | `powerW` | The effort the times are estimated at | 0–3000 W |
 
