@@ -118,6 +118,11 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "The natural voice had trouble reading a sentence ({error}).":
     "La voix naturelle a eu du mal à lire une phrase ({error}).",
   "Natural voice ready. It speaks on this computer, without the network.": "Voix naturelle prête. Elle parle sur cet ordinateur, sans le réseau.",
+  "Synthetic voice: Supertonic 3 by Supertone, under a license that forbids some uses (OpenRAIL-M).":
+    "Voix de synthèse : Supertonic 3 de Supertone, sous une licence qui interdit certains usages (OpenRAIL-M).",
+  "Synthetic voice: Pocket TTS by Kyutai, converted by Vincweb (CC BY 4.0).": "Voix de synthèse : Pocket TTS de Kyutai, converti par Vincweb (CC BY 4.0).",
+  "Synthetic voice: Pocket TTS by Kyutai, converted by Vincweb, from a recording of Alba MacKenna (CC BY 4.0).":
+    "Voix de synthèse : Pocket TTS de Kyutai, converti par Vincweb, d’après un enregistrement d’Alba MacKenna (CC BY 4.0).",
   "natural voice": "voix naturelle",
   "natural voice downloading ({percent}%)": "voix naturelle en téléchargement ({percent} %)",
   "system voice": "voix du système",

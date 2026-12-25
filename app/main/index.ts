@@ -852,6 +852,10 @@ ipcMain.handle("screen:show-trials", async () => {
   await fs.promises.mkdir(screenTrial.folder, { recursive: true });
   await shell.openPath(screenTrial.folder);
 });
+// Written by scripts/licenses.mjs when the app is packaged; from the sources, the folder holds only the texts kept there.
+ipcMain.handle("app:show-licenses", async () => {
+  await shell.openPath(path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), "licenses"));
+});
 
 function voiceStatus(): VoiceStatus {
   return {

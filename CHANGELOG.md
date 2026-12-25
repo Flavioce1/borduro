@@ -53,6 +53,8 @@ All notable changes to this project are documented here. The format follows
   is rounded to the kilometre until an earlier ride gave the exact finish: the figure Zwift shows is not in its files.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
   citation metadata, third-party notices, issue and pull request templates.
+- **Settings → Open-source licenses** opens the license texts of everything Borduro contains, as files anyone can
+  read. The voice settings credit the authors of the natural voice.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
 - Borduro interface: profile and race journal screens, floating race window, light and dark themes.
 - Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
@@ -171,7 +173,7 @@ All notable changes to this project are documented here. The format follows
   around each piece of speech is cut, and the pause follows the punctuation. On a cloud machine, in French, the first
   word comes after 0.5 s instead of 0.9, and the silence between two pieces is 0.3 s instead of 1.2.
 - The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
-  nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
+  nor Chromium's texts in languages Borduro does not speak.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
   few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
   profile.
