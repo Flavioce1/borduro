@@ -90,6 +90,9 @@ Speech is transcribed on your computer by `whisper.cpp`. The installers contain 
 with `npm run whisper:build` (it needs git, CMake and a C++ compiler). Its speech model (60 MB) downloads once, when you accept it.
 Settings then offers a larger one (672 MB) that hears questions better, above all in French.
 
+Before your first race, press **Test the microphone** in the voice step of the setup (also in **Settings**): Borduro
+listens for five seconds and says whether it hears you. macOS asks for its permission then, not on the bike.
+
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
 the computed answer. A rider who says they feel unwell gets one fixed text: stop, and call for help if needed.

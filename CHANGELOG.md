@@ -98,6 +98,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   `base` quantized, 60 MB, more accurate in French than `tiny`) downloads once the rider accepts it, with
   progress, three attempts and a SHA-256 check. The status says
   what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
+- **Test the microphone**, in the voice step of the setup and in Settings: Borduro listens for five seconds, then says
+  that the microphone works and what it heard, that it hears nothing, or where to allow it. macOS asks for its
+  permission then, not in the middle of the first race. Not yet tried on a Mac or a Windows PC.
 - Pocket TTS adds Estelle in French and Alba in English. Choosing a voice downloads just its language
   (about 121 MB). Speech streams locally as it is generated. Supertonic 3 remains the default.
 - Natural voice: the coach speaks with a neural voice that runs on the computer, offline and free (Supertonic 3

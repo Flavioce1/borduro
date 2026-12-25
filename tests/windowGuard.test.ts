@@ -21,24 +21,41 @@ describe("pages the window may show", () => {
   });
 });
 
-describe("the microphone turned off in the privacy settings of Windows", () => {
-  it("is refused at once, and the screen capture is not", () => {
-    const appUrl = "file:///C:/Borduro/index.html";
-    let off = true;
+describe("the microphone", () => {
+  const appUrl = "file:///C:/Borduro/index.html";
+  /** Asks for a permission as the page would; `microphone` is what the system says about it. */
+  function guarded(microphone: () => Promise<boolean>, page = appUrl) {
     let ask: Parameters<Session["setPermissionRequestHandler"]>[0] = null;
     const session = { setPermissionRequestHandler: (handler: typeof ask) => (ask = handler), setPermissionCheckHandler: () => undefined };
-    const contents = { on: () => undefined, getURL: () => appUrl } as unknown as WebContents;
-    guardWindow(contents, session as unknown as Session, appUrl, () => off);
-    const granted = (permission: string, mediaTypes?: string[]) => {
-      let answer: boolean | undefined;
-      ask!(contents, permission as "media", (value) => (answer = value), { requestingUrl: appUrl, isMainFrame: true, mediaTypes } as never);
-      return answer;
-    };
-    expect(granted("media", ["audio"])).toBe(false);
-    expect(granted("media", ["video"])).toBe(true);
-    expect(granted("media", [])).toBe(true);
-    expect(granted("notifications")).toBe(true);
-    off = false;
-    expect(granted("media", ["audio"])).toBe(true);
+    const contents = { on: () => undefined, getURL: () => page } as unknown as WebContents;
+    guardWindow(contents, session as unknown as Session, appUrl, microphone);
+    return (permission: string, mediaTypes?: string[]) =>
+      new Promise<boolean>((answer) => ask!(contents, permission as "media", answer, { requestingUrl: page, isMainFrame: true, mediaTypes } as never));
+  }
+
+  it("turned off in the privacy settings of Windows is refused at once, and the screen capture is not", async () => {
+    let allowed = false;
+    const granted = guarded(async () => allowed);
+    expect(await granted("media", ["audio"])).toBe(false);
+    expect(await granted("media", ["video"])).toBe(true);
+    expect(await granted("media", [])).toBe(true);
+    expect(await granted("notifications")).toBe(true);
+    allowed = true;
+    expect(await granted("media", ["audio"])).toBe(true);
+  });
+
+  it("does not open before the rider has answered the question of macOS", async () => {
+    let answer: (allowed: boolean) => void = () => undefined;
+    const opened = guarded(() => new Promise((resolve) => (answer = resolve)))("media", ["audio"]);
+    expect(await Promise.race([opened, Promise.resolve("waiting")])).toBe("waiting");
+    answer(true);
+    expect(await opened).toBe(true);
+  });
+
+  it("is never asked of the system for another page", async () => {
+    let asked = 0;
+    const granted = guarded(async () => ++asked > 0, "https://example.com/");
+    expect(await granted("media", ["audio"])).toBe(false);
+    expect(asked).toBe(0);
   });
 });

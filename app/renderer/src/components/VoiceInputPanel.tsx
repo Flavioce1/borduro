@@ -3,6 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { WhisperStatusMessage } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
+import { MicrophoneTest } from "./MicrophoneTest";
+
+/** Voice questions cannot work, with or without a microphone: nothing to ask the system for. */
+const WITHOUT_ENGINE: readonly WhisperStatusMessage["state"][] = ["engine-missing", "engine-failed", "unsupported"];
 
 /**
  * The voice status from the main process, kept up to date (download progress included), and the action that
@@ -53,7 +57,7 @@ const actionLabel = (status: WhisperStatusMessage): string => {
   return t("Download the speech model ({mb} MB)", { mb: status.downloadMB ?? 0 });
 };
 
-/** Voice questions: what is happening in one sentence, the progress bar while downloading, and one button. */
+/** Voice questions: what is happening in one sentence, the progress bar while downloading, one button, and the test of the microphone. */
 export function VoiceInputPanel({ status, onDownload, onRecheck }: { status?: WhisperStatusMessage; onDownload: () => void; onRecheck: () => void }) {
   if (!status) return null;
   return (
@@ -73,6 +77,7 @@ export function VoiceInputPanel({ status, onDownload, onRecheck }: { status?: Wh
           {actionLabel(status)}
         </Button>
       )}
+      {!WITHOUT_ENGINE.includes(status.state) && <MicrophoneTest ready={status.ready} />}
     </div>
   );
 }

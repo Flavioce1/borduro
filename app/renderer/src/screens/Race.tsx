@@ -21,7 +21,7 @@ import { t } from "../../../shared/i18n";
 import { fmtClock, fmtDecimal, fmtDuration, fmtFixed, fmtInt, fmtKm, parsePositive } from "../format";
 import { AnswerReader, FRESH_MS } from "../race/answerReader";
 import type { RaceEngine, ResumeReport } from "../race/engine";
-import { VoiceRecorder } from "../race/recorder";
+import { microphoneProblem, VoiceRecorder } from "../race/recorder";
 import { isSpeaking, prepareVoice, speak, startSpeech, stopSpeech } from "../race/speech";
 import { playSfx } from "../sfx/sfx";
 import { remoteKeyMessage, shortcutLabel } from "../shortcuts";
@@ -66,20 +66,6 @@ export function alertTitle(rule: string): string {
   if (rule === "over-cp") return t("Pace");
   if (rule === "climb-ahead") return t("Climb ahead");
   return t("Coach");
-}
-
-/** Why the microphone could not be opened, in the rider's language (the browser's own messages are in English). */
-function microphoneProblem(error: unknown): string {
-  if (error instanceof DOMException) {
-    if (error.name === "NotFoundError") return t("No microphone found. Plug one in, then try again.");
-    if (error.name === "NotAllowedError") {
-      return window.coach.platform === "win32"
-        ? t("Borduro may not use the microphone: allow it for desktop apps in Windows Settings → Privacy & security → Microphone.")
-        : t("Borduro may not use the microphone: allow it in the system's privacy settings.");
-    }
-    return t("Microphone unavailable.");
-  }
-  return error instanceof Error ? error.message : t("Microphone unavailable.");
 }
 
 export function Race({
