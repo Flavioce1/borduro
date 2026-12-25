@@ -77,6 +77,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Ride": "Sortie",
   "No finish line: the coach talks time, intensity and zones.": "Pas de ligne d’arrivée : le coach parle durée, intensité et zones.",
   "A finish line: the coach manages your reserve to it.": "Une ligne d’arrivée : le coach gère ta réserve jusque-là.",
+  "No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.":
+    "Aucun jeu détecté sur cet ordinateur : la distance ne se décomptera pas. Ouvre ton jeu, ou choisis « Sortie ».",
 
   // During the race
   "Yes": "Oui",
@@ -98,6 +100,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Switch to light theme": "Passer en thème clair",
   "Switch to dark theme": "Passer en thème sombre",
   "Remaining": "Restant",
+  "The distance does not count down": "La distance ne se décompte pas",
   "Finish line crossed": "Ligne d'arrivée franchie",
   "Time": "Chrono",
   "Coach advice": "Conseil du coach",
@@ -272,6 +275,12 @@ export const FR_RACE: Readonly<Record<string, string>> = {
     "Borduro n’a pas le droit d’utiliser le micro : autorise-le pour les applications de bureau dans Paramètres Windows → Confidentialité et sécurité → Microphone.",
   "Borduro may not use the microphone: allow it in the system's privacy settings.":
     "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
+  "Test the microphone": "Tester le micro",
+  "Listening… Ask a question out loud, such as “can I attack?”.": "Écoute en cours… Pose une question à voix haute, comme « je peux attaquer ? ».",
+  "The microphone works.": "Le micro fonctionne.",
+  "Borduro heard: “{text}”": "Borduro a entendu : « {text} »",
+  "Borduro hears nothing. Check that the microphone is not muted, and that it is the one chosen in the system's sound settings.":
+    "Borduro n’entend rien. Vérifie que le micro n’est pas coupé, et que c’est bien lui qui est choisi dans les réglages de son du système.",
   "Other question": "Autre question",
   "Bluetooth is off or missing on this computer.": "Le Bluetooth est éteint ou absent sur cet ordinateur.",
   "Borduro is not allowed to use Bluetooth. On a Mac, allow it in System Settings → Privacy & Security → Bluetooth, then restart Borduro.":
