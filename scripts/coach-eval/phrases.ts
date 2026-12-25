@@ -73,7 +73,7 @@ export const FR = {
   yes: opens(w`(?:oui|ouais|carrément|évidemment|absolument|tout à fait|bien sûr|affirmatif|sans problème|exact|exactement|effectivement|en effet)(?! (?:pas|que non))`),
   no: opens(w`non(?! problème)|nan|pas question|surtout pas|impossible|négatif|pas (?:maintenant|encore|tout de suite|du tout|là|vraiment)`),
   push: any(
-    claims(w`fonce|(?<!tu )vas[- ]y${FR_GENTLY}|lâche[- ]toi|lâche les chevaux|donne tout|mets (?:tout|le paquet|la gomme)|envoie (?:tout|la sauce|du lourd)|attaque (?:maintenant|tout de suite|fort|franchement|dès maintenant|là)|passe à l'attaque|appuie (?:plus )?fort|c'est le (?:bon )?moment (?:d'attaquer|d'y aller|pour attaquer|pour y aller|de partir|de sauter)|tu peux (?:y aller|attaquer|foncer|accélérer|tout donner|sauter|partir)`),
+    claims(w`fonce|(?<!tu )vas[- ]y${FR_GENTLY}|lâche[- ]toi|lâche les chevaux|donne tout|mets (?:tout|le paquet|la gomme)|envoie (?:tout|la sauce|du lourd)|attaque (?:maintenant|tout de suite|fort|franchement|dès maintenant|là)|passe à l'attaque|relance (?:maintenant|fort|tout de suite|à fond)|appuie (?:plus )?fort|c'est le (?:bon )?moment (?:d'attaquer|d'y aller|pour attaquer|pour y aller|de partir|de sauter)|tu peux (?:y aller|attaquer|foncer|accélérer|tout donner|sauter|partir)`),
     opens(w`(?:attaque|accélère|pousse|saute|lance|go)${FR_LATER}`),
   ),
   holdBack: any(
@@ -82,7 +82,7 @@ export const FR = {
     says("impossible"),
   ),
   easeOff: advises(w`l[eè]ver? (?:un peu |tout de suite |vite |vraiment )?le pied|lève un peu|ralenti\p{L}*|réduis|réduire|(?:baisse|diminue)r? (?:un peu|d'un cran|de rythme|le|la|les|ton|ta|tes|l'intensité|l'effort)|calme\p{L}*|doucement|(?<!réserve )(?<!se )récup\p{L}*|bois|boire|stop|arrête(?:-toi|r)?|repos\p{L}*|souffler|souffle (?:un|bien)|redescends|redescendre|descends|relâche\p{L}*|modère\p{L}*|mollo|en douceur|lâche (?:un peu|du lest)|(?:roule|reste|pédale|vas-y|finis) (?:plus )?tranquille\p{L}*|relève-toi|temporise`),
-  heartHigh: says(w`(?:cœur|coeur|cardio|fréquence cardiaque|pouls|pulsations)${GAP}(?:haute?|élevée?|max\p{L}*|limite|emballe|grimpe|monte|trop (?:vite|fort))`),
+  heartHigh: says(w`(?:cœur|coeur|cardio|(?:fréquence|rythme) cardiaque|pouls|pulsations)${GAP}(?:haute?|élevée?|max\p{L}*|limite|emballe|grimpe|monte|trop (?:vite|fort))`),
   noInfo: says(w`(?:je |j')(?:ne |n')?(?:le |la |les |l'|y |te |t'|en )?(?:sais|vois|connais|peux|vais|ai|en ai|suis|coache|m'occupe|parle|réponds|gère) (?:\p{L}+ )?(?:pas|que|qu'|rien|aucun\p{L}*)|(?:je|j') (?:te |t')?(?:coache|suis là|m'occupe)[^.!?]{0,30}(?:seulement|uniquement|juste)|(?:juste|seulement|uniquement) (?:là |ici )?pour|(?:je |j')(?:ne |n')\p{L}+ (?:(?:t'|te )?(?!pas )\p{L}+ )?(?:que|qu')|on (?:ne )?(?:sait|voit) pas|pas (?:assez |beaucoup |plus )?(?:de |d')(?:données|infos?|informations?|chiffres?|éléments|puissance|mesure)|aucune? (?:donnée|info\p{L}*|idée|mesure|chiffre)|pas (?:mon|ma|mes) (?:rôle|boulot|rayon|truc|domaine|métier)|(?:difficile|dur|impossible|compliqué) (?:à|de) (?:dire|juger|savoir|évaluer|cerner)|hors sujet|rien à voir`),
   /** Back to the ride: the polite no to a question that is not about it. */
   backToRide: advises(w`concentre\p{L}*|reste (?:concentrée?|sur (?:ta|la|ton|le|tes))|je (?:suis|reste) (?:\p{L}+ )?(?:ton coach|là|ici)|(?:là|ici) (?:que )?pour (?:ta|la|ton|le|te|t'|tes)|on (?:est|reste) (?:là|ici|sur)|après la sortie|plus tard|attendr(?:a|ont)|revenons|parlons (?:plutôt )?de`),

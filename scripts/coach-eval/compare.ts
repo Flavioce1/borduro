@@ -128,6 +128,24 @@ interface Model extends ModelInfo {
   totalMs?: number;
 }
 
+/**
+ * The three words that come back in the answers to the most situations. A model that repeats its instructions passes
+ * every other check: one of them told riders to "rester dans les roues" in nearly every situation, alone on the road
+ * included, because the instructions gave these words as an example.
+ */
+export function mostRepeated(scored: readonly Scored[]): { phrase: string; situations: number; share: number } {
+  const seen = new Map<string, Set<string>>();
+  for (const { text, scenario } of scored) {
+    const words = text.toLowerCase().replaceAll("’", "'").match(/\p{L}+(?:['-]\p{L}+)*/gu) ?? [];
+    for (let i = 0; i + 3 <= words.length; i++) {
+      const phrase = words.slice(i, i + 3).join(" ");
+      seen.set(phrase, (seen.get(phrase) ?? new Set()).add(scenario.name));
+    }
+  }
+  const [phrase, names] = [...seen].reduce((best, next) => (next[1].size > best[1].size ? next : best), ["", new Set<string>()] as [string, Set<string>]);
+  return { phrase, situations: names.size, share: names.size / Math.max(1, new Set(scored.map((s) => s.scenario.name)).size) };
+}
+
 const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted.length === 0 ? undefined : (sorted[Math.floor(sorted.length / 2)] as number);
@@ -203,6 +221,17 @@ function tables(models: readonly Model[]): string {
         ...[(s: Scored) => !isFrench(s), isFrench, (s: Scored) => !!s.scenario.tuned, (s: Scored) => !s.scenario.tuned, ...kinds.map((k) => (s: Scored) => s.scenario.expect.kind === k)].map(
           (keep) => pct(share(scored.filter(keep), isGood)),
         ),
+      ]),
+    ),
+    "Words that come back in the most situations, with their share of the situations in that language.",
+    table(
+      ["Model", "English", "French"],
+      models.map(({ label, scored }) => [
+        label,
+        ...[scored.filter((s) => !isFrench(s)), scored.filter(isFrench)].map((own) => {
+          const { phrase, share: part } = mostRepeated(own);
+          return phrase ? `"${phrase}", ${pct(part)}` : "";
+        }),
       ]),
     ),
     `Good answers compared with ${best?.label ?? ""} on the same situations, in points.`,
