@@ -13,10 +13,13 @@ export function captureScreen(request: ScreenCaptureRequest): () => void {
   let stopped = false;
   let stream: MediaStream | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
+  const player = document.createElement("video");
   const stop = () => {
     stopped = true;
     clearInterval(timer);
     stream?.getTracks().forEach((track) => track.stop());
+    // Chromium never frees a video that still has its stream, even stopped, nor the pictures it holds.
+    player.srcObject = null;
   };
   const ended = () => {
     if (stopped) return;
@@ -29,10 +32,10 @@ export function captureScreen(request: ScreenCaptureRequest): () => void {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: video as unknown as MediaTrackConstraints });
     if (stopped) return stop();
     stream.getVideoTracks()[0]?.addEventListener("ended", ended);
-    const player = document.createElement("video");
     player.muted = true;
     player.srcObject = stream;
     await player.play();
+    if (stopped) return;
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("No canvas");

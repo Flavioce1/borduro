@@ -92,19 +92,38 @@ function plausible(route: RouteKey, finishM: number): boolean {
 
 /** Ride metres at a local time, interpolated in the ride's samples; undefined outside them. */
 export function rideMetresAt(samples: readonly { t: number; distanceM?: number }[], rideStartMs: number, atMs: number): number | undefined {
-  const t = (atMs - rideStartMs) / 1000;
+  return rideMetres(samples, rideStartMs)(atMs);
+}
+
+/**
+ * The same for several times, each one searched from where the last one was found: a log is in the order of time, and
+ * a long route has more than a thousand checkpoints.
+ */
+function rideMetres(samples: readonly { t: number; distanceM?: number }[], rideStartMs: number): (atMs: number) => number | undefined {
+  let i = 0;
   let before: { t: number; d: number } | undefined;
-  for (const s of samples) {
-    if (typeof s.distanceM !== "number" || !Number.isFinite(s.distanceM)) continue;
-    if (s.t <= t) before = { t: s.t, d: s.distanceM };
-    else {
-      if (!before) return undefined;
-      const f = s.t > before.t ? (t - before.t) / (s.t - before.t) : 0;
-      return before.d + (s.distanceM - before.d) * f;
+  let lastT = -Infinity;
+  return (atMs) => {
+    const t = (atMs - rideStartMs) / 1000;
+    // An earlier time than the last one (the computer's clock was set back): from the start again.
+    if (t < lastT) {
+      i = 0;
+      before = undefined;
     }
-  }
-  // Exactly on the last sample (the log has whole seconds): still covered.
-  return before && t - before.t < 1 ? before.d : undefined;
+    lastT = t;
+    for (; i < samples.length; i++) {
+      const s = samples[i] as { t: number; distanceM?: number };
+      if (typeof s.distanceM !== "number" || !Number.isFinite(s.distanceM)) continue;
+      if (s.t <= t) before = { t: s.t, d: s.distanceM };
+      else {
+        if (!before) return undefined;
+        const f = s.t > before.t ? (t - before.t) / (s.t - before.t) : 0;
+        return before.d + (s.distanceM - before.d) * f;
+      }
+    }
+    // Exactly on the last sample (the log has whole seconds): still covered.
+    return before && t - before.t < 1 ? before.d : undefined;
+  };
 }
 
 /**
@@ -117,11 +136,12 @@ export function rideCheckpoints(
   rideStartMs: number,
 ): RideCheckpoints {
   const out: RideCheckpoints = { anchorsM: [], completionsM: [], completionsAtMs: [] };
+  const metresAt = rideMetres(samples, rideStartMs);
   let firstLap = true;
   for (const e of events) {
     if (e.kind === "complete") {
       out.completionsAtMs.push(e.atMs);
-      out.completionsM.push(rideMetresAt(samples, rideStartMs, e.atMs) ?? null);
+      out.completionsM.push(metresAt(e.atMs) ?? null);
       firstLap = false;
       continue;
     }
@@ -131,7 +151,7 @@ export function rideCheckpoints(
     out.lastK = Math.max(out.lastK ?? 0, e.k);
     while (out.anchorsM.length < e.k) out.anchorsM.push(null);
     // The first time a checkpoint is hit counts (a checkpoint can be logged again on the same pass).
-    if (out.anchorsM[e.k - 1] === null) out.anchorsM[e.k - 1] = rideMetresAt(samples, rideStartMs, e.atMs) ?? null;
+    if (out.anchorsM[e.k - 1] === null) out.anchorsM[e.k - 1] = metresAt(e.atMs) ?? null;
   }
   return out;
 }

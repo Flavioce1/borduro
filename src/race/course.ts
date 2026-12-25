@@ -195,17 +195,16 @@ export function lapPasses(track: AltitudeTrack, leadinM: number, routeM: number,
   return out;
 }
 
-/** Root-mean-square difference between two tracks where both are known, shifting `b` by `shiftM`. */
-function compare(a: AltitudeTrack, b: AltitudeTrack, shiftM: number): { rmsM: number; overlapM: number; reliefM: number } | undefined {
+/** Root-mean-square difference between a lap and the altitudes of another ride from `from` on, where both are known. */
+function compare(lapM: readonly number[], otherM: readonly number[], from: number): { rmsM: number; overlapM: number; reliefM: number } | undefined {
   let sum = 0;
   let count = 0;
   let mean = 0;
   let sq = 0;
-  for (let i = 0; i < a.altM.length; i++) {
-    const r = a.fromM + i * a.stepM;
-    const x = a.altM[i] as number;
-    const y = trackAt(b, r + shiftM);
-    if (Number.isNaN(x) || y === undefined) continue;
+  for (let i = 0; i < lapM.length; i++) {
+    const x = lapM[i] as number;
+    const y = otherM[from + i] as number;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     sum += (x - y) ** 2;
     count += 1;
     mean += x;
@@ -213,7 +212,7 @@ function compare(a: AltitudeTrack, b: AltitudeTrack, shiftM: number): { rmsM: nu
   }
   if (count < 2) return undefined;
   const m = mean / count;
-  return { rmsM: Math.sqrt(sum / count), overlapM: (count - 1) * a.stepM, reliefM: Math.sqrt(Math.max(0, sq / count - m * m)) };
+  return { rmsM: Math.sqrt(sum / count), overlapM: (count - 1) * STEP_M, reliefM: Math.sqrt(Math.max(0, sq / count - m * m)) };
 }
 
 /** Merges passes into one lap: the median of the passes known at each point. */
@@ -249,11 +248,14 @@ function spreadOf(passes: readonly AltitudeTrack[], lap: AltitudeTrack): number 
 
 /** Shift (ride metres) that best lays `other` on `reference`, searched within ±MAX_SHIFT_M. */
 function bestShift(reference: AltitudeTrack, other: RideOnRoute): { shiftM: number; rmsM: number; overlapM: number } | undefined {
+  const { leadinM, routeM } = other.route;
+  const n = Math.floor(routeM / STEP_M) + 1;
+  // The shifts are steps of the grid: all of them lay the same altitudes, read here once.
+  const altM = Array.from({ length: n + (2 * MAX_SHIFT_M) / STEP_M }, (_, i) => trackAt(other.track, leadinM - MAX_SHIFT_M + i * STEP_M) ?? Number.NaN);
+  const lapM = reference.altM.slice(0, n);
   let best: { shiftM: number; rmsM: number; overlapM: number } | undefined;
   for (let shiftM = -MAX_SHIFT_M; shiftM <= MAX_SHIFT_M; shiftM += STEP_M) {
-    const first = lapPasses(other.track, other.route.leadinM, other.route.routeM, shiftM, 1)[0];
-    if (!first) continue;
-    const c = compare(reference, first, 0);
+    const c = compare(lapM, altM, (shiftM + MAX_SHIFT_M) / STEP_M);
     if (!c || c.overlapM < CHECK_MIN_M || c.reliefM < CHECK_MIN_RELIEF_M) continue;
     if (!best || c.rmsM < best.rmsM - 1e-9 || (Math.abs(c.rmsM - best.rmsM) < 1e-9 && Math.abs(shiftM) < Math.abs(best.shiftM))) {
       best = { shiftM, rmsM: c.rmsM, overlapM: c.overlapM };

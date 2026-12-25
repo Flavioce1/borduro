@@ -11,9 +11,11 @@ import {
   trackAt,
   trackFromSamples,
   type AltitudeTrack,
+  type RideOnRoute,
   type RouteKey,
 } from "../src/race/course";
 import type { Sample } from "../src/types";
+import { forSeeds } from "./fixtures/random";
 import { LEADIN_M, LOOP_M, loopAltitude, loopRideAltitude, rideOnRoad } from "./fixtures/syntheticCourse";
 
 const route = (over: Partial<RouteKey> = {}): RouteKey => ({ name: "Test Loop", worldId: 1, routeM: LOOP_M, leadinM: LEADIN_M, ...over });
@@ -151,6 +153,62 @@ describe("buildCourse", () => {
     expect(c.confidence).toBe("high");
     expect(altitudeAt(c, LEADIN_M + 8000)).toBeCloseTo(10);
     expect(altitudeAt(c, LEADIN_M + 4000)).toBeCloseTo(60, 0);
+  });
+
+  /** The place where an earlier ride fits the laps of this one best: its first lap is cut and compared again for each place it can take. */
+  function tryEach(mine: AltitudeTrack, { route: r, track: t }: RideOnRoute): { shiftM: number; rmsM: number; overlapM: number } | undefined {
+    let best: { shiftM: number; rmsM: number; overlapM: number } | undefined;
+    for (let shiftM = -400; shiftM <= 400; shiftM += 20) {
+      const [lap] = lapPasses(t, r.leadinM, r.routeM, shiftM, 1);
+      const both = mine.altM.flatMap((a, i) => {
+        const b = lap && trackAt(lap, i * 20);
+        return Number.isNaN(a) || b === undefined ? [] : [{ a, b }];
+      });
+      const rms = (gap: (p: { a: number; b: number }) => number) => Math.sqrt(both.reduce((n, p) => n + gap(p) ** 2, 0) / both.length);
+      const meanM = both.reduce((n, p) => n + p.a, 0) / both.length;
+      if (both.length <= 50 || rms((p) => p.a - meanM) < 2) continue;
+      const rmsM = rms((p) => p.a - p.b);
+      if (!best || rmsM < best.rmsM - 1e-9 || (rmsM < best.rmsM + 1e-9 && Math.abs(shiftM) < Math.abs(best.shiftM))) best = { shiftM, rmsM, overlapM: (both.length - 1) * 20 };
+    }
+    return best;
+  }
+
+  it("lays an earlier ride where trying each place in turn lays it", async () => {
+    await forSeeds(300, (random) => {
+      const routeM = random.int(150_000, 500_000) / 100;
+      const waves = [900, 2100, 3700].map((m) => ({ m: m * (0.8 + 0.4 * random.next()), high: random.pick([0, 2, 15]) * random.next() }));
+      const road = (r: number) => 60 + waves.reduce((sum, w) => sum + w.high * Math.sin((r / w.m) * 2 * Math.PI), 0);
+      const ridden = (r: RouteKey, laps: number, offsetM: number, noiseM: number, fromM = 0) => ({
+        route: r, track: track((d) => road(((d - r.leadinM) % routeM) + offsetM) + noiseM * (random.next() - 0.5), r.leadinM + laps * r.routeM, fromM),
+      });
+      const now = ridden(route({ routeM, leadinM: random.int(0, 60_000) / 100 }), 0.3 + random.next(), 0, 0.2);
+      const earlier = ridden(
+        route({ routeM: routeM + random.int(-24, 24), leadinM: random.int(0, 60_000) / 100 }), 0.4 + random.next(),
+        random.pick([0, 20 * random.int(-20, 20), random.int(-600, 600)]), random.pick([0, 1, 6, 25]), random.pick([0, 0, 300]),
+      );
+
+      const mine = buildCourse(now, [])?.lap as AltitudeTrack;
+      const best = tryEach(mine, earlier);
+      const laid = best !== undefined && best.rmsM <= 2.5;
+      const leftOut = best !== undefined && best.rmsM > 5;
+      const c = buildCourse(now, [earlier]);
+      expect(c).toMatchObject({ rides: leftOut ? 1 : 2, checkedM: laid ? best.overlapM : 0 });
+      // Where this ride has not been yet, the road is the one of the earlier ride at that place.
+      const laps = leftOut ? [] : lapPasses(earlier.track, earlier.route.leadinM, earlier.route.routeM, laid ? best.shiftM : 0);
+      const ahead = mine.altM.flatMap((a, i) => (Number.isNaN(a) ? [i] : []));
+      expect(ahead.map((i) => c?.lap.altM[i])).toEqual(ahead.map((i) => {
+        const known = laps.flatMap((lap) => trackAt(lap, i * 20) ?? []);
+        return known.reduce((sum, a) => sum + a, 0) / known.length;
+      }));
+    });
+  });
+
+  it("reads an earlier ride once to lay it, not once for each place it can take", () => {
+    let read = 0;
+    const altM = new Proxy(pastFull.track.altM, { get: (target, key) => { read += 1; return Reflect.get(target, key); } });
+    const c = buildCourse({ route: route(), track: track((d) => loopRideAltitude(d), LEADIN_M + 5000) }, [{ route: route(), track: { ...pastFull.track, altM } }]);
+    expect(c?.checkedM).toBeGreaterThanOrEqual(4000);
+    expect(read).toBeLessThan(10 * altM.length);
   });
 
   it("leaves out an earlier ride whose altitude is another road", () => {
