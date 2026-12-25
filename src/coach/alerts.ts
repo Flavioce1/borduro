@@ -344,7 +344,10 @@ function reserveLowText(f: AlertFrame, level: number): string {
   return fr ? `${head} ${rideWatts} W max sur les ${minutes} prochaines minutes.` : `${head} ${rideWatts} W max for the next ${minutes} minutes.`;
 }
 
-/** The reserve climbed back after a hard effort: the rider can go again. Never while a warning sign is on. */
+/**
+ * The reserve climbed back after a hard effort: the rider can go again. Never while a warning sign is on, and a rider
+ * who stopped pedalling hears it when they start again, if they do.
+ */
 export function reserveBackRule(): AlertRule {
   let dipped = false;
   return {
@@ -359,6 +362,7 @@ export function reserveBackRule(): AlertRule {
       }
       // Held back by another alert, it would come in the middle of the next attack, just before "reserve under 50%".
       if ((f.live.powerW ?? 0) > GONE_AGAIN * f.model.cp) return undefined;
+      if (f.live.avg30sW === 0) return undefined;
       return {
         id: `reserve-back-${RESERVE_BACK}`,
         priority: PRIORITY.reserveBack,

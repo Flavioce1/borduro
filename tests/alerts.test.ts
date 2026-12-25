@@ -177,6 +177,14 @@ describe("reserve back", () => {
     expect(r.ride(600, { pct: 70, progress: arrived })).toEqual([]);
   });
 
+  it("does not send off again a rider who stopped, until they pedal", () => {
+    const r = new Ride();
+    r.ride(5, { pct: 30 });
+    const stopped = { powerW: 0, avg30sW: 0, avg3minW: 80, avg5minW: 150, hr: 110 };
+    expect(r.ride(600, { pct: 70, live: stopped })).toEqual([]);
+    expect(rules(r.ride(5, { pct: 70 }))).toEqual(["reserve-back-60"]);
+  });
+
   it("says nothing when the reserve never dipped", () => {
     const r = new Ride();
     r.ride(5, { pct: 45 });
