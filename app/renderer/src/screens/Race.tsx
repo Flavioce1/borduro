@@ -256,8 +256,8 @@ export function Race({
   const powerNow = screen?.powerW ?? power.value;
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
-  // Read on a game's screen, the power may never come: nothing is then known of the reserve.
-  const reserve = otherGame && engine.session.startT === undefined ? undefined : engine.session.balancePercent;
+  // Outside Zwift, the power may never come: nothing is then known of the reserve.
+  const reserve = (otherGame || engine.sensorsOnly) && engine.session.startT === undefined ? undefined : engine.session.balancePercent;
   const title = alert ? alertTitle(alert.rule)
     : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
   const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
@@ -610,9 +610,11 @@ export function Race({
             </div>
             {riders.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                {engine.game && otherGame
-                  ? t("Borduro does not see the other riders in {game}.", { game: GAME_NAMES[engine.game] })
-                  : t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
+                {engine.sensorsOnly
+                  ? t("Borduro sees no game on this computer, so no other riders either.")
+                  : engine.game && otherGame
+                    ? t("Borduro does not see the other riders in {game}.", { game: GAME_NAMES[engine.game] })
+                    : t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
               </p>
             ) : (
               <div>

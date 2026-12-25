@@ -201,6 +201,29 @@ describe("the numbers of a race read on screen", () => {
   });
 
   it.each([
+    ["en", "how far is left?", "No answer: no power reading.", [
+      ["what's ahead?", "Road ahead unknown: I see no game on this computer."],
+      ["how strong are the riders around me?", "No answer: I see no game on this computer, so no other riders either."],
+    ]],
+    ["fr", "il reste combien de kilomètres ?", "Pas de réponse : aucune mesure de puissance.", [
+      ["qu'est-ce qui arrive ?", "Route inconnue : je ne vois aucun jeu sur cet ordinateur."],
+      ["les coureurs autour sont forts ?", "Pas de réponse : je ne vois aucun jeu sur cet ordinateur, donc pas les autres coureurs."],
+    ]],
+  ] as const)("does not answer as in Zwift when no game is seen (%s)", async (language, distance, noPower, answers) => {
+    setLanguage(language);
+    await connect("power");
+    const engine = race();
+    expect((await engine.ask(distance)).quickText).toBe(noPower);
+    for (let s = 0; s < 60; s++) {
+      trainer.onValue("power", 210);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(engine.game).toBeUndefined();
+    for (const [question, answer] of answers) expect((await engine.ask(question)).quickText).toBe(answer);
+    engine.stop();
+  });
+
+  it.each([
     ["en", "how far is left?", "No answer: no power reading."],
     ["fr", "il reste combien de kilomètres ?", "Pas de réponse : aucune mesure de puissance."],
   ] as const)("speaks of no reserve and no power to hold when no power was ever read (%s)", async (language, question, answer) => {

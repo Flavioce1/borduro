@@ -254,6 +254,11 @@ export class RaceEngine {
     return this.weightKg;
   }
 
+  /** No game was seen so far: nothing tells the distance, the road nor the other riders. */
+  get sensorsOnly(): boolean {
+    return !this.game && this.source.kind === "sensors";
+  }
+
   /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). A game that was not seen is never named. */
   sourceLabel(): string {
     if (this.isTour) return t("Demo · made-up race");
@@ -662,7 +667,7 @@ export class RaceEngine {
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
       ...(this.game && this.game !== "zwift" && { game: this.game }),
-      ...(!this.game && this.source.kind === "sensors" && { sensorsOnly: true }),
+      ...(this.sensorsOnly && { sensorsOnly: true }),
       ...(this.mode === "ride" && { mode: "ride" as const }),
       summary: roundSummary(this.session.summary()),
       ...(this.bonked !== undefined && { bonked: this.bonked }),
@@ -709,6 +714,7 @@ export class RaceEngine {
       course: this.courseContext(),
       rivals: this.rivalsSnapshot,
       ...(this.game && this.game !== "zwift" && { otherGame: GAME_NAMES[this.game] }),
+      sensorsOnly: this.sensorsOnly,
       targetRiderId,
       nowMs: now,
       defaultDeltaW: this.attackDeltaW,

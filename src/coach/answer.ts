@@ -70,6 +70,8 @@ export interface AnswerContext {
   rivals?: RivalsSnapshot;
   /** Name of the game when it is not Zwift: its courses and its other riders are not known. */
   otherGame?: string;
+  /** No game was seen: nothing tells where the rider is, nor who is around. */
+  sensorsOnly?: boolean;
   /** ID of a selected rider (e.g. a click on a row of the Peloton table). */
   targetRiderId?: string;
   nowMs?: number;
@@ -128,9 +130,10 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
   // Read both ways: "He looks fine. Chest hurts." is two sentences, "I feel. Dizzy." is one cut in two.
   if (saysUnwell(readable(question)) || saysUnwell(readableQuestion(question))) return { kind: "alone", text: unwellText(ctx.language ?? "en") };
   const s = readSituation(question, ctx);
-  // These two can do without a power reading. Read on a game's screen, though, it may never have come: the reserve,
-  // which every figure of a free answer comes from, is then not known.
-  if (s.q.intent === "unknown" && !(ctx.otherGame && ctx.power.status === "missing")) return answerFree(s);
+  // These two can do without a power reading. Outside Zwift, though, it may never have come: the reserve, which every
+  // figure of a free answer comes from, is then not known.
+  const noReserve = (ctx.otherGame !== undefined || ctx.sensorsOnly === true) && ctx.power.status === "missing";
+  if (s.q.intent === "unknown" && !noReserve) return answerFree(s);
   if (s.q.intent === "ahead") return answerAhead(s);
   if (!s.powerOk) {
     return refuse(s.fr ? `Pas de réponse : ${describe(ctx.power, s.language)}.` : `No answer: ${describe(ctx.power, s.language)}.`);
@@ -276,10 +279,11 @@ function answerAhead(s: Situation): Prepared {
     ? buildAheadFacts(course, { ...(s.mode === "race" && finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
     : undefined;
   if (!facts) {
-    const { otherGame } = s.ctx;
+    const { otherGame, sensorsOnly } = s.ctx;
     if (otherGame) {
       return refuse(s.fr ? `Route inconnue : je ne connais pas les parcours de ${otherGame}.` : `Road ahead unknown: I do not know the courses of ${otherGame}.`);
     }
+    if (sensorsOnly) return refuse(s.fr ? "Route inconnue : je ne vois aucun jeu sur cet ordinateur." : "Road ahead unknown: I see no game on this computer.");
     return refuse(
       s.fr
         ? "Route inconnue : je n'ai pas encore de sortie sur ce parcours pour en connaître le profil."
@@ -315,9 +319,16 @@ function answerHold(s: Situation, powerNow: number): Prepared {
 
 /** Questions about the other riders: they all need fresh rider data. */
 function answerRivals(s: Situation, powerNow: number): Prepared {
-  const { rivals, nowMs, otherGame } = s.ctx;
+  const { rivals, nowMs, otherGame, sensorsOnly } = s.ctx;
   if (otherGame) {
     return refuse(s.fr ? `Pas de réponse : je ne vois pas les autres coureurs dans ${otherGame}.` : `No answer: I cannot see the other riders in ${otherGame}.`);
+  }
+  if (sensorsOnly) {
+    return refuse(
+      s.fr
+        ? "Pas de réponse : je ne vois aucun jeu sur cet ordinateur, donc pas les autres coureurs."
+        : "No answer: I see no game on this computer, so no other riders either.",
+    );
   }
   const now = nowMs ?? Date.now();
   if (!rivals || now - rivals.updatedAtMs > RIVALS_STALE_MS) {
