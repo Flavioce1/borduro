@@ -69,6 +69,10 @@ export interface AnswerContext {
   course?: CourseContext;
   /** Nearby riders read live (Sauce or replay), kept in memory only. */
   rivals?: RivalsSnapshot;
+  /** Name of the game when it is not Zwift: its courses and its other riders are not known. */
+  otherGame?: string;
+  /** No game was seen: nothing tells where the rider is, nor who is around. */
+  sensorsOnly?: boolean;
   /** ID of a selected rider (e.g. a click on a row of the Peloton table). */
   targetRiderId?: string;
   nowMs?: number;
@@ -155,8 +159,10 @@ const withoutVerdict = (text: string) => text.replace(/(?:Yes|Partly|No|Oui|Limi
 
 function answerTo(s: Situation): Prepared {
   const { ctx } = s;
-  // These two can do without a power reading.
-  if (s.q.intent === "unknown") return answerFree(s);
+  // These two can do without a power reading. Outside Zwift, though, it may never have come: the reserve, which every
+  // figure of a free answer comes from, is then not known.
+  const noReserve = (ctx.otherGame !== undefined || ctx.sensorsOnly === true) && ctx.power.status === "missing";
+  if (s.q.intent === "unknown" && !noReserve) return answerFree(s);
   if (s.q.intent === "ahead") return answerAhead(s);
   if (!s.powerOk) {
     return refuse(s.fr ? `Pas de réponse : ${describe(ctx.power, s.language)}.` : `No answer: ${describe(ctx.power, s.language)}.`);
@@ -319,6 +325,11 @@ function answerAhead(s: Situation): Prepared {
     ? buildAheadFacts(course, { ...(finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
     : undefined;
   if (!course || !facts) {
+    const { otherGame, sensorsOnly } = s.ctx;
+    if (otherGame) {
+      return refuse(s.fr ? `Parcours inconnu : je ne connais pas ceux de ${otherGame}.` : `Road ahead unknown: I do not know the courses of ${otherGame}.`);
+    }
+    if (sensorsOnly) return refuse(s.fr ? "Parcours inconnu : je ne vois aucun jeu sur cet ordinateur." : "Road ahead unknown: I see no game on this computer.");
     return refuse(
       s.fr
         ? "Parcours inconnu : je n’ai pas encore de sortie ici pour en connaître le profil."
@@ -375,7 +386,17 @@ function spanOf({ durationS = 0, durationAssumed }: HoldFacts, { q, fr, remainin
 
 /** Questions about the other riders: they all need fresh rider data. */
 function answerRivals(s: Situation, powerNow: number): Prepared {
-  const { rivals, nowMs } = s.ctx;
+  const { rivals, nowMs, otherGame, sensorsOnly } = s.ctx;
+  if (otherGame) {
+    return refuse(s.fr ? `Pas de réponse : je ne vois pas les autres coureurs dans ${otherGame}.` : `No answer: I cannot see the other riders in ${otherGame}.`);
+  }
+  if (sensorsOnly) {
+    return refuse(
+      s.fr
+        ? "Pas de réponse : je ne vois aucun jeu sur cet ordinateur, donc pas les autres coureurs."
+        : "No answer: I see no game on this computer, so no other riders either.",
+    );
+  }
   const now = nowMs ?? Date.now();
   if (!rivals || now - rivals.updatedAtMs > RIVALS_STALE_MS) {
     return refuse(
@@ -528,11 +549,11 @@ function hrLost(live: LiveFacts, language: Language): string {
 function describe(r: Reading, language: Language): string {
   if (language === "fr") {
     if (r.status === "missing") return "aucune mesure de puissance";
-    if (r.status === "stale") return `signal de puissance perdu depuis ${fmtDuration((r.ageMs ?? 0) / 1000, "fr")}`;
+    if (r.status === "stale") return `${r.onScreen ? "la puissance du jeu n’est plus lue" : "signal de puissance perdu"} depuis ${fmtDuration((r.ageMs ?? 0) / 1000, "fr")}`;
     return `puissance impossible (${Math.round(r.lastRaw ?? 0)} W)`;
   }
   if (r.status === "missing") return "no power reading";
-  if (r.status === "stale") return `power lost for ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
+  if (r.status === "stale") return `${r.onScreen ? "the game's power has not been read" : "power lost"} for ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
   return `implausible power (${Math.round(r.lastRaw ?? 0)} W)`;
 }
 
