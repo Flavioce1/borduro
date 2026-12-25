@@ -106,9 +106,13 @@ const ASKS =
 const UNFINISHED = /^(?:if|si)\b|\b(?:(?:how|what(?:'s)?|which|quel\w*|combien|comment)(?: [\w']+){0,2}|i|je|we|to|the|le|les|do|did|will|or|ou)\W*$/;
 /** "Do I go? They look tired.": the scene comes after the question, and is put back before it. */
 const SCENE_LAST = /^(.*\?) ([^?]+)$/;
+/** After a question and without a question mark of its own, "I'm tired." asks nothing. */
+const SAYS = /^(?:i|je|j)\b/;
+const isScene = (scene: string, question: string) =>
+  SAYS.test(scene) ? ASKS.test(question) || !UNFINISHED.test(question) : ASKS.test(question) && !ASKS.test(scene);
 function joinPieces(text: string): string {
   const [, question, scene] = text.match(SCENE_LAST) ?? [];
-  if (question && scene && ASKS.test(question) && !ASKS.test(scene)) return joinPieces(`${scene.replace(/[.!]*$/, ".")} ${question}`);
+  if (question && scene && isScene(scene, question)) return `${scene.replace(/[.!]*$/, ".")} ${joinPieces(question)}`;
   if (text.split(" ").length > ONE_BREATH) return text;
   return text.split(/(?<=[.?!]) /).reduce((said, next) => {
     const twoSentences = ASKS.test(next) && !UNFINISHED.test(said);

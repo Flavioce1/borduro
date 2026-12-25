@@ -147,6 +147,21 @@ describe("parseQuestion", () => {
     expect(parseQuestion("How hard can I go? For 5 minutes.")).toMatchObject({ intent: "hold", durationS: 300 });
   });
 
+  it("reads the question when the rider says after it how they are, or what they see", () => {
+    const attack = [
+      "Can I attack? I'm tired.", "Can I attack? I feel good.", "Do I sprint? I still have legs.", "Should I go now? I've got nothing left.",
+      "Can I attack? I think he's cooked.", "J'attaque ? Je suis cuit.", "J'y vais ? J'ai plus de jambes.", "Je sprinte ? Je me sens bien.",
+      "J'attaque ? Je crois qu'ils sont cuits.",
+    ];
+    for (const q of attack) expect(parseQuestion(q), q).toEqual({ intent: "attack" });
+    for (const q of ["Do I follow? I'm cooked.", "Je fais le pont ? J'ai mal aux jambes."]) expect(parseQuestion(q), q).toEqual({ intent: "bridge" });
+    for (const q of ["Can I hold this? I'm dying.", "Je tiens ça ? Je suis fatigué."]) expect(parseQuestion(q), q).toEqual({ intent: "hold" });
+    for (const q of ["How far to the top? I'm tired.", "C'est encore loin ? Je suis cuit."]) expect(parseQuestion(q), q).toEqual({ intent: "ahead" });
+    expect(parseQuestion("Marie est forte ? Je suis cuit.").intent).toBe("rival");
+    // Cut before its end, the question goes on in the second sentence.
+    expect(parseQuestion("How long? I can hold this for.").intent).toBe("hold");
+  });
+
   it("takes waiting for the sprint for an attack to time, waiting for riders for a group question", () => {
     for (const q of ["should I wait for the sprint?", "wait for the final climb?", "do I wait for the last kilometer?", "j'attends le sprint ?", "j'attends la dernière bosse ?", "j'attaque ou j'attends la montée ?"]) {
       expect(parseQuestion(q).intent, q).toBe("attack");
