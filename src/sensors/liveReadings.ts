@@ -18,6 +18,8 @@ export interface Reading {
   ageMs?: number;
   /** A game file is still updating normally, even when its last number is too old to display. */
   fileActive?: boolean;
+  /** Read on the game's screen: once stale, it is the game that is no longer read, not a sensor that is lost. */
+  onScreen?: boolean;
 }
 
 /** Physiological bounds and the longest allowed time without a new reading. */
@@ -27,6 +29,9 @@ export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number 
   cadence: { min: 0, max: 200, staleMs: 4000 },
 };
 
+/** A picture of the game can take seconds to read, or not be read at all: a number read there is used for longer. */
+export const SCREEN_STALE_MS = 5000;
+
 /** Whether a value is physically plausible for this metric. */
 export function inRange(metric: Metric, value: number): boolean {
   const { min, max } = LIMITS[metric];
@@ -34,11 +39,15 @@ export function inRange(metric: Metric, value: number): boolean {
 }
 
 export class LiveReadings {
-  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number; staleMs: number }>();
+  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number; onScreen?: true }>();
 
-  /** `staleMs`: how long the value can be used, when its source is slower than a sensor. */
-  set(metric: Metric, value: number, nowMs: number, fileUntilMs?: number, staleMs = LIMITS[metric].staleMs): void {
-    this.last.set(metric, { value, atMs: nowMs, fileUntilMs, staleMs });
+  set(metric: Metric, value: number, nowMs: number, fileUntilMs?: number): void {
+    this.last.set(metric, { value, atMs: nowMs, fileUntilMs });
+  }
+
+  /** A number read on the game's screen, in a picture taken at `atMs`. */
+  setOnScreen(metric: Metric, value: number, atMs: number): void {
+    this.last.set(metric, { value, atMs, onScreen: true });
   }
 
   /** Forgets a metric: it reads as missing until a new value arrives. */
@@ -53,9 +62,12 @@ export class LiveReadings {
     if (!inRange(metric, entry.value)) {
       return { status: "aberrant", lastRaw: entry.value, ageMs };
     }
-    const file = entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs ? { fileActive: true } : {};
-    if (ageMs > entry.staleMs) return { status: "stale", lastRaw: entry.value, ageMs, ...file };
-    return { status: "ok", value: entry.value, lastRaw: entry.value, ageMs, ...file };
+    const source = {
+      ...(entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs && { fileActive: true }),
+      ...(entry.onScreen && { onScreen: true }),
+    };
+    if (ageMs > (entry.onScreen ? SCREEN_STALE_MS : LIMITS[metric].staleMs)) return { status: "stale", lastRaw: entry.value, ageMs, ...source };
+    return { status: "ok", value: entry.value, lastRaw: entry.value, ageMs, ...source };
   }
 
   snapshot(nowMs: number): Record<Metric, Reading> {

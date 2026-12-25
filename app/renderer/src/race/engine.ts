@@ -18,7 +18,7 @@ import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import { inRange, LiveReadings, type Metric } from "../../../../src/sensors/liveReadings";
+import { inRange, LiveReadings, SCREEN_STALE_MS } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
 import type { GapUnavailable, RaceInProgress, RaceJournal, ResumeMessage, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
@@ -68,8 +68,6 @@ export interface AlertEntry {
 }
 
 /** The alert rules look at the ride this often. */
-/** Numbers read on the game's screen are shown for this long; they come about once a second. */
-const SCREEN_FRESH_MS = 5000;
 const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
 const AUTOSAVE_TICK_MS = 1000;
@@ -276,7 +274,7 @@ export class RaceEngine {
 
   /** The numbers on the game's screen, undefined when it is not read or no longer is. */
   onScreen(now: number): ScreenReading | undefined {
-    return this.lastScreen && now - this.lastScreen.atMs <= SCREEN_FRESH_MS ? this.lastScreen : undefined;
+    return this.lastScreen && now - this.lastScreen.atMs <= SCREEN_STALE_MS ? this.lastScreen : undefined;
   }
 
   groupAheadSummary(): string | undefined {
@@ -434,18 +432,16 @@ export class RaceEngine {
       }, Date.now());
     }
     const t = this.clock.now() - Math.max(0, Date.now() - r.atMs) / 1000;
-    // A picture can take seconds to read, or not be read at all: used for as long as the window shows them.
-    const set = (metric: Metric, value: number) => this.readings.set(metric, value, r.atMs, undefined, SCREEN_FRESH_MS);
     if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
       this.lastScreenPowerMs = r.atMs;
-      set("power", r.powerW);
+      this.readings.setOnScreen("power", r.powerW, r.atMs);
       this.session.addPower(r.powerW, t, true);
     }
     if (r.cadence) this.cadenceOnScreen = true;
-    if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) set("cadence", r.cadence);
+    if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) this.readings.setOnScreen("cadence", r.cadence, r.atMs);
     // 0: the game has no heart rate sensor.
     if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
-      set("hr", r.hr);
+      this.readings.setOnScreen("hr", r.hr, r.atMs);
       this.session.addHr(r.hr, t);
     }
   }
@@ -570,6 +566,7 @@ export class RaceEngine {
         balanceJ: this.session.balanceJ,
         live,
         fileActive: { power: power.fileActive, hr: hr.fileActive },
+        onScreen: { power: power.onScreen, hr: hr.onScreen },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
         ...(course && { course }),

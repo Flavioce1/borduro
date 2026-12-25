@@ -393,6 +393,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{game} live": "{game} en direct",
   "{game} live · screen": "{game} en direct · écran",
   "{game} · not read": "{game} · non lu",
+  "Not read": "Non lu",
   "Show its numbers": "Afficher ses chiffres",
   "Show the same numbers as the game": "Afficher les mêmes chiffres que le jeu",
   "Reads the game's window on this computer, no picture is sent. Rouvy and MyWhoosh forbid robots and data extraction, without mentioning this use: it is your choice.":

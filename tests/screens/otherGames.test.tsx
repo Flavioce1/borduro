@@ -71,6 +71,8 @@ describe("a race read on the screen of another game", () => {
     await wait(20);
     expect(live("Speed")).toHaveTextContent("—km/h");
     expect(top()).toHaveTextContent("MyWhoosh · not read");
+    expect(live("Heart rate")).toHaveTextContent("Not read");
+    expect(screen.getByRole("region", { name: "Key measures" })).toHaveTextContent("Power · 30 s—WNot read");
     expect(top()).toHaveTextContent("Remaining≈ 19.4kmDistance≈ 0.6km");
     await show({ distanceM: 640, speedKmh: 38 });
     expect(live("Speed")).toHaveTextContent("38km/h");

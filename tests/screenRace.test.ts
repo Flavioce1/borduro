@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SensorEvents } from "../app/renderer/src/ble/sensors";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import { connect, disconnect, liveReadings } from "../app/renderer/src/race/liveSensors";
+import { setLanguage } from "../app/shared/i18n";
 import type { ScreenStatus } from "../app/shared/screen";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
 import { WBalanceTracker } from "../src/engine/wBalance";
@@ -38,17 +39,19 @@ describe("the numbers of a race read on screen", () => {
         onRivals: () => () => undefined,
         onCourse: () => () => undefined,
         getLiveGame: async () => ({}),
+        phrase: async () => ({ error: "No model in the tests", ms: 0 }),
       },
     });
   });
   afterEach(() => {
     disconnect("power");
+    setLanguage("en");
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  const race = (raceDistanceM = 40_000) => {
-    const engine = new RaceEngine(model, raceDistanceM, { kind: "sensors" }, () => undefined);
+  const race = (raceDistanceM = 40_000, alerts = false) => {
+    const engine = new RaceEngine(model, raceDistanceM, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", alerts);
     engine.start();
     return engine;
   };
@@ -92,6 +95,29 @@ describe("the numbers of a race read on screen", () => {
     vi.advanceTimersByTime(200);
     expect(status()).toEqual(["stale", "stale", "stale"]);
     expect(engine.onScreen(Date.now())).toBeUndefined();
+    engine.stop();
+  });
+
+  it.each([
+    ["en", "The game's power is no longer read: the numbers are paused.", "Power is back: the numbers are live again.", "No answer: the game's power has not been read for 20 s."],
+    ["fr", "La puissance du jeu n’est plus lue : les chiffres sont en pause.", "La puissance est revenue : les chiffres repartent.", "Pas de réponse : la puissance du jeu n'est plus lue depuis 20 s."],
+  ] as const)("says that the game is no longer read, not that a sensor is lost (%s)", async (language, unread, back, answer) => {
+    setLanguage(language);
+    const engine = race(40_000, true);
+    const ride = (seconds: number) => {
+      for (let s = 0; s < seconds; s++) {
+        onScreen(reading());
+        vi.advanceTimersByTime(1000);
+      }
+    };
+    ride(30);
+    // The game's window is minimized for two minutes.
+    vi.advanceTimersByTime(19_000);
+    expect((await engine.ask(language === "fr" ? "je peux attaquer ?" : "can I attack?")).quickText).toBe(answer);
+    vi.advanceTimersByTime(101_000);
+    ride(60);
+    // One cause, one alert: the heart rate was read in the same window.
+    expect(engine.alerts.map((a) => a.text)).toEqual([unread, back]);
     engine.stop();
   });
 

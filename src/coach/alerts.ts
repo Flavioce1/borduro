@@ -38,6 +38,8 @@ export interface AlertInput {
   live: LiveFacts;
   /** Normal gaps between FIT writes hide stale values but do not mean the file stopped updating. */
   fileActive?: Partial<Record<"power" | "hr", boolean>>;
+  /** Read on the game's screen: a lost value means that the game is no longer read, not that a sensor failed. */
+  onScreen?: Partial<Record<"power" | "hr", boolean>>;
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
@@ -392,14 +394,16 @@ export function cautionRule(): AlertRule {
   };
 }
 
-const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back" | "fileBack", Record<Language, string>>> = {
+const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "unread" | "back" | "fileBack", Record<Language, string>>> = {
   power: {
     lost: { en: "Power signal lost: the numbers are paused.", fr: "Signal de puissance perdu : les chiffres sont en pause." },
+    unread: { en: "The game's power is no longer read: the numbers are paused.", fr: "La puissance du jeu n’est plus lue : les chiffres sont en pause." },
     fileBack: { en: "Recorded power is available again.", fr: "La puissance enregistrée est de nouveau disponible." },
     back: { en: "Power is back: the numbers are live again.", fr: "La puissance est revenue : les chiffres repartent." },
   },
   hr: {
     lost: { en: "Heart rate signal lost.", fr: "Signal cardio perdu." },
+    unread: { en: "The game's heart rate is no longer read.", fr: "Le cardio du jeu n’est plus lu." },
     fileBack: { en: "Recorded heart rate is available again.", fr: "Le cardio enregistré est de nouveau disponible." },
     back: { en: "Heart rate is back.", fr: "Le cardio est revenu." },
   },
@@ -422,8 +426,11 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
       if (lost) {
         okSince = undefined;
         lostSince ??= f.nowS;
+        // The power was read in the same window: its alert says it for both.
+        if (signal === "hr" && f.onScreen?.hr && f.onScreen.power && f.live.lost?.includes("power")) return undefined;
         if (lostHandled || f.nowS - lostSince < SIGNAL_CONFIRM_S) return undefined;
-        return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal].lost[f.language] };
+        const text = SIGNAL_TEXT[signal][f.onScreen?.[signal] ? "unread" : "lost"][f.language];
+        return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text };
       }
       lostSince = undefined;
       if (!file && !ok) return undefined;

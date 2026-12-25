@@ -455,11 +455,11 @@ function withCaution(text: string, caution: Caution | undefined, language: Langu
 function describe(r: Reading, language: Language): string {
   if (language === "fr") {
     if (r.status === "missing") return "aucune mesure de puissance";
-    if (r.status === "stale") return `puissance perdue depuis ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
+    if (r.status === "stale") return `${r.onScreen ? "la puissance du jeu n'est plus lue" : "puissance perdue"} depuis ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
     return `puissance aberrante (${Math.round(r.lastRaw ?? 0)} W)`;
   }
   if (r.status === "missing") return "no power reading";
-  if (r.status === "stale") return `power lost for ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
+  if (r.status === "stale") return `${r.onScreen ? "the game's power has not been read" : "power lost"} for ${fmtDuration((r.ageMs ?? 0) / 1000)}`;
   return `implausible power (${Math.round(r.lastRaw ?? 0)} W)`;
 }
 
