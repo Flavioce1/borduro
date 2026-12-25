@@ -133,6 +133,58 @@ describe("rivals and groups (phase 4)", () => {
     expect(clusterRivals(nearby.filter((r) => r.gapS > 0)).closestBehind).toBeUndefined();
   });
 
+  it("answers about the rider clicked in the table, whatever their name does to the question", () => {
+    const base = { model: { cp: 260, wPrime: 22000 }, power: { status: "ok" as const, value: 245 }, balanceJ: 19000, weightKg: 70, nowMs: 1000 };
+    // Read as words of a question, these names make it about the reserve, about nothing known, or about the group.
+    for (const firstName of ["Ben", "Rain", "Peloton", "Øyvind", "Иван"]) {
+      const rivals = { updatedAtMs: 1000, source: "sauce" as const, nearby: [...nearby, { id: "6", name: firstName, firstName, gapS: 9, powerW: 333 }] };
+      for (const [language, question] of [["en", `how strong is ${firstName}?`], ["fr", `quel est l'état de forme de ${firstName} ?`]] as const) {
+        const answer = prepareAnswer(question, { ...base, language, rivals, targetRiderId: "6" });
+        expect(answer.kind === "ready" && answer.request.kind, question).toBe("rival");
+        expect(answer.kind === "ready" && answer.quickText, question).toContain("333 W");
+      }
+    }
+  });
+
+  it("does not take a rider without a name, shown as \"Rider\", for the one asked about", () => {
+    const base = { model: { cp: 260, wPrime: 22000 }, power: { status: "ok" as const, value: 245 }, balanceJ: 19000, weightKg: 70, nowMs: 1000 };
+    const said = (question: string, name: string) => {
+      const rivals = { updatedAtMs: 1000, source: "sauce" as const, nearby: [{ id: "6", name, gapS: -40, powerW: 111 }, ...nearby] };
+      const answer = prepareAnswer(question, { ...base, rivals });
+      return answer.kind === "ready" ? answer.quickText : answer.text;
+    };
+    // Alice, the closest ahead, not the unnamed rider 40 s behind who comes first in the list.
+    expect(said("is the rider ahead strong?", "Rider")).toContain("300 W");
+    expect(said("le coureur devant est fort ?", "Coureur")).toContain("300 W");
+    expect(said("How strong is Lena?", "Lena")).toContain("111 W");
+  });
+
+  it("finds the rider named by their last name, and the right one of two who share a first name", () => {
+    const base = { model: { cp: 260, wPrime: 22000 }, power: { status: "ok" as const, value: 245 }, balanceJ: 19000, weightKg: 70, nowMs: 1000 };
+    const rivals = {
+      updatedAtMs: 1000,
+      source: "sauce" as const,
+      nearby: [
+        { id: "1", name: "Marie Smith", firstName: "Marie", lastName: "Smith", gapS: 3, powerW: 301 },
+        { id: "2", name: "Marie Dupont", firstName: "Marie", lastName: "Dupont [TBR]", gapS: 8, powerW: 302 },
+        { id: "4", name: "T Lê", firstName: "T", lastName: "Lê", gapS: -30, powerW: 304 },
+        { id: "3", name: "Neil Strong", firstName: "Neil", lastName: "Strong", gapS: -20, powerW: 303 },
+      ],
+    };
+    const said = (question: string) => {
+      const answer = prepareAnswer(question, { ...base, rivals });
+      return answer.kind === "ready" ? answer.quickText : answer.text;
+    };
+    expect(said("Is Dupont strong?")).toContain("302 W");
+    expect(said("Dupont est fort ?")).toContain("302 W");
+    expect(said("How strong is Marie Dupont?")).toContain("302 W");
+    expect(said("How strong is Marie?")).toContain("301 W");
+    expect(said("How strong is Neil?")).toContain("303 W");
+    // "Strong" and "le" are words of the question here, not the riders 20 and 30 s behind.
+    expect(said("is the rider ahead strong?")).toContain("301 W");
+    expect(said("le coureur devant est fort ?")).toContain("301 W");
+  });
+
   it("refuses when rival data is missing or stale", () => {
     const ctx = {
       model: { cp: 260, wPrime: 22000 },

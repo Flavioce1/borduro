@@ -8,7 +8,7 @@ import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
-import { buildFreeFacts, cleanQuestion, mentionsName, withoutRiders, type FreeFacts } from "./free";
+import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
@@ -151,7 +151,13 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
 function readSituation(question: string, ctx: AnswerContext): Situation {
   const language = ctx.language ?? "en";
   const mode: Mode = ctx.mode ?? "race";
-  const q = parseQuestion(question);
+  const parsed = parseQuestion(question);
+  // A row clicked in the table is a question about that rider: their name ("Ben", "Rain") must not change the subject.
+  const q: ParsedQuestion = {
+    ...parsed,
+    ...(ctx.targetRiderId !== undefined && { intent: "rival" }),
+    ...(parsed.overThreshold !== undefined && { targetPower: Math.max(0, Math.round(ctx.model.cp + parsed.overThreshold)) }),
+  };
   const powerAgeS = filePowerAgeS(ctx.power);
   const finish = readFinish(q, ctx, mode);
   const live = liveFactsOf(ctx, mode, finish);
@@ -360,7 +366,7 @@ function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
   const { closestAhead, closestBehind } = clusterRivals(rivals.nearby);
   const target =
     (ctx.targetRiderId ? rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
-    rivals.nearby.find((r) => mentionsName(s.question, [r.name, r.firstName])) ??
+    riderNamed(s.question, rivals.nearby) ??
     (behind ? closestBehind : closestAhead);
   if (!target && behind) return refuse(s.fr ? "Aucun coureur détecté derrière toi." : "No rider detected behind you.");
   if (!target) return refuse(s.fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you.");
