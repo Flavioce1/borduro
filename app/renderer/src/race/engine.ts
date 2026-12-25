@@ -136,6 +136,8 @@ export class RaceEngine {
     alerts = false,
     /** A race saved before a restart, carried on from where it was (see restore). */
     resume?: ResumeMessage,
+    /** An AI phrases the answers (setting); without one, they are the text computed by the code. */
+    phrased = true,
   ) {
     if (alerts) this.monitor = new AlertMonitor();
     this.session = new RaceSession(model);
@@ -157,6 +159,7 @@ export class RaceEngine {
       elapsedS: () => this.elapsedS(),
       onChange,
       save: () => this.autosave("event"),
+      phrased,
     });
     this.exchanges = this.questions.exchanges;
     this.resumed = resume && this.restore(resume);

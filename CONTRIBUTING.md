@@ -19,8 +19,9 @@ npm run server:fake   # coach server with a simulated model
 npm run dev           # desktop app
 ```
 
-Node.js 22 or later is required. No API key is needed for development: the simulated model streams answers built
-from the facts. Use **Try a demo** on the start screen if you have no sensors.
+Node.js 22 or later is required. No API key is needed for development: choose **Borduro server** in **Settings → Coach
+AI** (its address and token are already filled in), and the simulated model streams answers built from the facts. Use
+**Try a demo** on the start screen if you have no sensors.
 
 Voice questions need the `whisper-cli` binary that ships with the app. Build it once with `npm run whisper:build`
 (needs CMake and a C++ compiler, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#3-local-speech-recognition-whispercpp));

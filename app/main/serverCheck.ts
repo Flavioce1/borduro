@@ -28,6 +28,9 @@ export async function checkServer(serverUrl: string, token: string): Promise<{ o
     if (res.status === 401) return { ok: false, message: t("Server reachable, but the access token was rejected.") };
     return { ok: false, message: t("The server returned error {status}.", { status: res.status }) };
   } catch {
-    return { ok: false, message: t("Server unreachable. Is it running (npm run server)?") };
+    return {
+      ok: false,
+      message: t("No server answered at this address. If you do not run a Borduro server yourself, choose “No AI” above: the coach does not need one. If you do, check the address and that it is started (npm run server)."),
+    };
   }
 }
