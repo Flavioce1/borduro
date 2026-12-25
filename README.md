@@ -80,7 +80,7 @@ against ten published studies: [PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
 ## Try it
 
-You need [Node.js](https://nodejs.org) 22 or later. No trainer, no game, no account, no AI key.
+You need [Node.js](https://nodejs.org) 22.15 or later. No trainer, no game, no account, no AI key.
 
 ```bash
 git clone https://github.com/Flavioce1/borduro.git
