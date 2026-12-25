@@ -50,7 +50,7 @@ token `dev-token`). CI builds the image and asks it a question this way on every
 Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlements.mac.plist`.
 
 - **Check the bundle locally:** `npm run pack` (builds `dist/` without creating an installer).
-- **macOS installer (`.dmg` + `.zip`):** `npm run dist:mac`
+- **macOS installers (`.dmg`, one per architecture):** `npm run dist:mac`
   - For Apple notarization: set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and the `Developer ID Application` certificate.
 - **One-click Windows installer (NSIS `.exe` + portable):** `npm run dist:win` (run on Windows or through GitHub Actions `windows-latest`).
 - **What goes into the app:** the built files in `out/`, the notices and the packages' license texts. `node_modules`
@@ -72,15 +72,15 @@ All three first build `whisper-cli` (section 3); packaging stops if the binary f
 
 ### Installing, updating and removing Borduro on Windows
 
-- **Install:** `Borduro Setup <version>.exe` installs for the current Windows user, without administrator rights, in
-  `%LOCALAPPDATA%\Programs\borduro` (about 480 MB), adds shortcuts on the desktop and in the Start menu, then opens
-  Borduro.
+- **Install:** `Borduro-<version>-windows-setup.exe` installs for the current Windows user, without administrator
+  rights, in `%LOCALAPPDATA%\Programs\borduro` (about 480 MB), adds shortcuts on the desktop and in the Start menu, then
+  opens Borduro.
 - **"Windows protected your PC":** the installer is not signed (no certificate yet), so SmartScreen stops a copy
   downloaded with a browser. Click **More info**, then **Run anyway**.
 - **Update:** run the new installer. If Borduro is open, it offers to close it, which saves as its close button does: a
   race under way can be resumed. Settings, races and keys stay. There is no automatic update.
-- **Without installing:** `Borduro <version>.exe` (portable) runs from any folder. It unpacks itself in `%TEMP%` at each
-  start, so its window takes about 10 seconds to show, and it uses the same settings and races as the installed app.
+- **Without installing:** `Borduro-<version>-windows-portable.exe` runs from any folder. It unpacks itself in `%TEMP%` at
+  each start, so its window takes about 10 seconds to show, and it uses the same settings and races as the installed app.
 - **Remove:** Windows Settings → Apps → Installed apps → Borduro → **Uninstall**. The rider's data stays in
   `%APPDATA%\borduro`: settings, races, imported rides, and the voice and speech models (about 280 MB when both are
   downloaded). Installing again finds it all; to remove everything, delete that folder.
@@ -89,6 +89,22 @@ All three first build `whisper-cli` (section 3); packaging stops if the binary f
 
 In CI, `scripts/check-windows-install.mjs` installs, updates and uninstalls with the real installer while Borduro runs,
 and starts the portable version. SmartScreen's message can only be seen on a PC, with a file downloaded by a browser.
+
+### Releasing a version
+
+`.github/workflows/release.yml` builds a release from a commit of `main`. It runs all of CI on it first, so the files
+published are the ones that were checked, and writes their SHA-256 sums.
+
+1. On `main`: the version in `package.json` (and `package-lock.json`) and in `CITATION.cff`, a section for it in
+   `CHANGELOG.md`, and its text in `docs/releases/<version>.md`.
+2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After about half an
+   hour the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
+   Without the box, the same files stay in the workflow run for 30 days, and no draft is made.
+3. Download them **from the draft with a browser**, on a Mac and on a PC that never had Borduro, and follow
+   [INSTALL.md](INSTALL.md) to the letter. macOS and SmartScreen only warn about a file that a browser downloaded: CI
+   cannot see it.
+4. On the draft, **Publish release**: this creates the tag `v<version>` and makes the files public. If something is
+   wrong, delete the draft instead: nothing was public.
 
 ## 3. Local speech recognition (`whisper.cpp`)
 

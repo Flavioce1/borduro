@@ -1,0 +1,94 @@
+name: Release
+
+# Started by hand: Actions, Release, Run workflow. It runs all of CI on the commit, then gathers the installers with their
+# SHA-256 sums. With "draft" ticked, it also puts them in a draft release, which only the repository's owner sees: nothing
+# is public until they press "Publish release" on it. Steps in docs/DEPLOYMENT.md, "Releasing a version".
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Put the files in a draft release (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Said at once rather than after half an hour of building.
+  ready:
+    if: inputs.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that this version can be released
+        run: |
+          version="$(jq -r .version package.json)"
+          missing() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || missing "A release is made from main."
+          [ -f "docs/releases/$version.md" ] || missing "docs/releases/$version.md, the text of the release, is missing."
+          grep -qF "## [$version]" CHANGELOG.md || missing "CHANGELOG.md has no section for $version."
+          grep -qx "version: $version" CITATION.cff || missing "CITATION.cff gives another version than $version."
+
+  ci:
+    needs: ready
+    # "ready" is skipped when no draft is asked for.
+    if: ${{ !cancelled() && !failure() }}
+    uses: ./.github/workflows/ci.yml
+
+  files:
+    needs: ci
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Gather the installers with their SHA-256 sums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n borduro-macOS -D release
+          gh run download "$GITHUB_RUN_ID" -n borduro-Windows -D release
+          version="$(jq -r .version package.json)"
+          cd release
+          # All the files of docs/INSTALL.md, and no other.
+          diff <(ls) <(printf "Borduro-$version-%s\n" mac-arm64.dmg mac-x64.dmg windows-portable.exe windows-setup.exe)
+          sha256sum Borduro-* > SHA256SUMS.txt
+          { echo '```'; cat SHA256SUMS.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: borduro-release
+          retention-days: 30
+          if-no-files-found: error
+          path: release
+
+  draft:
+    needs: files
+    if: ${{ inputs.draft && !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version package.json)"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::A release or a draft v$version already exists. Delete the draft first, or raise the version."
+            exit 1
+          fi
+          gh run download "$GITHUB_RUN_ID" -n borduro-release -D release
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          gh release create "v$version" release/* --draft --target "$GITHUB_SHA" --title "Borduro $version" --notes-file "docs/releases/$version.md"
