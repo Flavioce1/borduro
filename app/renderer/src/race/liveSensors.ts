@@ -2,6 +2,7 @@ import { inRange, LiveReadings, type Metric } from "../../../../src/sensors/live
 import type { FitnessMachineStatus } from "../../../../src/sensors/fitnessMachineStatus";
 import { SENSOR_OF, SensorEventShaper, type LinkEvent } from "../../../../src/sensors/sensorLog";
 import { TrainerStatusLog } from "../../../../src/sensors/trainerGrade";
+import type { BleDeviceChoice } from "../../../shared/api";
 import { t } from "../../../shared/i18n";
 import { connectSensor, type SensorHandle, type SensorKind } from "../ble/sensors";
 
@@ -90,12 +91,31 @@ function push(metric: Metric, value: number) {
   valueListeners.forEach((cb) => cb(metric, value, tS));
 }
 
+/** Chromium looks for a minute, then stops without a word: a sensor that wakes up later would never be listed. */
+const SEARCH_MS = 60_000;
+/** The sensors listed by the search in progress, once its list is open. Kept here: the rider may change screen meanwhile. */
+export let sensorsFound: BleDeviceChoice[] | undefined;
+/** Who ended the search: the rider closed its list, or its time ran out. */
+let searchEndedBy: "rider" | "time" | undefined;
+
+/** Ends the search in progress. */
+export function endSearch(by: "rider" | "time" = "rider"): void {
+  searchEndedBy = by;
+  window.coach.chooseBleDevice("");
+}
+
 /** What to tell the rider when a sensor does not connect; nothing when they closed the list themselves. */
 function connectProblem(error: unknown): string | undefined {
   const message = error instanceof Error ? error.message : String(error);
   // The browser's own errors (in English) are DOMExceptions; the others are already written for the rider.
   if (!(error instanceof DOMException)) return message;
-  if (/cancel/i.test(message)) return undefined;
+  if (/chooser/i.test(message)) {
+    if (searchEndedBy === "rider") return undefined;
+    if (searchEndedBy === "time") return t("No sensor found. Wake it up, check that no other app, phone or bike computer is connected to it, then press Connect again.");
+    // Nobody closed the list: Electron answers this way when Bluetooth is switched off.
+    return t("Bluetooth is off or missing on this computer.");
+  }
+  if (/denied/i.test(message)) return t("Borduro is not allowed to use Bluetooth. On a Mac, allow it in System Settings → Privacy & Security → Bluetooth, then restart Borduro.");
   if (/adapter|not available|disabled/i.test(message)) return t("Bluetooth is off or missing on this computer.");
   return t("The sensor did not answer. Wake it up, check that no other app is using it, then try again.");
 }
@@ -103,8 +123,16 @@ function connectProblem(error: unknown): string | undefined {
 export async function connect(kind: SensorKind): Promise<void> {
   if (links.power.state === "searching" || links.hr.state === "searching") return;
   links[kind] = { state: "searching" };
+  searchEndedBy = undefined;
   changed();
   window.coach.expectBle(kind);
+  const stopListening = window.coach.onBleDevices((devices) => {
+    sensorsFound = devices;
+    changed();
+  });
+  const timeUp = setTimeout(() => {
+    if (!sensorsFound?.length) endSearch("time");
+  }, SEARCH_MS);
   startSensorLog();
   try {
     const handle = await connectSensor(kind, {
@@ -137,6 +165,10 @@ export async function connect(kind: SensorKind): Promise<void> {
     note(t("Could not connect: {error}", { error }));
     const problem = connectProblem(e);
     links[kind] = { state: "idle", ...(problem && { problem }) };
+  } finally {
+    clearTimeout(timeUp);
+    stopListening();
+    sensorsFound = undefined;
   }
   changed();
 }

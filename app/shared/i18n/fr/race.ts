@@ -273,6 +273,10 @@ export const FR_RACE: Readonly<Record<string, string>> = {
     "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
   "Other question": "Autre question",
   "Bluetooth is off or missing on this computer.": "Le Bluetooth est éteint ou absent sur cet ordinateur.",
+  "Borduro is not allowed to use Bluetooth. On a Mac, allow it in System Settings → Privacy & Security → Bluetooth, then restart Borduro.":
+    "Borduro n’a pas le droit d’utiliser le Bluetooth. Sur un Mac, autorise-le dans Réglages Système → Confidentialité et sécurité → Bluetooth, puis relance Borduro.",
+  "No sensor found. Wake it up, check that no other app, phone or bike computer is connected to it, then press Connect again.":
+    "Aucun capteur trouvé. Réveille-le, vérifie qu’aucune autre application, aucun téléphone ni compteur n’y est connecté, puis appuie de nouveau sur Connecter.",
   "The sensor did not answer. Wake it up, check that no other app is using it, then try again.":
     "Le capteur n’a pas répondu. Réveille-le, vérifie qu’aucune autre application ne l’utilise, puis réessaie.",
 };
