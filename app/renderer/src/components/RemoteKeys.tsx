@@ -7,6 +7,7 @@ import type { ShortcutProblem } from "../../../shared/shortcuts";
 import { acceleratorFromKey, isMediaKey, MEDIA_KEYS, sameShortcut, typesText, VOLUME_KEYS } from "../../../shared/shortcuts";
 import { t } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
+import { useMessage } from "../lib/message";
 import { keyLabel, shortcutLabel } from "../shortcuts";
 
 type Role = "remoteVoiceKey" | "remoteStatusKey";
@@ -48,14 +49,14 @@ function noteFor(accelerator: string, result: { ok: boolean; problem?: ShortcutP
 export function RemoteKeys({ settings, onSaved }: { settings: Settings; onSaved: (settings: Settings) => void }) {
   const platform = window.coach.platform;
   const [keys, setKeys] = useState<Record<Role, string>>({ remoteVoiceKey: settings.remoteVoiceKey, remoteStatusKey: settings.remoteStatusKey });
-  const [notes, setNotes] = useState<Partial<Record<Role, Note>>>({});
+  const [notes, setNotes] = useMessage<Partial<Record<Role, Note>>>();
   const [capturing, setCapturing] = useState<Role>();
 
   const choose = async (role: Role, accelerator: string) => {
     setCapturing(undefined);
     const other = keys[role === "remoteVoiceKey" ? "remoteStatusKey" : "remoteVoiceKey"];
     if (accelerator && other && sameShortcut(accelerator, other, platform)) {
-      setNotes((cur) => ({ ...cur, [role]: { text: t("This key is already used by the other button."), warn: true } }));
+      setNotes({ ...notes, [role]: { text: t("This key is already used by the other button."), warn: true } });
       return;
     }
     let note: Note | undefined;
@@ -64,7 +65,7 @@ export function RemoteKeys({ settings, onSaved }: { settings: Settings; onSaved:
       note = noteFor(accelerator, result);
       // A key the system refuses for good is not kept; one waiting for a permission or held by an app for now is.
       if (!result.ok && (result.problem === "invalid" || result.problem === "reserved")) {
-        setNotes((cur) => ({ ...cur, [role]: note }));
+        setNotes({ ...notes, [role]: note });
         return;
       }
     }
@@ -72,9 +73,9 @@ export function RemoteKeys({ settings, onSaved }: { settings: Settings; onSaved:
       const updated = await window.coach.setSettings({ [role]: accelerator });
       setKeys({ remoteVoiceKey: updated.remoteVoiceKey, remoteStatusKey: updated.remoteStatusKey });
       onSaved(updated);
-      setNotes((cur) => ({ ...cur, [role]: note }));
+      setNotes({ ...notes, [role]: note });
     } catch {
-      setNotes((cur) => ({ ...cur, [role]: { text: t("Could not save settings."), warn: true } }));
+      setNotes({ ...notes, [role]: { text: t("Could not save settings."), warn: true } });
     }
   };
 
@@ -96,7 +97,7 @@ export function RemoteKeys({ settings, onSaved }: { settings: Settings; onSaved:
 
   const row = (role: Role, title: string, description: string) => {
     const key = keys[role];
-    const note = notes[role];
+    const note = notes?.[role];
     const id = role === "remoteVoiceKey" ? "remote-voice" : "remote-status";
     return (
       <Field className="gap-2" data-remote-role={id}>

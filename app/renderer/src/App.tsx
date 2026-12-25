@@ -6,6 +6,7 @@ import type { PendingRace, ProfileMessage, RestoreMessage, ResumeMessage, RideMo
 import { setLanguage, t } from "../../shared/i18n";
 import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
+import { useMessage } from "./lib/message";
 import { crossFade } from "./lib/motion";
 import { goToScreenStart } from "./lib/screenStart";
 import { demoRace } from "../../../src/demo/demoRace";
@@ -38,7 +39,7 @@ export function App() {
   /** Looked for on the disk, found or not: until then, the page of a race that crashed could start another over it. */
   const [pendingRead, setPendingRead] = useState(false);
   /** What went wrong with that race, for the rider. */
-  const [pendingError, setPendingError] = useState("");
+  const [pendingError, setPendingError] = useMessage();
   const [resuming, setResuming] = useState(false);
   /** A race to open straight away in the history. */
   const [journalFocus, setJournalFocus] = useState<string>();
@@ -247,7 +248,7 @@ export function App() {
   const resume = async () => {
     if (!profile?.ok || !settings || pending?.kind !== "resumable" || resuming) return;
     setResuming(true);
-    setPendingError("");
+    setPendingError();
     try {
       const message = await window.coach.resumeRace();
       if (!message) throw new Error("No race in progress");
@@ -274,7 +275,7 @@ export function App() {
     try {
       const journal = await window.coach.endPendingRace(action);
       setPending(undefined);
-      setPendingError("");
+      setPendingError();
       if (journal) {
         bumpJournal();
         setJournalFocus(journal.date);
@@ -323,7 +324,8 @@ export function App() {
     if (
       settings?.activitiesDir !== updated.activitiesDir ||
       settings?.safety !== updated.safety ||
-      settings?.profileDays !== updated.profileDays
+      settings?.profileDays !== updated.profileDays ||
+      (settings?.language !== updated.language && profile?.ok === false) // it says why in the former language
     ) {
       loadProfile();
     }

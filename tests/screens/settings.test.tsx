@@ -82,6 +82,17 @@ describe("settings", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
     expect(app.settings).toMatchObject({ theme: "dark", language: "fr" });
   });
+
+  it("keeps nothing said in the former language", async () => {
+    const { rider, coach } = await inSettings({ rivalsEnabled: true }, { getProfile: vi.fn(async () => ({ ok: false as const, error: "No rides found." })) });
+    await rider.click(button("Test"));
+    expect(await screen.findByText("Sauce answers.")).toBeVisible();
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    expect(screen.queryByText("Sauce answers.")).toBeNull();
+    // The reason of the failure is asked for again.
+    expect(coach.getProfile).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("leaving the settings", () => {

@@ -142,6 +142,22 @@ describe("neural voice service", () => {
     expect(voice.resetEngine().engine).toBe("idle");
   });
 
+  it("forgets what failed when the language changes, the reasons being in the former one", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { voice } = service({ init: "error" });
+    await voice.refresh();
+    await voice.synthesize(request);
+    expect(voice.status().engine).toBe("failed");
+    voice.forgetFailures();
+    expect(voice.status()).toEqual({ model: "ready", engine: "idle" });
+    log.mockRestore();
+
+    const cut = new NeuralVoiceService({ modelDir: "/models/test", addonPath: "/addon", fork: () => new FakeWorker({}), isInstalled: async () => false, download: async () => ({ ok: false, error: "The disk is full." }) });
+    await cut.download();
+    cut.forgetFailures();
+    expect(cut.status()).toEqual({ model: "missing", engine: "idle" });
+  });
+
   it("gives up on a worker that never finishes loading", async () => {
     const { voice } = service({ init: "silent" });
     await voice.refresh();

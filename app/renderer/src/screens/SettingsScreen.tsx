@@ -24,6 +24,7 @@ import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { parsePositive } from "../format";
+import { useMessage } from "../lib/message";
 import type { SensorKind } from "../ble/sensors";
 import { configureSfx, playSfx } from "../sfx/sfx";
 
@@ -70,10 +71,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   const screenReader = useScreenReader();
   const [rivalsEnabled, setRivalsEnabled] = useState(settings.rivalsEnabled);
   const [sauceUrl, setSauceUrl] = useState(settings.sauceUrl);
-  const [sauceMessage, setSauceMessage] = useState("");
+  const [sauceMessage, setSauceMessage] = useMessage();
   const voice = useWhisperStatus();
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useMessage();
   const [busy, setBusy] = useState(false);
   const leaveNotice = useRef<HTMLDivElement>(null);
 
@@ -112,7 +113,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   useEffect(() => () => onDirtyChange(false), []);
   // "Settings saved." no longer holds once something changes again.
   useEffect(() => {
-    if (dirty) setMessage((current) => (current === t("Settings saved.") ? "" : current));
+    if (dirty && message === t("Settings saved.")) setMessage();
   }, [dirty]);
   useEffect(() => {
     if (leaving) leaveNotice.current?.focus();

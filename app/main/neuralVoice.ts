@@ -99,6 +99,10 @@ export class VoiceModel {
     return this.status();
   }
 
+  forgetFailure(): void {
+    if (this.state.model === "failed") this.set({ model: "missing", downloadError: undefined });
+  }
+
   /** Downloads the model; a second call while one runs waits for the same download. */
   download(): Promise<ModelStatus> {
     this.downloading ??= (async () => {
@@ -183,6 +187,13 @@ export class NeuralVoiceService {
     this.crashes = 0;
     if (this.state.engine !== "unavailable") this.set({ engine: "idle", engineError: undefined });
     return this.status();
+  }
+
+  /** Their reasons are in the language of the moment: with another one, what failed can be tried again. */
+  forgetFailures(): void {
+    for (const model of this.models.values()) model.forgetFailure();
+    if (this.state.engine === "failed") this.resetEngine();
+    else if (this.state.engineError) this.set({ engineError: undefined });
   }
 
   private ensureStarted(voice: NeuralVoice): Promise<boolean> {

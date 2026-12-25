@@ -440,7 +440,14 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   const before = store.get();
   const after = store.update(patch);
   setLanguage(after.language);
-  if (before.language !== after.language) setMenu();
+  if (before.language !== after.language) {
+    setMenu();
+    // What already failed was told in the former language.
+    voiceInput.changeLanguage();
+    neuralVoice.forgetFailures();
+    pocket.forgetFailures();
+    profileCache = undefined;
+  }
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
