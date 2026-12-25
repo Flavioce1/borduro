@@ -58,6 +58,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Unreadable trainer data: {error}": "Trame home-trainer illisible : {error}",
   "Fitness Machine profile active": "Profil Fitness Machine actif",
   "Unreadable trainer status: {error}": "État du home-trainer illisible : {error}",
+  "message cut short": "message incomplet",
   "Trainer status notifications active": "Notifications d’état du home-trainer actives",
   "This sensor sends neither Cycling Power nor Fitness Machine data.": "Ce capteur n’envoie ni Cycling Power ni Fitness Machine.",
 
