@@ -14,7 +14,7 @@ import { SensorPanel, useSavedDevices } from "../components/Sensors";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { TrainerHero } from "../components/TrainerHero";
 import { AddressField, validAddress } from "../components/AddressField";
-import { aiAddressValid, aiFieldsOf, CoachAiPanel } from "../components/CoachAiPanel";
+import { aiAddressValid, aiFieldsOf, CoachAiPanel, type AiFields } from "../components/CoachAiPanel";
 import { StravaPanel } from "../components/StravaPanel";
 import { TypedBestsField, useTypedBests } from "../components/TypedBests";
 import { VoicePicker } from "../components/VoicePicker";
@@ -379,13 +379,13 @@ function StravaStep(props: { status?: StravaStatusMessage; onChange: (s: StravaS
 function SensorsStep() {
   return (
     <div className="grid gap-3">
-      <Hint>{t("Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, alongside Zwift.")}</Hint>
+      <Hint>{t("Optional: connect your power meter or smart trainer, and your heart rate strap. Borduro only reads them, with or without a game.")}</Hint>
       <SensorPanel />
     </div>
   );
 }
 
-function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok: boolean) => void }) {
+function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested: (ok?: boolean) => void }) {
   const [ai, setAi] = useState(() => aiFieldsOf(settings));
 
   useEffect(() => {
@@ -410,7 +410,13 @@ function CoachStep({ settings, save, onSaver, onTested }: StepProps & { onTested
     }
   };
 
-  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={(patch) => setAi((cur) => ({ ...cur, ...patch }))} onTest={test} />;
+  const edit = (patch: Partial<AiFields>) => {
+    setAi((cur) => ({ ...cur, ...patch }));
+    // The last test was the one of another AI.
+    onTested(undefined);
+  };
+
+  return <CoachAiPanel idPrefix="setup-ai" value={ai} saved={settings} onChange={edit} onTest={test} />;
 }
 
 function VoiceStep({ settings, change, voice }: StepProps & { voice: ReturnType<typeof useWhisperStatus> }) {
@@ -505,14 +511,14 @@ function RaceStep({ settings, save, change, onSaver }: StepProps) {
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-auto-start" className="flex items-center gap-1.5">{t("Auto-start when you ride")}</FieldLabel>
-          <FieldDescription>{t("Opens the race window as soon as a ride is detected.")}</FieldDescription>
+          <FieldDescription>{t("Opens the race window as soon as a ride is detected in your game.")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-auto-start" checked={settings.autoStartRace} onCheckedChange={(on) => change({ autoStartRace: on })} />
       </Field>
       <Field orientation="horizontal" className="items-center justify-between gap-3">
         <FieldContent className="min-w-0">
           <FieldLabel htmlFor="setup-rivals">{t("Read nearby riders")}</FieldLabel>
-          <FieldDescription>{t("Gets name, flag, watts and heart rate from Sauce for Zwift (names are not saved).")}</FieldDescription>
+          <FieldDescription>{t("Zwift only: name, flag, watts and heart rate from the Sauce for Zwift app (names are not saved). Without Zwift, leave this option as it is.")}</FieldDescription>
         </FieldContent>
         <Switch id="setup-rivals" checked={settings.rivalsEnabled} onCheckedChange={(on) => change({ rivalsEnabled: on })} />
       </Field>

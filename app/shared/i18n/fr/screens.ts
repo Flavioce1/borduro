@@ -128,7 +128,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Force dark theme during races": "Forcer le thème sombre en course",
   "Useful when the app is in light mode but you want a dark race window.": "Utile si l’app est en mode clair mais que tu veux une fenêtre de course sombre.",
   "Auto-start when you ride": "Démarrage auto quand tu roules",
-  "Opens the race window as soon as a ride is detected.": "Ouvre la fenêtre de course dès qu’une sortie est détectée.",
+  "Opens the race window as soon as a ride is detected in your game.": "Ouvre la fenêtre de course dès qu’une sortie est détectée dans ton jeu.",
   "Voice input": "Questions à la voix",
   "Downloading the speech model": "Téléchargement du modèle vocal",
   "Download the speech model ({mb} MB)": "Télécharger le modèle vocal ({mb} Mo)",
@@ -285,10 +285,9 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Leave the demo": "Quitter la démo",
   "A made-up rider in a made-up race. Nothing of it is saved: neither in the history, nor in your profile. After a real race, you rate each piece of advice here.":
     "Un cycliste inventé dans une course inventée. Rien n’en est enregistré, ni dans le journal, ni dans ton profil. Après une vraie course, tu notes ici chaque conseil.",
-  "Validation summary": "Vue d’ensemble",
-  "Races": "Courses",
+  "History summary": "Vue d’ensemble",
+  "Races and rides": "Courses et sorties",
   "Useful tips": "Conseils utiles",
-  "Slowest answer": "Réponse la plus lente",
   "Blow-ups": "Défaillances",
   "Saved races": "Courses enregistrées",
   "Race": "Course",
@@ -375,6 +374,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
 
   // Race curves
   "Race curves": "Courbes de la course",
+  "Ride curves": "Courbes de la sortie",
   "Advice on the curves": "Conseils sur les courbes",
   "Read the curves over time": "Lire les courbes au fil du temps",
   "no reading": "pas de mesure",
@@ -399,6 +399,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Waiting for Rouvy or MyWhoosh.": "En attente de Rouvy ou de MyWhoosh.",
   "The number reader must be downloaded once.": "Le lecteur de chiffres doit être téléchargé une fois.",
   "Downloading the number reader…": "Téléchargement du lecteur de chiffres…",
+  "The number reader could not be downloaded. {error} In the meantime, the coach works from your sensors, without the game's distance.":
+    "Le lecteur de chiffres n’a pas pu être téléchargé. {error} En attendant, le coach travaille avec tes capteurs, sans la distance du jeu.",
   "The number reader does not work on this computer.": "Le lecteur de chiffres ne marche pas sur cet ordinateur.",
   "macOS must allow Borduro to see the game's window.": "macOS doit autoriser Borduro à voir la fenêtre du jeu.",
   "Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.":

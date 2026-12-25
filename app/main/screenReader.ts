@@ -85,6 +85,7 @@ export class ScreenReader {
   private game: GameApp | undefined;
   private state: ScreenState = "idle";
   private percent: number | undefined;
+  private downloadError: string | undefined;
   private modelReady = false;
   /** Its window may be that of another game open, looked at while the one followed shows no number. */
   private capture: ScreenCaptureRequest | undefined;
@@ -126,7 +127,12 @@ export class ScreenReader {
     const game = this.named;
     // Zwift needs no window, even while that of another game is looked at.
     const state = game === "zwift" && MISSING.includes(this.state) ? "idle" : this.state;
-    return { ...(game && { game }), state, ...(this.percent !== undefined && { percent: this.percent }) };
+    return {
+      ...(game && { game }),
+      state,
+      ...(this.percent !== undefined && { percent: this.percent }),
+      ...(state === "download-failed" && { downloadError: this.downloadError }),
+    };
   }
 
   /** Another game is looked at without a word, and named once it gives numbers: the name does not change back and forth. */
@@ -372,6 +378,7 @@ export class ScreenReader {
     });
     this.percent = undefined;
     this.modelReady = result.ok;
+    if (!result.ok) this.downloadError = result.error;
     this.state = result.ok ? "idle" : "download-failed";
     await this.tick();
     return this.status();
