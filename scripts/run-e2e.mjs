@@ -16,8 +16,8 @@ delete env.ELECTRON_RUN_AS_NODE;
 
 // The program itself: npm's electron.cmd needs a shell on Windows, which breaks when the repository's path has a space.
 const electronBin = require("electron");
-const electron = (script, extraEnv = {}) =>
-  spawnSync(electronBin, [...process.argv.slice(2), script], { stdio: "inherit", env: { ...env, ...extraEnv } });
+const electron = (script, extraEnv = {}, ...options) =>
+  spawnSync(electronBin, [...process.argv.slice(2), ...options, script], { stdio: "inherit", env: { ...env, ...extraEnv } });
 
 const rides = fs.mkdtempSync(path.join(os.tmpdir(), "coach-e2e-rides-"));
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), "coach-e2e-resume-"));
@@ -26,8 +26,15 @@ process.on("exit", () => {
 });
 env.E2E_ACTIVITIES_DIR = writeDemoData(rides).activitiesDir;
 
-const main = electron("scripts/e2e-check.cjs");
+const netLog = path.join(rides, "net-log.json");
+const main = electron("scripts/e2e-check.cjs", {}, `--log-net-log=${netLog}`);
 if (main.status !== 0) process.exit(main.status ?? 1);
+// The window and the browser under it ask nobody for anything by themselves: the only servers are the test's own.
+const contacted = [...fs.readFileSync(netLog, "utf8").matchAll(/"url":"(https?:[^"]+)"/g)].map(([, url]) => url).filter((url) => new URL(url).hostname !== "127.0.0.1");
+if (contacted.length > 0) {
+  console.error(`E2E: the app contacted ${[...new Set(contacted)].join(", ")}.`);
+  process.exit(1);
+}
 
 const windowCrash = electron("scripts/e2e-resume.cjs", { E2E_RESUME_PHASE: "window-crash", E2E_USER_DATA: userData });
 if (windowCrash.status !== 0) process.exit(windowCrash.status ?? 1);

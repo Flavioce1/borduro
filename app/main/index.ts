@@ -265,6 +265,8 @@ function createWindow(): BrowserWindow {
       ? systemPreferences.askForMediaAccess("microphone")
       : process.platform !== "win32" || systemPreferences.getMediaAccessStatus("microphone") !== "denied",
   );
+  // No spelling dictionary: Chromium would fetch one from Google as the app starts, and nothing is downloaded unasked.
+  win.webContents.session.setSpellCheckerLanguages([]);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
