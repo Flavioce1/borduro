@@ -2,7 +2,7 @@ import type { BridgeFacts } from "../rivals/assessBridge";
 import type { PelotonFormFacts } from "../rivals/assessPelotonForm";
 import type { RivalFacts } from "../rivals/assessRival";
 import type { AheadFacts } from "./ahead";
-import type { CoachFacts, FinishBasis } from "./decide";
+import { withoutFinish, type CoachFacts, type FinishBasis } from "./decide";
 import type { FreeFacts } from "./free";
 import { wordFacts } from "./factWording";
 import type { HoldFacts } from "./hold";
@@ -163,9 +163,9 @@ export function buildUserMessage(f: CoachFacts): string {
   const lines = [
     question,
     `Decision: ${ATTACK_DECISION[f.verdict]}${f.verdict === "partial" ? ` for ${fmtDuration(f.attackSeconds)}` : ""}`,
-    `Estimated time remaining: ${timeLeft(f.remainingS, f.finishBasis)}`,
+    ...(withoutFinish(f) ? [] : [`Estimated time remaining: ${timeLeft(f.remainingS, f.finishBasis)}`]),
     `Energy reserve: ${Math.round(f.balancePercent)}%`,
-    `Maximum power sustainable to the finish: ${f.maxPowerToFinish} W`,
+    `Maximum power sustainable ${withoutFinish(f) ? `for ${fmtDuration(f.remainingS)}` : "to the finish"}: ${f.maxPowerToFinish} W`,
   ];
   if (f.profileLikelyLow) lines.push("Note: the reserve is negative, so the profile probably underestimates the rider.");
   return lines.join("\n");
@@ -249,7 +249,7 @@ export function buildPelotonMessage(f: PelotonFormFacts): string {
 }
 
 /** Message for "how long can I hold this?" and "how hard can I keep going?". */
-export function buildHoldMessage(f: HoldFacts): string {
+export function buildHoldMessage(f: HoldFacts, balancePercent = 0): string {
   const lines: string[] = [];
   if (f.maxPowerW !== undefined && f.durationS !== undefined) {
     lines.push(
@@ -264,11 +264,10 @@ export function buildHoldMessage(f: HoldFacts): string {
       `Decision: ${HOLD_DECISION[f.verdict]}${f.verdict === "partial" ? ` for ${f.holdS === undefined ? "a limited time" : fmtDuration(f.holdS)}` : ""}`,
     );
   }
-  lines.push(
-    f.holdS === undefined
-      ? `At ${f.powerW} W the reserve does not run down: the limit is fatigue and fueling, not the reserve`
-      : `Time until the reserve is empty at ${f.powerW} W: ${fmtDuration(f.holdS)}`,
-  );
+  if (f.holdS === undefined) lines.push(`At ${f.powerW} W the reserve does not run down: the limit is fatigue and fueling, not the reserve`);
+  // Above the best sprint, no reserve runs out: "empty in 0 seconds" would tell a rested rider that theirs is gone.
+  else if (f.holdS === 0 && balancePercent > 0) lines.push(`${f.powerW} W is more than the rider can hold, even for a few seconds`);
+  else lines.push(`Time until the reserve is empty at ${f.powerW} W: ${fmtDuration(f.holdS)}`);
   return lines.join("\n");
 }
 
@@ -475,7 +474,7 @@ function questionMessage(r: CoachRequest): string {
     case "rival":
       return buildRivalMessage(r.facts);
     case "hold":
-      return buildHoldMessage(r.facts);
+      return buildHoldMessage(r.facts, r.live?.balancePercent);
     case "zone":
       return buildZoneMessage(r.facts);
     case "free":

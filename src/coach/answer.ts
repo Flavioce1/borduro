@@ -7,7 +7,7 @@ import type { RivalsSnapshot } from "../rivals/types";
 import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, topClock, trusted, type AheadFacts, type CourseContext } from "./ahead";
-import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
+import { decide, decideForDuration, withoutFinish, type CoachFacts, type FinishBasis } from "./decide";
 import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable, readableQuestion } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
@@ -472,9 +472,6 @@ const fmtDecimal = (value: number, language: Language) => {
 /** A gap in seconds, rounded by the facts: "14.4", "14,4" in French. */
 const fmtGap = (gapS: number, language: Language) => (language === "fr" ? String(gapS).replace(".", ",") : String(gapS));
 
-/** With a duration asked and a known finish, maxPowerToFinish is about the finish, not about that duration. */
-const toFinish = (f: CoachFacts) => f.targetDurationS !== undefined && f.remainingS !== f.targetDurationS;
-
 /**
  * Immediate text, written by the code, decision first.
  * The verdict headline ("Yes", "Oui") ends at the first ": ", which the race screen relies on.
@@ -489,7 +486,7 @@ export function attackText(f: CoachFacts, language: Language = "en"): string {
       return `Partiel : ${f.targetPower} W pendant ${fmtDuration(f.attackSeconds)} maximum.`;
     }
     if (f.targetDurationS !== undefined) {
-      return `Non : trop juste pour ${f.targetPower} W sur ${fmtDuration(f.targetDurationS)} (${f.maxPowerToFinish} W max${toFinish(f) ? " jusqu'à l'arrivée" : ""}).`;
+      return `Non : trop juste pour ${f.targetPower} W sur ${fmtDuration(f.targetDurationS)} (${f.maxPowerToFinish} W max${withoutFinish(f) ? "" : " jusqu'à l'arrivée"}).`;
     }
     return `Non : reste sous ${f.maxPowerToFinish} W jusqu'à l'arrivée.`;
   }
@@ -501,7 +498,7 @@ export function attackText(f: CoachFacts, language: Language = "en"): string {
     return `Partly: ${f.targetPower} W for ${fmtDuration(f.attackSeconds)} at most.`;
   }
   if (f.targetDurationS !== undefined) {
-    return `No: ${f.targetPower} W for ${fmtDuration(f.targetDurationS)} is too much (${f.maxPowerToFinish} W max${toFinish(f) ? " to the finish" : ""}).`;
+    return `No: ${f.targetPower} W for ${fmtDuration(f.targetDurationS)} is too much (${f.maxPowerToFinish} W max${withoutFinish(f) ? "" : " to the finish"}).`;
   }
   return `No: stay under ${f.maxPowerToFinish} W to the finish.`;
 }
