@@ -239,10 +239,11 @@ export function Race({
   useEffect(() => {
     if (demoDone) onFinish();
   }, [demoDone]);
-  // The game logged the finish: the end of the race is offered straight away.
+  // The game logged the finish, or the distance the rider typed for another game is done: the end is offered straight away.
+  const over = finished || (otherGame && progress !== undefined && progress.remainingM <= 0);
   useEffect(() => {
-    if (finished) end.arm();
-  }, [finished]);
+    if (over) end.arm();
+  }, [over]);
   const readings = engine.readings.snapshot(now);
   const { power } = readings;
   // A game without the sensor shows 0: what the engine has then, from the rider's own sensors, or nothing.

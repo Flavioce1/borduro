@@ -166,6 +166,26 @@ describe("the numbers of a race read on screen", () => {
     engine.stop();
   });
 
+  it.each([
+    ["en", "can I attack?", /^(Yes|Partly): \d+ W for (about )?\d+ min/, "can I hold 300 W to the finish?", "Partly: 300 W for 6 min 40 s at most."],
+    ["fr", "je peux attaquer ?", /^(Oui|Partiel) : \d+ W pendant \d+ min/, "je peux tenir 300 W jusqu'à l'arrivée ?", "Partiel : 300 W pendant 6 min 40 s maximum."],
+  ] as const)("keeps answering past the distance typed by the rider, and says nothing of the results page (%s)", async (language, attack, attackAnswer, hold, holdAnswer) => {
+    setLanguage(language);
+    const engine = race(5000, true);
+    for (let m = 0; m <= 5200; m += 10) {
+      onScreen(reading({ distanceM: m }));
+      vi.advanceTimersByTime(1000);
+    }
+    expect(engine.progress()?.remainingM).toBe(0);
+    // The line may be a little further than the distance typed: no finish to time, but a power and a reserve.
+    expect((await engine.ask(attack)).quickText).toMatch(attackAnswer);
+    expect((await engine.ask(hold)).quickText).toBe(holdAnswer);
+    const said = engine.alerts.length;
+    vi.advanceTimersByTime(300_000);
+    expect(engine.alerts.slice(said)).toEqual([]);
+    engine.stop();
+  });
+
   it("gives the coach the cadence of the game when the trainer sends none, and never over the trainer's", async () => {
     await connect("power");
     const engine = race();

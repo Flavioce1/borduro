@@ -428,6 +428,8 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         lostSince ??= f.nowS;
         // The power was read in the same window: its alert says it for both.
         if (signal === "hr" && f.onScreen?.hr && f.onScreen.power && f.live.lost?.includes("power")) return undefined;
+        // Past the finish, the game shows its results in place of the numbers: nothing to warn about.
+        if (f.arrived && f.onScreen?.[signal]) lostHandled = true;
         if (lostHandled || f.nowS - lostSince < SIGNAL_CONFIRM_S) return undefined;
         const kind = f.onScreen?.[signal] ? "unread" : "lost";
         return { id: `${signal}-${kind}`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal][kind][f.language] };

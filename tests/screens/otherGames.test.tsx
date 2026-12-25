@@ -54,6 +54,18 @@ describe("a race read on the screen of another game", () => {
     expect(live("Cadence")).toHaveTextContent("88rpm");
   });
 
+  it("offers to end the race once the distance typed by the rider is done", async () => {
+    const { show, start } = await withGame();
+    await show();
+    await start();
+    await show();
+    await show({ distanceM: 19_990 });
+    expect(button("Finish")).toBeVisible();
+    await show({ distanceM: 20_010 });
+    expect(top()).toHaveTextContent("Remaining0.0km");
+    expect(button("Confirm")).toBeVisible();
+  });
+
   it("shows no heart rate and no cadence when nothing measures them", async () => {
     const { show, start } = await withGame();
     await show({ hr: 0, cadence: 0 });
