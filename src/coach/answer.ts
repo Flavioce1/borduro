@@ -8,7 +8,7 @@ import type { Reading } from "../sensors/liveReadings";
 import { finishClock, maxPowerOnCourse } from "../race/timeToFinish";
 import { buildAheadFacts, nextClimb, trusted, type AheadFacts, type CourseContext } from "./ahead";
 import { decide, decideForDuration, type CoachFacts, type FinishBasis } from "./decide";
-import { buildFreeFacts, cleanQuestion, mentionsName, withoutRiders, type FreeFacts } from "./free";
+import { buildFreeFacts, cleanQuestion, riderNamed, withoutRiders, type FreeFacts } from "./free";
 import { readable } from "./heard";
 import { decideHold, decideHorizon, RIDE_HORIZON_S, type HoldFacts } from "./hold";
 import type { Language } from "./language";
@@ -151,7 +151,13 @@ export function prepareAnswer(question: string, ctx: AnswerContext): Prepared {
 function readSituation(question: string, ctx: AnswerContext): Situation {
   const language = ctx.language ?? "en";
   const mode: Mode = ctx.mode ?? "race";
-  const q = parseQuestion(question);
+  const parsed = parseQuestion(question);
+  // A row clicked in the table is a question about that rider: their name ("Ben", "Rain") must not change the subject.
+  const q: ParsedQuestion = {
+    ...parsed,
+    ...(ctx.targetRiderId !== undefined && { intent: "rival" }),
+    ...(parsed.overThreshold !== undefined && { targetPower: Math.max(0, Math.round(ctx.model.cp + parsed.overThreshold)) }),
+  };
   const powerAgeS = filePowerAgeS(ctx.power);
   const finish = readFinish(q, ctx, mode);
   const live = liveFactsOf(ctx, mode, finish);
@@ -292,7 +298,7 @@ function answerHold(s: Situation, powerNow: number): Prepared {
     q.targetPower === undefined && (q.durationS !== undefined || q.horizon)
       ? decideHorizon(ctx.model, ctx.balanceJ, current, q.durationS ?? s.remainingS ?? RIDE_HORIZON_S, q.durationS === undefined, ctx.rider)
       : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
-  return push(s, { kind: "hold", facts }, holdText(facts, s.language));
+  return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
 }
 
 /** Questions about the other riders: they all need fresh rider data. */
@@ -346,6 +352,7 @@ function answerBridge(s: Situation, rivals: RivalsSnapshot, powerNow: number): P
     groupAheadSpeedKmh: ahead.speedKmh,
     remainingS: s.remainingS,
     hr: s.hrValue,
+    bests: ctx.rider,
   });
   return push(s, { kind: "bridge", facts }, bridgeText(facts, s.language));
 }
@@ -360,7 +367,7 @@ function answerRival(s: Situation, rivals: RivalsSnapshot): Prepared {
   const { closestAhead, closestBehind } = clusterRivals(rivals.nearby);
   const target =
     (ctx.targetRiderId ? rivals.nearby.find((r) => r.id === ctx.targetRiderId) : undefined) ??
-    rivals.nearby.find((r) => mentionsName(s.question, [r.name, r.firstName])) ??
+    riderNamed(s.question, rivals.nearby) ??
     (behind ? closestBehind : closestAhead);
   if (!target && behind) return refuse(s.fr ? "Aucun coureur détecté derrière toi." : "No rider detected behind you.");
   if (!target) return refuse(s.fr ? "Aucun coureur détecté juste devant toi." : "No rider detected just ahead of you.");
@@ -379,7 +386,7 @@ function answerAttack(s: Situation, powerNow: number): Prepared {
     // A ride has no finish to attack to: "can I attack?" becomes "how long can I hold that power?".
     if (s.mode === "ride") {
       const facts = decideHold(ctx.model, ctx.balanceJ, targetPower, false, ctx.rider);
-      return push(s, { kind: "hold", facts }, holdText(facts, s.language));
+      return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
     }
     return refuse(
       s.fr
@@ -502,7 +509,7 @@ export function statusText(f: StatusFacts, language: Language = "en"): string {
   return `Reserve ${f.balancePercent}%.${finish}`;
 }
 
-export function holdText(f: HoldFacts, language: Language = "en"): string {
+export function holdText(f: HoldFacts, language: Language = "en", balancePercent = 0): string {
   const fr = language === "fr";
   if (f.maxPowerW !== undefined && f.durationS !== undefined) {
     const span = fmtDuration(f.durationS);
@@ -518,7 +525,10 @@ export function holdText(f: HoldFacts, language: Language = "en"): string {
   if (f.holdS === undefined) {
     return fr ? `Oui : ${f.powerW} W ne vident pas ta réserve.` : `Yes: ${f.powerW} W doesn't drain your reserve.`;
   }
-  // Under half a second left: there is no duration to give.
+  // Under half a second left: there is no duration to give. With some reserve, the power is above the best sprint.
+  if (f.holdS === 0 && balancePercent > 0) {
+    return fr ? `Non : ${f.powerW} W, c'est plus que ce que tu peux tenir.` : `No: ${f.powerW} W is more than you can hold.`;
+  }
   if (f.holdS === 0) return fr ? "Non : ta réserve est vide, lève le pied." : "No: your reserve is empty, ease off.";
   const span = fmtDuration(f.holdS);
   if (fr) {
@@ -583,6 +593,8 @@ export function aheadText(f: AheadFacts, language: Language = "en"): string {
 
 export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
   const gap = fmtGap(f.gapS, language);
+  // The reserve would last: it is the rider's best short efforts that say no.
+  const tooHard = f.afterBridgeBalancePercent >= 10;
   if (language === "fr") {
     if (f.verdict === "bridge") {
       return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (${gap} s d'écart), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
@@ -590,6 +602,7 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
     if (f.verdict === "wait") {
       return `Partiel : le pont (${gap} s d'écart) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
     }
+    if (tooHard) return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)}, c'est plus que ce que tu peux tenir.`;
     return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
   if (f.verdict === "bridge") {
@@ -598,6 +611,7 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
   if (f.verdict === "wait") {
     return `Partly: bridging (a gap of ${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
+  if (tooHard) return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} is more than you can hold.`;
   return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
 }
 

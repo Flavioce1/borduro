@@ -47,6 +47,14 @@ describe("answers near the line and on sprints", () => {
     expect(ask("je peux faire 1500 W pendant 10 s ?", { language: "fr", progress: undefined })).toBe("Non : trop juste pour 1500 W sur 10 s (737 W max).");
   });
 
+  it("does not call the reserve empty when the power asked about is above the best sprint", () => {
+    const question = "how long can I hold 1000 W?";
+    expect(ask(question)).toBe("No: 1000 W is more than you can hold.");
+    expect(ask(question, { language: "fr" })).toBe("Non : 1000 W, c'est plus que ce que tu peux tenir.");
+    expect(ask("can I attack at 1000 W?", { mode: "ride", progress: undefined })).toBe("No: 1000 W is more than you can hold.");
+    expect(ask(question, { balanceJ: 0 })).toBe("No: your reserve is empty, ease off.");
+  });
+
   it("gives a believable maximum in the last metres, with or without best efforts", () => {
     for (const remainingM of [100, 50, 20, 5]) {
       const max = (r: RiderFacts) => Number(ask("how am I doing?", { rider: r, progress: { remainingM, speedKmh: 45 } }).match(/(\d+) W max/)?.[1]);

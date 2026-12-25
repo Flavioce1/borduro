@@ -1,5 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { assessAttack } from "../engine/assessAttack";
+import type { ShortBests } from "../engine/shortEfforts";
 import { boundedBalance } from "../coach/live";
 
 export type BridgeVerdict = "bridge" | "wait" | "stay";
@@ -33,8 +34,10 @@ export function assessBridge(input: {
   groupAheadSpeedKmh?: number;
   remainingS?: number;
   hr?: number;
+  /** The rider's best short efforts: a bridge is as short as the attacks they limit. */
+  bests?: ShortBests;
 }): BridgeFacts {
-  const { model, balanceJ, currentPowerW, gapS, groupSize, groupAheadPowerW, remainingS, hr } = input;
+  const { model, balanceJ, currentPowerW, gapS, groupSize, groupAheadPowerW, remainingS, hr, bests } = input;
   if (!(gapS > 0)) throw new Error("The gap to the group ahead must be positive.");
 
   const baseSpeedKmh = Math.max(20, input.groupAheadSpeedKmh ?? input.speedKmh ?? 38);
@@ -52,6 +55,7 @@ export function assessBridge(input: {
     balanceJ,
     targetPower: bridgePowerW,
     remainingS: bridgeSeconds,
+    bests,
   });
 
   const costJ = Math.max(0, bridgePowerW - model.cp) * bridgeSeconds;

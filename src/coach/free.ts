@@ -1,6 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
-import type { RivalsSnapshot } from "../rivals/types";
+import type { NearbyRider, RivalsSnapshot } from "../rivals/types";
 import { holdSeconds } from "./hold";
 import type { Language } from "./language";
 import { MAX_DURATION_S } from "./live";
@@ -76,19 +76,46 @@ function namePattern(names: readonly (string | undefined)[]): RegExp | undefined
   return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${name}(?:${BETWEEN_WORDS}${name})*`, "giu");
 }
 
+/** Shown in the table for a rider whose name is not known yet: "is the rider ahead strong?" does not name them. */
+const NAMELESS = /^(?:rider|coureur)$/i;
+
 /** True when the text holds one of these names. */
 export function mentionsName(text: string, names: readonly (string | undefined)[]): boolean {
-  return namePattern(names)?.test(text.normalize("NFD")) ?? false;
+  return namePattern(names.filter((n) => n && !NAMELESS.test(n)))?.test(text.normalize("NFD")) ?? false;
 }
 
 /** Words of names that are ordinary words in a question, and say nothing of who it is about. */
 const ORDINARY = /^(?:the|and|van|von|der|den|des|del|dos|les|une|est|que|qui|mon|par|for|can|how|you)$/i;
+/** Last names that are also what one asks about a rider: "is the rider ahead strong?" is not about Neil Strong. */
+const ALSO_ASKED = /^(?:strong|fort|power|long)$/i;
+
+/** A name without its team: "Dupont [TBR]" is said "Dupont". */
+const untagged = (name: string) => name.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").trim();
+
+/**
+ * The rider a question names, if any. The full name is looked for before its parts: with two Maries around, "Marie
+ * Dupont" is only one of them.
+ */
+export function riderNamed(question: string, riders: readonly NearbyRider[]): NearbyRider | undefined {
+  const lastName = (r: NearbyRider) => untagged(r.lastName ?? "");
+  const ways: readonly ((r: NearbyRider) => (string | undefined)[])[] = [
+    (r) => [r.name, r.firstName && `${r.firstName} ${lastName(r)}`],
+    (r) => [r.firstName],
+    // "Le" and "Da" are last names too: as short as that, a word of the question is more likely the word.
+    (r) => [lastName(r)].filter((name) => name.length >= 3 && !ORDINARY.test(name) && !ALSO_ASKED.test(name)),
+  ];
+  for (const names of ways) {
+    const named = riders.find((r) => mentionsName(question, names(r)));
+    if (named) return named;
+  }
+  return undefined;
+}
 
 /** A name as a question may say it: "Marie Dupont [TBR]" is also "Marie Dupont", "Marie" and "Dupont". */
 function saidAs(name: string): string[] {
-  const untagged = name.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").trim();
-  const words = untagged.split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= 3 && /\p{L}/u.test(w) && !ORDINARY.test(w));
-  return [name, untagged, ...words];
+  const plain = untagged(name);
+  const words = plain.split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= 3 && /\p{L}/u.test(w) && !ORDINARY.test(w));
+  return [name, plain, ...words];
 }
 
 /** Replaces the names of nearby riders: they never leave the computer. */
