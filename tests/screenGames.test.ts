@@ -86,9 +86,9 @@ describe("which game is running", () => {
 
 const FIELDS = [undefined, "hr", "powerW", "cadence", undefined, undefined, "distanceKm", undefined] as const;
 /** The five numbers of MyWhoosh, placed in the part of the window that is captured. */
-const hud = (km: string): Token[] => {
+const hud = (km: string, kmh = "34"): Token[] => {
   const r = HUD_REGION.mywhoosh;
-  return ([["01:05", 419, 42, 55, 45], ["106", 352, 101, 33, 43], ["155", 424, 101, 40, 45], ["88", 525, 97, 21, 51], ["34", 369, 174, 14, 32], ["km/h", 383, 174, 29, 32], [km, 492, 175, 31, 31], ["km", 528, 175, 14, 31]] as const)
+  return ([["01:05", 419, 42, 55, 45], ["106", 352, 101, 33, 43], ["155", 424, 101, 40, 45], ["88", 525, 97, 21, 51], [kmh, 369, 174, 14, 32], ["km/h", 383, 174, 29, 32], [km, 492, 175, 31, 31], ["km", 528, 175, 14, 31]] as const)
     .map(([text, x, y, w, h], i) => ({ text, score: 0.99, ...(FIELDS[i] && { field: FIELDS[i] }), x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
 };
 /** The speed of Rouvy, and its two distances: ridden, then the route's. */
@@ -284,23 +284,24 @@ describe("reading the screen of the running game", () => {
     expect(s.captures.at(-1)?.sourceId).toBe("window:2");
   });
 
+  /** Some seconds of the window looked at: each game shows these numbers, or only its menu. */
+  async function watch(s: ReturnType<typeof setup>, seconds: number, shown: Partial<Record<ScreenGame, Token[]>>) {
+    for (let i = 0; i < seconds; i++) {
+      vi.advanceTimersByTime(1000);
+      if (i % 4 === 0) await s.reader.tick();
+      const worker = s.workers.at(-1);
+      const game = s.captures.at(-1)?.game;
+      if (!worker || !game) continue;
+      worker.reply({ type: "ready" });
+      const { asked } = worker;
+      s.reader.frame({ ...frame(Date.now()), data: new Uint8Array(64 * 32 * 4).fill(i) });
+      if (worker.asked > asked) worker.reply({ type: "tokens", tokens: shown[game] ?? [] });
+    }
+  }
+
   describe("with Rouvy and MyWhoosh both open", () => {
     const open = (windows = ["ROUVY", "MyWhoosh"]) =>
       setup({ programs: async () => ["ROUVY.exe", "MyWhoosh.exe"], windows: async () => windows.map((name) => ({ id: name, name })) });
-    /** Some seconds of the window looked at: each game shows these numbers, or only its menu. */
-    async function watch(s: ReturnType<typeof setup>, seconds: number, shown: Partial<Record<ScreenGame, Token[]>>) {
-      for (let i = 0; i < seconds; i++) {
-        vi.advanceTimersByTime(1000);
-        if (i % 4 === 0) await s.reader.tick();
-        const worker = s.workers.at(-1);
-        const game = s.captures.at(-1)?.game;
-        if (!worker || !game) continue;
-        worker.reply({ type: "ready" });
-        const { asked } = worker;
-        s.reader.frame({ ...frame(Date.now()), data: new Uint8Array(64 * 32 * 4).fill(i) });
-        if (worker.asked > asked) worker.reply({ type: "tokens", tokens: shown[game] ?? [] });
-      }
-    }
 
     it("reads the one that has a window", async () => {
       const s = open(["MyWhoosh"]);
@@ -370,6 +371,62 @@ describe("reading the screen of the running game", () => {
       await watch(s, 10, { mywhoosh: hud("24.9") });
       expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "reading" });
       expect(new Set(s.statuses.slice(2).map((x) => x.game))).toEqual(new Set(["mywhoosh"]));
+    });
+  });
+
+  describe("with Zwift open next to MyWhoosh", () => {
+    /** Zwift was opened last: it is the one followed. */
+    async function zwiftOpened(zwift: { moving: boolean; open: boolean }, over: Partial<ScreenReaderDeps> = {}) {
+      const programs = ["MyWhoosh.exe"];
+      const s = setup({ programs: async () => programs, zwift: () => zwift, ...over });
+      await watch(s, 4, {});
+      programs.push("ZwiftApp.exe");
+      await watch(s, 4, {});
+      expect(s.statuses.splice(0).at(-1)).toEqual({ game: "zwift", state: "idle" });
+      s.captures.length = 0;
+      return s;
+    }
+
+    it("reads MyWhoosh once it gives numbers, while Zwift stays in its menu", async () => {
+      const s = await zwiftOpened({ moving: false, open: false });
+      await watch(s, 60, {});
+      // Nothing changes on the start screen as long as MyWhoosh is in its menu too.
+      expect(s.statuses).toEqual([]);
+      await watch(s, 8, { mywhoosh: hud("0", "0") });
+      expect(s.statuses).toEqual([{ game: "mywhoosh", state: "reading" }]);
+    });
+
+    it("waits for the rider to move in MyWhoosh when a ride is open in Zwift, whatever old ride MyWhoosh shows", async () => {
+      const s = await zwiftOpened({ moving: false, open: true });
+      await watch(s, 60, { mywhoosh: hud("24.8", "0") });
+      expect(s.statuses).toEqual([]);
+      expect(s.readings).toEqual([]);
+      await watch(s, 8, { mywhoosh: hud("24.8", "34") });
+      expect(s.statuses).toEqual([{ game: "mywhoosh", state: "reading" }]);
+      expect(s.readings.at(-1)).toMatchObject({ game: "mywhoosh", distanceM: 24_800, speedKmh: 34 });
+    });
+
+    it("looks at no window while the rider moves in Zwift, nor during a short stop", async () => {
+      const zwift = { moving: true, open: true };
+      const s = await zwiftOpened(zwift);
+      await watch(s, 60, { mywhoosh: hud("24.8") });
+      zwift.moving = false;
+      await watch(s, 16, { mywhoosh: hud("24.8") });
+      expect(s.captures.filter((c) => c !== undefined)).toEqual([]);
+      await watch(s, 12, { mywhoosh: hud("24.8", "0") });
+      expect(s.captures.at(-1)?.game).toBe("mywhoosh");
+      zwift.moving = true;
+      await watch(s, 4, { mywhoosh: hud("24.8") });
+      expect(s.captures.at(-1)).toBeUndefined();
+      expect(s.statuses).toEqual([]);
+    });
+
+    it("does not say that something is missing: Zwift needs no window and no permission", async () => {
+      for (const over of [{ windows: async () => [] }, { permitted: () => false }]) {
+        const s = await zwiftOpened({ moving: false, open: false }, over);
+        await watch(s, 30, {});
+        expect(s.statuses).toEqual([]);
+      }
     });
   });
 

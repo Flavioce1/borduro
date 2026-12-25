@@ -69,6 +69,9 @@ const FROZEN_MS = 5000;
  */
 const TRY_MS = 20_000;
 
+/** What is missing to read a window. */
+const MISSING: readonly ScreenState[] = ["needs-permission", "no-window", "searching"];
+
 const readOnScreen = (game: GameApp | undefined): game is ScreenGame => game === "rouvy" || game === "mywhoosh";
 
 interface GameWindow {
@@ -93,6 +96,9 @@ export class ScreenReader {
   private frozen = false;
   private captureMs = 0;
   private running: GameApp[] = [];
+  /** Zwift has a ride open, and its rider last moved then. */
+  private zwiftOpen = false;
+  private zwiftMovedMs = 0;
   private lastValueMs = 0;
   private failures = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -114,7 +120,10 @@ export class ScreenReader {
   }
 
   status(): ScreenStatus {
-    return { ...(this.named && { game: this.named }), state: this.state, ...(this.percent !== undefined && { percent: this.percent }) };
+    const game = this.named;
+    // Zwift needs no window, even while that of another game is looked at.
+    const state = game === "zwift" && MISSING.includes(this.state) ? "idle" : this.state;
+    return { ...(game && { game }), state, ...(this.percent !== undefined && { percent: this.percent }) };
   }
 
   /** Another game is looked at without a word, and named once it gives numbers: the name does not change back and forth. */
@@ -123,10 +132,18 @@ export class ScreenReader {
   }
 
   /** Kept from one window to the next of the same game: it goes full screen in another one, the ride goes on. */
-  private get tracker(): ScreenTracker | undefined {
+  private get tracker(): Pick<ScreenTracker, "add"> | undefined {
     // A picture still being read when the capture changed shows the window before.
     if (!this.capture || (this.reading && this.reading.sinceMs < this.captureMs)) return undefined;
-    return (this.trackers[this.capture.game] ??= new ScreenTracker(this.capture.game));
+    const tracker = (this.trackers[this.capture.game] ??= new ScreenTracker(this.capture.game));
+    if (this.game !== "zwift" || !this.zwiftOpen) return tracker;
+    // With a ride open in Zwift too, that of the other game may be an old one: it counts once its rider moves.
+    return {
+      add: (read, atMs) => {
+        const kept = tracker.add(read, atMs);
+        return kept?.speedKmh ? kept : undefined;
+      },
+    };
   }
 
   get capturing(): boolean {
@@ -156,12 +173,14 @@ export class ScreenReader {
     // Numbers were found in the other game open: it is the one followed from now on.
     this.game = this.named;
     const zwift = this.deps.zwift?.();
+    this.zwiftOpen = zwift?.open === true;
+    if (zwift?.moving) this.zwiftMovedMs = Date.now();
     const speedKmh = this.last && Date.now() - this.last.atMs <= LOST_MS ? (this.last.speedKmh ?? 0) : 0;
     const game = chooseGame(running, {
       ...(this.game && { current: this.game }),
       before: this.running,
       moving: (g) => (g === "zwift" ? zwift?.moving === true : g === this.game && speedKmh > 0),
-      zwiftOpen: zwift?.open === true,
+      zwiftOpen: this.zwiftOpen,
     });
     this.running = running;
     if (game === this.game) return;
@@ -182,7 +201,7 @@ export class ScreenReader {
     if (!this.deps.addonPath || this.failures >= MAX_FAILURES) return this.pause("unavailable");
     this.modelReady ||= await (this.deps.installed ?? ((dir) => isModelInstalled(dir, SCREEN_MODEL)))(this.deps.modelDir);
     if (!this.modelReady) return this.pause(this.state === "download-failed" ? "download-failed" : "needs-model");
-    if (!readOnScreen(this.game)) return this.pause("idle");
+    if (this.candidates.length === 0) return this.pause("idle");
     if (!this.deps.permitted()) return this.pause("needs-permission");
     if (this.capture) {
       if (this.capture.pictures !== this.deps.pictures()) this.setCapture({ ...this.capture, pictures: this.deps.pictures() });
@@ -198,17 +217,22 @@ export class ScreenReader {
     // The window of the game just ridden comes back, in full screen or once started again: the other game can wait.
     if (!window || (window.game !== this.game && Date.now() - this.lastValueMs <= TRY_MS)) return this.pause("no-window");
     // Without a window, a game left in the background is not the one ridden.
-    this.game = window.game;
+    if (this.game !== "zwift") this.game = window.game;
     this.state = "searching";
     this.startWorker(this.deps.addonPath);
     this.look(window);
   }
 
-  /** The windows that may show the rider's numbers: those of the game followed, then those of the other one open. */
+  /** The games whose window may show the rider's numbers: the one followed, then the other one open. */
+  private get candidates(): ScreenGame[] {
+    // Zwift says by itself that its rider moves. Left standing still, it may have been left for another game.
+    if (this.game === "zwift" && Date.now() - this.zwiftMovedMs <= TRY_MS) return [];
+    return [this.game, ...this.running.filter((game) => game !== this.game)].filter(readOnScreen);
+  }
+
   private async windows(): Promise<GameWindow[]> {
     const windows = await this.deps.windows();
-    const games = [this.game, ...this.running.filter((game) => game !== this.game)].filter(readOnScreen);
-    return games.flatMap((game) => gameWindows(windows, game).map(({ id }) => ({ id, game })));
+    return this.candidates.flatMap((game) => gameWindows(windows, game).map(({ id }) => ({ id, game })));
   }
 
   private look({ id, game }: GameWindow): void {
