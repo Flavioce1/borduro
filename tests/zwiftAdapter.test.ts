@@ -190,6 +190,19 @@ describe("ZwiftAdapter", () => {
     expect(end?.progress?.distanceM).toBeCloseTo(6080);
   });
 
+  it("tells a ride cut short by the game from one the rider ended, even saved at the next launch", () => {
+    const ended = (opened: boolean) => {
+      const zwift = new ZwiftAdapter<Message>();
+      const message = (progress: GameProgress): Message => ({ progress, writeIntervalS: 38, fileMtimeMs: T0 });
+      zwift.onFile(message(fit(T0, 600, 6000, 36)), T0 + 600_000);
+      const end = zwift.onRideClosed(true, T0 + 700_000, opened);
+      const saved = zwift.onFile(message({ ...fit(T0, 600, 6000, 36), saved: true }), T0 + 701_000);
+      return [end, saved].map((m) => m?.progress?.cut === true);
+    };
+    expect(ended(true)).toEqual([true, true]);
+    expect(ended(false)).toEqual([false, false]);
+  });
+
   it("describes what Zwift offers", () => {
     expect(bestQuality(ZWIFT_CAPABILITIES.progress)).toBe("exact");
     expect(bestQuality(ZWIFT_CAPABILITIES.grade)).toBe("none");

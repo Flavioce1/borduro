@@ -172,7 +172,8 @@ export class RaceDistance {
       this.anchorRideStartMs = p.rideStartMs;
     }
     if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
-      this.anchorAgain(now);
+      if (this.leftBeforeFinish()) this.startOver();
+      else this.anchorAgain(now);
     }
     // Saved, the ride is over: its distance stays where it ended.
     this.game = p.saved ? { ...p, speedKmh: 0, trendSpeedKmh: 0 } : p;
@@ -195,6 +196,22 @@ export class RaceDistance {
     const stillM = (before?.stillM ?? 0) + (before && still ? Math.max(0, p.distanceM - before.distanceM) : 0);
     this.silence = { distanceM: p.distanceM, stillM };
     return { ...p, distanceM: p.distanceM - stillM, ...(still && { speedKmh: 0, trendSpeedKmh: 0 }) };
+  }
+
+  /** The rider ended the game's ride themselves, saved or not, with some of the race still to go. */
+  private leftBeforeFinish(): boolean {
+    return this.game?.saved === true && !this.game.cut && (this.progress()?.remainingM ?? 0) > 0;
+  }
+
+  /**
+   * The ride they ended was a warm-up, the cool-down of the race before, or a race given up: the race is the one they
+   * began since, from its start to its own finish line.
+   */
+  private startOver(): void {
+    this.startDistanceM = 0;
+    this.manual = undefined;
+    this.finishLine.restore({ laps: undefined, targetM: 0, appliedM: 0, manual: false });
+    this.o.note("The rider began another ride: the race counts from its start.");
   }
 
   /**
