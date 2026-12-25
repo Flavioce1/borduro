@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeProfile, importFitFiles, listRides } from "../app/main/history";
+import { computeProfile, importFitFiles, listImportedRides, listRides } from "../app/main/history";
 import { setLanguage } from "../app/shared/i18n";
 import type { StravaRide } from "../src/strava/activities";
 import { fitFile } from "./fixtures/fitFile";
@@ -263,6 +263,23 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
     expect((await computeProfile(zwiftDir)).rides).toBe(1);
+  });
+
+  it("counts an imported effort of a few minutes, which holds in a small file", async () => {
+    const { zwiftDir, downloads, importDir } = await setup();
+    const startMs = Date.now() - 2 * 86_400_000;
+    const alone = path.join(downloads, "five-minutes.fit");
+    await fs.writeFile(alone, fitFile(Array.from({ length: 300 }, (_, i) => ({ atS: Math.floor(startMs / 1000) + i, distanceM: i * 10, power: 330 })), false));
+    const long = path.join(downloads, "twenty-minutes.fit");
+    await fs.writeFile(long, rideFile(startMs - 86_400_000, 260, 240));
+    expect(await importFitFiles([alone, long], importDir)).toBe(2);
+    expect(listImportedRides(importDir)).toHaveLength(2);
+    const { rides, curve } = await computeProfile(zwiftDir, { extraDirs: [importDir] });
+    expect(rides).toBe(2);
+    expect(curve.find((point) => point.windowS === 300)?.watts).toBe(330);
+    // In the game's folder, a file this small is a ride opened and closed.
+    await fs.copyFile(alone, path.join(zwiftDir, "2026-11-20-18-00-00.fit"));
+    expect(listRides(zwiftDir)).toHaveLength(0);
   });
 
   it("dates an imported ride by its content, not by the day it was copied", async () => {

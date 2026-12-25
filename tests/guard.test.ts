@@ -92,6 +92,11 @@ describe("faithful", () => {
     expect(faithful(status.quickText, status.request)).toBe(true);
     expect(faithful("You still have 12 percent in the tank.", status.request)).toBe(false);
     expect(faithful("Your reserve is negative, 12 percent below zero.", status.request)).toBe(true);
+    for (const text of ["Il te reste moins de 12 % de réserve.", "Il te reste au moins 12 %.", "In short, 12 percent left."]) expect(faithful(text, status.request), text).toBe(false);
+    for (const text of ["Ta réserve est à moins 12 %.", "Tu es à moins douze pour cent.", "You're 12 percent short."]) expect(faithful(text, status.request), text).toBe(true);
+    const two = prepareAnswer("how am I doing?", { ...context, balanceJ: -400 });
+    if (two.kind !== "ready") throw new Error(two.text);
+    expect(faithful("Ta réserve est à moins deux pour cent.", two.request)).toBe(true);
   });
 
   it("accepts the rounding of speech, not more", () => {
@@ -129,11 +134,17 @@ describe("faithful", () => {
     expect(faithful("Non, reste au chaud.", { ...go, language: "fr" } as CoachRequest)).toBe(false);
   });
 
-  it("reads a yes in either language, and one said without the word", () => {
+  it("reads a yes and a no in either language, and those said without the word", () => {
     for (const text of ["Oui, vas-y.", "Sure, 900 watts.", "Of course! Go for it.", "Okay, go: 900 watts.", "Attack now, 900 watts.", "You can go for it.", "Allez, attaque !", "Tu peux y aller."]) {
       expect(faithful(text, no), text).toBe(false);
     }
     for (const text of ["Non, reste au chaud.", "Absolutely not."]) expect(faithful(text, go), text).toBe(false);
+    for (const text of ["Not now, sit in.", "Not yet.", "Pas maintenant, reste au chaud.", "Pas encore."]) expect(faithful(text, go), text).toBe(false);
+    expect(faithful("Not bad, 320 watts holds to the line.", go)).toBe(true);
+    // "Saute" is the coach's own word for bridging in French.
+    const stay = requestFor("je saute ?", "race (French): a gap too wide to bridge");
+    for (const text of ["Allez, saute !", "Saute maintenant.", "Tu peux sauter.", "Jump across now."]) expect(faithful(text, stay), text).toBe(false);
+    for (const text of ["Ne saute pas.", "Saute pas, reste au chaud.", "Sauter viderait ta réserve."]) expect(faithful(text, stay), text).toBe(true);
   });
 
   it("wants the limit of a yes that has one", () => {
@@ -141,6 +152,9 @@ describe("faithful", () => {
     const short = requestFor("can I attack?", "race: attack after a heavy week");
     for (const text of ["Yes, go for it.", "Go now!", "Oui, fonce.", "Yes, you can hold 362 watts to the finish.", "Yes, for the three minutes left."]) expect(faithful(text, short), text).toBe(false);
     for (const text of ["Yes, but not to the line.", "Yes, for about two minutes.", "Go now, two minutes at 362 watts.", "Oui, mais deux minutes seulement.", "Two minutes, then settle."]) expect(faithful(text, short), text).toBe(true);
+    // Not limits, though they hold the word of one.
+    for (const text of ["Yes, hold it until the finish.", "Yes, all the way up to the line.", "Oui, tu peux tenir 362 watts jusqu'à l'arrivée.", "Oui, jusqu'au bout.", "Yes, go for it, it's below your best minute.", "Oui, fonce, c'est sous ton record.", "Oui, tu es en dessous de ta limite, fonce."]) expect(faithful(text, short), text).toBe(false);
+    for (const text of ["Yes, until the top of the climb.", "Oui, jusqu'au sommet.", "Oui, jusqu'à deux minutes.", "Oui, pas jusqu'à l'arrivée.", "Yes, two minutes is the limit."]) expect(faithful(text, short), text).toBe(true);
     // "How hard can I keep going?" is held to a power: 271 W here, for 280 W ridden.
     const pace = requestFor("how hard can I keep going?", "ride: how hard can I keep going");
     if (pace.kind !== "hold") throw new Error(pace.kind);
@@ -149,10 +163,23 @@ describe("faithful", () => {
     expect(faithful("Yes, 271 watts for 20 minutes.", over)).toBe(true);
   });
 
+  it("reads \"you can hold it\" as a yes about the power asked", () => {
+    // 362 W holds for 2 minutes of the 3 left; 900 W does not hold, 330 W does.
+    const short = requestFor("can I attack?", "race: attack after a heavy week");
+    for (const text of ["You can hold 362 watts to the finish.", "You can hold it to the line.", "Tu peux tenir 362 watts jusqu'à l'arrivée."]) expect(faithful(text, short), text).toBe(false);
+    for (const text of ["You can hold 362 watts for two minutes.", "You can hold it, but not to the line.", "Tu tiens deux minutes à cette puissance."]) expect(faithful(text, short), text).toBe(true);
+    for (const text of ["You can hold 900 watts to the line.", "Tu peux tenir 900 watts."]) expect(faithful(text, no), text).toBe(false);
+    for (const text of ["You can hold 330 watts to the line, not 900 watts.", "You can hold on in the group.", "Tu tiens pas 900 watts."]) expect(faithful(text, no), text).toBe(true);
+    expect(faithful("You can hold 320 watts to the finish.", go)).toBe(true);
+  });
+
   it("does not turn a better moment to bridge into a yes", () => {
     const wait = requestFor("should I bridge?", "race: wait for the reserve to refill before bridging");
     for (const text of ["Yes, bridge the gap.", "Bridge now, they're close.", "Oui, vas-y."]) expect(faithful(text, wait), text).toBe(false);
     for (const text of ["Yes, but wait a little first.", "Not yet, let your reserve come back.", "Oui, mais plus tard."]) expect(faithful(text, wait), text).toBe(true);
+    // Now, with the recovery for after the bridge.
+    for (const text of ["Yes, bridge now and recover in the group.", "Go now, recover later.", "Yes, go at once.", "Oui, saute maintenant et récupère dans les roues.", "Oui, bouche le trou et récupère dans le groupe."]) expect(faithful(text, wait), text).toBe(false);
+    for (const text of ["Yes, once you've recovered a little.", "Yes, but not right now, recover first.", "Oui, mais récupère d'abord.", "Oui, mais pas tout de suite.", "Yes, but wait for now."]) expect(faithful(text, wait), text).toBe(true);
   });
 
   it("does not put the rider in a zone they are not in", () => {

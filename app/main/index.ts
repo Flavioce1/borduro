@@ -13,7 +13,7 @@ import { checkCoach } from "./coachCheck";
 import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
-import { computeProfile, importFitFiles, isRefused, listGameRides, listRides, loadRide } from "./history";
+import { computeProfile, importFitFiles, isRefused, listGameRides, listImportedRides, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, hiddenMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
@@ -445,7 +445,9 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
     before.profileDays !== after.profileDays ||
-    before.typedBests?.typedAtMs !== after.typedBests?.typedAtMs
+    before.typedBests?.typedAtMs !== after.typedBests?.typedAtMs ||
+    // What the rides lack for a profile is said in the language of the moment.
+    before.language !== after.language
   ) {
     profileCache = undefined;
   }
@@ -485,7 +487,7 @@ ipcMain.handle("fits:import", async (event) => {
 });
 ipcMain.handle("setup:status", (): SetupStatus => {
   const { live, earlier } = rideFolders();
-  const total = listGameRides([live, ...earlier]).length + listRides(importedFitsDir()).length;
+  const total = listGameRides([live, ...earlier]).length + listImportedRides(importedFitsDir()).length;
   return { activitiesDir: live, exists: fs.existsSync(live), refused: isRefused(live), rides: total };
 });
 

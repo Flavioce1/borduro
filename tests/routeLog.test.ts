@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseRouteLog, progressOfRide, rideStartFromFileName, routeOfRide } from "../src/race/routeLog";
+import { parseRouteLog, progressOfRide, rideOnLog, rideStartFromFileName, routeOfRide } from "../src/race/routeLog";
 
 // A made-up log in the game's format (route names and numbers invented).
 const LOG = [
@@ -85,11 +85,38 @@ describe("rideStartFromFileName", () => {
     const start = new Date(2026, 2, 14, 10, 0, 30).getTime();
     const route = routeOfRide([log], start, start + 20 * 60_000);
     expect(route?.name).toBe("Test Loop");
-    const progress = progressOfRide(log, route as NonNullable<typeof route>, start + 3_600_000);
+    const progress = progressOfRide(log, route as NonNullable<typeof route>, start, start + 3_600_000);
     expect(progress.map((p) => [p.kind, p.k])).toEqual([
       ["checkpoint", 1],
       ["complete", undefined],
     ]);
+  });
+
+  it.each([
+    ["once for both", []],
+    ["again for the second", [
+      "[10:45:00] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=1 route=  Test Loop",
+      "[10:45:00] INFO LEVEL: [Route] Route stats: 1000000.00cm long with 100000.00cm leadin and 15000.00cm ascent",
+    ]],
+  ])("keeps two rides on the same route apart, the route set %s", (_, setAgain) => {
+    const log = parseRouteLog(
+      [
+        "[10:00:00] Log Time: 10:00:00 2026-03-14",
+        "[10:00:05] INFO LEVEL: [Route] RouteComputer route-set routeHash=1 worldId=1 route=  Test Loop",
+        "[10:00:05] INFO LEVEL: [Route] Route stats: 1000000.00cm long with 100000.00cm leadin and 15000.00cm ascent",
+        '[10:05:00] [Route] Hit checkpoint 1 out of 20 on route: "  Test Loop"',
+        "[10:30:00] INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)",
+        ...setAgain,
+        '[10:50:00] [Route] Hit checkpoint 1 out of 20 on route: "  Test Loop"',
+        "[11:15:00] INFO LEVEL: [Route] Route complete (checkpoints hit: 1.00%)",
+        "[11:20:00] INFO LEVEL: still riding",
+      ].join("\n"),
+    );
+    if (!log) throw new Error("no log");
+    const at = (h: number, m: number, s = 0) => new Date(2026, 2, 14, h, m, s).getTime();
+    const minutes = (startMs: number, endMs: number) => rideOnLog([log], startMs, endMs)?.progress.map((p) => (p.atMs - at(10, 0)) / 60_000);
+    expect(minutes(at(10, 0, 20), at(10, 35))).toEqual([5, 30]);
+    expect(minutes(at(10, 44, 40), at(11, 20))).toEqual([50, 75]);
   });
 });
 

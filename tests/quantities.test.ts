@@ -19,6 +19,9 @@ describe("readPower", () => {
     expect(power("je peux tenir trois cent vingt watts ?")).toEqual({ targetPower: 320 });
     expect(power("300 for 2 min?")).toEqual({ targetPower: 300 });
     expect(power("is 250 okay for the whole climb?")).toEqual({ targetPower: 250 });
+    for (const text of ["Is 280 too much?", "280, too much?", "Is 280 sustainable?", "280, c'est trop ?", "C'est trop, 280 ?", "C'est trop dur 280 ?", "280, ça passe ?", "280 ça tient ?"]) {
+      expect(power(text), text).toEqual({ targetPower: 280 });
+    }
   });
 
   it("reads thousands written with a comma or any space", () => {
@@ -34,6 +37,11 @@ describe("readPower", () => {
     expect(power("20 watts more?")).toEqual({ deltaPower: 20 });
     expect(power("Shave off ten watts?")).toEqual({ deltaPower: -10 });
     expect(power("Je baisse un peu, genre 20 watts ?")).toEqual({ deltaPower: -20 });
+    // Not one power of 320 W said in two pieces.
+    for (const text of ["I'm at 300. 20 watts more?", "Je suis à 300, 20 watts de plus ?"]) expect(power(text), text).toEqual({ deltaPower: 20 });
+    for (const text of ["Je lève le pied de 20 watts ?", "Je lève un peu le pied de 20 watts ?", "Je ralentis de 20 watts ?", "Je relâche de 20 watts ?", "Should I ease up by 20 watts?", "Should I dial it back 20 watts?"]) {
+      expect(power(text), text).toEqual({ deltaPower: -20 });
+    }
   });
 
   it("reads a change said with what changes, not as a power of 30 W", () => {
@@ -65,6 +73,7 @@ describe("readPower", () => {
     expect(power("je suis à 90 tours, je mets plus gros ?")).toEqual({});
     expect(power("I'm doing 45 km/h, can I hold?")).toEqual({});
     expect(power("can I go in 500 m?")).toEqual({});
+    for (const text of ["My heart is at 175, is it too much?", "175 bpm, c'est trop ?", "C'est trop tôt, 500 m ?", "Je suis à 280, c'est trop ?", "Mon FTP c'est 280, c'est bien ?"]) expect(power(text), text).toEqual({});
   });
 });
 
@@ -73,7 +82,12 @@ describe("readDurationS", () => {
     for (const text of ["There's a gap of 8 seconds, do I go?", "8 secondes d'écart, j'y vais ?", "they're 20 seconds ahead", "Attack now or wait 2 minutes?", "J'attaque ou j'attends 2 minutes ?"]) {
       expect(duration(text), text).toBeUndefined();
     }
+    for (const text of ["Ils sont à 10 secondes, j'y vais ?", "Il a pris 5 secondes, j'y vais ?", "J'ai 20 secondes sur eux, j'accélère ?", "They've got 10 seconds, do I go?", "I'm 20 seconds clear, do I keep pushing?"]) {
+      expect(duration(text), text).toBeUndefined();
+    }
     expect(duration("They have 20 seconds on us, can I push for 2 minutes?")).toBe(120);
+    expect(duration("Il reste 30 secondes, je sprinte ?")).toBe(30);
+    expect(duration("30 seconds up this hill at 400 watts?")).toBe(30);
   });
 
   it("reads the length of an effort", () => {

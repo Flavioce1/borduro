@@ -35,7 +35,7 @@ export interface InProgressOffer {
 /** Zwift silent for this long, without a ride file to date the ride: the next activity is another ride. */
 const NEW_RIDE_IDLE_MS = 120_000;
 
-export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onDemo, onProfile, inProgress }: {
+export function Before({ profile, weightKg, recentKm, autoStartRace = false, readScreen = false, onReadScreen, lastRaceEndMs, mode = "race", onModeChange, onStart, onDemo, onProfile, onSettings, inProgress }: {
   profile?: ProfileMessage;
   weightKg?: number;
   recentKm: number[];
@@ -53,6 +53,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   /** Tries the coach on a made-up race, without a home trainer. */
   onDemo?: () => void;
   onProfile: () => void;
+  onSettings: () => void;
   inProgress?: InProgressOffer;
 }) {
   const { power } = useLinks();
@@ -118,6 +119,10 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
       ? Math.round(course.finish.finishM)
       : undefined;
   const routeTotalM = learnedFinishM ?? freshLogRoute?.totalDistanceM;
+  // Reopened during the cool-down, Borduro finds a ride past its finish: that race is over, only the rider starts
+  // another one in it.
+  const rideFinishM = (course?.rideStartMs !== undefined && course.rideStartMs === freshFit?.rideStartMs ? course.finish?.finishM : undefined) ?? routeTotalM;
+  const raceOver = mode === "race" && !freshSauceSelf?.remainingM && freshFit !== undefined && rideFinishM !== undefined && freshFit.distanceM >= rideFinishM;
 
   useEffect(() => {
     if (userEditedKm) return;
@@ -160,16 +165,16 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   useEffect(() => {
     // A race left by the last session waits for the rider's choice: a new one never starts over it by itself.
     if (!autoStartRace || autoStarted.current || inProgress) return;
-    if (ready && riding && newRide) {
+    if (ready && riding && newRide && !raceOver) {
       autoStarted.current = true;
       // A distance filled in from the route counts from the start of the ride, already under way.
       const fromRoute = !userEditedKm && !freshSauceSelf?.remainingM && routeTotalM !== undefined;
       onStart({ kind: "sensors", ...(mode === "race" && fromRoute && { fromRideStart: true }) }, meters, mode);
     }
-  }, [autoStartRace, ready, riding, newRide, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
+  }, [autoStartRace, ready, riding, newRide, raceOver, meters, mode, onStart, inProgress, userEditedKm, freshSauceSelf?.remainingM, routeTotalM]);
 
   const reason = !profile ? t("Computing your profile…")
-    : !profile.ok ? t("Check your rides folder in Settings.")
+    : !profile.ok ? t("In Settings, choose your rides folder, import .fit files, connect Strava, or type your best 5 and 20-minute powers.")
     : !sourceReady ? otherGame && !readScreen
       ? t("Connect a power sensor, or choose “Show its numbers”.")
       : otherGame && screen?.state === "needs-permission"
@@ -313,6 +318,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
               {ride ? t("Start the ride") : t("Start the race")}
             </Button>
             {reason && <p className="text-sm text-muted-foreground" role="status">{reason}</p>}
+            {profile?.ok === false && <Button type="button" variant="outline" className="w-fit" onClick={onSettings}>{t("Open Settings")}</Button>}
           </div>
         </form>
       </div>
