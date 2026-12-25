@@ -217,7 +217,7 @@ export function Race({
   const resumeNotice = engine.resumed && now - engine.resumed.toMs < RESUME_NOTICE_MS ? resumeText(engine.resumed, engine.mode === "ride") : "";
   const ride = engine.mode === "ride";
   const progress = engine.progress();
-  const completed = progress && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
+  const completed = progress && !progress.still && engine.raceDistanceM > 0 ? 1 - progress.remainingM / engine.raceDistanceM : 0;
   // The numbers on the game's screen, shown as the game shows them.
   const screen = engine.onScreen(now);
   const otherGame = engine.game !== undefined && engine.game !== "zwift";
@@ -269,6 +269,8 @@ export function Race({
     return true;
   });
   const source = engine.sourceLabel();
+  // Without a game, the distance stays unknown, or as the rider typed it.
+  const notCounted = !ride && !demo && (progress ? progress.still === true : engine.game === undefined);
 
   function send() {
     const value = question.trim();
@@ -348,10 +350,11 @@ export function Race({
           <div className="flex items-end justify-between gap-2">
             {ride
               ? <Metric label={t("Distance")} value={doneText} unit="km" />
-              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
+              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !progress.still && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
             {!ride && doneM !== undefined && <Metric label={t("Distance")} value={doneText} unit="km" />}
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>
+          {notCounted && <p className="text-[13px] text-muted-foreground">{t("The distance does not count down")}</p>}
         </header>
         {relief ? <ReliefStrip relief={relief} ride={ride} /> : !ride && <div className="race-progress" aria-hidden><i style={{ "--value": clampPercent(completed * 100) / 100 } as CSSProperties} /></div>}
 
