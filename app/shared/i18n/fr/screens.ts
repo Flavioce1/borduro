@@ -33,6 +33,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "{name} · signal lost": "{name} · signal perdu",
   "Disconnect": "Déconnecter",
   "Connect": "Connecter",
+  "{label}: {detail}": "{label} : {detail}",
   "Sensors found": "Capteurs trouvés",
   "No sensor found yet": "Aucun capteur pour l’instant",
   "Cancel": "Annuler",

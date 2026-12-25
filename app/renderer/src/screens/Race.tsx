@@ -321,7 +321,10 @@ export function Race({
                 variant={expanded ? "secondary" : "ghost"}
                 size="xs"
                 aria-expanded={expanded}
-                aria-label={`${riders.length > 0 ? riders.length : t("Peloton")}: ${expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables")}`}
+                aria-label={t("{label}: {detail}", {
+                  label: riders.length > 0 ? riders.length : t("Peloton"),
+                  detail: expanded ? t("Hide the Nearby riders and My data tables") : t("Show the Nearby riders and My data tables"),
+                })}
                 onClick={toggleExpanded}
               >
                 <Users className="size-3.5" aria-hidden />
