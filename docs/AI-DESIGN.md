@@ -278,7 +278,7 @@ climbs of at least 15 m, 300 m and 2 %.
 | Fact | Meaning | Bounds |
 | --- | --- | --- |
 | `withinKm` | How far the profile was read: to the finish, 10 km, or where the known road ends | 0–100 km |
-| `features` | At most three, each `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort | at most 3; 0–100 km, −40 to 40 %, up to a day |
+| `features` | At most three that start within `withinKm`, each to its own end: `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort | at most 3; 0–100 km, −40 to 40 %, up to a day |
 | `finishInKm` | Race: the finish, when it lies within `withinKm` | 0–100 km |
 | `powerW` | The effort the times are estimated at | 0–3000 W |
 
