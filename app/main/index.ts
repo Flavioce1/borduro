@@ -261,6 +261,8 @@ function createWindow(): BrowserWindow {
   if (!devEnv.ELECTRON_RENDERER_URL) win.setMenuBarVisibility(false);
   const appUrl = devEnv.ELECTRON_RENDERER_URL ?? pathToFileURL(path.join(import.meta.dirname, "../renderer/index.html")).href;
   guardWindow(win.webContents, win.webContents.session, appUrl, () => process.platform === "win32" && systemPreferences.getMediaAccessStatus("microphone") === "denied");
+  // No spelling dictionary: Chromium would fetch one from Google as the app starts, and nothing is downloaded unasked.
+  win.webContents.session.setSpellCheckerLanguages([]);
   // Links to the web (e.g. Strava's API settings) open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);

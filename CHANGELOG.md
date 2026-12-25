@@ -469,6 +469,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Node.js or with a debugger.
 - On Windows, the system's own commands are started by their full path. A malformed request during the Strava sign-in no
   longer raises an error in the app, and the speech model's download stops as soon as it passes the expected size.
+- Borduro no longer asks Google for a spelling dictionary when it starts: nothing is downloaded before the rider asks.
+  The end-to-end check now fails when the window contacts anyone by itself.
 - A saved API key or access token is forgotten when its address changes to another host, instead of being sent there; the
   access token is now hidden from the interface like the API keys.
 - The address of an AI provider or of the coach server is completed (`https://`) or refused, never replaced by
