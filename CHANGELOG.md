@@ -282,6 +282,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
 - The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
   line"), nor a plain yes when the answer is "only for two minutes", "wait" or "you are not in that zone".
+- "Should I bridge?" close to the finish no longer says to wait for a better moment when there is not enough road left to
+  close the gap: the answer is no, with that reason.
+- The alert over critical power says how long the rider can hold, no longer "your reserve lasts about 60 min more" when the
+  length of the effort is the limit and not the reserve.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
