@@ -709,10 +709,9 @@ function AskButton({ label, hint, onClick, primary = false }: { label: string; h
   );
 }
 
-/** Drops the verdict headline ("Yes: …", "Oui : …"), already shown as the title. */
+/** Drops the verdict headline ("Yes: …", "Oui : …"), already shown as the title. A warning said before it stays. */
 function withoutHeadline(text: string): string {
-  const colon = /:\s+/.exec(text);
-  return colon ? text.slice(colon.index + colon[0].length) : text;
+  return text.replace(/^\p{L}+\s?:\s+/u, "");
 }
 
 function clampPercent(value: number): number {
