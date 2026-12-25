@@ -20,25 +20,29 @@ export interface RiddenStretch {
   /** When the rider set off (ms), if the distance counts from the start of the game ride. */
   sinceMs?: number;
   route?: string;
+  /** How much of that distance (m) was on the route, when the rider then took another one. */
+  onRouteM?: number;
   profile?: CourseProfile;
   fromM?: number;
   toM?: number;
 }
 
 export const RELIEF_POINTS = 161;
-/** A relief with more unknown road than this is left out. */
+/** A relief with less known road than this is left out, and so is a route left earlier than this. */
 const MIN_KNOWN_SHARE = 0.6;
 /** A race can come back from a backup file written by anyone: longer names and larger numbers are damage. */
 const MAX_NAME_LENGTH = 200;
 const MAX_M = 1e7;
 const MAX_S = 1e6;
 
-export function riddenRoad({ distanceM, route, profile, fromM, toM }: RiddenStretch): RiddenRoad {
+export function riddenRoad({ distanceM, route, onRouteM = distanceM, profile, fromM, toM }: RiddenStretch): RiddenRoad {
+  if (onRouteM < MIN_KNOWN_SHARE * distanceM) return { distanceM: Math.round(distanceM) };
   const road: RiddenRoad = { distanceM: Math.round(distanceM), ...(route && { route: route.slice(0, MAX_NAME_LENGTH) }) };
   // A profile whose passes disagree is not drawn.
   if (!profile || profile.confidence === "low" || fromM === undefined || toM === undefined || !(toM > fromM)) return road;
   const altM = Array.from({ length: RELIEF_POINTS }, (_, i) => {
-    const alt = altitudeAt(profile, fromM + (i / (RELIEF_POINTS - 1)) * (toM - fromM));
+    const doneM = (i / (RELIEF_POINTS - 1)) * (toM - fromM);
+    const alt = doneM <= onRouteM ? altitudeAt(profile, fromM + doneM) : undefined;
     return alt === undefined ? null : Math.round(alt * 10) / 10;
   });
   const known = altM.filter((alt) => alt !== null).length;
