@@ -13,7 +13,7 @@ import type { CriticalPowerModel } from "../src/engine/criticalPower";
 import { chooseGame, gameWindows, runningGames, type GameApp } from "../src/game/running";
 import type { GameProgress } from "../src/race/gameProgress";
 import type { RivalsSnapshot } from "../src/rivals/types";
-import { HUD_REGION } from "../src/screen/display";
+import { HUD_REGION, type ScreenGame } from "../src/screen/display";
 import type { Token } from "../src/screen/ocr";
 import type { ScreenReading } from "../src/screen/tracker";
 
@@ -90,6 +90,12 @@ const hud = (km: string): Token[] => {
   const r = HUD_REGION.mywhoosh;
   return ([["01:05", 419, 42, 55, 45], ["106", 352, 101, 33, 43], ["155", 424, 101, 40, 45], ["88", 525, 97, 21, 51], ["34", 369, 174, 14, 32], ["km/h", 383, 174, 29, 32], [km, 492, 175, 31, 31], ["km", 528, 175, 14, 31]] as const)
     .map(([text, x, y, w, h], i) => ({ text, score: 0.99, ...(FIELDS[i] && { field: FIELDS[i] }), x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
+};
+/** The speed of Rouvy, and its two distances: ridden, then the route's. */
+const rouvyHud = (km: string): Token[] => {
+  const r = HUD_REGION.rouvy;
+  return ([["34.2", 42, 909, 35, 35], ["KM/H", 54, 941, 25, 23], [km, 365, 935, 26, 26], ["km", 396, 935, 17, 26], ["14.52", 442, 935, 36, 26], ["km", 484, 935, 14, 26]] as const)
+    .map(([text, x, y, w, h]) => ({ text, score: 0.99, x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
 };
 const frame = (atMs: number) => ({ width: 64, height: 32, data: new Uint8Array(64 * 32 * 4), atMs });
 
@@ -276,6 +282,95 @@ describe("reading the screen of the running game", () => {
     vi.advanceTimersByTime(20_000);
     await s.reader.tick();
     expect(s.captures.at(-1)?.sourceId).toBe("window:2");
+  });
+
+  describe("with Rouvy and MyWhoosh both open", () => {
+    const open = (windows = ["ROUVY", "MyWhoosh"]) =>
+      setup({ programs: async () => ["ROUVY.exe", "MyWhoosh.exe"], windows: async () => windows.map((name) => ({ id: name, name })) });
+    /** Some seconds of the window looked at: each game shows these numbers, or only its menu. */
+    async function watch(s: ReturnType<typeof setup>, seconds: number, shown: Partial<Record<ScreenGame, Token[]>>) {
+      for (let i = 0; i < seconds; i++) {
+        vi.advanceTimersByTime(1000);
+        if (i % 4 === 0) await s.reader.tick();
+        const worker = s.workers.at(-1);
+        const game = s.captures.at(-1)?.game;
+        if (!worker || !game) continue;
+        worker.reply({ type: "ready" });
+        const { asked } = worker;
+        s.reader.frame({ ...frame(Date.now()), data: new Uint8Array(64 * 32 * 4).fill(i) });
+        if (worker.asked > asked) worker.reply({ type: "tokens", tokens: shown[game] ?? [] });
+      }
+    }
+
+    it("reads the one that has a window", async () => {
+      const s = open(["MyWhoosh"]);
+      await watch(s, 10, { mywhoosh: hud("24.8") });
+      expect(s.statuses).toEqual([{ game: "mywhoosh", state: "searching" }, { game: "mywhoosh", state: "reading" }]);
+    });
+
+    it("looks at the other one while the one followed only shows its menu, and names it once it gives numbers", async () => {
+      const s = open();
+      await watch(s, 40, { mywhoosh: hud("24.8") });
+      expect(s.statuses).toEqual([{ game: "rouvy", state: "searching" }, { game: "mywhoosh", state: "reading" }]);
+      expect(s.readings.at(-1)).toMatchObject({ game: "mywhoosh", distanceM: 24_800 });
+      // The rider goes on in the other one, already open: back to its menu, MyWhoosh says nothing more.
+      await watch(s, 40, { rouvy: rouvyHud("8.45") });
+      expect(s.reader.status()).toEqual({ game: "rouvy", state: "reading" });
+      expect(s.readings.at(-1)).toMatchObject({ game: "rouvy", distanceM: 8450 });
+    });
+
+    it("looks at each in turn without changing the name shown, as long as none gives a number", async () => {
+      const s = open();
+      await watch(s, 300, {});
+      expect(s.statuses).toEqual([{ game: "rouvy", state: "searching" }]);
+      const looks = s.captures.filter((c) => c !== undefined).map((c) => c.game);
+      expect(looks.slice(0, 4)).toEqual(["rouvy", "mywhoosh", "rouvy", "mywhoosh"]);
+      // Long enough in each for a slow computer to read it.
+      expect(looks.length).toBeLessThan(16);
+    });
+
+    it("does not take a picture still being read when the window changed for one of the new window", async () => {
+      const s = open();
+      await watch(s, 20, {});
+      // Rouvy's last picture: read slowly, its words come once MyWhoosh is looked at.
+      vi.advanceTimersByTime(1000);
+      s.reader.frame({ ...frame(Date.now()), data: new Uint8Array(64 * 32 * 4).fill(99) });
+      vi.advanceTimersByTime(1000);
+      await s.reader.tick();
+      expect(s.captures.at(-1)?.game).toBe("mywhoosh");
+      for (let i = 0; i < 3; i++) s.workers[0]!.reply({ type: "tokens", tokens: hud("24.8") });
+      expect(s.readings).toEqual([]);
+      // The reader itself goes on, it does not have to be loaded again.
+      expect(s.workers).toHaveLength(1);
+      await watch(s, 4, { mywhoosh: hud("24.8") });
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "reading" });
+    });
+
+    it("never leaves the one whose numbers are read, and waits for them a while behind its menu", async () => {
+      const s = open();
+      await watch(s, 40, { mywhoosh: hud("24.8") });
+      const { length } = s.captures;
+      await watch(s, 300, { mywhoosh: hud("24.8"), rouvy: rouvyHud("8.45") });
+      await watch(s, 16, { rouvy: rouvyHud("8.45") });
+      await watch(s, 5, { mywhoosh: hud("24.9"), rouvy: rouvyHud("8.45") });
+      expect(s.captures).toHaveLength(length);
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "reading" });
+    });
+
+    it("waits for the window of the game being ridden to come back, before it goes to the other game", async () => {
+      const windows = ["ROUVY", "MyWhoosh"];
+      const s = open(windows);
+      await watch(s, 40, { mywhoosh: hud("24.8") });
+      // Full screen: the window is closed, another one comes.
+      windows.pop();
+      s.reader.captureEnded();
+      await watch(s, 8, {});
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "no-window" });
+      windows.push("MyWhoosh");
+      await watch(s, 10, { mywhoosh: hud("24.9") });
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "reading" });
+      expect(new Set(s.statuses.slice(2).map((x) => x.game))).toEqual(new Set(["mywhoosh"]));
+    });
   });
 
   it("starts the reader again when it no longer answers", async () => {
