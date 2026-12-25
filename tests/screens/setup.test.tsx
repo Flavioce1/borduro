@@ -199,6 +199,18 @@ describe("first-time setup", () => {
     await waitFor(() => expect(summaryOf("Sensors")).toHaveTextContent("KICKR"));
   });
 
+  it("tells a rider without Zwift what works for them, and what to leave aside", async () => {
+    const { rider } = await firstLaunch();
+    await rider.click(jump("Sensors"));
+    await step("Sensors");
+    expect(screen.getByText(/Borduro only reads them, with or without a game\.$/)).toBeVisible();
+    await rider.click(jump("During the race"));
+    await step("During the race");
+    expect(screen.getByText("Opens the race window as soon as a ride is detected in your game.")).toBeVisible();
+    expect(screen.getByText(/^Zwift only: .+ Without Zwift, leave this option as it is\.$/)).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Read nearby riders" })).toBeChecked();
+  });
+
   // A rejection left unhandled fails the run: these also check that the failure stops at the message.
   it("says when a choice could not be saved", async () => {
     const { rider } = await firstLaunch({}, failing);

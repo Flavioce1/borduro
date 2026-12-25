@@ -426,7 +426,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               <Field orientation="horizontal" className="items-center justify-between gap-3">
                 <FieldContent className="min-w-0">
                   <FieldLabel htmlFor="auto-start" className="flex items-center gap-1.5">{t("Auto-start when you ride")}</FieldLabel>
-                  <FieldDescription>{t("Opens the race window as soon as a ride is detected.")}</FieldDescription>
+                  <FieldDescription>{t("Opens the race window as soon as a ride is detected in your game.")}</FieldDescription>
                 </FieldContent>
                 <Switch id="auto-start" checked={autoStartRace} onCheckedChange={setAutoStartRace} />
               </Field>

@@ -159,7 +159,6 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
     );
   }
 
-  // Phase 3 criteria summary
   const evaluated = races ?? [];
   const allAnswered = evaluated.flatMap((r) => r.exchanges.filter((e) => !e.refused));
   const judged = evaluated.flatMap(ratedAdvice).filter((e) => e.useful !== undefined);
@@ -203,16 +202,16 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
       )}
       {!!races?.length && (
         <div className="stagger grid gap-5">
-          <section aria-label={t("Validation summary")} className="panel panel-pad">
+          <section aria-label={t("History summary")} className="panel panel-pad">
             <div className="figure-strip" data-columns="4">
-              <Metric label={t("Races")} value={`${races.length}`} unit="/ 5" />
+              <Metric label={t("Races and rides")} value={`${races.length}`} />
               <Metric
                 label={t("Useful tips")}
                 value={<AnimatedNumber value={judged.length ? Math.round((usefulCount / judged.length) * 100) : undefined} format={fmtInt} from={0} durationMs={900} />}
                 unit={judged.length ? "%" : undefined}
               />
               <Metric
-                label={t("Slowest answer")}
+                label={t("Slowest response")}
                 value={<AnimatedNumber value={slowestMs} format={seconds} from={0} durationMs={900} />}
                 unit={slowestMs === undefined ? undefined : "s"}
               />
