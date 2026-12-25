@@ -39,6 +39,9 @@ export interface CoachFacts {
   finishBasis?: FinishBasis;
 }
 
+/** True when the facts are about the duration asked about: the time to a finish is not known, and must not be named. */
+export const withoutFinish = (f: CoachFacts) => f.targetDurationS !== undefined && f.remainingS === f.targetDurationS;
+
 /** Below this duration, an attack is not worth it. */
 const MIN_USEFUL_ATTACK_S = 30;
 
