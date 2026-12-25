@@ -24,7 +24,7 @@ raw data. So the system is hybrid.
 
 | Step | Component | Deterministic? |
 | --- | --- | --- |
-| 1. Speech to text | `whisper.cpp`, on device ([`app/main/whisper.ts`](../app/main/whisper.ts)) | Model, local |
+| 1. Speech to text | `whisper.cpp`, on device ([`app/main/whisper.ts`](../app/main/whisper.ts)), or a larger model the rider may add ([`parakeet.ts`](../app/main/parakeet.ts)) | Model, local |
 | 2. Intent and parameters | Rule-based parser ([`src/coach/questions.ts`](../src/coach/questions.ts)) | Yes |
 | 3. Physiology state | CP / W′ model and W′ balance ([`src/engine`](../src/engine)) | Yes |
 | 4. Context | Rider facts from the history ([`src/coach/rider.ts`](../src/coach/rider.ts)), live facts from the ride ([`src/coach/live.ts`](../src/coach/live.ts)) | Yes |

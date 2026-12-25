@@ -26,9 +26,9 @@ import { downloadModel, isModelInstalled, modelDir, type DownloadOptions, type D
  * Electron is injected (`fork`), so this file runs in the unit tests.
  */
 
-export interface WorkerHandle {
-  postMessage(message: WorkerRequest): void;
-  onMessage(callback: (message: WorkerReply) => void): void;
+export interface WorkerHandle<Request = WorkerRequest, Reply = WorkerReply> {
+  postMessage(message: Request): void;
+  onMessage(callback: (message: Reply) => void): void;
   onExit(callback: (code: number) => void): void;
   kill(): void;
 }

@@ -28,6 +28,7 @@ import { connectStrava, revokeAccess } from "./stravaAuth";
 import { StravaStore } from "./stravaStore";
 import { syncStrava, type StravaSyncResult } from "./stravaSync";
 import { weekSummary } from "../../src/strava/activities";
+import { Parakeet, PARAKEET_MODEL } from "./parakeet";
 import { VoiceInput } from "./voiceInput";
 import { removeLeftRecordings, whisperThreads } from "./whisper";
 import { followZwift, watchZwift } from "./zwift";
@@ -36,7 +37,7 @@ import { guardWindow } from "./windowGuard";
 import { reloadAfterCrash } from "./windowRecovery";
 import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
-import type { WorkerReply } from "./neuralVoiceProtocol";
+import type { WorkerReply, WorkerRequest } from "./neuralVoiceProtocol";
 import { GameIcons } from "./gameIcons";
 import { macAppIcon } from "./macAppIcon";
 import { ZWIFT_LOG_FRESH_MS } from "../../src/game/zwift";
@@ -137,8 +138,16 @@ const whisperConfig = () => {
     threads: whisperThreads(),
   };
 };
+const parakeet = new Parakeet({
+  dir: path.join(app.getPath("userData"), "models", PARAKEET_MODEL.id),
+  addonPath: sherpaAddonPath(),
+  fork: (args) => forkVoiceWorker("parakeetWorker.js", args),
+  onStatus: () => voiceInput.publish(),
+});
+void parakeet.model.refresh();
 const voiceInput = new VoiceInput({
   config: whisperConfig,
+  parakeet,
   packaged: app.isPackaged,
   broadcast: (status) => {
     for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("whisper:status", status);
@@ -312,6 +321,7 @@ function createWindow(): BrowserWindow {
     race.stop();
     // The race keys would otherwise still be held, and act on a window that no longer exists.
     globalShortcut.unregisterAll();
+    voiceInput.race(false);
     raceWindow = false;
   });
   return win;
@@ -733,12 +743,12 @@ function sherpaAddonPath(): string | undefined {
   return candidates.find((file) => fs.existsSync(file));
 }
 
-/** Runs the neural voice worker in an Electron utility process (a crash there cannot take the app down). */
-function forkVoiceWorker(entry = "neuralVoiceWorker.js"): WorkerHandle {
-  const child = utilityProcess.fork(path.join(import.meta.dirname, entry), [], { serviceName: "Borduro voice" });
+/** Runs a voice worker in an Electron utility process (a crash there cannot take the app down). */
+function forkVoiceWorker<Request = WorkerRequest, Reply = WorkerReply>(entry = "neuralVoiceWorker.js", args: string[] = []): WorkerHandle<Request, Reply> {
+  const child = utilityProcess.fork(path.join(import.meta.dirname, entry), args, { serviceName: "Borduro voice" });
   return {
     postMessage: (message) => child.postMessage(message),
-    onMessage: (callback) => child.on("message", (message: WorkerReply) => callback(message)),
+    onMessage: (callback) => child.on("message", (message: Reply) => callback(message)),
     onExit: (callback) => child.on("exit", callback),
     kill: () => {
       child.kill();
@@ -954,6 +964,7 @@ function setWindowMode(win: BrowserWindow, mode: WindowMode): void {
     globalShortcut.unregisterAll();
   }
   // During a race, keep sensor reconnect timers and alert intervals running while the window is hidden.
+  if (race !== raceWindow) voiceInput.race(race);
   raceWindow = race;
   win.webContents.setBackgroundThrottling(!race && !screenReader.capturing);
   win.setAlwaysOnTop(race, alwaysOnTopLevel());
@@ -1054,6 +1065,7 @@ app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   neuralVoice.dispose();
   pocket.dispose();
+  parakeet.stop();
   stopRivals?.();
   screenReader.stop();
   racePowerBlocker.stop();

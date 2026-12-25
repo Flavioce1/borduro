@@ -61,7 +61,7 @@ describe("license texts", () => {
 
 describe("notices", () => {
   it("lists every model the app downloads, at its pinned revision", () => {
-    const sources = ["app/shared/neuralVoice.ts", "app/shared/screen.ts"].map((file) => fs.readFileSync(file, "utf8")).join("\n");
+    const sources = ["app/shared/neuralVoice.ts", "app/shared/screen.ts", "app/main/parakeet.ts"].map((file) => fs.readFileSync(file, "utf8")).join("\n");
     const models = [...sources.matchAll(/https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/([0-9a-f]{40})\//g)].map(([, repository, revision]) => `https://huggingface.co/${repository}/tree/${revision}`);
     expect(models.length).toBeGreaterThan(5);
     expect(models.filter((model) => !NOTICES.includes(model))).toEqual([]);
