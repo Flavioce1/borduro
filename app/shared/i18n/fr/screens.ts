@@ -345,6 +345,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Could not resume the ride.": "Impossible de reprendre la sortie.",
   "The race of {date} stopped when Borduro closed. It is saved in the history as interrupted.":
     "La course du {date} s’est arrêtée à la fermeture de Borduro. Elle est enregistrée dans le journal comme interrompue.",
+  "The race of {date} is saved in the history.": "La course du {date} est enregistrée dans le journal.",
   "The ride of {date} stopped when Borduro closed. It is saved in the history as interrupted.":
     "La sortie du {date} s’est arrêtée à la fermeture de Borduro. Elle est enregistrée dans le journal comme interrompue.",
   "Review it": "Voir le bilan",
