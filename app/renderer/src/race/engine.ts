@@ -18,7 +18,7 @@ import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import { inRange, LiveReadings } from "../../../../src/sensors/liveReadings";
+import { inRange, LiveReadings, SCREEN_STALE_MS } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
 import type { GapUnavailable, RaceInProgress, RaceJournal, ResumeMessage, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
@@ -68,8 +68,6 @@ export interface AlertEntry {
 }
 
 /** The alert rules look at the ride this often. */
-/** Numbers read on the game's screen are shown for this long; they come about once a second. */
-const SCREEN_FRESH_MS = 5000;
 const ALERT_TICK_MS = 500;
 /** The race in progress is considered for saving this often (see AutosaveThrottle for how often it is written). */
 const AUTOSAVE_TICK_MS = 1000;
@@ -105,8 +103,11 @@ export class RaceEngine {
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
+  private lastBleCadenceMs = 0;
   private lastScreenPowerMs = 0;
   private lastScreen: ScreenReading | undefined;
+  /** The game on screen has shown a cadence: its 0 is a rider who stopped pedalling, not a missing sensor. */
+  private cadenceOnScreen = false;
   /** The game seen so far; undefined as long as there is none, with sensors only. */
   game: GameApp | undefined;
   /** The game was seen running, among the programs of this computer; and it no longer is: closed, or crashed. */
@@ -268,6 +269,11 @@ export class RaceEngine {
     return this.weightKg;
   }
 
+  /** No game was seen so far: nothing tells the distance, the road nor the other riders. */
+  get sensorsOnly(): boolean {
+    return !this.game && this.source.kind === "sensors";
+  }
+
   /** Discreet label for the active source (Zwift live, Sauce, or the game-file fallback). A game that was not seen is never named. */
   sourceLabel(): string {
     if (this.isTour) return t("Demo · made-up race");
@@ -276,7 +282,8 @@ export class RaceEngine {
     const now = Date.now();
     if (this.game !== "zwift") {
       const game = GAME_NAMES[this.game];
-      return this.onScreen(now) ? t("{game} live · screen", { game }) : t("{game} live", { game });
+      if (this.onScreen(now)) return t("{game} live · screen", { game });
+      return this.lastScreen ? t("{game} · not read", { game }) : t("{game} live", { game });
     }
     if (now - this.lastBlePowerMs <= 5000) return t("Zwift live");
     if (now - this.lastSaucePowerMs <= 8000) return t("Zwift live · Sauce");
@@ -287,7 +294,7 @@ export class RaceEngine {
 
   /** The numbers on the game's screen, undefined when it is not read or no longer is. */
   onScreen(now: number): ScreenReading | undefined {
-    return this.lastScreen && now - this.lastScreen.atMs <= SCREEN_FRESH_MS ? this.lastScreen : undefined;
+    return this.lastScreen && now - this.lastScreen.atMs <= SCREEN_STALE_MS ? this.lastScreen : undefined;
   }
 
   groupAheadSummary(): string | undefined {
@@ -335,7 +342,7 @@ export class RaceEngine {
         } else if (metric === "hr") {
           this.lastBleHrMs = Date.now();
           this.session.addHr(value, this.clock.at(t));
-        }
+        } else this.lastBleCadenceMs = Date.now();
       }),
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
@@ -372,6 +379,8 @@ export class RaceEngine {
     this.stops = [];
     // Privacy: clear rival data from memory right away.
     this.rivalsSnapshot = undefined;
+    // The next race may be ridden in another game, where nothing read on this one's screen is lost.
+    this.readings.clearOnScreen();
     this.questions.clearPending();
   }
 
@@ -454,13 +463,15 @@ export class RaceEngine {
     const t = this.clock.now() - Math.max(0, Date.now() - r.atMs) / 1000;
     if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
       this.lastScreenPowerMs = r.atMs;
-      this.readings.set("power", r.powerW, r.atMs);
-      this.addPower(r.powerW, t);
-      if (r.cadence !== undefined) this.readings.set("cadence", r.cadence, r.atMs);
+      this.readings.setOnScreen("power", r.powerW, r.atMs);
+      this.addPower(r.powerW, t, true);
     }
-    // 0: the game has no heart rate sensor.
-    if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
-      this.readings.set("hr", r.hr, r.atMs);
+    if (r.cadence) this.cadenceOnScreen = true;
+    if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) this.readings.setOnScreen("cadence", r.cadence, r.atMs);
+    // 0: the game has no heart rate sensor, or has lost it.
+    if (r.hr === 0) this.readings.lostInGame("hr");
+    else if (r.hr !== undefined && r.atMs - this.lastBleHrMs > 5000) {
+      this.readings.setOnScreen("hr", r.hr, r.atMs);
       this.session.addHr(r.hr, t);
     }
   }
@@ -494,9 +505,9 @@ export class RaceEngine {
   }
 
   /** Power read from the game's file comes up to 40 s late: only a sample from after its end closes the race. */
-  private addPower(watts: number, t: number): void {
+  private addPower(watts: number, t: number, onScreen = false): void {
     if (this.end && t > this.end.t) this.end.race ??= this.measures();
-    this.session.addPower(watts, t);
+    this.session.addPower(watts, t, onScreen);
   }
 
   private onDemoSample(s: Sample) {
@@ -605,6 +616,7 @@ export class RaceEngine {
         live,
         fileActive: { power: power.fileActive, hr: hr.fileActive },
         ...(power.lastRaw !== undefined && { lastPowerW: power.lastRaw }),
+        onScreen: { power: power.onScreen, hr: hr.onScreen },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
         ...(this.end && { over: true }),
@@ -706,7 +718,7 @@ export class RaceEngine {
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
       ...(this.game && this.game !== "zwift" && { game: this.game }),
-      ...(!this.game && this.source.kind === "sensors" && { sensorsOnly: true }),
+      ...(this.sensorsOnly && { sensorsOnly: true }),
       ...(this.mode === "ride" && { mode: "ride" as const }),
       summary,
       ...(this.bonked !== undefined && { bonked: this.bonked }),
@@ -763,6 +775,8 @@ export class RaceEngine {
       progress: this.progress(),
       course: this.courseContext(),
       rivals: this.rivalsSnapshot,
+      ...(this.game && this.game !== "zwift" && { otherGame: GAME_NAMES[this.game] }),
+      sensorsOnly: this.sensorsOnly,
       targetRiderId,
       nowMs: now,
       defaultDeltaW: this.attackDeltaW,

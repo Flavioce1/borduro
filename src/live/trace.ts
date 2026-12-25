@@ -140,16 +140,41 @@ export interface FollowUp {
   reserveTo: number;
 }
 
-/** Undefined when the curves do not cover the two minutes that follow: near the finish, or over a dropout. */
+/**
+ * Undefined when the curves do not cover the two minutes that follow: near the finish, or over a dropout. On a long ride
+ * a step lasts up to 40 s and rarely starts with the advice: each one counts for the part of the two minutes it covers.
+ */
 export function followUp(trace: RaceTrace, atS: number): FollowUp | undefined {
-  const from = Math.floor((atS - trace.startS) / trace.stepS);
-  const count = Math.max(1, Math.round(FOLLOW_UP_S / trace.stepS));
-  if (from < 0 || from + count >= trace.power.length) return undefined;
-  const reserveFrom = trace.reserve[from];
-  const reserveTo = trace.reserve[from + count];
-  const watts = trace.power.slice(from + 1, from + 1 + count).filter((w) => w !== null);
-  if (reserveFrom == null || reserveTo == null || watts.length < 0.8 * count) return undefined;
-  return { avgPower: Math.round(watts.reduce((sum, w) => sum + w, 0) / watts.length), reserveFrom, reserveTo };
+  // Counted in steps from the start of the curves.
+  const from = (atS - trace.startS) / trace.stepS;
+  const to = from + FOLLOW_UP_S / trace.stepS;
+  if (from < 0 || to > trace.power.length) return undefined;
+  let energy = 0;
+  let covered = 0;
+  for (let i = Math.floor(from); i < to; i++) {
+    const watts = trace.power[i];
+    if (watts == null) continue;
+    const share = Math.min(i + 1, to) - Math.max(i, from);
+    energy += watts * share;
+    covered += share;
+  }
+  const reserveFrom = reserveAt(trace, from);
+  const reserveTo = reserveAt(trace, to);
+  if (reserveFrom === undefined || reserveTo === undefined || covered < 0.8 * (to - from)) return undefined;
+  return { avgPower: Math.round(energy / covered), reserveFrom, reserveTo };
+}
+
+/**
+ * The reserve at a moment counted in steps. A step only keeps its lowest value, reached at its end while the reserve falls
+ * and at its start while it comes back: between two steps, the reserve is the higher of their two values.
+ */
+function reserveAt({ reserve }: RaceTrace, at: number): number | undefined {
+  const i = Math.min(Math.floor(at), reserve.length - 1);
+  const own = reserve[i];
+  if (own == null) return undefined;
+  const start = Math.max(own, reserve[i - 1] ?? own);
+  const end = Math.max(own, reserve[i + 1] ?? own);
+  return Math.round(start + (end - start) * (at - i));
 }
 
 /** One row of the table under the curves. */

@@ -38,6 +38,7 @@ interface Situation {
   progress?: AlertInput["progress"] | null;
   speedKmh?: number;
   lastPowerW?: number;
+  onScreen?: AlertInput["onScreen"];
   course?: CourseContext;
   /** Nobody rides the race any more. */
   over?: boolean;
@@ -74,6 +75,7 @@ class Ride {
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
           ...(s.speedKmh !== undefined && { speedKmh: s.speedKmh }),
           ...(s.lastPowerW !== undefined && { lastPowerW: s.lastPowerW }),
+          ...(s.onScreen && { onScreen: s.onScreen }),
           ...(s.course && { course: s.course }),
           ...(s.over && { over: true }),
         },
@@ -334,6 +336,13 @@ describe("sensor lost and back", () => {
     r.ride(30);
     const said = r.ride(60, { live: powerLost, lastPowerW: 0, speedKmh: 45 });
     expect(said.map((a) => [a.rule, a.atS])).toEqual([["power-lost", 75]]);
+  });
+
+  it("says at once that a game is no longer read, at a stop too: no sensor is asleep", () => {
+    const r = new Ride();
+    r.ride(30);
+    const said = r.ride(60, { live: { lost: ["power", "hr"] }, lastPowerW: 0, speedKmh: 0, onScreen: { power: true, hr: true } });
+    expect(said.map((a) => [a.rule, a.atS])).toEqual([["power-unread", 35]]);
   });
 
   it("says nothing of it once the finish line is crossed: the rider gets off", () => {

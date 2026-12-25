@@ -93,7 +93,19 @@ describe("what followed a piece of advice", () => {
   };
 
   it("gives the average power and the reserve over the next two minutes", () => {
-    expect(followUp(trace, 200)).toEqual({ avgPower: 300, reserveFrom: 80, reserveTo: 56 });
+    // The first 5 s are still at 200 W.
+    expect(followUp(trace, 200)).toEqual({ avgPower: 296, reserveFrom: 81, reserveTo: 57 });
+  });
+
+  it("covers the same two minutes on the coarse steps of a long ride", () => {
+    const session = new RaceSession(model);
+    // An attack of 40 s as soon as the coach has spoken, four hours into the ride: 250 W on average over two minutes.
+    const adviceS = 14_401;
+    for (let t = 0; t <= 5 * 3600; t++) session.addPower(t > adviceS && t <= adviceS + 40 ? 350 : 200, t);
+    const long = curves(session);
+    expect(long.stepS).toBe(40);
+    // The reserve was full, and 4 kJ of 20 kJ went in the attack.
+    expect(followUp(long, adviceS)).toEqual({ avgPower: 249, reserveFrom: 100, reserveTo: 84 });
   });
 
   it("says nothing before the curves, near the finish or over a dropout", () => {

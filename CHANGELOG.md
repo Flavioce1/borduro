@@ -492,10 +492,22 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   clock counts, 64 s.
 - Image of the race to share: with the game read on its screen, the distance is that of the race, no longer that of the
   whole ride with its warm-up. After a crash of the game, the relief leaves blank the part ridden before it.
+- Race review: on a long ride, the marks of the advice no longer cover each other on the curves: of 300 in six hours,
+  only 69 could be reached. Pieces of advice too close together now share one mark, which shows how many they are, names
+  them and opens the first one.
 - A rider who says they feel unwell ("I feel dizzy", "my chest hurts", "j'ai la tête qui tourne") is told to stop and
   when to call for help. Such a sentence could be taken for a question on the effort and answered with a yes. The
   answer is fixed: no figure and no language model has a part in it. The coach then says nothing by itself
   until the rider asks again: "2 km to go: you can hold 351 W to the line" could follow, and take its place on screen.
+- In Rouvy and MyWhoosh, the reserve, the averages and the curves count the seconds between two readings of the power, up
+  to 10 s. They stopped as soon as a picture could not be read for 3 s: after a set of hard efforts next to a drawn
+  MyWhoosh, the reserve showed 60% instead of 40%, now 41%. "Signal lost" no longer comes back between two readings.
+- When Rouvy or MyWhoosh is no longer read (window hidden, results), its last numbers no longer pass for the current ones,
+  and Borduro says that the game is not read instead of blaming a sensor. The rider's own strap and trainer are shown
+  when the game has none, in place of its "0 bpm" and "0 rpm".
+- The end of a Rouvy or MyWhoosh race is offered once the typed distance is done. In these games, or with no game seen, the
+  coach and the window no longer send the rider to Zwift or Sauce, and a race whose power was never read no longer shows
+  a reserve of 100% nor a duration of 0:00. The ride that goes on after a race no longer starts another one by itself.
 - The coach no longer says yes to an effort its own numbers refuse: "plus 80 watts" is an increase, not a target of
   80 W, and a distance in a question ("320 W for 1 km", "the climb is 3 km") is the distance to the finish only when
   the question says so.
@@ -556,6 +568,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A race followed on the game's screen or with Sauce keeps its distance to go when Borduro restarts. After a crash, the
   automatic start waits until Borduro knows whether a race is left to resume, instead of starting another one over it.
 - Race review: the curve of a heart rate that never moved is drawn. A reserve just under zero reads 0 %, not -0 %.
+- Race review: on a long ride, "Over the next 2 min" is about the two minutes that follow the advice. Past four
+  hours the curves have steps of 40 s: the two minutes could start 40 s late, and the reserve at the advice could be the
+  one left after the attack that followed.
 - Ride files: a file still being written, or cut when the app or the computer stopped, no longer adds a power read from
   empty bytes; a clock corrected backwards during the ride no longer mixes up its times; a heart rate of 0, written when
   there is no strap, is no longer announced as a lost sensor.
