@@ -312,6 +312,8 @@ function reserveLowText(f: AlertFrame, level: number): string {
   const head = f.balancePercent <= 0
     ? fr ? "Réserve vide." : "Reserve empty."
     : fr ? `Réserve sous ${level} %.` : `Reserve under ${level}%.`;
+  // As for the milestones: no power is offered while a warning sign says to ease off.
+  if (f.caution) return head;
   const watts = f.finishPowerW();
   if (watts !== undefined) {
     return fr ? `${head} Reste sous ${watts} W jusqu’à l’arrivée.` : `${head} Stay under ${watts} W to the finish.`;

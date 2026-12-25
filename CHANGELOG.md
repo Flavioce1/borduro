@@ -500,6 +500,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Race window: the answer is readable when only the race is in dark theme.
 - Race window: "Heart rate at your highest, ease off" stays on screen when it comes before the answer to "am I in zone 3?".
   It was read aloud and cut from the text.
+- "Reserve under 25%" no longer comes with a power to hold while the coach asks to ease off for the heart rate.
 - A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
 - The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
