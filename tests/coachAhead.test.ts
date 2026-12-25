@@ -163,7 +163,7 @@ describe("answers on a known road", () => {
     // Known to the end of the route, with a finish a little further.
     const whole = { course: known(12_000), progress: { remainingM: 7650, speedKmh: 15 } };
     expect(quick("what's ahead?", whole).quickText).toMatch(/^On a climb: 7\.5 km at 6%, about \d+ min \d+ s\.$/);
-    expect(quick("how hard can I go to the top?", whole).quickText).toMatch(/^Yes: up to 25\d W for (2\d|3\d) min/);
+    expect(quick("how hard can I go to the top?", whole).quickText).toMatch(/^25\d W at most for (2\d|3\d) min\.$/);
   });
 
   it("keeps distance ÷ speed when the profile does not reach the finish", () => {

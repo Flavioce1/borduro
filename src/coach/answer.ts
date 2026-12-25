@@ -269,7 +269,7 @@ function ready(s: Situation, request: CoachRequest, quickText: string, caveat?: 
 }
 
 /** "About 7 min at 300 W." answers "how long?": it has a decision behind it, and no yes or no in front. */
-const HEADLINE = /^(?:Yes|Partly|No|Oui|Partiel|Non) ?: /;
+const HEADLINE = /(?:^|\. )(?:Yes|Partly|No|Oui|Partiel|Non) ?: /;
 
 /** The headline of an answer that carries a decision. */
 function headlineOf(request: CoachRequest): Verdict | undefined {
