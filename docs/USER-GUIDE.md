@@ -14,8 +14,8 @@ Options: [coach AI](#coach-ai) · [voices](#voices) · [handlebar remote](#handl
 
 ## The demo
 
-A made-up rider rides a made-up race of about 8 minutes, in real time. Ask **Attack?** before and after the climb, and
-see the coach change its mind. It needs no sensor, no game and no AI key: without one, you get the answers computed by
+A made-up rider rides a made-up race of about 8 minutes, in real time. Ask **Attack?** before the climb, then near its top,
+about 4 min 15 s in: the answer goes from Partly to No. It needs no sensor, no game and no AI key: without one, you get the answers computed by
 the code; with one, the model phrases them. Nothing of it is saved, neither in the history nor in your profile.
 
 ## First-time setup
@@ -65,12 +65,13 @@ profile or weight), the screen says what.
 <img src="images/race-relief.jpg" alt="Race window on a known route: the course relief with the rider's position, the next climb, and the coach's answer" width="280">
 
 A small window that stays above the game: distance left, the coach's last answer, W′ reserve, power, heart rate, cadence
-and speed. On a route ridden before, a strip shows the course, where you are on it, and the next climb. On a route
+and speed. It has not been tried over a game in full screen yet: if you do not see it, put the game in a window. On a route ridden before, a strip shows the course, where you are on it, and the next climb. On a route
 Borduro does not know, the strip is simply not there.
 
 The distance left can be corrected by hand, and the screen stays awake. **Settings → Auto-start when you ride** (off by
-default) opens the window as soon as a ride is detected. If Borduro stops during a race, it offers to resume it with the distance and the reserve it had. The window works
-with a screen reader and with the system's "more contrast" setting.
+default) opens the window as soon as a ride is detected. If Borduro stops during a race, it offers to resume it for 10
+minutes, or up to 4 hours while Zwift still records the same ride. After that, the race goes to **History** as
+interrupted. The window works with a screen reader and with the system's "more contrast" setting.
 
 ### Asking a question
 
@@ -85,7 +86,7 @@ Voice and text understand a duration (*"+80 W for 2 min?"*), rivals (*"should I 
 strong?"*, *"who is around me?"*), the road (*"what's ahead?"*, on a route ridden before), or anything about the ride (*"should I eat now?"*).
 
 Speech is transcribed on your computer by `whisper.cpp`. The installers contain it; from the source code, build it once
-with `npm run whisper:build`. Its speech model (60 MB) downloads once, when you accept it.
+with `npm run whisper:build` (it needs git, CMake and a C++ compiler). Its speech model (60 MB) downloads once, when you accept it.
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
@@ -102,8 +103,9 @@ over you.
 ### Riders around you
 
 With [Sauce for Zwift](https://www.sauce.llc/) running, Borduro lists the riders near you, groups them, and answers
-bridge-or-stay and rival questions. Their names are never saved and never sent to a model. **Settings → Live rivals**
-turns it off.
+bridge-or-stay and rival questions. Borduro takes their names out of what it saves and sends; a misspelt
+name is not recognized. Sauce needs a second, free Zwift account to watch your race: **Settings → Live rivals** gives the
+steps, and turns all this off.
 
 ## Race review
 
@@ -130,13 +132,17 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
 | **Borduro server** | A server you host ([DEPLOYMENT.md](DEPLOYMENT.md)) | Your server, then Anthropic |
 
+The facts are rounded figures, never a name, a date or a place. When no rule understands your question, its words are sent
+too, without addresses, long numbers and the names of the riders nearby.
+
 For a local model: install Ollama, run `ollama pull llama3.2`, choose it in Settings, then **Save and ask a test
 question**. Borduro asks a local model to answer at once, without thinking first. One that thinks anyway is slower, and
 only its answer is read aloud. Keys are encrypted with the system keychain and never shown again.
 
 ## Voices
 
-Answers are read sentence by sentence as they arrive. Every voice runs on your computer.
+Answers are read sentence by sentence as they arrive. Every voice runs on your computer, and one click in the race window
+mutes the coach.
 
 | Voice | Download | Notes |
 | --- | --- | --- |
@@ -149,7 +155,7 @@ Answers are read sentence by sentence as they arrive. Every voice runs on your c
 A Bluetooth media remote (the kind sold for phones, with play/pause and track buttons) lets you ask without touching the
 keyboard. Pair it like a Bluetooth keyboard, then in **Settings → Handlebar remote** press its button in the **Ask by
 voice** field, and optionally another one for **Status?**. Each key is checked at once. Any key works, such as F13 to F19
-on a programmable remote.
+on a programmable remote, but not a letter or Space: it would stop reaching the game during a race.
 
 - **Press, then press again.** The system reports key presses, not releases: the first press starts recording, the
   second sends. There is no hold-to-talk.
@@ -172,7 +178,8 @@ Strava API application, so no shared secret ships with the code:
    website), with **Authorization Callback Domain** set to `localhost`.
 2. In **Settings → Strava**, paste the Client ID and Client Secret and click **Connect Strava**. Strava opens in your
    browser; once you accept, the first import starts on its own.
-3. Later, **Update from Strava** (Settings or Profile) reads only the new rides.
+3. Later, **Update from Strava** (Settings or Profile) reads only the new rides, within the period of your
+   profile (90 days by default).
 
 Only rides measured by a power meter count, and a Zwift ride that is also on Strava counts once. Strava allows 100
 reads per 15 minutes: a long history is read over several updates, newest rides first.

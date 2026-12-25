@@ -11,7 +11,7 @@ a short answer based on your live power, your fatigue and the distance left.
 **Status:** works in the demo and in tests. On a real ride, only the sensors, the distance and the clock have been checked.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="The race window during the demo: the coach answers Partly before the climb, announces the climb, warns that the reserve is under 50 %, then answers No after it" width="30%">
+  <img src="docs/images/demo.gif" alt="The race window during the demo: the coach answers Partly before the climb, announces the climb, warns that the reserve is under 50 %, then answers No at the top" width="30%">
   &nbsp;
   <img src="docs/images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, the Zwift route, the sensors, race or ride, and the target distance" width="62%">
 </p>
@@ -89,8 +89,8 @@ npm install
 npm run dev
 ```
 
-Press **Try a demo** on the first screen: a made-up rider rides a race of about 8 minutes. Press **Attack?** before and after
-the climb, and see the coach change its mind.
+Press **Try a demo** on the first screen: a made-up rider rides a race of about 8 minutes. Press **Attack?** before the climb,
+then near its top, about 4 min 15 s in: the answer goes from Partly to No.
 
 To ride with it, follow the [user guide](docs/USER-GUIDE.md); voice questions need
 [one more step](docs/USER-GUIDE.md#asking-a-question). There is no version to download yet;
@@ -115,6 +115,8 @@ To ride with it, follow the [user guide](docs/USER-GUIDE.md); voice questions ne
 | --- | --- | --- | --- |
 | How | The files the game writes | The numbers on its window, if you allow it | Your sensors only |
 | Tried on a real ride | Sensors, distance and clock: yes. Climbs, pace plan, alerts: only simulated or replayed | Not yet | Not yet |
+
+These tries were on a Mac. On Windows, only automatic tests have run, without a game or a sensor.
 
 What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was tried on the bike, and what is still to try:
 [FIELD-TESTS.md](docs/FIELD-TESTS.md).

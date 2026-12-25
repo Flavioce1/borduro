@@ -15,10 +15,12 @@ played is found by itself, from the names of the running programs
 | Power, heart rate, cadence | Your sensors, else Sauce for Zwift, else the activity file, ignored past 90 s | The game's numbers on display; your sensors, when connected, for the reserve | Your sensors |
 | Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it |
 | Course profile | Estimated from your earlier rides on the same route | None | None |
-| Event distance | The route length in the log, or Sauce for Zwift (optional) | Typed by the rider | Typed by the rider |
+| Event distance | The route length in the log, or Sauce for Zwift (optional) | Typed by the rider | Typed by the rider, but nothing counts it down |
 | Riders nearby | Sauce for Zwift (optional), names never saved | None | None |
 | Ride history | FIT files in the Zwift folder | None: import FIT files or connect Strava | None: import FIT files or connect Strava |
 | **Tried on a real ride** | Distance, clock and sensors, on 6 December 2026. The course profile, pace plan, alerts and finish were only replayed offline or simulated | **No.** MyWhoosh was read correctly at a standstill; Rouvy only on public screenshots and a simulated window | **No** |
+
+These tries were on a Mac. On Windows, only automatic tests have run, without a game or a sensor.
 
 Protocols and results, ride by ride: [FIELD-TESTS.md](FIELD-TESTS.md).
 
@@ -29,7 +31,7 @@ Read from the files it writes ([`src/game/zwift.ts`](../src/game/zwift.ts)), nev
 The game records the ride in a dated activity file every ~40 seconds, with a header that only becomes valid once the
 ride is saved; Borduro reads it while it grows. Between two writes, the distance advances with the rider positions the
 game logs every ~8 seconds, corrected for the corners that straight segments cut. Replayed on 8 saved rides, the median
-error is 1.3 m and the 95th percentile 15 m ([EVALUATION.md](EVALUATION.md#5-the-distance)).
+error was 1.3 m and the 95th percentile 15 m; the code has changed since ([EVALUATION.md](EVALUATION.md#5-the-distance)).
 
 How the course profile, the finish and the time left are worked out: [AI-DESIGN.md](AI-DESIGN.md#the-road-ahead).
 

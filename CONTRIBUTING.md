@@ -38,9 +38,14 @@ node scripts/screenshots/run.mjs film     # the film of the demo, in real time (
 
 The rides, the route log and the race journal are written to a temporary folder (see
 [`scripts/screenshots`](scripts/screenshots)), with dates relative to today so that the profile never goes stale.
-The committed images come from a 2x screen; on a 1x screen the window shots come out narrower. On a Linux machine without a
-graphics card, start Electron with `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` for `start`
-and `setup`, or the 3D trainer becomes a flat drawing. Never use a screenshot of a real race: it shows other riders.
+The committed images come from a 2x screen; on a 1x screen the window shots come out narrower. Without a graphics card,
+the 3D trainer of `start` and `setup` becomes a flat drawing, unless the set is run by hand after a build:
+
+```bash
+SHOT_SET=start npx electron --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist scripts/screenshots/capture.cjs
+```
+
+Never use a screenshot of a real race: it shows other riders.
 
 ## Project principles
 

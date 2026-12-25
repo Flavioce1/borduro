@@ -361,7 +361,7 @@ Answer the rider now: one to three short sentences, two numbers at most, every u
 and a system prompt that tells it to cite only those numbers, to compute nothing, and to use at most one item of
 context, the one that changes the advice. A `CAUTION` line overrides everything. Before calling the model, the
 request is rebuilt field by field from an allow-list with numeric bounds, in the app and again on the server.
-Unknown fields and out-of-range values are rejected; the only text accepted is the cleaned free question. This
+Unknown fields are dropped and out-of-range values are rejected; the only text accepted is the cleaned free question. This
 protects against prompt injection through data (not against a rider who types instructions in a free question: the model
 is only told to coach the ride), and keeps personal data out of the prompt (nearby riders appear
 as "rider ahead", never by name; there is no date, place or ride series).
@@ -596,7 +596,7 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 - **Distance remaining** depends on the game. Its dated activity file is exact and written every ~40 s while
   recording; between writes, the distance advances with the positions in the game log (every ~8 s), scaled by
   the bends of the road and the correction learned from the file. Replayed on 8 saved rides on 21 December 2026: median
-  error 1.3 m, 95th percentile 15 m. If the game stops logging positions, the distance keeps moving at the recent
+  error 1.3 m, 95th percentile 15 m; the code has changed since. If the game stops logging positions, the distance keeps moving at the recent
   speed, marked "≈", for up to 15 minutes. Speed comes from positions 8 s apart, so it lags the game by a few
   seconds (median error 1.4 km/h).
 - **Games without live data.** Rouvy's and MyWhoosh's numbers can be read on screen ([GAMES.md](GAMES.md)). For any
