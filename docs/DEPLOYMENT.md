@@ -90,14 +90,14 @@ published are the ones that were checked, and writes their SHA-256 sums.
 
 1. On `main`: the version in `package.json` (and `package-lock.json`) and in `CITATION.cff`, a section for it in
    `CHANGELOG.md`, and its text in `docs/releases/<version>.md`.
-2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After about half an
-   hour the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
+2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After 10 to 30
+   minutes the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
    Without the box, the same files stay in the workflow run for 30 days, and no draft is made.
 3. Download them **from the draft with a browser**, on a Mac and on a PC that never had Borduro, and follow
    [INSTALL.md](INSTALL.md) to the letter. macOS and SmartScreen only warn about a file that a browser downloaded: CI
    cannot see it.
 4. On the draft, **Publish release**: this creates the tag `v<version>` and makes the files public. If something is
-   wrong, delete the draft instead: nothing was public.
+   wrong, delete the draft instead: nothing was public. After the first release, say in the README that there is one.
 
 ## 3. Local speech recognition (`whisper.cpp`)
 
