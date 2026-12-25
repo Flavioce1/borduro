@@ -186,6 +186,20 @@ describe("the numbers of a race read on screen", () => {
     engine.stop();
   });
 
+  it.each([
+    ["en", ["what's ahead?", "is there a climb soon?"], "Road ahead unknown: I do not know the courses of MyWhoosh.",
+      ["stay here or bridge?", "is the rider ahead strong?", "how strong are the riders around me?"], "No answer: I cannot see the other riders in MyWhoosh."],
+    ["fr", ["qu'est-ce qui arrive ?", "il y a une montée bientôt ?"], "Route inconnue : je ne connais pas les parcours de MyWhoosh.",
+      ["je reste ou je saute ?", "celui devant est-il fort ?", "les coureurs autour sont forts ?"], "Pas de réponse : je ne vois pas les autres coureurs dans MyWhoosh."],
+  ] as const)("does not send the rider to Zwift for what MyWhoosh does not give (%s)", async (language, road, roadAnswer, riders, ridersAnswer) => {
+    setLanguage(language);
+    const engine = race();
+    onScreen(reading());
+    for (const question of road) expect((await engine.ask(question)).quickText).toBe(roadAnswer);
+    for (const question of riders) expect((await engine.ask(question)).quickText).toBe(ridersAnswer);
+    engine.stop();
+  });
+
   it("gives the coach the cadence of the game when the trainer sends none, and never over the trainer's", async () => {
     await connect("power");
     const engine = race();

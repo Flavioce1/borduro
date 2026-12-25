@@ -10,6 +10,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Verdict } from "../../../../src/coach/decide";
+import { GAME_NAMES } from "../../../../src/game/running";
 import type { NearbyRider } from "../../../../src/rivals/types";
 import type { Reading } from "../../../../src/sensors/liveReadings";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -499,8 +500,8 @@ export function Race({
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                   {!ride && <><dt className="text-muted-foreground">{t("Target distance")}</dt><dd>{fmtKm(engine.raceDistanceM)} km</dd></>}
                   {groupAhead && <><dt className="text-muted-foreground">{t("Group ahead")}</dt><dd>{groupAhead}</dd></>}
-                  {!demo && progress && progress.lagS >= 20 && (
-                    <><dt className="text-muted-foreground">{t("Zwift lag")}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
+                  {engine.game && progress && progress.lagS >= 20 && (
+                    <><dt className="text-muted-foreground">{t("{game} lag", { game: GAME_NAMES[engine.game] })}</dt><dd>{fmtDuration(progress.lagS)}</dd></>
                   )}
                   {responseTime && <><dt className="text-muted-foreground">{t("Response")}</dt><dd>{responseTime} s{last?.error ? ` · ${t("computed locally")}` : ""}</dd></>}
                 </dl>
@@ -606,7 +607,9 @@ export function Race({
             </div>
             {riders.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                {t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
+                {engine.game && otherGame
+                  ? t("Borduro does not see the other riders in {game}.", { game: GAME_NAMES[engine.game] })
+                  : t("No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).")}
               </p>
             ) : (
               <div>

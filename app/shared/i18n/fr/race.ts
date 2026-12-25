@@ -147,7 +147,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Other": "Autre",
   "Details": "Détails",
   "Group ahead": "Groupe devant",
-  "Zwift lag": "Retard de Zwift",
+  "{game} lag": "Retard de {game}",
   "Response": "Réponse",
   "computed locally": "calcul local",
   "Correct the remaining distance (km)": "Corriger la distance restante (km)",
@@ -173,6 +173,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Analyze peloton": "Analyser le peloton",
   "No riders detected yet. Start Sauce for Zwift to see the full table (name, flag, watts, heart rate, cadence, draft).":
     "Aucun coureur détecté pour le moment. Lance Sauce for Zwift pour voir le tableau complet (nom, drapeau, watts, cardio, cadence, aspiration).",
+  "Borduro does not see the other riders in {game}.": "Borduro ne voit pas les autres coureurs dans {game}.",
   "Nearby riders, live": "Coureurs proches en direct",
   "Gap": "Écart",
   "HR / Cad.": "FC / Cad.",

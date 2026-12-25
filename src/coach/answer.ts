@@ -68,6 +68,8 @@ export interface AnswerContext {
   course?: CourseContext;
   /** Nearby riders read live (Sauce or replay), kept in memory only. */
   rivals?: RivalsSnapshot;
+  /** Name of the game when it is not Zwift: its courses and its other riders are not known. */
+  otherGame?: string;
   /** ID of a selected rider (e.g. a click on a row of the Peloton table). */
   targetRiderId?: string;
   nowMs?: number;
@@ -273,6 +275,10 @@ function answerAhead(s: Situation): Prepared {
     ? buildAheadFacts(course, { ...(s.mode === "race" && finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
     : undefined;
   if (!facts) {
+    const { otherGame } = s.ctx;
+    if (otherGame) {
+      return refuse(s.fr ? `Route inconnue : je ne connais pas les parcours de ${otherGame}.` : `Road ahead unknown: I do not know the courses of ${otherGame}.`);
+    }
     return refuse(
       s.fr
         ? "Route inconnue : je n'ai pas encore de sortie sur ce parcours pour en connaître le profil."
@@ -308,7 +314,10 @@ function answerHold(s: Situation, powerNow: number): Prepared {
 
 /** Questions about the other riders: they all need fresh rider data. */
 function answerRivals(s: Situation, powerNow: number): Prepared {
-  const { rivals, nowMs } = s.ctx;
+  const { rivals, nowMs, otherGame } = s.ctx;
+  if (otherGame) {
+    return refuse(s.fr ? `Pas de réponse : je ne vois pas les autres coureurs dans ${otherGame}.` : `No answer: I cannot see the other riders in ${otherGame}.`);
+  }
   const now = nowMs ?? Date.now();
   if (!rivals || now - rivals.updatedAtMs > RIVALS_STALE_MS) {
     return refuse(

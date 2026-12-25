@@ -708,6 +708,7 @@ export class RaceEngine {
       progress: this.progress(),
       course: this.courseContext(),
       rivals: this.rivalsSnapshot,
+      ...(this.game && this.game !== "zwift" && { otherGame: GAME_NAMES[this.game] }),
       targetRiderId,
       nowMs: now,
       defaultDeltaW: this.attackDeltaW,

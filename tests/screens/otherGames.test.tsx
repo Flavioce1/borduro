@@ -66,6 +66,22 @@ describe("a race read on the screen of another game", () => {
     expect(button("Confirm")).toBeVisible();
   });
 
+  it.each([
+    ["en", "Borduro does not see the other riders in MyWhoosh.", "MyWhoosh lag25 s"],
+    ["fr", "Borduro ne voit pas les autres coureurs dans MyWhoosh.", "Retard de MyWhoosh25 s"],
+  ] as const)("never speaks of Zwift (%s)", async (language, riders, lag) => {
+    const { rider, show, start } = await withGame({ language });
+    await show();
+    await start();
+    await show();
+    await rider.click(button(/^(Details|Détails)$/));
+    await rider.click(button(/(Show the Nearby riders|Afficher les tableaux)/));
+    expect(screen.getByRole("main")).toHaveTextContent(riders);
+    await wait(24.5);
+    expect(screen.getByRole("main")).toHaveTextContent(lag);
+    expect(document.body).not.toHaveTextContent(/Zwift|Sauce/);
+  });
+
   it("shows no heart rate and no cadence when nothing measures them", async () => {
     const { show, start } = await withGame();
     await show({ hr: 0, cadence: 0 });
