@@ -28,6 +28,7 @@ Borduro is a tool you read mid-effort, so the interface is calm and the figures 
   *faire la jonction* (bridge), *exploser* and *une défaillance* (blow up, bonk), *coureurs proches* (nearby riders),
   *condition physique* (fitness), *home-trainer*. Texts are typed with ordinary spaces:
   [`typography.ts`](../app/shared/i18n/typography.ts) adds the no-break ones, and `tests/frenchText.test.ts` checks both.
+  A text without `t()`, or a number without the format of the language, fails `tests/untranslated.test.ts`.
 
 ## Principles
 
