@@ -291,9 +291,9 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     await fs.writeFile(file, rideFile(Date.now() - 86_400_000, 0xffff, 0xffff));
     expect(await importFitFiles([file], importDir)).toBe(1);
     const profile = () => computeProfile(zwiftDir, { windowDays: 90, extraDirs: [importDir] });
-    await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder, or your best powers typed in Settings.");
+    await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder.");
     setLanguage("fr");
-    await expect(profile()).rejects.toThrow("il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures, ou tes meilleures puissances saisies dans les réglages.");
+    await expect(profile()).rejects.toThrow("il faut une sortie avec puissance d’au moins 20 minutes, dont 5 plus dures.");
   });
 
   it("names the folder of the imported files it cannot read, not the game's", async () => {

@@ -269,7 +269,7 @@ export async function computeProfile(
     try {
       model = fitCriticalPower(profileFromCurve(curve, { safety, extra: bests }));
     } catch {
-      throw new Error(t("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder, or your best powers typed in Settings."));
+      throw new Error(t("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder."));
     }
     const importedRides = subset.filter((item) => item.source === "imported").length;
     const stravaRides = subset.filter((item) => item.source === "strava").length;
