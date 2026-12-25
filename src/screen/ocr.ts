@@ -225,6 +225,12 @@ export function textsOf(image: Bitmap, box: Box): Box[] {
   });
 }
 
+/** Letters a lone zero is taken for: with no other digit beside it, nothing tells them apart but the context. */
+const ZERO_LIKE = ["0", "O", "o", "D", "Q"];
+
+/** Classes of the letters a lone zero is taken for. */
+const roundClasses = (characters: readonly string[]) => ZERO_LIKE.map((c) => characters.indexOf(c) + 1).filter((c) => c > 0);
+
 /**
  * Greedy CTC decoding: the best class at each step, repeats merged, blanks (class 0) dropped. The line is cut at
  * spaces, and at a digit standing apart from its neighbour: that is an icon next to a value (a heart, a bolt) read
@@ -232,7 +238,8 @@ export function textsOf(image: Bitmap, box: Box): Box[] {
  * the rest is marked as cut: a "1" leaves a wide blank after it too.
  */
 export function decodeText(output: Float32Array, steps: number, classes: number, characters: readonly string[], blanks: readonly Blank[] = []): TextPiece[] {
-  const read: { character: string; score: number; step: number }[] = [];
+  const read: { character: string; score: number; round: number; step: number }[] = [];
+  const zeroLike = roundClasses(characters);
   let previous = 0;
   for (let step = 0; step < steps; step++) {
     let best = 0;
@@ -244,10 +251,12 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
         best = c;
       }
     }
+    const round = zeroLike.reduce((sum, c) => sum + output[step * classes + c]!, 0);
+    const last = read.at(-1);
     // The class after the last character is the space.
-    if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value, step });
+    if (best !== 0 && best !== previous) read.push({ character: characters[best - 1] ?? " ", score: value, round, step });
     // A character may last two steps, the reader being sure of it on the second one only.
-    else if (best !== 0) read.at(-1)!.score = Math.max(read.at(-1)!.score, value);
+    else if (best !== 0) Object.assign(last!, { score: Math.max(last!.score, value), round: Math.max(last!.round, round) });
     previous = best;
   }
   const digit = (i: number) => /\d/.test(read[i]?.character ?? "");
@@ -255,15 +264,16 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
   const closest = Math.min(...gaps);
 
   const pieces: TextPiece[] = [];
-  let current: { text: string; score: number; first: number; last: number; cut: boolean } | undefined;
+  let current: { text: string; score: number; round: number; first: number; last: number; cut: boolean } | undefined;
   const close = () => {
     if (current) {
-      const { text, score, first, last, cut } = current;
-      pieces.push({ text, score, from: Math.max(0, (first - 1) / steps), to: Math.min(1, (last + 2) / steps), ...(cut && { cut }) });
+      const { text, score, round, first, last, cut } = current;
+      // Alone, a zero shares its score with the letters as round as it is.
+      pieces.push({ text, score: ZERO_LIKE.includes(text) ? round : score, from: Math.max(0, (first - 1) / steps), to: Math.min(1, (last + 2) / steps), ...(cut && { cut }) });
     }
     current = undefined;
   };
-  read.forEach(({ character, score, step }, i) => {
+  read.forEach(({ character, score, round, step }, i) => {
     if (character === " ") return close();
     let cut = false;
     if (current && digit(i - 1)) {
@@ -280,7 +290,7 @@ export function decodeText(output: Float32Array, steps: number, classes: number,
     }
     current = current
       ? { ...current, text: current.text + character, score: Math.min(current.score, score), last: step }
-      : { text: character, score, first: step, last: step, cut };
+      : { text: character, score, round, first: step, last: step, cut };
   });
   close();
   return pieces;
@@ -299,13 +309,10 @@ export function toTokens(pieces: readonly TextPiece[], box: Box, image: { width:
   }));
 }
 
-/** Letters a lone zero is taken for: with no other digit beside it, nothing tells them apart but the context. */
-const ZERO_LIKE = ["0", "O", "o", "D", "Q"];
-
 /** Same as `decodeText` for a box known to hold one number, with or without its unit: a round letter is a zero, nothing is cut, and the score is the number's. */
 export function decodeNumber(output: Float32Array, steps: number, classes: number, characters: readonly string[]): { text: string; score: number } {
   const zero = characters.indexOf("0") + 1;
-  const zeroLike = ZERO_LIKE.map((c) => characters.indexOf(c) + 1).filter((c) => c > 0);
+  const zeroLike = roundClasses(characters);
   const read: { character: string; score: number }[] = [];
   let previous = 0;
   for (let step = 0; step < steps; step++) {

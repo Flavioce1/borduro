@@ -298,6 +298,16 @@ describe("text reader", () => {
     expect(decodeNumber(Float32Array.from(steps.flat()), 3, 3, ["1", "4"])).toEqual({ text: "14", score: 1 });
   });
 
+  it("is sure of a lone zero when it hesitates between round letters only", () => {
+    const characters = ["0", "O", "1"];
+    const score = (...step: number[]) => decodeText(Float32Array.from([...step, 1, 0, 0, 0]), 2, 4, characters)[0]?.score;
+    expect(score(0, 0.55, 0.43, 0)).toBeCloseTo(0.98, 5);
+    expect(score(0, 0.4, 0.55, 0)).toBeCloseTo(0.95, 5);
+    expect(score(0, 0.55, 0, 0.43)).toBeCloseTo(0.55, 5);
+    // In a word or a longer number, what stands beside it tells a zero from a letter.
+    expect(decodeText(Float32Array.from([0, 0, 0, 1, 1, 0, 0, 0, 0, 0.55, 0.43, 0]), 3, 4, characters)).toMatchObject([{ text: "10", score: expect.closeTo(0.55, 5) }]);
+  });
+
   it("separates an icon read as a digit from the value next to it", () => {
     expect(line(30, ["2", 3, 0.7], ["5", 9], ["5", 12])).toMatchObject([{ text: "2" }, { text: "55", cut: true }]);
     // Too uncertain for a digit, or a zero no number starts with.
