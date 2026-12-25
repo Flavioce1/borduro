@@ -212,7 +212,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
   const courseProfile = course?.profile;
   const plan = useMemo<PlanStatus | undefined>(() => {
     if (!showPlan) return undefined;
-    if (otherGame) return { ok: false, reason: "other-game" };
+    if (otherGame) return { ok: false, reason: "other-game", game: otherGame };
     if (!loaded) return { ok: false, reason: "no-profile" };
     return pacePlan({ course: courseProfile, toM: meters, model: loaded.model, weightKg, bests: loaded.rider });
   }, [showPlan, otherGame, loaded, courseProfile, meters, weightKg]);

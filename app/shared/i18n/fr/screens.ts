@@ -444,7 +444,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Flat": "Plat",
   "Final climb": "Montée finale",
   "Finale": "Final",
-  "No pace plan: courses are known on Zwift only.": "Pas de plan d’allure : seuls les parcours Zwift sont connus.",
+  "No pace plan: Borduro does not know the courses of {game}.": "Pas de plan d’allure : Borduro ne connaît pas les parcours de {game}.",
   "No pace plan: it needs your power profile.": "Pas de plan d’allure : il lui faut ton profil de puissance.",
   "No pace plan: your power profile is incomplete.": "Pas de plan d’allure : ton profil de puissance est incomplet.",
   "No pace plan: enter your weight in Settings.": "Pas de plan d’allure : indique ton poids dans les réglages.",

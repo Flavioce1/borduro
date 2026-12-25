@@ -68,10 +68,12 @@ describe("a race read on the screen of another game", () => {
   });
 
   it.each([
-    ["en", "Borduro does not see the other riders in MyWhoosh.", "MyWhoosh lag25 s"],
-    ["fr", "Borduro ne voit pas les autres coureurs dans MyWhoosh.", "Retard de MyWhoosh25 s"],
-  ] as const)("never speaks of Zwift (%s)", async (language, riders, lag) => {
+    ["en", "No pace plan: Borduro does not know the courses of MyWhoosh.", "Borduro does not see the other riders in MyWhoosh.", "MyWhoosh lag25 s"],
+    ["fr", "Pas de plan d’allure : Borduro ne connaît pas les parcours de MyWhoosh.", "Borduro ne voit pas les autres coureurs dans MyWhoosh.", "Retard de MyWhoosh25 s"],
+  ] as const)("never speaks of Zwift (%s)", async (language, plan, riders, lag) => {
     const { rider, show, start } = await withGame({ language });
+    expect(screen.getByTestId("no-pace-plan")).toHaveTextContent(plan);
+    expect(document.body).not.toHaveTextContent(/Zwift|Sauce/);
     await show();
     await start();
     await show();

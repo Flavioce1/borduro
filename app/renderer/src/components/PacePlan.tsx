@@ -9,11 +9,12 @@ import { fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import { Metric, Panel } from "./Shell";
 
 /** The plan, or why there is none: the engine's reasons, and those only the screen knows. */
-export type PlanStatus = PacePlanResult | { ok: false; reason: "other-game" | "no-profile" };
+type ScreenReason = { reason: "other-game"; game: string } | { reason: "no-profile" };
+export type PlanStatus = PacePlanResult | ({ ok: false } & ScreenReason);
 
-function whyNoPlan(status: NoPlanReason | { reason: "other-game" | "no-profile" }): string {
+function whyNoPlan(status: NoPlanReason | ScreenReason): string {
   switch (status.reason) {
-    case "other-game": return t("No pace plan: courses are known on Zwift only.");
+    case "other-game": return t("No pace plan: Borduro does not know the courses of {game}.", { game: status.game });
     case "no-profile": return t("No pace plan: it needs your power profile.");
     case "doubtful-profile": return t("No pace plan: your power profile is incomplete.");
     case "no-weight": return t("No pace plan: enter your weight in Settings.");
