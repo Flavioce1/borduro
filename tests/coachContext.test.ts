@@ -265,6 +265,34 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(fr.quickText).toBe("Non : zone 4 (seuil) à 240 W, la zone 2, c'est 138–188 W.");
   });
 
+  it("says the zone, without a yes nor a no, when asked on which side of it the rider is", () => {
+    // Critical power: 250 W.
+    const said = (question: string, avg3min: number, language: "en" | "fr" = "en") => {
+      const r = prepareAnswer(question, { ...base, avg3min, language });
+      return r.kind === "ready" ? r.quickText : r.text;
+    };
+    expect(said("Am I above threshold?", 340)).toBe("Zone 6 (anaerobic) at 340 W.");
+    expect(said("Am I above threshold?", 235)).toBe("Zone 4 (threshold) at 235 W.");
+    expect(said("Je suis au-dessus du seuil ?", 340, "fr")).toBe("Zone 6 (anaérobie) à 340 W.");
+    expect(said("Am I at threshold?", 235)).toBe("Yes: zone 4 (threshold) at 235 W.");
+  });
+
+  it("gives no yes nor no when a yes would mean that it is too much", () => {
+    // The decision says that the power holds: "300 watts, too much?" got a no with an empty reserve.
+    const said = (question: string, over: Partial<AnswerContext> = {}) => prepareAnswer(question, { ...base, ...over });
+    expect(said("300 watts, too much?", { balanceJ: 0 })).toEqual({ kind: "alone", text: "Stay under 250 W to the finish." });
+    expect(said("300 watts, c'est trop ?", { balanceJ: 0, language: "fr" })).toEqual({ kind: "alone", text: "Reste sous 250 W jusqu'à l'arrivée." });
+    expect(said("Is 250 watts too much?")).toEqual({ kind: "alone", text: "You can hold 250 W to the finish." });
+    expect(said("C'est trop, 250 watts ?", { language: "fr" })).toEqual({ kind: "alone", text: "250 W tenables jusqu'à l'arrivée." });
+    expect(said("Will I crack at this pace?")).toEqual({ kind: "alone", text: "You can hold 240 W to the finish." });
+    expect(said("Is it too early to attack?")).toEqual({ kind: "alone", text: "340 W for 2 min 46 s at most." });
+    // "Too much" said of something else, or of what the rider wants to avoid.
+    for (const question of ["They're too strong, can I hold 250 watts?", "Can I hold 250 watts without blowing up?"]) {
+      expect(said(question), question).toMatchObject({ kind: "ready", quickText: "Yes: you can hold 250 W to the finish." });
+    }
+    expect(said("Am I going too hard?")).toMatchObject({ kind: "ready", quickText: "Zone 4 (threshold) at 235 W." });
+  });
+
   it("refuses a zone question without a profile, and any power question without power", () => {
     expect(prepareAnswer("am I in the right zone?", { ...base, rider: undefined }).kind).toBe("refuse");
     expect(prepareAnswer("how long can I hold this?", { ...base, power: { status: "stale", lastRaw: 200, ageMs: 9000 } }).kind).toBe(

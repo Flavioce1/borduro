@@ -27,10 +27,10 @@ Nine short steps: language, Zwift rides folder (found automatically), weight and
 sensors, coach AI (optional), voice, race options, then a summary. Everything can be changed later in
 **Settings**, and **Settings → Run setup again** reopens it.
 
-A race needs a power profile. It comes from your rides with power: from Zwift, from Strava, or `.fit` files you import in
-the step **Zwift rides**. No ride to give? Type your best average power over 5 and over 20 minutes in the step **Your
-profile**. A race then needs a source of power to start: a sensor, a ride open in Zwift, or
-[Rouvy or MyWhoosh read on screen](GAMES.md#rouvy-and-mywhoosh).
+A race needs a power profile. It comes from your rides with power, at least one of them 20 minutes long: from Zwift, from
+Strava, or `.fit` files you import in the step **Zwift rides**. No ride to give, or none long enough? Type your best
+average power over 5 and over 20 minutes in the step **Your profile**. A race then needs a source of power to start: a
+sensor, a ride open in Zwift, or [Rouvy or MyWhoosh read on screen](GAMES.md#rouvy-and-mywhoosh).
 
 Sensors use the standard Bluetooth profiles: Cycling Power, Fitness Machine (read only: Borduro never controls the
 trainer) and Heart Rate. A sensor that drops out is reconnected by itself.

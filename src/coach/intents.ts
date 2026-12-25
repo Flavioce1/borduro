@@ -1,6 +1,6 @@
 /** Decides what a question is about from the words it holds: the lists of words are in intentWords.ts. */
 import {
-  ATTACK, BRIDGE, GAP_AHEAD, HIM, HOLD, I_ATTACK, I_FOLLOW, I_SPENT, KEEP, LAST_RESORT, MY_GAP, NEXT_CLIMB, NO_TOPIC, NOT_FOR_RULES, OTHER, PER_KILO, RECOVER, ROAD, STATUS, THEM, WAIT_TO_ATTACK, ZONE,
+  ATTACK, BRIDGE, GAP, HIM, HOLD, I_ATTACK, I_FOLLOW, I_SPENT, KEEP, LAST_RESORT, MY_GAP, NEXT_CLIMB, NO_TOPIC, NOT_FOR_RULES, OTHER, PER_KILO, RECOVER, ROAD, STATUS, THEM, WAIT_TO_ATTACK, ZONE,
   type Rule,
 } from "./intentWords";
 import type { Intent } from "./questions";
@@ -33,6 +33,6 @@ export function intentOf(q: string, has: { power: boolean; change: boolean; time
   // "The next climb, how far is it?": the pronoun is the climb, not a rider.
   if (rule === HIM && matches(ROAD)) return "ahead";
   if (rule === OTHER) return "unknown";
-  if ((rule === I_ATTACK || rule === ATTACK) && GAP_AHEAD.test(q) && !MY_GAP.test(q)) return "bridge";
+  if ((rule === I_ATTACK || rule === ATTACK) && GAP.test(q) && !MY_GAP.test(q)) return "bridge";
   return has.zone && (!rule || rule === ATTACK || rule === STATUS) ? "zone" : rule?.[0];
 }

@@ -157,7 +157,7 @@ const CAUTION_COOLDOWN_S = 300;
 export const SIGNAL_CONFIRM_S = 5;
 const SIGNAL_BACK_WINDOW_S = 30;
 const SIGNAL_COOLDOWN_S = 120;
-/** Race milestones, in km to go. A milestone seen more than 25 % past its distance is no longer news. */
+/** Race milestones, in km to go. A milestone seen more than 25 % past its distance is no longer news; that far before it, it is again. */
 export const MILESTONES_KM = [5, 2, 1] as const;
 const MILESTONE_LATE_SHARE = 0.25;
 const FINALE_KM = 2;
@@ -488,6 +488,8 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
         for (const level of levelsKm) if (km <= level) passed.add(level);
         return undefined;
       }
+      // Well before it again: the race started again in another ride, or the rider corrected the distance.
+      for (const level of passed) if (km > level * (1 + MILESTONE_LATE_SHARE)) passed.delete(level);
       const crossed = levelsKm.filter((level) => !passed.has(level) && km <= level);
       if (crossed.length === 0) return undefined;
       const level = Math.min(...crossed);

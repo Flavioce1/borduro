@@ -73,6 +73,8 @@ const ALERT_TICK_MS = 500;
 const AUTOSAVE_TICK_MS = 1000;
 /** Saves failed in a row before the rider is told: one can fail for a passing reason. */
 const AUTOSAVE_FAILURES_SHOWN = 2;
+/** Without a watt for this long, the rider has stopped rather than coasted a moment. */
+const STOPPED_S = 30;
 
 export class RaceEngine {
   readonly session: RaceSession;
@@ -106,6 +108,9 @@ export class RaceEngine {
   private cadenceOnScreen = false;
   /** The game seen so far; undefined as long as there is none, with sensors only. */
   game: GameApp | undefined;
+  /** The game was seen running, among the programs of this computer; and it no longer is: closed, or crashed. */
+  private programSeen = false;
+  private gameClosed = false;
   private lastFileRecordMs: number;
   private readonly monitor: AlertMonitor | undefined;
   private readonly autosaveThrottle = new AutosaveThrottle();
@@ -153,6 +158,7 @@ export class RaceEngine {
       fromRideStart: source.kind === "sensors" && source.fromRideStart === true,
       startedAt: this.startedAt,
       sauce: (nowMs) => this.selfFromSauce(nowMs),
+      still: () => this.gameClosed || this.session.average(STOPPED_S) === 0,
       note: (text) => this.notes.push(text),
     });
     this.questions = new Questions({
@@ -394,14 +400,21 @@ export class RaceEngine {
 
   /** A game closed before the rider ends the race is still the one it was ridden in; so is one read on screen while another opens. */
   private onRunningGame(game: GameApp | undefined): void {
-    if (!game || this.lastScreen || game === this.game) return;
-    this.game = game;
-    this.onChange();
+    // Only a game seen among the running programs can be said closed: the list can be refused, or miss a name.
+    this.programSeen ||= game !== undefined;
+    this.gameClosed = game === undefined && this.programSeen;
+    if (game) this.nameGame(game);
   }
 
   /** Its ride file, its log or Sauce tells Zwift too: the list of programs can be refused, or Sauce run on another computer. */
   private seenInZwift(): void {
-    if (!this.game) this.onRunningGame("zwift");
+    if (!this.game) this.nameGame("zwift");
+  }
+
+  private nameGame(game: GameApp): void {
+    if (this.lastScreen || game === this.game) return;
+    this.game = game;
+    this.onChange();
   }
 
   private onGame(p: GameProgress | undefined) {
