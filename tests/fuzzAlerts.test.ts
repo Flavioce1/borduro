@@ -14,6 +14,7 @@ import {
 import { figuresIn } from "../src/coach/figures";
 import { spellNumbers } from "../src/coach/numberWords";
 import { toSpokenText } from "../src/coach/spoken";
+import { expectGoodFrench } from "./fixtures/goodFrench";
 import { forSeeds, type Random } from "./fixtures/random";
 import { randomContext } from "./fixtures/randomContext";
 
@@ -93,6 +94,7 @@ describe("alerts, whatever happens in the ride", () => {
         const figures = (text: string) => figuresIn(text).filter((f) => f.said !== 1).map((f) => `${f.value} ${f.unit}`);
         expect(figures(spoken), spoken).toEqual(figures(alert.text));
         expect(figures(spellNumbers(spoken, input.language)), spoken).toEqual(figures(alert.text));
+        if (input.language === "fr") expectGoodFrench(alert.text);
         const last = heard.at(-1);
         if (last) {
           const gap = nowS - last.atS;
