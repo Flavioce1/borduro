@@ -9,8 +9,9 @@ Everything the app does, screen by screen. To see the coach at work first, with 
 | [Power profile](#power-profile) | [Asking a question](#asking-a-question) | [Image to share](#image-to-share) |
 | [Race or ride, and the pace plan](#race-or-ride) | [The coach speaks first](#the-coach-speaks-first) | [Your data](#your-data) |
 
-Options: [coach AI](#coach-ai) · [voices](#voices) · [handlebar remote](#handlebar-remote) · [Strava](#connect-strava) ·
-[language](#language) · [sound, motion and 3D](#sound-motion-and-3d)
+Options: [coach AI](#coach-ai) · [voices](#voices) · [handlebar remote](#handlebar-remote) ·
+[Rouvy and MyWhoosh](GAMES.md#rouvy-and-mywhoosh) · [Strava](#connect-strava) · [language](#language) ·
+[sound, motion and 3D](#sound-motion-and-3d)
 
 ## The demo
 
@@ -28,7 +29,7 @@ sensors, coach AI (optional), voice, race options, then a summary. Everything ca
 
 A race needs a power profile, so the setup asks for at least one ride with power: from Zwift, from Strava, or `.fit`
 files you import in the step **Zwift rides**. It then needs a source of power to start: a sensor, a ride open in Zwift, or
-a game read on screen.
+[Rouvy or MyWhoosh read on screen](GAMES.md#rouvy-and-mywhoosh).
 
 Sensors use the standard Bluetooth profiles: Cycling Power, Fitness Machine (read only: Borduro never controls the
 trainer) and Heart Rate. A sensor that drops out is reconnected by itself.
