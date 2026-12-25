@@ -14,7 +14,7 @@ import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
 import { computeProfile, importFitFiles, isRefused, listGameRides, listRides, loadRide } from "./history";
-import { alwaysOnTopLevel, hiddenMenu, zwiftFolders, type ZwiftFolders } from "./platform";
+import { alwaysOnTopLevel, appMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
 import { imageFileName, pngBytes } from "./shareImage";
@@ -426,12 +426,17 @@ ipcMain.handle("settings:set", (event, patch: Partial<Settings>) => {
   const { whisperBinaryPath: _binary, whisperModelPath: _model, ...allowed } = withoutKeyMasks(patch);
   return applySettings(allowed, BrowserWindow.fromWebContents(event.sender));
 });
+/** Development keeps Electron's own menu, for its tools. */
+function setMenu() {
+  if (!devEnv.ELECTRON_RENDERER_URL) Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu()));
+}
 /** Saves the change and has the running app follow it; returns the settings as the interface sees them. */
 function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Settings {
   const store = getSettingsStore();
   const before = store.get();
   const after = store.update(patch);
   setLanguage(after.language);
+  if (before.language !== after.language) setMenu();
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
@@ -1032,10 +1037,7 @@ void app.whenReady().then(async () => {
     app.quit();
     return;
   }
-  if (!devEnv.ELECTRON_RENDERER_URL) {
-    const menu = hiddenMenu();
-    if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
-  }
+  setMenu();
   createWindow();
   // Loads the speech model and compiles the GPU shaders once, away from the first voice question.
   if (!process.env.COACH_USER_DATA) setTimeout(() => void voiceInput.warmUp(), 5000);
