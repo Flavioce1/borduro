@@ -67,8 +67,8 @@ export interface AlertCandidate {
   /** The same alert is not said again within this many seconds. */
   cooldownS: number;
   text: string;
-  /** The alert this one closes ("power-back" closes "power-lost"): it may follow it within the cap. */
-  closes?: string;
+  /** The alerts this one closes ("power-back" closes "power-lost"): it may follow them within the cap. */
+  closes?: readonly string[];
   /** True when the alert may follow another one within the cap, still after the minimum gap. */
   ignoresCap?: boolean;
 }
@@ -233,7 +233,7 @@ export class AlertMonitor {
     if (!this.last) return true;
     const gap = nowS - this.last.atS;
     if (gap < ALERT_MIN_GAP_S) return false;
-    return gap >= ALERT_CAP_S || candidate.priority > this.last.priority || candidate.closes === this.last.id || candidate.ignoresCap === true;
+    return gap >= ALERT_CAP_S || candidate.priority > this.last.priority || candidate.closes?.includes(this.last.id) || candidate.ignoresCap === true;
   }
 }
 
@@ -429,8 +429,8 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         // The power was read in the same window: its alert says it for both.
         if (signal === "hr" && f.onScreen?.hr && f.onScreen.power && f.live.lost?.includes("power")) return undefined;
         if (lostHandled || f.nowS - lostSince < SIGNAL_CONFIRM_S) return undefined;
-        const text = SIGNAL_TEXT[signal][f.onScreen?.[signal] ? "unread" : "lost"][f.language];
-        return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text };
+        const kind = f.onScreen?.[signal] ? "unread" : "lost";
+        return { id: `${signal}-${kind}`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal][kind][f.language] };
       }
       lostSince = undefined;
       if (!file && !ok) return undefined;
@@ -450,11 +450,11 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         // It only follows a "lost" that was said, and has its own cooldown: without its "back", that loss would seem to last.
         cooldownS: 0,
         text: SIGNAL_TEXT[signal][file ? "fileBack" : "back"][f.language],
-        closes: `${signal}-lost`,
+        closes: [`${signal}-lost`, `${signal}-unread`],
       };
     },
     handled(candidate, _nowS, spoken) {
-      if (candidate.id.endsWith("-lost")) {
+      if (!candidate.closes) {
         // Not said (the last loss was announced moments ago): it stays open, and is said after the cooldown if the
         // signal is still lost. Otherwise "power is back" would be the last thing the rider heard.
         lostHandled = spoken;

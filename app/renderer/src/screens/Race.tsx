@@ -62,6 +62,7 @@ export function alertTitle(rule: string): string {
   if (rule.startsWith("reserve")) return t("Reserve");
   if (rule.startsWith("caution")) return t("Heart rate");
   if (rule.endsWith("-lost")) return t("Signal lost");
+  if (rule.endsWith("-unread")) return t("Not read");
   if (rule.endsWith("-back")) return t("Signal back");
   if (rule === "over-cp") return t("Pace");
   if (rule === "climb-ahead") return t("Climb ahead");

@@ -118,6 +118,10 @@ describe("the numbers of a race read on screen", () => {
     ride(60);
     // One cause, one alert: the heart rate was read in the same window.
     expect(engine.alerts.map((a) => a.text)).toEqual([unread, back]);
+    // Hidden again, for half a minute: its return is said although the alert is recent.
+    vi.advanceTimersByTime(30_000);
+    ride(60);
+    expect(engine.alerts.map((a) => a.text)).toEqual([unread, back, unread, back]);
     engine.stop();
   });
 

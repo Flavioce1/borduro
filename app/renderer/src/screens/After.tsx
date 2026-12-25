@@ -251,7 +251,7 @@ function AlertItem({ id, trace, alert, onJudge }: { id: string; trace: RaceTrace
         <span className="text-sm text-muted-foreground" title={alert.rule}>{alertTitle(alert.rule)}</span>
       </div>
       <p className="max-w-[72ch] text-base">{typeset(alert.text)}</p>
-      {!/^(power|hr)-(lost|back)$/.test(alert.rule) && <FollowUpLine trace={trace} atS={alert.atS} />}
+      {!/^(power|hr)-(lost|unread|back)$/.test(alert.rule) && <FollowUpLine trace={trace} atS={alert.atS} />}
       {onJudge ? <Rating value={alert.useful} onJudge={onJudge} /> : alert.useful !== undefined && (
         <p className="text-sm text-muted-foreground">{alert.useful ? t("Useful") : t("Not useful")}</p>
       )}

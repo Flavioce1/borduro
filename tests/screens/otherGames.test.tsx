@@ -30,8 +30,13 @@ async function withGame(saved: Partial<Settings> = {}) {
     });
     await wait(0.5);
   };
-  const start = () => app.rider.click(button(/^(Start the race|Lancer la course)$/));
-  return { ...app, show, start };
+  const start = () => app.rider.click(button(/^(Start the race|Démarrer la course)$/));
+  const finish = async () => {
+    await app.rider.click(button(/^(Finish|Terminer)$/));
+    await wait(1);
+    await app.rider.click(button(/^(Confirm|Confirmer)$/));
+  };
+  return { ...app, show, start, finish };
 }
 
 describe("a race read on the screen of another game", () => {
@@ -78,5 +83,20 @@ describe("a race read on the screen of another game", () => {
     expect(live("Speed")).toHaveTextContent("38km/h");
     expect(top()).toHaveTextContent("MyWhoosh live · screen");
     expect(top()).toHaveTextContent("Remaining19.4kmDistance0.64km");
+  });
+
+  it("says the same in large letters, in the window and in the review", async () => {
+    const { show, start, finish } = await withGame({ alertsEnabled: true });
+    await show();
+    await start();
+    await show();
+    await wait(15);
+    const said = "The game's power is no longer read: the numbers are paused.";
+    const advice = screen.getByRole("region", { name: "Coach advice" });
+    expect(advice).toHaveTextContent(said);
+    expect(within(advice).getByRole("heading")).toHaveTextContent("Not read");
+    await finish();
+    const kept = (await screen.findByText(said)).closest("li");
+    expect(kept).toHaveTextContent(`AlertNot read${said}`);
   });
 });
