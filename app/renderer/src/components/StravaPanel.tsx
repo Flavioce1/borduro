@@ -171,6 +171,9 @@ export function StravaPanel({
 
   return (
     <FieldGroup className="gap-4">
+      {status?.unreadable && (
+        <FieldDescription className="text-destructive">{t("The saved Strava connection cannot be read on this computer. Connect again.")}</FieldDescription>
+      )}
       <FieldDescription>
         {t("Reads your own rides with a power meter to complete your power profile. Only power curves and ride summaries are kept on this computer.")}
       </FieldDescription>

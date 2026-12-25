@@ -267,6 +267,8 @@ export interface StravaStatusMessage {
   clientId: string;
   /** A client secret is saved (the secret itself never leaves the main process). */
   hasClientSecret: boolean;
+  /** A connection is saved but cannot be decrypted on this computer: the rider has to connect again. */
+  unreadable?: true;
   athleteName?: string;
   /** Weight from the Strava profile, offered for W/kg. */
   weightKg?: number;
