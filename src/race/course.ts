@@ -164,6 +164,11 @@ const MAX_SHIFT_M = 400;
 const LOOP_TOLERANCE_M = 3;
 /** Lead-ins within this distance are taken as the same. */
 const SAME_LEADIN_M = 20;
+/**
+ * A finish this close past the known road is still on it: the distance on screen is rounded to 100 m, the game can put
+ * its finish a little past the route's length (up to 184 m on the rides replayed), an earlier ride can stop at the line.
+ */
+export const END_MARGIN_M = 200;
 
 /** The laps of one ride in route metres: lap k starts at leadinM + shiftM + k × routeM ride metres. */
 export function lapPasses(track: AltitudeTrack, leadinM: number, routeM: number, shiftM = 0, maxLaps = Infinity): AltitudeTrack[] {

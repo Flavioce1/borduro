@@ -1,7 +1,7 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
 import { steadySpeedMs, type CalibrationPoint, type RideParams } from "../game/virtualSpeed";
-import { altitudesBetween, covers, type CourseProfile } from "./course";
+import { altitudesBetween, covers, END_MARGIN_M, type CourseProfile } from "./course";
 
 /**
  * Time to the finish on the road ahead, rather than distance left ÷ current speed.
@@ -76,17 +76,28 @@ export function calibrateSpeed(points: readonly CalibrationPoint[], params: Ride
   return { ratio: Math.round(ratio * 1000) / 1000, seconds: Math.round(realS) };
 }
 
-/** Grades (percent) of each step between two ride distances, or undefined when part of the road is unknown. */
+/**
+ * Grades (percent) of each step between two ride distances, or undefined when part of the road is unknown. The last
+ * END_MARGIN_M can be: the road goes on there as it rose or fell over its last 100 m.
+ */
 export function gradesBetween(course: CourseProfile, fromM: number, toM: number): { stepsM: number[]; gradesPct: number[] } | undefined {
-  if (!(toM > fromM) || !covers(course, fromM, toM)) return undefined;
+  if (!(toM > fromM) || !covers(course, fromM, toM - END_MARGIN_M)) return undefined;
   const { altM, stepM } = altitudesBetween(course, fromM, toM);
+  const last = altM.length - 1;
+  if (last < 1) return undefined;
   const stepsM: number[] = [];
   const gradesPct: number[] = [];
-  for (let i = 1; i < altM.length; i++) {
+  for (let i = 1; i <= last; i++) {
     const run = Math.min(stepM, toM - (fromM + (i - 1) * stepM));
     if (run <= 0) break;
     stepsM.push(run);
     gradesPct.push((((altM[i] as number) - (altM[i - 1] as number)) / run) * 100);
+  }
+  const unknownM = toM - (fromM + last * stepM);
+  if (unknownM > 0) {
+    const back = Math.min(last, 5);
+    stepsM.push(unknownM);
+    gradesPct.push((((altM[last] as number) - (altM[last - back] as number)) / (back * stepM)) * 100);
   }
   return { stepsM, gradesPct };
 }
