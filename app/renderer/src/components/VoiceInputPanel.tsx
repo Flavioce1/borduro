@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { WhisperStatusMessage } from "../../../shared/api";
-import { t } from "../../../shared/i18n";
+import { getLanguage, t } from "../../../shared/i18n";
 
 /**
  * The voice status from the main process, kept up to date (download progress included), and the action that
@@ -10,7 +10,9 @@ import { t } from "../../../shared/i18n";
  */
 export function useWhisperStatus() {
   const [status, setStatus] = useState<WhisperStatusMessage>();
+  const language = getLanguage();
 
+  // Asked again in a new language: the main process writes the sentence.
   useEffect(() => {
     let live = true;
     const off = window.coach.onWhisperStatus(setStatus);
@@ -24,7 +26,7 @@ export function useWhisperStatus() {
       live = false;
       off();
     };
-  }, []);
+  }, [language]);
 
   const download = useCallback(async () => {
     try {
