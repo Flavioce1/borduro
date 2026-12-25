@@ -92,9 +92,9 @@ const hud = (km: string, kmh = "34"): Token[] => {
     .map(([text, x, y, w, h], i) => ({ text, score: 0.99, ...(FIELDS[i] && { field: FIELDS[i] }), x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
 };
 /** The speed of Rouvy, and its two distances: ridden, then the route's. */
-const rouvyHud = (km: string): Token[] => {
+const rouvyHud = (km: string, kmh = "34.2"): Token[] => {
   const r = HUD_REGION.rouvy;
-  return ([["34.2", 42, 909, 35, 35], ["KM/H", 54, 941, 25, 23], [km, 365, 935, 26, 26], ["km", 396, 935, 17, 26], ["14.52", 442, 935, 36, 26], ["km", 484, 935, 14, 26]] as const)
+  return ([[kmh, 42, 909, 35, 35], ["KM/H", 54, 941, 25, 23], [km, 365, 935, 26, 26], ["km", 396, 935, 17, 26], ["14.52", 442, 935, 36, 26], ["km", 484, 935, 14, 26]] as const)
     .map(([text, x, y, w, h]) => ({ text, score: 0.99, x: (x / 1000 - r.x) / r.w, y: (y / 1000 - r.y) / r.h, w: w / 1000 / r.w, h: h / 1000 / r.h }));
 };
 const frame = (atMs: number) => ({ width: 64, height: 32, data: new Uint8Array(64 * 32 * 4), atMs });
@@ -358,6 +358,26 @@ describe("reading the screen of the running game", () => {
       expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "reading" });
     });
 
+    it("does not take an old ride left open in the other one for the one being ridden", async () => {
+      const programs = ["ROUVY.exe"];
+      const s = setup({ programs: async () => programs, windows: async () => ["ROUVY", "MyWhoosh"].map((name) => ({ id: name, name })) });
+      const old = rouvyHud("8.45", "0.0");
+      await watch(s, 8, { rouvy: old });
+      programs.push("MyWhoosh.exe");
+      s.readings.length = 0;
+      // A minute in its menu, a ride, a menu over the numbers for another minute.
+      await watch(s, 60, { rouvy: old });
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "searching" });
+      await watch(s, 40, { rouvy: old, mywhoosh: hud("0.4") });
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "reading" });
+      await watch(s, 60, { rouvy: old });
+      expect(s.reader.status()).toEqual({ game: "mywhoosh", state: "searching" });
+      expect(new Set(s.readings.map((r) => r.game))).toEqual(new Set(["mywhoosh"]));
+      // Nobody moves at the start of a ride either: that one is not an old one.
+      await watch(s, 40, { rouvy: rouvyHud("0.00", "0.0") });
+      expect(s.reader.status()).toEqual({ game: "rouvy", state: "reading" });
+    });
+
     it("waits for the window of the game being ridden to come back, before it goes to the other game", async () => {
       const windows = ["ROUVY", "MyWhoosh"];
       const s = open(windows);
@@ -390,7 +410,8 @@ describe("reading the screen of the running game", () => {
     it("reads MyWhoosh once it gives numbers, while Zwift stays in its menu", async () => {
       const s = await zwiftOpened({ moving: false, open: false });
       await watch(s, 60, {});
-      // Nothing changes on the start screen as long as MyWhoosh is in its menu too.
+      // Nothing changes on the start screen as long as MyWhoosh is in its menu too, or in a ride nobody rides any more.
+      await watch(s, 60, { mywhoosh: hud("24.8", "0") });
       expect(s.statuses).toEqual([]);
       await watch(s, 8, { mywhoosh: hud("0", "0") });
       expect(s.statuses).toEqual([{ game: "mywhoosh", state: "reading" }]);

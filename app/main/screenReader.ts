@@ -68,6 +68,8 @@ const FROZEN_MS = 5000;
  * slow computer to read it, and for the rider to close a menu.
  */
 const TRY_MS = 20_000;
+/** A ride this short is at its start, where nobody moves yet. */
+const AT_START_M = 500;
 
 /** What is missing to read a window. */
 const MISSING: readonly ScreenState[] = ["needs-permission", "no-window", "searching"];
@@ -136,12 +138,14 @@ export class ScreenReader {
     // A picture still being read when the capture changed shows the window before.
     if (!this.capture || (this.reading && this.reading.sinceMs < this.captureMs)) return undefined;
     const tracker = (this.trackers[this.capture.game] ??= new ScreenTracker(this.capture.game));
-    if (this.game !== "zwift" || !this.zwiftOpen) return tracker;
-    // With a ride open in Zwift too, that of the other game may be an old one: it counts once its rider moves.
+    if (this.capture.game === this.game) return tracker;
+    // Left open, another game may still show an old ride: it counts once its rider moves. So does one at its start,
+    // where nobody moves yet, unless a ride is open in Zwift too.
     return {
       add: (read, atMs) => {
         const kept = tracker.add(read, atMs);
-        return kept?.speedKmh ? kept : undefined;
+        const starting = (kept?.distanceM ?? Infinity) <= AT_START_M && !(this.game === "zwift" && this.zwiftOpen);
+        return kept?.speedKmh || starting ? kept : undefined;
       },
     };
   }
