@@ -238,7 +238,7 @@ export function Before({ profile, weightKg, recentKm, autoStartRace = false, rea
         <ProfilePreview profile={profile} weightKg={weightKg} onProfile={onProfile}>
           <TrainerHero />
         </ProfilePreview>
-        <form className="grid min-w-0 content-start gap-3.5" onSubmit={(event) => { event.preventDefault(); start(); }}>
+        <form className="grid min-w-0 content-start gap-3" onSubmit={(event) => { event.preventDefault(); start(); }}>
           {inProgress && <InProgressCard offer={inProgress} canResume={profile?.ok === true} now={now} />}
           {zwiftSummary && (
             <div className="rise flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[14px] border border-border bg-secondary px-3.5 py-2.5">
