@@ -1,0 +1,24 @@
+name: Try the checksum command
+on:
+  push:
+    branches: [try-checksum]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: windows-latest
+    steps:
+      - shell: powershell
+        run: |
+          New-Item -Force -ItemType Directory ~\Downloads | Out-Null
+          cd ~\Downloads
+          "good" | Out-File -Encoding ascii Borduro-0.1.0-windows-setup.exe
+          "good too" | Out-File -Encoding ascii Borduro-0.1.0-windows-portable.exe
+          $lines = Get-FileHash Borduro-*.exe | ForEach-Object { $_.Hash.ToLower() + "  " + (Split-Path -Leaf $_.Path) }
+          [IO.File]::WriteAllText("$PWD\SHA256SUMS.txt", ($lines -join "`n") + "`n")
+          cd \
+          echo "--- both good"
+          cd ~\Downloads; Get-FileHash Borduro-*.exe | ForEach-Object { if (Select-String -Quiet $_.Hash SHA256SUMS.txt) { "OK  " + $_.Path } else { "DIFFERENT  " + $_.Path } }
+          "damaged" | Out-File -Encoding ascii Borduro-0.1.0-windows-setup.exe
+          echo "--- setup damaged"
+          cd ~\Downloads; Get-FileHash Borduro-*.exe | ForEach-Object { if (Select-String -Quiet $_.Hash SHA256SUMS.txt) { "OK  " + $_.Path } else { "DIFFERENT  " + $_.Path } }
