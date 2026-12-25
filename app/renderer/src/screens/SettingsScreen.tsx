@@ -425,7 +425,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
               </Field>
               {voice.status && (
                 <div className="grid gap-2">
-                  <p className="text-sm font-[580]">{t("Voice input (local Whisper)")}</p>
+                  <p className="text-sm font-[580]">{t("Voice input")}</p>
                   <VoiceInputPanel status={voice.status} onDownload={() => void voice.download()} onRecheck={() => void voice.recheck()} />
                 </div>
               )}

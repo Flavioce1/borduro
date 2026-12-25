@@ -37,6 +37,7 @@ class FakeWorker implements ParakeetWorker {
   }
   kill(): void {
     this.killed = true;
+    setTimeout(() => this.exit(0));
   }
 }
 
@@ -104,6 +105,8 @@ async function voice({ behaviour = {}, installed = true, addon = true, whisper =
     },
     parakeet,
   });
+  // Questions are asked in a race; it begins before the model is found, so that each test starts its own worker.
+  input.race(true);
   await parakeet.model.refresh();
   return { input, parakeet, workers, published, whisperDownloads: () => whisperDownloads };
 }
@@ -148,6 +151,32 @@ describe("Parakeet, the larger speech model", () => {
     const missing = await voice({ installed: false });
     missing.input.race(true);
     expect(missing.workers).toHaveLength(0);
+  });
+
+  it("gives its memory back after a recording made outside a race", async () => {
+    const { input, workers } = await voice({ behaviour: { load: 60 }, whisper: "base", loadTimeoutMs: 1000 });
+    input.race(false);
+    // Nobody waits on the bike: it has the time to load, and the rider reads what it will hear in a race.
+    expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "Can I attack?" });
+    expect(workers.map((worker) => worker.killed)).toEqual([true]);
+    const asked = input.transcribe(silentWav16k(200));
+    input.race(true);
+    await asked;
+    expect(workers.map((worker) => worker.killed)).toEqual([true, false]);
+  });
+
+  it("is still there for the next races when a race ends during a question", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { input, workers } = await voice({ behaviour: { answer: "silent" } });
+    for (let race = 1; race <= 3; race++) {
+      input.race(true);
+      const asked = input.transcribe(silentWav16k(200));
+      await vi.waitFor(() => expect(workers.at(-1)!.received).toHaveLength(1), { interval: 1 });
+      input.race(false);
+      await asked;
+    }
+    expect(workers).toHaveLength(3);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("is offered once whisper is ready, and downloaded only when asked", async () => {
