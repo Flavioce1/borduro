@@ -276,7 +276,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Borduro may not use the microphone: allow it in the system's privacy settings.":
     "Borduro n’a pas accès au micro : autorise-le dans les réglages de confidentialité du système.",
   "Test the microphone": "Tester le micro",
-  "Listening… Ask a question out loud, such as “can I attack?”.": "Écoute en cours… Pose une question à voix haute, comme « je peux attaquer ? ».",
+  "Listening… Ask a question out loud, such as “can I attack?”.": "Je t’écoute… Pose une question à voix haute, comme « je peux attaquer ? ».",
   "The microphone works.": "Le micro fonctionne.",
   "Borduro heard: “{text}”": "Borduro a entendu : « {text} »",
   "Borduro hears nothing. Check that the microphone is not muted, and that it is the one chosen in the system's sound settings.":
