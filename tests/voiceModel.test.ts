@@ -146,6 +146,15 @@ describe("neural voice download", () => {
     }
   });
 
+  it("says that its folder cannot be written, and keeps the words of the system for the console", async () => {
+    const file = path.join(dir, "file");
+    fs.writeFileSync(file, "");
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await downloadModel(file, SPEC, { ...fast, fetch: fakeServer().fetch })).toEqual({ ok: false, error: "Borduro cannot write in its data folder." });
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
   it("refuses a damaged file: retried, then reported, and the model is not installed", async () => {
     const server = fakeServer({ respond: (name) => (name === "b.bin" ? new Response(new Uint8Array(bytes(1200, 9)), { status: 200 }) : undefined) });
     const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });
