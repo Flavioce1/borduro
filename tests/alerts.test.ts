@@ -497,7 +497,7 @@ describe("race milestones", () => {
 
   it.each([
     ["en", "4.2 km to go: you can hold 273 W to the line.", "4.2 km to go"],
-    ["fr", "Plus que 4,2 km : tu peux tenir 273 W jusqu’à la ligne.", "4,2 km restants"],
+    ["fr", "Plus que 4,2 km : tu peux tenir 273 W jusqu’à la ligne.", "4,2 km à faire"],
   ] as const)("gives the distance there is by then when another alert held it back (%s)", (language, sentence, title) => {
     const r = new Ride();
     for (let remainingM = 5200; remainingM > 4000; remainingM -= 5) {

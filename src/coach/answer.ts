@@ -22,6 +22,7 @@ import {
   MAX_DURATION_S,
   stopCaution,
   zoneName,
+  zoneOf,
   type Caution,
   type LiveFacts,
   type ZoneFacts,
@@ -291,8 +292,12 @@ function answerFree(s: Situation): Prepared {
 function answerAhead(s: Situation): Prepared {
   const { course } = s;
   const finishM = s.mode === "race" ? s.finishM : undefined;
+  const powerW = s.powerOk ? effortPower(s.live) : undefined;
   const facts = course
-    ? buildAheadFacts(course, { ...(finishM !== undefined && { finishM }), ...(s.powerOk && { powerW: effortPower(s.live) }) })
+    ? buildAheadFacts(course, {
+        ...(finishM !== undefined && { finishM }),
+        ...(powerW !== undefined && { powerW, easy: zoneOf(powerW, s.ctx.model.cp) === 1 }),
+      })
     : undefined;
   if (!course || !facts) {
     return refuse(
