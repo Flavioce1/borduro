@@ -20,12 +20,13 @@ studies measure 20 to 40 minutes, sometimes over an hour [1, 2]. At the low end 
 riders lasted 43.5 minutes on average, from 20 to 67 [3].
 
 - **Two efforts are the minimum.** Reviews ask for at least three, from 2 to 15 minutes, because two points always fit
-  and leave no sign of an error [2]. Borduro only sees the best 5 and 20 minutes of past rides, and nothing says they
-  were ridden all-out: a best effort below the real one gives a wrong CP or W′. `profileDoubt` flags the impossible
-  cases only.
+  and leave no sign of an error [2]. Borduro only sees the best 5 and 20 minutes of past rides, or the two powers a rider
+  without rides types, and nothing says they were ridden all-out: a best effort below the real one gives a wrong CP or
+  W′. `profileDoubt` flags the impossible cases only.
 - **The safety margin** (5 % by default) lowers CP and W′ together, everywhere they are used.
 - **Under 2 minutes** the formula promises powers nobody has: the rider's best 5 seconds and best minute limit it
-  ([`shortEfforts.ts`](../src/engine/shortEfforts.ts)).
+  ([`shortEfforts.ts`](../src/engine/shortEfforts.ts)). When no ride gives them, no maximum is announced above the
+  2-minute power.
 
 ## Recovery of the reserve
 

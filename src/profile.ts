@@ -4,7 +4,7 @@ import type { PowerCurvePoint } from "./engine/powerCurve";
 export interface ProfileOptions {
   /** Factor applied to personal bests (0.5 to 1). 0.95 = stay 5% below the best numbers. */
   safety?: number;
-  /** Bests known from elsewhere (e.g. outdoor rides), merged by keeping the higher value. */
+  /** Bests known from elsewhere (typed by the rider), merged by keeping the higher value. */
   extra?: { best5min?: number; best20min?: number };
 }
 

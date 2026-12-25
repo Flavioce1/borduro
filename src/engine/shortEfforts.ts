@@ -1,5 +1,5 @@
 import { MAX_POWER_W } from "./powerCurve";
-import type { CriticalPowerModel } from "./criticalPower";
+import { sustainablePower, type CriticalPowerModel } from "./criticalPower";
 import { longEffortCap } from "./longEfforts";
 
 /**
@@ -13,6 +13,8 @@ export interface ShortBests {
 
 const SPRINT_S = 5;
 const MINUTE_S = 60;
+/** The shortest effort the model alone can speak for. */
+export const MODEL_FROM_S = 120;
 /** The history rarely holds a true all-out effort: allow a little more than the best seen. */
 const MARGIN = 1.05;
 
@@ -36,11 +38,20 @@ export function believableSeconds(power: number, bests: ShortBests | undefined):
 }
 
 /**
+ * False under two minutes when no ride gives the rider's best 5 seconds or best minute (a profile made of typed powers):
+ * nobody knows what they can do then.
+ */
+export const shortLimitKnown = (seconds: number, bests: ShortBests | undefined): boolean =>
+  seconds >= MODEL_FROM_S || !!bests?.best5sW || !!bests?.best1minW;
+
+/**
  * The highest power that can be held for `seconds` from the current reserve. The one place this is worked out.
+ * Where it is not known (see shortLimitKnown), the two-minute power at most: that much can be held, more is a guess.
  * Never under critical power up to an hour; past it, the limit of long efforts (src/engine/longEfforts.ts).
  */
 export function maxPowerFor(model: CriticalPowerModel, balanceJ: number, seconds: number, bests?: ShortBests): number {
   if (!(seconds > 0)) throw new Error("Duration must be positive.");
-  const fromReserve = Math.max(model.cp, Math.min(model.cp + Math.max(balanceJ, 0) / seconds, effortCap(seconds, bests)));
+  const cap = shortLimitKnown(seconds, bests) ? effortCap(seconds, bests) : sustainablePower(model, MODEL_FROM_S);
+  const fromReserve = Math.max(model.cp, Math.min(model.cp + Math.max(balanceJ, 0) / seconds, cap));
   return Math.min(fromReserve, longEffortCap(model, seconds));
 }

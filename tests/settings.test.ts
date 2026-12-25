@@ -22,6 +22,18 @@ describe("normalizeSettings", () => {
     expect(s.profileDays).toBe(90);
   });
 
+  it("keeps the two powers typed by the rider with their date, or neither", () => {
+    const typedBests = { best5min: 320, best20min: 270, typedAtMs: Date.UTC(2026, 10, 20) };
+    const read = (changes: object) => normalizeSettings({ typedBests: { ...typedBests, ...changes } }).typedBests;
+    expect(read({})).toEqual(typedBests);
+    expect(read({ best5min: 320.4, note: "x" })).toEqual(typedBests);
+    // One alone, out of bounds, in the wrong order (or a digit too many) or without a date: no profile comes from them.
+    for (const wrong of [{ best20min: undefined }, { best20min: 49 }, { best5min: 701 }, { best5min: "320" }, { best5min: 270 }, { best5min: 269.6 }, { best5min: 540 }, { typedAtMs: undefined }, { typedAtMs: 1e300 }]) {
+      expect(read(wrong), JSON.stringify(wrong)).toBeUndefined();
+    }
+    expect(normalizeSettings({ typedBests: 320 }).typedBests).toBeUndefined();
+  });
+
   it("keeps the profile and in-race UI options", () => {
     const s = normalizeSettings({ profileDays: 0, weightKg: 71.44, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true, startMode: "ride" });
     expect(s).toMatchObject({ profileDays: 0, weightKg: 71.4, theme: "dark", voiceEnabled: false, raceDark: true, autoStartRace: true, startMode: "ride" });

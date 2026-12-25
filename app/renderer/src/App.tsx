@@ -324,7 +324,8 @@ export function App() {
     if (
       settings?.activitiesDir !== updated.activitiesDir ||
       settings?.safety !== updated.safety ||
-      settings?.profileDays !== updated.profileDays
+      settings?.profileDays !== updated.profileDays ||
+      settings?.typedBests?.typedAtMs !== updated.typedBests?.typedAtMs
     ) {
       loadProfile();
     }

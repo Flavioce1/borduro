@@ -130,6 +130,17 @@ describe("buildRiderFacts", () => {
     expect(f).toMatchObject({ best5sW: 812, best1minW: 420, best5minW: 311, best20minW: 265 });
   });
 
+  it("leaves out what was ridden when the powers typed by the rider are above it", () => {
+    // Critical power 250 W: 310 W for 5 minutes and 265 W for 20, typed. The only rides are easy ones.
+    const easy = [{ windowS: 5, watts: 350 }, { windowS: 60, watts: 220 }, { windowS: 300, watts: 200 }, { windowS: 1200, watts: 180 }];
+    const facts = buildRiderFacts({ model, curve: easy, profileRides: 2, rides: [stats(1)], nowMs: NOW });
+    for (const best of ["best5sW", "best1minW", "best5minW", "best20minW"]) expect(facts).not.toHaveProperty(best);
+    // A real best minute stays, with the best 5 seconds next to it.
+    const sprinter = buildRiderFacts({ model, curve: [{ windowS: 5, watts: 900 }, { windowS: 60, watts: 450 }, ...easy.slice(2)], profileRides: 2, rides: [stats(1)], nowMs: NOW });
+    expect(sprinter).toMatchObject({ best5sW: 900, best1minW: 450 });
+    expect(sprinter).not.toHaveProperty("best20minW");
+  });
+
   it("counts a short, very hard effort as a hard ride", () => {
     const f = buildRiderFacts({ model, curve, profileRides: 1, rides: [stats(2, { curve: [{ windowS: 300, watts: 290 }] })], nowMs: NOW });
     expect(f.daysSinceHard).toBe(2);
