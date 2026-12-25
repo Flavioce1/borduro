@@ -21,7 +21,7 @@ This document sets out the data protection principles and the usage limits of Bo
   - Imported rides (`userData/imported-fits/`): a full copy of each `.fit` file the rider imports, positions included if the file holds them, kept until the rider deletes it. Never sent.
   - Settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; they are never sent back to the interface, and a key is forgotten when the address it was saved for changes).
   - **Settings → Your data** answers a rider's request to take away or erase their data. A backup is one file, written where the rider chooses and not encrypted: race journal, imported `.fit` files, preferences and the names of the saved sensors. API keys, tokens, addresses, folders and Strava data are never in it. **Erase everything** removes the settings, keys, race journal, imported rides, Strava data, sensor logs, test pictures and indexes from `userData/` and revokes the Strava access; downloaded models, the games' files and the backups the rider saved stay.
-- **On our minimal server (`server/`):**
+- **On our minimal server (`server/`), only when the rider chooses it in Settings** (by default no AI phrases the answers, and no fact leaves the computer):
   - Receives only **aggregated facts that are already computed**, filtered field by field by `validateCoachRequest`, each within numeric bounds:
     - the question's facts (e.g. verdict, target watts, reserve percentage, time left);
     - the ride mode (race or ride);

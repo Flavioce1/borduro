@@ -154,6 +154,11 @@ async function run() {
     };
     const waitText = (content) =>
       until(() => evaluate(`document.body.innerText.toLocaleLowerCase("en").includes(${JSON.stringify(content.toLocaleLowerCase("en"))})`), content);
+    const setField = (selector, value, kind = "HTMLInputElement") => evaluate(`{
+      const el = document.querySelector(${JSON.stringify(selector)});
+      Object.getOwnPropertyDescriptor(${kind}.prototype, "value").set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event(${JSON.stringify(kind === "HTMLSelectElement" ? "change" : "input")}, { bubbles: true }));
+    }`);
     // The app ignores a second click that comes too soon after the first: a double click is not a decision.
     const confirm = async (label) => {
       await waitText(label);
@@ -194,8 +199,7 @@ async function run() {
     assert.equal((await fs.readdir(path.join(userData, "courses"))).length, 4, "no journal from the demo");
     assert.ok(await button("Leave the demo"));
     await waitText("Step 1 of 9");
-    phraseRequests = 0;
-    phrased.length = 0;
+    assert.equal(phraseRequests, 0, "a new installation has no AI: the demo asks nobody to phrase its answers");
     assert.ok(await button("Continue"));
     await waitText("Step 2 of 9");
     await until(() => evaluate('/[0-9]+ FIT rides?/.test(document.querySelector("main [role=status]")?.textContent ?? "")'), "FIT folder");
@@ -203,6 +207,11 @@ async function run() {
       assert.ok(await button("Continue"), `continue to step ${step}`);
       await waitText(`Step ${step} of 9`);
       if (step === 6) {
+        // No AI by default, so nothing to fill in or test; the rest of this check talks to the fake server.
+        assert.equal(await evaluate('document.querySelector("#setup-ai-mode").value'), "none");
+        assert.ok(!(await button("Save and test")), "nothing to test without an AI");
+        await setField("#setup-ai-mode", "server", "HTMLSelectElement");
+        await waitText("Server URL");
         assert.ok(await button("Save and test"));
         await until(() => evaluate('!document.body.innerText.includes("Testing the server")'), "server test");
       }
@@ -247,11 +256,6 @@ async function run() {
     await waitText("118/120");
 
     // Own AI: a local model answers the sample question, without the Borduro server
-    const setField = (selector, value, kind = "HTMLInputElement") => evaluate(`{
-      const el = document.querySelector(${JSON.stringify(selector)});
-      Object.getOwnPropertyDescriptor(${kind}.prototype, "value").set.call(el, ${JSON.stringify(value)});
-      el.dispatchEvent(new Event(${JSON.stringify(kind === "HTMLSelectElement" ? "change" : "input")}, { bubbles: true }));
-    }`);
     await setField("#settings-ai-mode", "local", "HTMLSelectElement");
     await waitText("nothing leaves it");
     await setField("#settings-ai-base-url", `http://127.0.0.1:${localModel.address().port}/v1/`);

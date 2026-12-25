@@ -128,6 +128,20 @@ describe("first-time setup", () => {
     expect(await screen.findByText("Could not import these .fit files.")).toBeVisible();
   });
 
+  it("needs no AI: nothing to fill in, nothing to test, and the summary says so", async () => {
+    const { rider, coach } = await firstLaunch();
+    await rider.click(jump("Coach AI"));
+    await step("Coach AI");
+    expect(screen.getByRole("combobox", { name: "Who phrases the answers" })).toHaveDisplayValue("No AI: computed answers");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByLabelText("Access token")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save and/ })).toBeNull();
+    await rider.click(jump("Summary"));
+    await step("Summary");
+    expect(summaryOf("Coach AI")).toHaveTextContent("No AI: computed answers");
+    expect(coach.checkCoach).not.toHaveBeenCalled();
+  });
+
   it("shows in the summary the sensor just connected", async () => {
     const { rider } = await firstLaunch();
     await rider.click(jump("Sensors"));

@@ -23,7 +23,7 @@ const savedSettings = (random: Random): Settings => ({
   attackDeltaW: random.int(10, 500),
   remoteVoiceKey: random.pick(["", "F13", "Shift+A", "MediaPlayPause"]),
   whisperBinaryPath: random.pick(["", "D:\\whisper\\whisper-cli.exe"]),
-  aiMode: random.pick(["server", "anthropic", "openai", "local"] as const),
+  aiMode: random.pick(["none", "server", "anthropic", "openai", "local"] as const),
   serverUrl: "https://coach.example.com",
   token: "tok-secret",
   openaiKey: random.pick(["", "sk-one"]),

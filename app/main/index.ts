@@ -408,6 +408,8 @@ ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
 ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const settings = getSettingsStore().get();
+  // Without an AI, the race window keeps the computed answer and does not ask: nothing may leave from here either.
+  if (settings.aiMode === "none") return { error: "No AI", ms: 0 };
   const valid = validateCoachRequest(request);
   const onDelta =
     requestId && win
@@ -629,7 +631,7 @@ ipcMain.handle("data:erase", async () => {
 ipcMain.handle("coach:check", () => checkCoach(getSettingsStore().get()));
 ipcMain.handle("ai:models", async () => {
   const current = getSettingsStore().get();
-  return current.aiMode === "server" ? [] : (await listModels(current.aiMode, current)).models;
+  return current.aiMode === "none" || current.aiMode === "server" ? [] : (await listModels(current.aiMode, current)).models;
 });
 ipcMain.handle("sauce:check", () => checkSauceServer(getSettingsStore().get().sauceUrl));
 

@@ -430,7 +430,7 @@ export interface CoachApi {
    * which answers a sample question; `models` lists the models the provider offers, when it says.
    */
   checkCoach(): Promise<{ ok: boolean; message: string; models?: string[] }>;
-  /** Models offered by the rider's own provider or local server (empty with the Borduro server). */
+  /** Models offered by the rider's own provider or local server (empty with the Borduro server, or without an AI). */
   listAiModels(): Promise<string[]>;
   checkSauce(): Promise<{ ok: boolean; count?: number; message: string }>;
   stravaStatus(): Promise<StravaStatusMessage>;

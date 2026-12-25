@@ -33,6 +33,8 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
     "Facultatif : connecte ton capteur de puissance ou ton home trainer, et ta ceinture cardio. Borduro les lit seulement, en parallèle de Zwift.",
   "The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures.":
     "Le serveur du coach transforme les chiffres calculés en une phrase courte. Sans lui, le coach répond quand même avec les chiffres.",
+  "The coach computes each answer on this computer: nothing to set up, nothing sent. An AI would say the same in more natural words and take freer questions, such as “should I eat now?”.":
+    "Le coach calcule chaque réponse sur cet ordinateur : rien à régler, rien n’est envoyé. Une IA dirait la même chose avec des phrases plus naturelles et répondrait aux questions plus libres, comme « je mange maintenant ? ».",
   "You've still got 80 percent in the tank. Go now, but keep it to two minutes.": "Il te reste 80 pour cent de réserve. Tu peux y aller, mais pas plus de deux minutes.",
   "Automatic ({voice})": "Automatique ({voice})",
   "Automatic": "Automatique",
@@ -61,6 +63,7 @@ export const FR_SETUP: Readonly<Record<string, string>> = {
   "Auto-start off": "Démarrage auto désactivé",
   "Nearby riders on": "Coureurs autour activés",
   "Nearby riders off": "Coureurs autour désactivés",
+  "No AI: computed answers": "Sans IA : réponses calculées",
   "Borduro server": "Serveur Borduro",
   "Claude, with your API key": "Claude, avec ta clé API",
   "OpenAI-compatible API, with your key": "API compatible OpenAI, avec ta clé",

@@ -583,11 +583,11 @@ function SummaryStep({
     { step: "sensors", value: sensors || t("Not connected"), ok: sensors.length > 0 },
     {
       step: "coach",
-      value:
-        settings.aiMode === "server"
+      value: settings.aiMode === "none" ? t("No AI: computed answers")
+        : settings.aiMode === "server"
           ? serverOk === true ? t("Server reachable") : serverOk === false ? t("Server not reachable") : t("Not tested")
           : serverOk === true ? t("Your model answers") : serverOk === false ? t("Your model did not answer") : t("Not tested"),
-      ok: serverOk === true,
+      ok: settings.aiMode === "none" || serverOk === true,
     },
     {
       step: "voice",

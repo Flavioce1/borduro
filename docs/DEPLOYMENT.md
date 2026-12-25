@@ -9,7 +9,7 @@ The server is self-hosted and keeps no race state: it checks the access token, a
 Copy `server/.env.example` to `server/.env` and fill in:
 - `ANTHROPIC_API_KEY`: Anthropic API key (never leaves the server).
 - `COACH_MODEL`: model identifier (e.g. `claude-haiku-4-5-20251001`).
-- `COACH_TOKENS`: accepted access tokens, comma-separated. Choose long random values (`openssl rand -hex 24`) and paste yours into **Settings → Coach AI**.
+- `COACH_TOKENS`: accepted access tokens, comma-separated. Choose long random values (`openssl rand -hex 24`), then choose **Borduro server** in **Settings → Coach AI** and paste yours.
 - `COACH_PER_HOUR`: maximum number of questions per hour and per token, a whole number (120 by default).
 
 The server refuses to start rather than run open: without a key or a token, with a quota or a port it cannot read, or

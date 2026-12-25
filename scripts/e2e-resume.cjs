@@ -49,6 +49,7 @@ async function writeSettings() {
     language: "en",
     activitiesDir: process.env.E2E_ACTIVITIES_DIR,
     recentKm: current.recentKm ?? [23.5],
+    aiMode: "server",
     serverUrl: `http://127.0.0.1:${server.address().port}`,
     token: "ui-test",
     voiceEnabled: false,

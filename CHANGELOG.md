@@ -215,6 +215,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Natural voice: the full-precision (fp32) Supertonic 3 vocoder from the official repository replaces the int8
   export, which sounded more metallic side by side, at the same synthesis speed. The download grows by ~75 MB, to
   ~221 MB; the old folder is dropped once the new set is verified.
+- Without an AI, nothing looks missing or broken any more. **No AI: computed answers** is a choice of its own in **Coach
+  AI**, and the one a new installation starts with: no address, no key, nothing to test, nothing sent. Before, the setup
+  was set to a Borduro server that nobody has at first, ended on "Not tested", and each question of a race was sent to
+  an address where nobody answers. A choice already saved is kept.
 - Nothing large downloads without asking any more. The setup gives the size of the natural voice (221 MB) and of the
   speech model (60 MB), and downloads them only on a click, together or one by one. Launching the app, turning the
   voice on or asking by voice no longer starts a download; Settings keeps the same buttons, with the size.
