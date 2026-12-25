@@ -72,11 +72,37 @@ describe("first-time setup", () => {
   });
 
   it("cannot finish without any ride, and says what to add", async () => {
-    const { rider } = await firstLaunch({}, { setupStatus: async () => ({ activitiesDir: "/none", exists: false, rides: 0 }) });
+    const { rider } = await firstLaunch({}, { setupStatus: async () => ({ activitiesDir: "/none", exists: false, refused: false, rides: 0 }) });
     await rider.click(jump("Summary"));
     await step("Summary");
-    expect(screen.getByText("Add Zwift rides or connect Strava to build your profile.")).toBeVisible();
+    expect(screen.getByText("Add Zwift rides, import .fit files or connect Strava to build your profile.")).toBeVisible();
     expect(button("Build my profile")).toBeDisabled();
+  });
+
+  it("builds a profile from imported files, without Zwift or Strava", async () => {
+    let rides = 0;
+    const { rider } = await firstLaunch({}, {
+      setupStatus: async () => ({ activitiesDir: "/none", exists: false, refused: false, rides }),
+      importFitFiles: async () => ({ imported: (rides = 3) }),
+    });
+    await rider.click(jump("Zwift rides"));
+    expect(await screen.findByText("Folder not found")).toBeVisible();
+    await rider.click(button("Import .fit (Garmin / Strava)"));
+    expect(await screen.findByText("3 FIT rides")).toBeVisible();
+    await rider.click(jump("Summary"));
+    await step("Summary");
+    expect(button("Build my profile")).toBeEnabled();
+  });
+
+  it("says when the system keeps Borduro out of the rides folder, and when files could not be imported", async () => {
+    const { rider } = await firstLaunch({}, {
+      setupStatus: async () => ({ activitiesDir: "/rides", exists: true, refused: true, rides: 0 }),
+      importFitFiles: async () => { throw new Error("none"); },
+    });
+    await rider.click(jump("Zwift rides"));
+    expect(await screen.findByText(/^Borduro is not allowed to read this folder/)).toBeVisible();
+    await rider.click(button("Import .fit (Garmin / Strava)"));
+    expect(await screen.findByText("Could not import these .fit files.")).toBeVisible();
   });
 
   it("shows in the summary the sensor just connected", async () => {
