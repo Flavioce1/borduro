@@ -121,6 +121,32 @@ describe("parseQuestion", () => {
     expect(parseQuestion("can you tell me how I'm doing?").intent).toBe("status");
   });
 
+  it("reads a short question said after its scene, not the scene", () => {
+    const attack = [
+      "They look tired. Do I go?", "The guy ahead is tired. Do I go?", "He's fading. Time to go?", "Everyone's tired. Is now the time?", "They look tired. Attack?",
+      "Ils sont cuits. J'y vais ?", "Ils sont cuits. On y va ?", "Le groupe est cuit. C'est le moment ?", "La bosse est raide. J'attaque ?", "C'est plat. J'attaque ?",
+      // The power of the moment, not the one to attack at.
+      "Je fais 250 watts. J'attaque ?",
+    ];
+    for (const q of attack) expect(parseQuestion(q), q).toEqual({ intent: "attack" });
+    for (const q of ["I've burned my matches. Do I follow?", "He attacked. Follow?", "Le mec devant. Je peux le rattraper ?"]) expect(parseQuestion(q).intent, q).toBe("bridge");
+    for (const q of ["500 m. Sprint now?", "500 mètres. Je sprinte ?"]) expect(parseQuestion(q), q).toEqual({ intent: "attack", remainingKm: 0.5 });
+    expect(parseQuestion("5 km. Quelle puissance ?")).toMatchObject({ intent: "hold", remainingKm: 5 });
+  });
+
+  it("reads the question when its scene comes after it", () => {
+    const attack = [
+      "Do I go? They look tired.", "Should I attack now? They all look really tired to me.", "J'y vais ? Ils sont cuits.", "J'y vais ? Il est cuit.",
+      "J'attaque ? C'est plat.", "J'attaque ? La bosse est raide.", "On y va ? Le groupe a l'air fatigué.",
+    ];
+    for (const q of attack) expect(parseQuestion(q), q).toEqual({ intent: "attack" });
+    for (const q of ["Je le suis ? Il est parti.", "Je saute ? Ils sont à 10 secondes."]) expect(parseQuestion(q), q).toEqual({ intent: "bridge" });
+    for (const q of ["Do I sprint? 300 meters.", "Je peux y aller ? 300 mètres."]) expect(parseQuestion(q), q).toEqual({ intent: "attack", remainingKm: 0.3 });
+    // What follows may be the question itself, or the end of it.
+    expect(parseQuestion("Can I attack? How long can I hold it?").intent).toBe("hold");
+    expect(parseQuestion("How hard can I go? For 5 minutes.")).toMatchObject({ intent: "hold", durationS: 300 });
+  });
+
   it("takes waiting for the sprint for an attack to time, waiting for riders for a group question", () => {
     for (const q of ["should I wait for the sprint?", "wait for the final climb?", "do I wait for the last kilometer?", "j'attends le sprint ?", "j'attends la dernière bosse ?", "j'attaque ou j'attends la montée ?"]) {
       expect(parseQuestion(q).intent, q).toBe("attack");
@@ -143,12 +169,23 @@ describe("parseQuestion", () => {
     expect(parseQuestion("how are the others doing?").intent).toBe("peloton");
   });
 
+  it("reads the French ways to ask whether to follow", () => {
+    const follow = [
+      "Il attaque, faut suivre ?", "Ils attaquent, faut suivre ?", "Ils sont partis. Il faut suivre ?", "Faut que je suive ?", "Je dois suivre ?", "Je peux suivre ?",
+      "On suit ?", "Je dois les suivre ?", "J'y vais avec eux ?", "Il part, je pars avec lui ?", "Je dois partir avec elle ?",
+    ];
+    for (const q of follow) expect(parseQuestion(q).intent, q).toBe("bridge");
+    // Not about the rider who asks, or not about following anyone.
+    for (const q of ["Ils vont tous suivre ?", "Il peut suivre ?", "Je peux suivre ce rythme ?"]) expect(parseQuestion(q).intent, q).not.toBe("bridge");
+  });
+
   it("does not take the time left in the race, or to recover, for the time an effort can last", () => {
     const other = [
       "how long to the finish?", "how long until the finish line?", "how many minutes left?", "how much time left?", "how long left in the race?",
       "how much longer to the finish?", "il reste combien de temps ?", "il reste combien de minutes ?", "combien de temps il reste ?",
       "combien de temps avant l'arrivée ?", "combien de temps il reste avant la ligne ?",
-      "how long until my reserve is full?", "how long to recover?", "combien de temps pour récupérer ?", "combien de temps pour recharger ma réserve ?",
+      "how long until my reserve is full?", "how long to recover?", "how long do I need to recover?", "how long will it take to recover?", "combien de temps pour récupérer ?", "combien de temps pour recharger ma réserve ?",
+      "can I recover before the sprint?", "will I recover before the next climb?", "je récupère avant le sprint ?", "je peux récupérer avant la bosse ?",
     ];
     for (const q of other) expect(parseQuestion(q).intent, q).toBe("unknown");
     const hold = [
@@ -186,14 +223,27 @@ describe("prepareAnswer", () => {
 
   it.each<[Intent, string]>([
     ["status", "Can I recover now? | should I recover? | can I rest now? | Je peux récupérer maintenant ? | Je me repose un peu ?"],
+    ["status", "Is everything OK? | Is everything fine? | How's everything? | Is all OK? | Everything good? | Tout va bien ? | Tout est OK ?"],
+    ["attack", "Do I give everything? | 200 metres, everything?"],
     ["peloton", "Who should I watch? | Je surveille qui ?"],
     ["rival", "Dupont est fort ? | Est-ce que Dupont est cuit ?"],
     ["bridge", "There's a gap of 8 seconds, do I go? | 8 secondes d'écart, j'y vais ? | ils sont 10 secondes devant, j'attaque ?"],
+    ["bridge", "Ils sont à 10 secondes, j'y vais ? | Ils ont 10 secondes d'avance, j'attaque ? | Le groupe est à 10 secondes. J'y vais ? | J'ai 10 secondes de retard, j'y vais ?"],
+    ["bridge", "They've got 10 seconds on me, do I go? | They're 10 seconds up, do I go? | The break has 20 seconds, do I go? | I'm 10 seconds back, do I go?"],
+    // Heard right: the repairs of misheard words ("hope" for "hold", "faut" for "vaut") leave them alone.
+    ["bridge", "Can I hop back on the group? | Can I hop up to them?"],
+    ["hold", "Il faut quoi jusqu'à l'arrivée ? | What can I hope for two minutes?"],
+    ["unknown", "Can I hope for a podium? | Il faut quoi ici ? | Il faut quoi exactement ?"],
+    ["rival", "Il faut quoi Dupont ?"],
     // The gap is the rider's own.
-    ["attack", "I've got a gap of 8 seconds, do I push?"],
+    ["attack", "I've got a gap of 8 seconds, do I push? | I have 20 seconds on them, do I push? | J'ai 20 secondes d'avance, j'accélère ? | Ils sont à 20 secondes derrière, j'accélère ?"],
+    // Not a gap: where the finish or the top is.
+    ["attack", "Je suis à 2 minutes de l'arrivée, j'attaque ? | Le sommet est à 2 minutes, j'attaque ?"],
     ["attack", "Attack now or wait 2 minutes? | Je peux attaquer maintenant ou dans 5 minutes ? | Should I go in 30 seconds or now?"],
     // Later, or a reading of the moment: the model answers.
     ["unknown", "Can I attack in 5 minutes? | can I attack again in 2 minutes? | J'attaque dans 2 minutes ?"],
+    ["unknown", "Should I attack in 2 km? | Do I sprint in 500 m? | Attack in 2 km? | J'attaque dans 2 km ? | Je sprinte dans 500 mètres ?"],
+    ["attack", "Do I go now or in 2 km? | Can I attack with 2 km to go? | J'attaque maintenant ou dans 2 km ? | J'attaque dans les 2 derniers kilomètres ?"],
     ["unknown", "How's my cadence? | Elle est comment ma cadence ? | Am I pedaling too slow?"],
   ])("understands as %s: %s", (intent, questions) => {
     for (const question of questions.split(" | ")) expect(parseQuestion(question).intent, question).toBe(intent);
