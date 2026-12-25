@@ -405,3 +405,20 @@ describe("validateCoachRequest", () => {
     expect(() => validateCoachRequest("text")).toThrow();
   });
 });
+
+describe("questions that have nothing to do with the race", () => {
+  it.each([
+    "donne-moi une recette de crêpes", "give me a pancake recipe", "tell me a joke", "raconte-moi une blague", "set a timer for five minutes",
+    "mets un minuteur de dix minutes", "turn off the lights", "éteins la lumière du salon", "quelle est la capitale de l'Italie ?",
+    "why am I so slow?", "pourquoi je suis si lent ?", "ça fait combien de temps que je roule ?",
+  ])("decides nothing for %s", (question) => {
+    expect(parseQuestion(question).intent).toBe("unknown");
+  });
+
+  it.each([
+    ["give me the power I can hold for five minutes", "hold"], ["donne-moi les watts que je peux tenir cinq minutes", "hold"],
+    ["can I attack now?", "attack"], ["j'attaque maintenant ?", "attack"],
+  ])("still answers %s", (question, intent) => {
+    expect(parseQuestion(question).intent).toBe(intent);
+  });
+});
