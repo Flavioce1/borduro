@@ -165,7 +165,7 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "The estimated energy you can spend above your critical power.": "L’énergie estimée que tu peux dépenser au-dessus de ta puissance critique.",
   "The reduction applied to your best efforts to compute these values.": "La réduction appliquée à tes meilleurs efforts pour calculer ces valeurs.",
   "View profile": "Voir mon profil",
-  "Reading your Zwift rides…": "Lecture de tes sorties Zwift…",
+  "Reading your rides…": "Lecture de tes sorties…",
   "Profile values": "Valeurs du profil",
   "last {days} days": "{days} derniers jours",
   "all time, few recent rides": "tout l’historique, peu de sorties récentes",

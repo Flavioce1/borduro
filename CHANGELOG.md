@@ -419,6 +419,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
   profile of the day; two files with the same name are both kept.
+- The setup counted the files, not what they hold: it promised a profile that rides without power, or too short, cannot
+  give. It now computes the profile before it ends, says when the rides are not enough and names the other ways to start;
+  the start screen then opens the settings, where they all are. An imported ride of a few minutes counts too: files under
+  10 KB were left out without a word.
 - Short efforts are capped by the rider's best 5 s and 1 min: no more "4264 W at most" near the line.
 - Without a power meter, questions are answered between two writes of the game's activity file, with the age of the
   power, instead of being refused most of the time.

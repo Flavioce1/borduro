@@ -422,6 +422,7 @@ export function App() {
           onStart={start}
           onDemo={startDemo}
           onProfile={() => setScreen("profile")}
+          onSettings={() => setScreen("settings")}
           inProgress={pending?.kind === "resumable" ? {
             race: pending,
             resuming,

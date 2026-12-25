@@ -158,7 +158,7 @@ export function ProfilePreview({ profile, weightKg, onProfile, children }: {
 type LoadedProfile = Extract<ProfileMessage, { ok: true }>;
 
 function ProfileStatus({ profile }: { profile?: ProfileMessage }) {
-  if (!profile) return <p className="text-sm text-muted-foreground" role="status">{t("Reading your Zwift rides…")}</p>;
+  if (!profile) return <p className="text-sm text-muted-foreground" role="status">{t("Reading your rides…")}</p>;
   if (profile.ok) return null;
   return (
     <Alert variant="destructive" className="break-all">
