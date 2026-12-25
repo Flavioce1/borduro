@@ -10,7 +10,8 @@ faster.
 | Part | Result | Measured on | What it does not prove |
 | --- | --- | --- | --- |
 | [Decisions](#1-the-decisions) | All as expected, checked at each change of the code | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
-| [Understanding](#2-understanding-the-question) | 75 % of the questions read right, 11 % taken for another | 300 typed questions set aside | How real riders ask |
+| [Understanding](#2-understanding-the-question), typed | 76 % of the questions read right, 11 % taken for another | 300 questions set aside | How real riders ask |
+| [Understanding](#spoken-questions), spoken | 53 % read right, 18 % taken for another | 800 recordings of these questions by synthetic voices, with breathing and trainer noise | How a real rider on a real trainer is heard |
 | [Words of a small local model](#3-the-words-of-the-model) | 35 good answers out of 72, none graded wrong | 24 situations in French × 3, qwen2.5:3b, graded by a script | How the default model does. The same situations chose the prompt |
 | [Reserve](#4-the-reserve) | Reads −13 % on average when it should read 0; typical error of 25 points | 13 cyclists of a published study | The error with a profile taken from past rides |
 | [Distance](#5-the-distance) | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved rides, replayed | Other routes, a ride under way |
@@ -47,16 +48,35 @@ added to the examples. The last set was written at the start and only scored, ne
 | 240 written to be tricky | 27 / 51 / 23 % | 46 / 28 / 25 % |
 | 200 in everyday words | 39 / 51 / 11 % | 75 / 20 / 6 % |
 | 200 more in everyday words, also used to set how close an example must be | 34 / 57 / 10 % | 80 / 16 / 5 % |
-| **300 never read, with the final version** | **34 / 54 / 12 %** | **75 / 13 / 11 %** |
+| **300 never read, with the final version** | **34 / 54 / 12 %** | **76 / 13 / 11 %** |
 
 *Free* is a coaching question sent to the model for want of a rule: it still gets an answer from the facts. *Wrong* is
 another intent or a wrong number: a sure answer to something the rider did not ask. Twice as many questions now get a
 computed answer, and the share taken for another question has not moved: it is the next thing to improve.
 
-**Limits.** With 300 questions, the 95 % interval goes from 70 to 80 %. They were made the same way as the examples the rules learned from, so they are probably easier than
-the questions of a stranger. A test now fails when their score drops, which means that later changes are, in part, chosen on
-them. Off-topic questions are the weak spot: 6 out of 36 get a computed answer about the ride. The "after" figures of the
-first three batches come from versions of the rules that are no longer in the repository; the last line can be run again.
+**Limits.** With 300 questions, the 95 % interval goes from 71 to 80 %. They were made the same way as the examples the
+rules learned from, so they are probably easier than the questions of a stranger. A test now fails when their score drops,
+which means that later changes are, in part, chosen on them. Off-topic questions are the weak spot: 6 out of 36 get a
+computed answer about the ride. The "after" figures of the first three batches come from versions of the rules that are no
+longer in the repository; the last line can be run again.
+
+### Spoken questions
+
+Spoken, a question also loses words. [`scripts/hearing-eval`](../scripts/hearing-eval) has the same 300 questions read by
+synthetic voices, adds breathing and trainer noise, plays the 800 clips to the app's own recorder and transcribes them with
+the app's speech model (whisper `base`):
+
+| 800 clips of the 300 questions | Right | Free | Wrong |
+| --- | --- | --- | --- |
+| The first rules | 28 % | 60 % | 12 % |
+| **Today's rules** | **53 %** | **29 %** | **18 %** |
+
+In a quiet room 64 % are read right, in race noise 44 %. Reading more questions has a price here: a garbled transcript is
+also taken for another question more often. The mistakes that whisper repeats ("320 mois" for "320 watts", a short question
+cut in two by a full stop) are repaired in [`heard.ts`](../src/coach/heard.ts).
+
+**Limits.** The voices are synthetic and the noise is added: nobody has asked these questions while riding. Some of the
+noises and voices are for non-commercial use only, so the recordings are not published; the scripts make them again.
 
 ## 3. The words of the model
 
@@ -82,8 +102,8 @@ which is safe, since the app reads the computed answer instead.
 ([`tests/fixtures/coachAnswers.ts`](../tests/fixtures/coachAnswers.ts)), with negations, synonyms and right words in false
 sentences, and can still misread one: read some by hand before trusting a small difference. It also shares blind spots
 with the app: "no invented number" uses the same code as the [check on each answer](AI-DESIGN.md#limitations), and "≤ 2
-numbers" counts digits, not numbers written in words. Neither sees a real figure in the wrong place (the rider's best minute
-given as the power to hold to the line), so "none wrong" means none that the script can see.
+numbers" counts digits, not numbers written in words. Neither sees every real figure in the wrong place (the power of the group
+given as the power to hold), so "none wrong" means none that the script can see.
 
 [`compare.ts`](../scripts/coach-eval/compare.ts) puts the saved answers of several models side by side, scored again with
 the current checks. Each share comes with a 95 % interval, found by drawing the situations again at random, and two

@@ -36,8 +36,8 @@ riding flat out. So Borduro splits the job:
 The model never sees the raw data and never does the math. Without any model, the coach still answers. (*Reserve*: the
 energy left for efforts too hard to hold for long.)
 
-This made-up situation went through the app's code. It also shows a gap that is still open, a real figure in the wrong
-place: *"480 watts will hold to the line"* would pass, because 480 W is this rider's best minute.
+This made-up situation went through the app's code. The check has blind spots: a real figure given to the wrong thing,
+such as the power of the group for the power to hold, [still gets through](docs/AI-DESIGN.md#limitations).
 
 ## What is hard, and what was done
 
@@ -68,15 +68,15 @@ own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DES
 
 | Part | Result | Measured on | What it does not prove |
 | --- | --- | --- | --- |
-| Understanding a question | **75 % read right**, 11 % taken for another (34 % and 12 % with the first rules) | 300 typed questions set aside, made up for the project | How real riders ask |
+| Understanding a question | Typed: **76 % read right**, 11 % taken for another. Spoken, with breathing and trainer noise: **53 % and 18 %** | 300 questions set aside, made up for the project; 800 recordings of them by synthetic voices | How real riders ask, and how they are heard |
 | Decisions | All as expected, checked at each change | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
 | Phrasing by a small local model | **35 good answers out of 72, none graded wrong**, the others clumsy, beside the point or refused by the app | 24 situations in French × 3, qwen2.5:3b, graded by a script | How other models do. The same situations chose the prompt |
 | Energy reserve | **Reads −13 % on average when riders give up**, where it should read 0; typical error of 25 points | 13 cyclists of a published study | Your own profile. The formula was chosen on these riders |
 | Live distance | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved Zwift rides, replayed | Other routes, a ride under way. The code has changed since |
 
 **Not measured yet:** any cloud model (the server's default included), real voices recorded on a trainer, and whether the
-advice helps on the bike. Methods, failures found on the way and limits: [EVALUATION.md](docs/EVALUATION.md). The formulas against ten published studies:
-[PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
+advice helps on the bike. Methods, failures found on the way and limits: [EVALUATION.md](docs/EVALUATION.md). The formulas
+against ten published studies: [PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
 ## Try it
 
@@ -93,8 +93,8 @@ Press **Try a demo** on the first screen: a made-up rider rides a race of about 
 then near its top, about 4 min 15 s in: the answer goes from Partly to No.
 
 To ride with it, follow the [user guide](docs/USER-GUIDE.md); voice questions need
-[one more step](docs/USER-GUIDE.md#asking-a-question). There is no version to download yet;
-[DEPLOYMENT.md](docs/DEPLOYMENT.md) says how to build the installers.
+[one more step](docs/USER-GUIDE.md#asking-a-question). There is no version to download yet. When there is one,
+[INSTALL.md](docs/INSTALL.md) says how to install it on macOS and Windows.
 
 ## What it does
 
@@ -125,7 +125,7 @@ What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was t
 
 | To | Read |
 | --- | --- |
-| Use the app | [USER-GUIDE.md](docs/USER-GUIDE.md), [GAMES.md](docs/GAMES.md) |
+| Install and use the app | [INSTALL.md](docs/INSTALL.md), [USER-GUIDE.md](docs/USER-GUIDE.md), [GAMES.md](docs/GAMES.md) |
 | See how the AI works and how it is measured | [AI-DESIGN.md](docs/AI-DESIGN.md), [EVALUATION.md](docs/EVALUATION.md), [PHYSIOLOGY.md](docs/PHYSIOLOGY.md) |
 | Know what leaves your computer | [LEGAL.md](docs/LEGAL.md), [SECURITY.md](SECURITY.md) |
 | Host the server, build the installers | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |

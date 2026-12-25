@@ -23,7 +23,8 @@ body:
     id: version
     attributes:
       label: Version or commit
-      placeholder: 0.1.0 or a commit hash
+      description: The number in the name of the file you installed. If you do not know it, on macOS open the Borduro menu → About; on Windows see Settings → Apps → Installed apps.
+      placeholder: Borduro-0.1.0-mac-arm64.dmg, or a commit hash
   - type: dropdown
     id: os
     attributes:
@@ -31,6 +32,12 @@ body:
       options: [macOS, Windows, Linux, Other]
     validations:
       required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: System version
+      description: macOS and Windows warnings and permissions change from one version to the next.
+      placeholder: macOS 26.4 on an M2, or Windows 11 25H2
   - type: input
     id: hardware
     attributes:

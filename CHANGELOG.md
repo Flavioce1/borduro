@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 - A demo for anyone without a home trainer, a game or an AI key: **Try a demo**, on the first step of the setup and on
   the start screen. A made-up rider rides a made-up race of about 8 minutes in real time; the coach is the one of a real
   race. It says it is a demo and saves nothing. Playing back one's own rides is still not offered.
+- The first-time setup imports `.fit` files itself, so a rider without Zwift or Strava can build a profile. It also says
+  when the system keeps Borduro out of the rides folder, instead of finding no ride.
 - An image of the race to share, in the review and the history: route, relief, distance, time, average power and power
   curve, to save as a PNG or copy. It is made on the computer and never sent. Average heart rate, W/kg and weight are off
   until the rider turns them on; other riders and the game's name are never on it. The journal now keeps the
@@ -49,6 +51,8 @@ All notable changes to this project are documented here. The format follows
   changes games. Tested on simulated games only.
 - A ride open in Zwift can be started before the first pedal stroke, and the start screen names its route. Its length
   is rounded to the kilometre until an earlier ride gave the exact finish: the figure Zwift shows is not in its files.
+- An installation guide for riders ([docs/INSTALL.md](docs/INSTALL.md)): which file to take, the warnings of macOS and
+  Windows about an app without a paid certificate, permissions, updates, removal and common problems.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
   citation metadata, third-party notices, issue and pull request templates.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
@@ -175,6 +179,10 @@ All notable changes to this project are documented here. The format follows
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
   few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
   profile.
+- Voice questions: more of the recognizer's mistakes are repaired ("320 mois" for "320 watts", a short question cut in
+  two), and a noise it describes ("*bruit de la pause*") counts as no speech instead of a question. On 800 synthetic
+  recordings with breathing and trainer noise, 53 % of the questions are read right instead of 28 %; not yet tried with
+  a real rider. `scripts/hearing-eval` makes the recordings and the measure.
 - Questions are understood in many more wordings, in French and English: numbers in words ("three twenty", "trois cent
   vingt watts"), casual and breathless phrases, repeated words and the usual mistakes of speech recognition. On 300
   made-up questions kept aside, 75 % are read right instead of 34 %. "Can I hold this?" is now about the effort of the

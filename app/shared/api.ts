@@ -299,7 +299,9 @@ export interface StravaSyncMessage {
 export interface SetupStatus {
   activitiesDir: string;
   exists: boolean;
-  /** Number of usable rides in the folder. */
+  /** The folder is there, but the system does not let Borduro read it. */
+  refused: boolean;
+  /** Number of usable rides, in the folder and among the imported files. */
   rides: number;
 }
 
