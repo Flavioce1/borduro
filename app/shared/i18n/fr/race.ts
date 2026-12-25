@@ -79,6 +79,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "A finish line: the coach manages your reserve to it.": "Avec une ligne d’arrivée : le coach t’aide à gérer ta réserve jusqu’au bout.",
   "No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.":
     "Aucun jeu détecté sur cet ordinateur : la distance ne se décomptera pas. Ouvre ton jeu, ou choisis « Sortie ».",
+  "{game} is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.":
+    "{game} n’est pas lu : la distance ne se décomptera pas. Choisis « Afficher ses chiffres », ou « Sortie ».",
 
   // During the race
   "Yes": "Oui",

@@ -42,7 +42,8 @@ in the game's window ([`src/screen`](../src/screen)), so that both show the same
 cadence. One part of that one window is captured once a second and read on the computer by a small text recognition
 model (13 MB, downloaded once); no picture is sent. A number read with doubt, or that jumps without being confirmed, is
 left out rather than guessed. Expect a delay of one to two seconds, sometimes a few more when a number has to be
-confirmed.
+confirmed. When it is off, the race is followed as with [sensors only](#sensors-only), and Borduro says that the distance
+does not count down.
 
 - Two readings of the power can be several seconds apart: a picture that cannot be read, a slow computer. Up to 10 s,
   the time between them counts at the mean of both, in the reserve and in the averages. Longer, it is left out, as after

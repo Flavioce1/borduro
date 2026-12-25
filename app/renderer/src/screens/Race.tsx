@@ -277,8 +277,8 @@ export function Race({
     return true;
   });
   const source = engine.sourceLabel();
-  // Without a game, the distance stays unknown, or as the rider typed it.
-  const notCounted = !ride && !demo && (progress ? progress.still === true : engine.game === undefined);
+  // Without a game, or in one whose distance is not read, it stays unknown, or as the rider typed it.
+  const notCounted = !ride && !demo && (progress ? progress.still === true : engine.game !== "zwift");
 
   function send() {
     const value = question.trim();

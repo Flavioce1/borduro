@@ -85,6 +85,35 @@ describe("a race read on the screen of another game", () => {
     expect(document.body).not.toHaveTextContent(/Zwift|Sauce/);
   });
 
+  it.each([
+    ["en", "A finish line: the coach manages your reserve to it.", "MyWhoosh is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.", "Show its numbers"],
+    ["fr", "Avec une ligne d’arrivée : le coach t’aide à gérer ta réserve jusqu’au bout.", "MyWhoosh n’est pas lu : la distance ne se décomptera pas. Choisis « Afficher ses chiffres », ou « Sortie ».", "Afficher ses chiffres"],
+  ] as const)("promises a finish only once the game is read (%s)", async (language, finishLine, notRead, read) => {
+    const { rider, send } = await withGame({ language, readGameScreen: false });
+    await send("onScreenStatus", { game: "mywhoosh", state: "idle" });
+    await rider.click(button(/(Power meter|Capteur de puissance)$/));
+    const help = () => document.getElementById("start-mode-help");
+    expect(help()).toHaveTextContent(notRead);
+    await rider.click(button(read));
+    expect(help()).toHaveTextContent(finishLine);
+  });
+
+  it("says that the distance does not count down as long as the game does not give it", async () => {
+    const { rider, show, start } = await withGame({ readGameScreen: false }, { screenStatus: async () => ({ game: "mywhoosh", state: "idle" }) });
+    await connectPower(rider);
+    await start();
+    expect(top()).toHaveTextContent("MyWhoosh live");
+    expect(top()).toHaveTextContent("Remaining—km");
+    expect(top()).toHaveTextContent("The distance does not count down");
+    await show();
+    expect(top()).toHaveTextContent("Remaining19.9km");
+    expect(top()).not.toHaveTextContent("The distance does not count down");
+    // Its window has been hidden for longer than the last speed can stand for.
+    await wait(100);
+    expect(top()).toHaveTextContent("Remaining—km");
+    expect(top()).toHaveTextContent("The distance does not count down");
+  });
+
   it("does not start another race by itself on the ride just raced", async () => {
     const { rider, send, show, finish } = await withGame({ autoStartRace: true });
     const away = async (seconds: number) => {
