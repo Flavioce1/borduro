@@ -241,6 +241,19 @@ All notable changes to this project are documented here. The format follows
 - "Open history" at the end of a race shows the whole history, no longer an older race opened before it.
 - Windows: Electron's English menu bar is gone, with its keys that could end a race (Ctrl+R loaded the page again,
   Ctrl+W closed the app, Ctrl+Shift+I opened the developer tools). The zoom keys still work.
+- Windows: voice questions failed for every rider whose user folder has an accent or letters of another alphabet
+  (`C:\Users\Éloïse`). They now work there; an emoji in the folder name still stops them.
+- Windows: the Pocket voices and the screen reader did not start on a PC without Microsoft's C++ runtime, as a new one.
+  The app now brings it.
+- Windows: a voice model held by the antivirus just after its download no longer fails ("EBUSY") or downloads twice.
+- Windows: a voice question no longer waits behind a game that keeps the processor busy (up to 38 s, now 2 to 3 s on the
+  same 4 cores).
+- Windows: with the microphone turned off in the privacy settings, Borduro says where to allow it instead of recording
+  silence, and no longer needs a restart afterwards.
+- Windows: when no system voice speaks the rider's language, the settings say so and what to do. They no longer promise
+  a more natural voice in the Windows settings, which have none for apps.
+- A processor without AVX2 (before 2013, mostly) is named as the reason why voice questions cannot work, instead of
+  "Speech recognition failed" at each question.
 - Windows: rides left in Documents or OneDrive when Zwift moved its folder to `%LOCALAPPDATA%` count again in the power
   profile and in the profile of a route. The folder followed is the one the game wrote in last, even if that changes
   while Borduro is open.

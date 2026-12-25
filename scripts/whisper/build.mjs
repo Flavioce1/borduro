@@ -50,6 +50,18 @@ const srcDir = path.join(cacheDir, `src-${WHISPER_CPP.version}`);
 const buildDir = path.join(cacheDir, `build-${WHISPER_CPP.version}-${platform}-${arch}`);
 const cmake = process.env.CMAKE ?? "cmake";
 
+// Windows hands a program its arguments in the system's own code page (1252 in western Europe), while whisper.cpp reads
+// the path of the model as UTF-8: it crashed for a rider whose folder is C:\Users\Éloïse. This manifest asks for UTF-8.
+const UTF8_MANIFEST = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>
+`;
+
 const cmakeFlags = [
   "-DCMAKE_BUILD_TYPE=Release",
   "-DBUILD_SHARED_LIBS=OFF",
@@ -76,7 +88,7 @@ const cmakeFlags = [
     : []),
   ...(arch === "x64" ? ["-DGGML_AVX=ON", "-DGGML_AVX2=ON", "-DGGML_FMA=ON", "-DGGML_F16C=ON", "-DGGML_BMI2=ON"] : []),
 ];
-const fingerprint = sha256(JSON.stringify({ ...WHISPER_CPP, platform, arch, cmakeFlags }));
+const fingerprint = sha256(JSON.stringify({ ...WHISPER_CPP, platform, arch, cmakeFlags, ...(platform === "win32" && { manifest: UTF8_MANIFEST }) }));
 
 function fail(message) {
   console.error(`whisper:build: ${message}`);
@@ -135,7 +147,13 @@ if (!head.ok || head.out !== WHISPER_CPP.commit) {
   fail(`whisper.cpp ${WHISPER_CPP.version} is at commit ${head.out || "?"}, expected ${WHISPER_CPP.commit}. The tag moved; check it before updating scripts/whisper/version.mjs.`);
 }
 
-run(cmake, ["-S", srcDir, "-B", buildDir, ...cmakeFlags]);
+const manifestFlags = [];
+if (platform === "win32") {
+  const manifestFile = path.join(cacheDir, "utf8.manifest");
+  fs.writeFileSync(manifestFile, UTF8_MANIFEST);
+  manifestFlags.push(`-DCMAKE_EXE_LINKER_FLAGS=/MANIFEST:EMBED /MANIFESTINPUT:"${manifestFile}"`);
+}
+run(cmake, ["-S", srcDir, "-B", buildDir, ...cmakeFlags, ...manifestFlags]);
 run(cmake, ["--build", buildDir, "--config", "Release", "--target", "whisper-cli", "--parallel", String(os.availableParallelism())]);
 
 const built = [path.join(buildDir, "bin", `whisper-cli${exe}`), path.join(buildDir, "bin", "Release", `whisper-cli${exe}`)].find((p) =>
@@ -162,6 +180,8 @@ if (platform === "darwin") {
   // A real Developer ID signature replaces it when electron-builder signs the app.
   run("codesign", ["--force", "--sign", "-", outBin]);
 }
+
+if (platform === "win32" && !fs.readFileSync(outBin).includes("activeCodePage")) fail("whisper-cli.exe was linked without its UTF-8 manifest.");
 
 // Smoke test: the binary starts and prints its usage (also checks a cross-built x64 binary under Rosetta).
 const smoke = capture(outBin, ["--help"], { timeout: 30_000 });
