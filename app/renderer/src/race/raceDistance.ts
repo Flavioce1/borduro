@@ -173,7 +173,7 @@ export class RaceDistance {
     }
     if (p.rideStartMs !== undefined && this.anchorRideStartMs !== undefined && p.rideStartMs !== this.anchorRideStartMs && this.startDistanceM !== undefined && !this.finishLine.finished) {
       if (this.leftBeforeFinish()) this.startOver();
-      else this.anchorAgain(now);
+      else this.anchorAgain(now, this.resumedRemainingM, p.distanceM);
     }
     // Saved, the ride is over: its distance stays where it ended.
     this.game = p.saved ? { ...p, speedKmh: 0, trendSpeedKmh: 0 } : p;
@@ -216,15 +216,25 @@ export class RaceDistance {
 
   /**
    * The game started another ride (it restarted while the race was saved): the start distance belongs to the old
-   * file. The race is anchored again on the distance to go it had, and the learned finish no longer applies.
+   * file. The race is anchored again on the distance to go it had, less what was ridden of the new ride (`riddenM`)
+   * before it was known, and the learned finish no longer applies.
    */
-  private anchorAgain(now: number, lastKnownM = this.resumedRemainingM): void {
-    const remainingM = this.progress()?.remainingM ?? lastKnownM;
+  private anchorAgain(now: number, lastKnownM = this.resumedRemainingM, riddenM = 0): void {
+    const knownM = this.progress()?.remainingM ?? lastKnownM;
+    const remainingM = knownM && Math.max(0, knownM - this.uncountedM(knownM, riddenM, now));
     this.startDistanceM = undefined;
     if (this.o.mode === "race" && remainingM !== undefined) this.manual = { remainingM, atMs: now };
     // That distance already includes the correction learned on the old file: it must not be added a second time.
     this.finishLine.restore({ laps: null, targetM: 0, appliedM: 0, manual: true });
     this.o.note("The game started another ride: distance anchored again.");
+  }
+
+  /** What the distance to go does not hold yet of the metres of a new ride: all of them, if it stood still since the old one. */
+  private uncountedM(remainingM: number, riddenM: number, now: number): number {
+    if ((this.game && !this.game.saved) || (this.o.sauce(now)?.remainingM !== undefined && !this.corrected)) return 0;
+    const formerM = (this.startDistanceM ?? 0) + this.o.raceDistanceM + this.finishState(now).correctionM - remainingM;
+    // The game may also have taken the old ride up again where it was.
+    return riddenM < formerM ? riddenM : riddenM - formerM;
   }
 
   /** Sets the start of the race on the game's odometer. */

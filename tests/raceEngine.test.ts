@@ -400,4 +400,28 @@ describe("a game that falls silent, or starts another ride", () => {
     engine.stop();
     expect(engine.journal().road?.distanceM).toBe(1000);
   });
+
+  it("goes on from the first metre of the next ride after a crash", () => {
+    const { engine } = silentRace();
+    // The game is open again, on its menu: the ride ended where it was last written.
+    onGame({ progress: { distanceM: 6010, speedKmh: 0, trendSpeedKmh: 0, lastSampleMs: Date.now(), rideStartMs: START, saved: true, cut: true } });
+    expect(engine.progress()?.remainingM).toBeCloseTo(4990);
+    vi.advanceTimersByTime(120_000);
+    const next = nextRide(engine);
+    expect(next.at(400)).toBeCloseTo(4.59);
+    engine.stop();
+  });
+
+  it("goes on in the ride found after a restart, whether its distance starts again from zero or not", () => {
+    const { engine: before } = silentRace();
+    const state = JSON.parse(JSON.stringify(before.inProgress())) as RaceInProgress;
+    before.stop();
+    vi.advanceTimersByTime(180_000);
+    for (const [distanceM, remainingKm] of [[400, 4.6], [6400, 4.6]] as const) {
+      const engine = new RaceEngine(model, 11_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, { state, gap: { unavailable: "no-game-file" } });
+      engine.start();
+      expect(nextRide(engine).at(distanceM)).toBeCloseTo(remainingKm);
+      engine.stop();
+    }
+  });
 });
