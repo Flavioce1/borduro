@@ -11,6 +11,7 @@ import { normalizeSettings } from "../app/shared/settings";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
 import { chooseGame, gameWindows, runningGames, type GameApp } from "../src/game/running";
 import type { GameProgress } from "../src/race/gameProgress";
+import type { RivalsSnapshot } from "../src/rivals/types";
 import { HUD_REGION } from "../src/screen/display";
 import type { Token } from "../src/screen/ocr";
 import type { ScreenReading } from "../src/screen/tracker";
@@ -328,6 +329,7 @@ describe("a race followed on the game's screen", () => {
   const model: CriticalPowerModel = { cp: 250, wPrime: 20_000 };
   let onScreen: (r: ScreenReading) => void;
   let onStatus: (s: ScreenStatus) => void;
+  let onRivals: (s: RivalsSnapshot) => void;
   let onGame: (m: { progress: GameProgress }) => void;
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_800_000_000_000 });
@@ -339,7 +341,7 @@ describe("a race followed on the game's screen", () => {
         onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
         onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
         screenStatus: async () => ({ state: "idle" }),
-        onRivals: () => () => undefined,
+        onRivals: (cb: typeof onRivals) => ((onRivals = cb), () => undefined),
         onCourse: () => () => undefined,
         getLiveGame: async () => ({}),
       },
@@ -462,6 +464,18 @@ describe("a race followed on the game's screen", () => {
     engine.stop();
   });
 
+  it("stays with the game on screen while its distance cannot be read, with Zwift left open", () => {
+    const engine = race();
+    onScreen(reading({ distanceM: undefined, powerW: 210 }));
+    vi.advanceTimersByTime(1000);
+    onGame({ progress: { distanceM: 3000, speedKmh: 0, trendSpeedKmh: 0, lastSampleMs: Date.now(), rideStartMs: 1 } });
+    expect(engine.sourceLabel()).toBe("MyWhoosh live · screen");
+    expect(engine.onScreen(Date.now())?.powerW).toBe(210);
+    // The distance of a ride nobody rides is not that of the race.
+    expect(engine.progress()).toBeUndefined();
+    engine.stop();
+  });
+
   it("uses the screen's power and heart rate without sensors, and names the game", () => {
     const engine = race();
     onScreen(reading({ powerW: 210, hr: 150, cadence: 90 }));
@@ -469,6 +483,22 @@ describe("a race followed on the game's screen", () => {
     expect([now.power.value, now.hr.value, now.cadence.value]).toEqual([210, 150, 90]);
     expect(engine.sourceLabel()).toBe("MyWhoosh live · screen");
     expect(engine.journal().game).toBe("mywhoosh");
+    engine.stop();
+  });
+
+  it("leaves out Sauce, which only knows Zwift, while the race is read on another game's screen", () => {
+    const engine = race();
+    const sauce = () => onRivals({ updatedAtMs: Date.now(), source: "sauce", nearby: [], self: { powerW: 0, hr: 70, remainingM: 5000, speedKmh: 0 } });
+    for (let s = 0; s <= 60; s++) {
+      onScreen(reading({ distanceM: 24_800 + 10 * s, powerW: 350, hr: 160 }));
+      vi.advanceTimersByTime(500);
+      sauce();
+      vi.advanceTimersByTime(500);
+    }
+    expect(engine.progress()?.remainingM).toBeCloseTo(39_400);
+    // A minute at 100 W above critical power.
+    expect(engine.session.balanceJ).toBeCloseTo(model.wPrime - 6000, -1);
+    expect(engine.readings.get("hr", Date.now()).value).toBe(160);
     engine.stop();
   });
 
