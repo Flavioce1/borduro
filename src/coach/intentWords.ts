@@ -107,6 +107,10 @@ export const OTHER: Rule = ["unknown", words(w`
   (?:meteo|pluie|pleut|musique|chansons?|braquet|pignon|ventilo|ventilateur|(?:ma |la )selle|guidon|danseuse|chaussures?|
     cales|pneus?|roues (?:legeres|carbone|profilees)|velo|telephone|ordi\w*|ecran|(?:le |du )son|volume|(?:re)?calibr\w*|
     home[- ]?trainer|pause|regl\w*|inscri\w*|robots?|bots?|bonus)
+  # Everyday requests to a voice assistant, and why the bike is slow: no rule knows.
+  (?:recipes?|pancakes?|jokes?|capital of|timer|alarm|the lights|the news|spell|translate)
+  (?:recettes?|crepes?|blagues?|capitale|minuteur|alarme|la lumiere|les infos|traduis|appelle)
+  why (?:am i|are we|i'm) (?:so |this |that )?slow|pourquoi (?:je suis|je roule|on est|on roule) (?:si |aussi )?lent\w*|pourquoi j'avance pas
   # How many are left of a set: the coach does not know the session.
   (?:left|long|many|much) (?:\w+ )?(?:in|of) (?:this|the|my) (?:interval|set|rep|block)s?
   (?:intervals|reps|sets|efforts) (?:are |do i have )?(?:left|to go)|(?:the |my )?rest (?:after|before|between|period)
