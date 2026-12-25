@@ -10,6 +10,7 @@ import { buildMessage } from "../src/coach/prompt";
 import { validateCoachRequest } from "../src/coach/request";
 import { splitSentences } from "../src/coach/speechChunks";
 import { toSpokenText } from "../src/coach/spoken";
+import { expectGoodFrench } from "./fixtures/goodFrench";
 import { forSeeds, type Random } from "./fixtures/random";
 import { QUESTIONS, randomContext } from "./fixtures/randomContext";
 
@@ -37,6 +38,7 @@ describe("the coach at any moment of any ride", () => {
       expect(text).not.toMatch(NOT_A_FIGURE);
       expect(text).not.toMatch(/\b0 (?:s|min)\b/);
       expectSameFigures(text, language);
+      if (language === "fr") expectGoodFrench(text);
       if (answer.kind !== "ready") return;
       const { request } = answer;
       expect(buildMessage(request)).not.toMatch(NOT_A_FIGURE);

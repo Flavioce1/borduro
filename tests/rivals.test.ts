@@ -74,7 +74,7 @@ describe("rivals and groups (phase 4)", () => {
     expect(said("should I bridge?", "en", false)).toMatch(/^Yes: bridge at 378 W for 1 min 40 s/);
     expect(said("can I do 378 W for 100 seconds?", "en")).toMatch(/^Partly: 378 W for \d+ s at most/);
     expect(said("should I bridge?", "en")).toBe("No: stay in your group, closing 8 s at 378 W for 1 min 40 s is more than you can hold.");
-    expect(said("je saute ?", "fr")).toBe("Non : reste dans ton groupe, boucher 8 s à 378 W pendant 1 min 40 s, c'est plus que ce que tu peux tenir.");
+    expect(said("je saute ?", "fr")).toBe("Non : reste dans ton groupe, boucher 8 s à 378 W pendant 1 min 40 s, c’est trop.");
   });
 
   it("assesses the level of a rival ahead without exposing their personal name", () => {

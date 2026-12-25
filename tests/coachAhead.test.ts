@@ -82,7 +82,7 @@ describe("answers on a known road", () => {
     expect(prepareAnswer("what's ahead?", ctx)).toMatchObject({ kind: "refuse", text: expect.stringContaining("unknown") });
     const low = { ...course, profile: { ...finish, confidence: "low" as const } };
     expect(prepareAnswer("what's ahead?", { ...ctx, course: low }).kind).toBe("refuse");
-    expect(prepareAnswer("qu'est-ce qui arrive ?", { ...ctx, language: "fr" })).toMatchObject({ kind: "refuse", text: expect.stringContaining("inconnue") });
+    expect(prepareAnswer("qu'est-ce qui arrive ?", { ...ctx, language: "fr" })).toMatchObject({ kind: "refuse", text: expect.stringContaining("Parcours inconnu") });
   });
 
   it("estimates the time to the finish on the road, and says which basis it used", () => {
@@ -140,7 +140,7 @@ describe("answers on a known road", () => {
 
   it("writes a quiet road and a climb under way", () => {
     expect(aheadText({ withinKm: 5, features: [] })).toBe("Nothing steep in the next 5 km.");
-    expect(aheadText({ withinKm: 2.5, features: [], finishInKm: 2.5 }, "fr")).toBe("Rien de marqué jusqu'à l'arrivée, dans 2,5 km.");
+    expect(aheadText({ withinKm: 2.5, features: [], finishInKm: 2.5 }, "fr")).toBe("Rien de raide jusqu’à l’arrivée, dans 2,5 km.");
     expect(aheadText({ withinKm: 3, features: [{ kind: "climb", inKm: 0, lengthKm: 0.8, gradePct: 6.2, estS: 150 }] })).toBe(
       "On a climb: 0.8 km at 6.2%, about 2 min 30 s.",
     );
