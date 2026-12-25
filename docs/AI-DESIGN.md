@@ -67,6 +67,9 @@ time is estimated). No power is promised above what the rider's best 5 seconds a
   minute, half of it, 10 seconds at least);
 - `no`: not worth it.
 
+An attack asked for without a power is the 30-second average plus the rider's default (100 W), and at least 105 % of CP:
+a rider who coasts with an empty reserve would otherwise be told `go`, for a power that takes nothing from it.
+
 It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative. More than an
 hour from the finish, both follow the limit of long efforts ([`longEfforts.ts`](../src/engine/longEfforts.ts)), under CP.
 

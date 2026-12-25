@@ -108,7 +108,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Reduction applied to your personal bests (0 to 20%).": "Réduction appliquée à tes records (0 à 20 %).",
   "Default attack": "Attaque par défaut",
   "Enter an attack between 10 and 500 W.": "Saisis une attaque entre 10 et 500 W.",
-  "Watts added to your 30 s average for an attack with no power given.": "Watts ajoutés à ta moyenne sur 30 s pour une attaque sans puissance précisée.",
+  "Watts added to your 30 s average for an attack with no power given, always above your critical power.":
+    "Watts ajoutés à ta moyenne sur 30 s pour une attaque sans puissance précisée, toujours au-dessus de ta puissance critique.",
   "Saved sensors": "Capteurs mémorisés",
   "No device": "Aucun appareil",
   "Forget": "Oublier",
