@@ -115,16 +115,16 @@ export class Parakeet {
 
   /**
    * The words of a recording; rejects when the worker cannot start, crashes or takes too long, and soon, with
-   * NotLoaded, when the model is not loaded yet and whisper can answer (`alone`: it cannot).
+   * NotLoaded, when the model is not loaded yet. `patient`: whisper cannot answer instead, or nobody is racing.
    */
-  async transcribe(wav: Uint8Array, alone: boolean): Promise<string> {
+  async transcribe(wav: Uint8Array, patient: boolean): Promise<string> {
     const { timeoutMs = 10_000, loadWaitMs = 1000, loadTimeoutMs = 30_000 } = this.options;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const after = (ms: number, error: () => Error) => new Promise<never>((_, reject) => timers.push(setTimeout(() => reject(error()), ms)));
     try {
       const { worker, startedAt, ready, pending } = this.start();
       const lost = () => Date.now() - startedAt >= loadTimeoutMs;
-      await Promise.race([ready, after(alone ? loadTimeoutMs : loadWaitMs, () => (lost() ? new Error("The speech model does not load") : new NotLoaded()))]);
+      await Promise.race([ready, after(patient ? loadTimeoutMs : loadWaitMs, () => (lost() ? new Error("The speech model does not load") : new NotLoaded()))]);
       const late = after(timeoutMs, () => new Error("The speech worker took too long"));
       const text = new Promise<string>((resolve, reject) => {
         const id = this.nextId++;

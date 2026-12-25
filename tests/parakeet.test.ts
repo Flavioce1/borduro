@@ -151,13 +151,16 @@ describe("Parakeet, the larger speech model", () => {
     expect(missing.workers).toHaveLength(0);
   });
 
-  it("is not loaded again by a question that comes as the race ends", async () => {
-    const { input, workers } = await voice();
-    input.race(true);
-    const late = input.transcribe(silentWav16k(200));
+  it("gives its memory back after a recording made outside a race", async () => {
+    const { input, workers } = await voice({ behaviour: { load: 60 }, whisper: "base", loadTimeoutMs: 1000 });
     input.race(false);
-    await late;
+    // Nobody waits on the bike: it has the time to load, and the rider reads what it will hear in a race.
+    expect(await input.transcribe(silentWav16k(200))).toMatchObject({ ok: true, text: "Can I attack?" });
     expect(workers.map((worker) => worker.killed)).toEqual([true]);
+    const asked = input.transcribe(silentWav16k(200));
+    input.race(true);
+    await asked;
+    expect(workers.map((worker) => worker.killed)).toEqual([true, false]);
   });
 
   it("is still there for the next races when a race ends during a question", async () => {

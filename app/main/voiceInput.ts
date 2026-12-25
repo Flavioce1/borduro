@@ -152,11 +152,11 @@ export class VoiceInput {
 
   async transcribe(wav: Uint8Array): Promise<TranscribeResult> {
     const started = Date.now();
+    const { parakeet } = this.deps;
     const status = await this.whisperStatus();
-    // A question that comes as the race ends must not load the larger model again: nothing would give its memory back.
-    if (this.racing && this.deps.parakeet?.usable && wav.byteLength > 100) {
+    if (parakeet?.usable && wav.byteLength > 100) {
       try {
-        const text = cleanWhisperOutput(await this.deps.parakeet.transcribe(wav, !status.ready));
+        const text = cleanWhisperOutput(await parakeet.transcribe(wav, !status.ready || !this.racing));
         const ms = Date.now() - started;
         if (!text) return { ok: false, error: t("No speech detected."), ms };
         if (!OTHER_ALPHABET.test(text)) return { ok: true, text, ms };
@@ -164,6 +164,9 @@ export class VoiceInput {
       } catch (e) {
         // Whisper answers this question instead.
         if (!(e instanceof NotLoaded)) console.error("Parakeet failed:", e);
+      } finally {
+        // Loaded for this recording alone, such as a question that comes as the race ends: nothing else would stop it.
+        if (!this.racing) parakeet.stop();
       }
     }
     if (!status.ready || !status.binaryPath || !status.modelPath) {
