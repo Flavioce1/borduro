@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readable } from "../src/coach/heard";
+import { readable, readableQuestion } from "../src/coach/heard";
 
 describe("readable", () => {
   it("removes what a rider out of breath adds", () => {
@@ -30,8 +30,9 @@ describe("readable", () => {
   });
 
   it("joins a short question cut in two by a breath", () => {
-    expect(readable("La montée dure. Combien de temps ?")).toBe("la montee dure combien de temps ?");
-    expect(readable("They look really tired over there. Do I go now?")).toContain("there. do");
+    expect(readableQuestion("La montée dure. Combien de temps ?")).toBe("la montee dure combien de temps ?");
+    expect(readableQuestion("They look really tired over there. Do I go now?")).toContain("there. do");
+    expect(readable("He looks fine. Chest hurts.")).toBe("he looks fine. chest hurts.");
   });
 
   it("leaves the same words alone where they make sense", () => {

@@ -96,8 +96,15 @@ const joinPieces = (text: string) => (text.split(" ").length <= ONE_BREATH ? tex
 
 const replaceAll = (text: string, table: readonly [RegExp, string][]) => table.reduce((t, [pattern, to]) => t.replace(pattern, to), text);
 
-/** The question as the rules of quantities.ts and intents.ts read it. */
+const withoutHesitations = (text: string) => writeNumbers(text).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
+const repaired = (said: string) => replaceAll(replaceAll(said.replace(SAID_AGAIN, "$1"), HOMOPHONES), NUMBERS);
+
+/** What the rider said, sentence by sentence: "He looks fine. Chest hurts." is about two people. */
 export function readable(text: string): string {
-  const said = writeNumbers(text).replace(/\.{2,}|…/g, " ").replace(HESITATIONS, " ").replace(/\s+/g, " ").trim();
-  return replaceAll(replaceAll(joinPieces(said).replace(SAID_AGAIN, "$1"), HOMOPHONES), NUMBERS);
+  return repaired(withoutHesitations(text));
+}
+
+/** The question as the rules of quantities.ts and intents.ts read it: a short one cut in pieces is one question. */
+export function readableQuestion(text: string): string {
+  return repaired(joinPieces(withoutHesitations(text)));
 }

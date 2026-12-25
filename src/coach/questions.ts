@@ -6,7 +6,7 @@
  * A question no rule recognizes is compared with labelled examples (nearest.ts); if none is close, it goes to the
  * model as a free question. Both are measured on made-up questions of a rider out of breath: scripts/question-eval.
  */
-import { readable } from "./heard";
+import { readableQuestion } from "./heard";
 import { HOW_HARD } from "./intentWords";
 import { intentOf } from "./intents";
 import { nearestTo } from "./nearest";
@@ -34,13 +34,13 @@ export interface ParsedQuestion {
 /** Read on the first question no rule recognizes: about 0.1 s. */
 let nearest: ReturnType<typeof nearestTo> | undefined;
 function nearestExample(q: string, unseen: boolean): Intent | undefined {
-  nearest ??= nearestTo(examples.map((e) => ({ text: readable(e.text), intent: e.expect.intent as Intent })));
+  nearest ??= nearestTo(examples.map((e) => ({ text: readableQuestion(e.text), intent: e.expect.intent as Intent })));
   return nearest(q, unseen ? q : undefined);
 }
 
 /** `unseen` leaves this very question out of the examples, to measure the parser on questions they hold. */
 export function parseQuestion(text: string, { unseen = false }: { unseen?: boolean } = {}): ParsedQuestion {
-  const q = readable(text);
+  const q = readableQuestion(text);
   const remainingKm = readRemainingKm(q);
   const durationS = readDurationS(q);
   const { targetPower, deltaPower } = readPower(q);

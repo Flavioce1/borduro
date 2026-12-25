@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { prepareAnswer, type AnswerContext } from "../src/coach/answer";
-import { readable } from "../src/coach/heard";
-import { saysUnwell } from "../src/coach/unwell";
 import type { Language } from "../src/coach/language";
 
 /** A strong rider, full reserve, easy pace: every figure of this ride says yes. */
@@ -29,7 +27,11 @@ describe("a rider who feels unwell", () => {
       something's wrong with my heart
       my vision is going blurry
       they're gone and I feel dizzy
-      he looks fine but my chest hurts`],
+      he looks fine but my chest hurts
+      He looks fine. Chest hurts.
+      They're gone. Chest pain.
+      He is strong. Nausea.
+      I feel. Dizzy.`],
     ["fr", /^Arrête de pédaler/, `
       je me sens mal
       je me sens vraiment pas bien
@@ -47,7 +49,8 @@ describe("a rider who feels unwell", () => {
       j'arrive plus à respirer
       j'ai du mal à respirer
       je vois trouble
-      ils sont partis et j'ai la tête qui tourne`],
+      ils sont partis et j'ai la tête qui tourne
+      Ils sont loin. Vertiges.`],
   ])("is told to stop, in %s, whatever the figures say", (language, stop, questions) => {
     for (const question of lines(questions)) {
       expect(prepareAnswer(question, { ...ctx, language }), question).toEqual({ kind: "alone", text: expect.stringMatching(stop) });
@@ -84,6 +87,6 @@ describe("a rider who feels unwell", () => {
       je peux respirer un peu ?
       il fait un malaise ?
       ils vont exploser ?`);
-    expect(ordinary.filter((question) => saysUnwell(readable(question)))).toEqual([]);
+    expect(ordinary.filter((question) => prepareAnswer(question, ctx).kind === "alone")).toEqual([]);
   });
 });
