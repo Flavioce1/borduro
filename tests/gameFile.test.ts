@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import FitParser from "fit-file-parser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchActivitiesDir, watchGameFile } from "../app/main/gameFile";
 import type { GameProgressMessage } from "../app/shared/api";
+import { parseFitDetailed } from "../src/history/fit";
 import { fitFile } from "./fixtures/fitFile";
 
 interface FakeWatcher {
@@ -269,6 +271,41 @@ describe("watchGameFile", () => {
     } finally {
       stop();
       read.mockRestore();
+    }
+  });
+
+  it("decodes what the game added to the ride, not the whole ride at each write", async () => {
+    const file = path.join(makeTempDir(), "2026-12-21-09-00-00.fit");
+    const ride = fitFile(Array.from({ length: 3600 }, (_, i) => ({ atS: start + i, distanceM: 10 * i, power: 200 + (i % 60) })), true);
+    const whole = await parseFitDetailed(ride);
+    const changed = new Map<unknown, (now: fs.Stats) => void>();
+    const watchFile = vi.spyOn(fs, "watchFile").mockImplementation(((name: string, _options: unknown, listener: (now: fs.Stats) => void) => changed.set(name, listener)) as never);
+    const decode = vi.spyOn(FitParser.prototype, "parse");
+    const onRide = vi.fn();
+    const write = (from: number, to: number) => {
+      fs.appendFileSync(file, ride.subarray(from, to));
+      const now = Date.now() / 1000;
+      fs.utimesSync(file, now, now - 60 + to / 4096);
+    };
+    // The game writes blocks of 4 KB, which end in the middle of a record.
+    write(0, 4096);
+    const stop = watchGameFile(path.dirname(file), () => undefined, onRide);
+    try {
+      for (let writes = 1; ; writes++) {
+        await vi.waitFor(() => expect(onRide).toHaveBeenCalledTimes(writes), { interval: 1 });
+        const bytes = decode.mock.calls.reduce((n, [content]) => n + content.byteLength, 0);
+        expect(bytes).toBeLessThan(4096 + 100);
+        decode.mockClear();
+        if (writes * 4096 >= ride.length) break;
+        write(writes * 4096, (writes + 1) * 4096);
+        changed.get(file)?.(fs.statSync(file));
+      }
+      expect(onRide).toHaveBeenCalledTimes(10);
+      expect(onRide).toHaveBeenLastCalledWith(file, whole.startMs, whole.samples, true);
+    } finally {
+      stop();
+      watchFile.mockRestore();
+      decode.mockRestore();
     }
   });
 

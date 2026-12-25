@@ -164,13 +164,11 @@ export function myWhooshSpeedUnit(words: readonly Token[]): Token | undefined {
   return undefined;
 }
 
-/** The speed when its number was read as a word of its own, clear of the icon at its left. */
-function speedAmongWords(words: readonly Token[]): Value | undefined {
-  const tokens = unglue(words);
-  const unit = myWhooshSpeedUnit(tokens);
+/** The number read as a word of its own just before a unit, clear of the icon at its left. */
+function wordBefore(words: readonly Token[], unit: Token | undefined): Value | undefined {
   // A unit glued to something before it hides part of the number.
-  if (!unit || !tokens.some((t) => t.x === unit.x && t.y === unit.y)) return undefined;
-  const number = neighbour(tokens.filter((t) => t.x < unit.x), unit, -1);
+  if (!unit || !words.some((t) => t.x === unit.x && t.y === unit.y)) return undefined;
+  const number = neighbour(words.filter((t) => t.x < unit.x), unit, -1);
   if (!number || unit.x - right(number) > number.h * 0.8) return undefined;
   const v = valueOf(number);
   return v && toMetric(v, unit.text);
@@ -182,18 +180,19 @@ function speedAmongWords(words: readonly Token[]): Value | undefined {
  */
 function readMyWhoosh(tokens: readonly Token[]): DisplayValues {
   const values: DisplayValues = {};
-  const speed = speedAmongWords(tokens.filter((t) => !t.field));
+  const words = unglue(tokens.filter((t) => !t.field));
+  const speed = wordBefore(words, myWhooshSpeedUnit(words));
   if (speed) values.speedKmh = speed;
   for (const token of tokens) {
     const v = token.field && valueOf(token);
     if (!v) continue;
-    if (token.field === "speedKmh") {
+    if (token.field === "speedKmh" || token.field === "distanceKm") {
       // Read twice, two ways: when the two differ, neither is sure.
       const located = toMetric(v, token.unit ?? "km");
-      if (speed && speed.value !== located.value) delete values.speedKmh;
-      else values.speedKmh = located;
-    } else if (token.field === "distanceKm") values.distanceKm = toMetric(v, token.unit ?? "km");
-    else if (token.field && v.decimals === 0) values[token.field] = v;
+      const word = token.field === "speedKmh" ? speed : wordBefore(words, words.find((t) => DISTANCE_UNIT.test(t.text) && sameLine(t, token)));
+      if (word && word.value !== located.value) delete values[token.field];
+      else values[token.field] = located;
+    } else if (token.field && v.decimals === 0) values[token.field] = v;
   }
   return values;
 }
