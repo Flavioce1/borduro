@@ -1,4 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
+import { longEffortSeconds } from "../engine/longEfforts";
 import { believableSeconds, maxPowerFor, type ShortBests } from "../engine/shortEfforts";
 import type { Verdict } from "./decide";
 import { MAX_DURATION_S } from "./live";
@@ -28,10 +29,14 @@ export const LONG_HOLD_S = 20 * 60;
 export const RIDE_HORIZON_S = 20 * 60;
 const MIN_USEFUL_S = 30;
 
-/** Seconds until the reserve is empty at `powerW`; Infinity at or below CP. */
+/**
+ * Seconds `powerW` can be held: until the reserve is empty, within the limits of short and long efforts. Infinity at or
+ * below CP.
+ */
 export function holdSeconds(model: CriticalPowerModel, balanceJ: number, powerW: number, bests?: ShortBests): number {
   const over = powerW - model.cp;
-  return over <= 0 ? Number.POSITIVE_INFINITY : Math.min(Math.max(balanceJ, 0) / over, believableSeconds(powerW, bests));
+  if (over <= 0) return Number.POSITIVE_INFINITY;
+  return Math.min(Math.max(balanceJ, 0) / over, believableSeconds(powerW, bests), longEffortSeconds(model, powerW));
 }
 
 /** How long a power can be held: "go" for 20 minutes or more, "partial" from 30 seconds, "no" below. */
