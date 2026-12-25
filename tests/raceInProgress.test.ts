@@ -223,6 +223,18 @@ describe("race left by the last session", () => {
     await expect(pendingRace({ store, journalDir, activitiesDir, nowMs: state.savedAtMs + 4 * 3600_000 })).resolves.toBeUndefined();
   });
 
+  it("saves a race whose finish was crossed as finished, when only the press on Finish is missing", async () => {
+    // Found the next day, then replaced by the next race of the evening.
+    const store = new RaceInProgressStore(file);
+    const state = race({ remainingM: 0 });
+    await store.write(state);
+    const pending = await pendingRace({ store, journalDir, activitiesDir, nowMs: state.savedAtMs + 15 * 3600_000 });
+    expect(pending?.journal.interrupted).toBeUndefined();
+    await expect(listRaces(journalDir)).resolves.toEqual([state.journal]);
+    expect(raceRecords([state.journal])).toHaveLength(1);
+    await expect(saveInterrupted({ state }, path.join(dir, "elsewhere"))).resolves.toEqual(state.journal);
+  });
+
   it("saves a race it cannot resume (another format) as interrupted rather than lose it", async () => {
     await fs.writeFile(file, JSON.stringify({ ...race(), version: 99 }));
     const store = new RaceInProgressStore(file);

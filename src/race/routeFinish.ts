@@ -67,6 +67,7 @@ export interface FinishEstimate {
 /** A learned finish further than this from lead-in + length is not trusted. */
 export const MAX_FINISH_SHIFT_M = 1000;
 const MAX_FINISH_SHIFT_SHARE = 0.05;
+export const maxFinishShiftM = (nominalM: number): number => Math.max(MAX_FINISH_SHIFT_M, MAX_FINISH_SHIFT_SHARE * nominalM);
 /** Spacing check between this ride's checkpoints and an earlier ride's. */
 const ANCHOR_TOLERANCE_M = 150;
 const ANCHOR_TOLERANCE_SHARE = 0.02;
@@ -87,7 +88,7 @@ const median = (xs: readonly number[]): number => {
 
 function plausible(route: RouteKey, finishM: number): boolean {
   const nominal = nominalFinishM(route);
-  return Number.isFinite(finishM) && Math.abs(finishM - nominal) <= Math.max(MAX_FINISH_SHIFT_M, MAX_FINISH_SHIFT_SHARE * nominal);
+  return Number.isFinite(finishM) && Math.abs(finishM - nominal) <= maxFinishShiftM(nominal);
 }
 
 /** Ride metres at a local time, interpolated in the ride's samples; undefined outside them. */

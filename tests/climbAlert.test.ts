@@ -32,6 +32,8 @@ interface Situation {
   context?: Partial<CourseContext>;
   /** Race with its finish there, in ride metres; a ride without one. */
   finishM?: number;
+  /** Nobody rides the race any more. */
+  over?: boolean;
 }
 
 /** Rides along a course at 36 km/h, with a tick every half second as in the race window. */
@@ -52,6 +54,7 @@ class Ride {
         balanceJ: ((s.pct ?? 100) / 100) * model.wPrime,
         live: { balancePercent: s.pct ?? 100, ...(s.live ?? freshPower) },
         ...(s.finishM !== undefined && { progress: { remainingM: s.finishM - m, speedKmh: 36 } }),
+        ...(s.over && { over: true }),
         course: { profile: s.profile ?? loop, road, positionM: m, ...s.context },
       };
       const alert = this.monitor.tick(input, { busy: this.busy });
@@ -143,6 +146,11 @@ describe("climb ahead: what it does not know", () => {
   it("stays silent on a profile whose passes disagree, or on an estimated position", () => {
     expect(new Ride().ride(0, 6000, { profile: { ...loop, confidence: "low" } })).toEqual([]);
     expect(new Ride().ride(0, 6000, { context: { estimated: true } })).toEqual([]);
+  });
+
+  it("stays silent once the rider has given the race up", () => {
+    expect(new Ride().ride(2000, 2900, { finishM: 9000, over: true })).toEqual([]);
+    expect(new Ride().ride(2000, 2900, { finishM: 9000 })).toHaveLength(1);
   });
 
   it("stays silent when the top lies beyond the known road: its length would be wrong", () => {

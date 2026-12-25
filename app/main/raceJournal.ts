@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { RaceRecord } from "../../src/coach/rider";
 import { isRaceTrace } from "../../src/live/trace";
 import { isRiddenRoad } from "../../src/race/ridden";
+import { maxFinishShiftM } from "../../src/race/routeFinish";
 import { isReplaySource, type RaceJournal } from "../shared/api";
 import { retryWhileHeld } from "./heldFile";
 
@@ -115,13 +116,18 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
   return results.filter((race) => race !== undefined).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
 
+/** The road stops before any place the game can have its finish line. Unknown, as in older journals, it says nothing. */
+const givenUp = ({ road, raceDistanceM }: RaceJournal): boolean =>
+  road !== undefined && road.distanceM < raceDistanceM - maxFinishShiftM(raceDistanceM);
+
 /**
  * The races (not the rides) of the journal, as the coach's race history sees them, newest first. An interrupted race
- * stops where the app closed: its duration and lowest reserve would mislead, so it is left out.
+ * stops where the app closed, one given up where the rider did: the duration and the lowest reserve would mislead, so
+ * both are left out.
  */
 export function raceRecords(journals: readonly RaceJournal[]): RaceRecord[] {
   return journals
-    .filter((j) => (j.mode ?? "race") === "race" && j.interrupted !== true)
+    .filter((j) => (j.mode ?? "race") === "race" && j.interrupted !== true && !givenUp(j))
     .map((j) => ({
       durationS: j.summary.durationS,
       // Without a game, nothing says that the distance typed was ridden.

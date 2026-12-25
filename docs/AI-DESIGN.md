@@ -67,6 +67,9 @@ time is estimated). No power is promised above what the rider's best 5 seconds a
   minute, half of it, 10 seconds at least);
 - `no`: not worth it.
 
+An attack asked for without a power is the 30-second average plus the rider's default (100 W), and at least 105 % of CP:
+a rider who coasts with an empty reserve would otherwise be told `go`, for a power that takes nothing from it.
+
 It also returns the maximum power sustainable to the finish, so the answer can suggest an alternative. More than an
 hour from the finish, both follow the limit of long efforts ([`longEfforts.ts`](../src/engine/longEfforts.ts)), under CP.
 
@@ -121,7 +124,7 @@ the race journal.
 | `form` | Freshness band: fresh, normal, tired, very-tired | one of the four |
 | `hrAtCp` | Usual heart rate at CP | 60–230 bpm |
 | `maxHrSeen` | Highest heart rate seen in two years (best 10-second average) | 80–240 bpm |
-| `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
+| `races`, `raceMin`, `raceKm`, `racesEmptied`, `racesBlewUp` | The last races ridden to the finish with the coach: count, median duration and distance, how many emptied the reserve, how many ended in a blow-up | 0–1000, 1–1440 min, 0–1000 km, 0–1000 |
 
 **Training load** ([`src/engine/load.ts`](../src/engine/load.ts)). The load of a ride is hours × (NP / CP)² × 100,
 the TSS formula with critical power standing in for FTP (with the default safety margin it reads about 12 % above a
@@ -290,7 +293,7 @@ road, and "what's ahead?" ends with "The known road stops there, the climb goes 
 | Fact | Meaning | Bounds |
 | --- | --- | --- |
 | `withinKm` | How far the profile was read: to the finish, 10 km, or where the known road ends | 0–100 km |
-| `features` | At most three that start within `withinKm`, each to its own end: `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort when its end is known | at most 3; 0–100 km, −40 to 40 %, up to a day |
+| `features` | At most three that start within `withinKm`, each to its own end: `kind` (climb, descent), `inKm`, `lengthKm`, `gradePct`, and `estS` at the current effort when its end is known; a climb has none while that effort is in the recovery zone (a stop, a descent) | at most 3; 0–100 km, −40 to 40 %, up to a day |
 | `finishInKm` | Race: the finish, when it lies within `withinKm` | 0–100 km |
 | `powerW` | The effort the times are estimated at | 0–3000 W |
 
@@ -573,12 +576,12 @@ urgent candidate and applies the limits:
 | Rule (priority) | Says | When | Hysteresis, cooldown |
 | --- | --- | --- | --- |
 | Warning sign (100) | The same caution as a question would get (`stopCaution`: heart rate high for the power, or at its highest in a ride) | Sign present for 20 s | Said again only after it was gone 60 s; 5 min cooldown |
-| Signal lost (90) | Power or heart rate lost, or no longer read on the game's screen: the numbers are paused | Lost for 5 s. Read on screen, never past the finish: the game shows its results there | Needs the signal back for 5 s to re-arm; 2 min cooldown |
-| Reserve 10 % (80), 50 % and 25 % (70) | "Reserve under 25%. Stay under 260 W to the finish." In a ride: the most for the next 20 minutes. "Reserve empty." at 0. The power is left out while a warning sign is on | Reserve falls under the level, before the finish line | One alert when falling through several levels; a level re-arms 10 points above it; 3 min cooldown |
-| Milestone (60) | "5 km to go: you can hold 282 W to the line." (power left out without fresh power or speed, or with a warning sign) | 5, 2 and 1 km to go, race only | Once each, and again when the race starts over in another ride; skipped when passed at the start, more than 25 % late, or on an estimated distance |
+| Signal lost (90) | Power or heart rate lost, or no longer read on the game's screen: the numbers are paused | Lost for 5 s, before the finish line. A power meter silent after 0 W may be asleep: lost for 45 s, and never while the rider stands still | Needs the signal back for 5 s to re-arm; 2 min cooldown |
+| Reserve 10 % (80), 50 % and 25 % (70) | "Reserve under 25%. Stay under 260 W to the finish." In a ride: the most for the next 20 minutes. "Reserve empty." at 0. The power is left out while a warning sign is on | Reserve falls under the level, more than 20 s before the finish line at the speed of the moment: closer, the rider sprints | One alert when falling through several levels; a level re-arms 10 points above it; 3 min cooldown |
+| Milestone (60) | "5 km to go: you can hold 282 W to the line." (power left out without fresh power or speed, or with a warning sign) | 5, 2 and 1 km to go, race only; said more than 5 % late, behind another alert, it gives the distance there is by then: "4.4 km to go" | Once each, and again when the race starts over in another ride; skipped when passed at the start, more than 25 % late, or on an estimated distance |
 | Climb ahead (55) | "Climb in 800 m: 1.5 km at 5%. You can hold 318 W to the top." (power left out without fresh power or a calibrated road model, or with a warning sign) | Between 800 m and 150 m from the foot of a climb, on a known, trusted course profile | Once per climb and lap; not said later than 150 m from the foot, on an estimated position, or when the top lies beyond the known road |
 | Signal back (50) | Power or heart rate back | Within 30 s of a return, only after a "lost" that was said | May follow its "lost" inside the global cap |
-| Reserve back (40) | "Reserve back to 60%: you can go again." | Back to 60 % after dipping under 35 %, before the finish line | Never while a warning sign is on; 3 min cooldown |
+| Reserve back (40) | "Reserve back to 60%: you can go again." | Back to 60 % after dipping under 35 %, before the finish line | Never while a warning sign is on, nor while the rider is already more than 10 % above CP, nor before a rider without a watt for 30 s pedals again; 3 min cooldown |
 | Over CP (30) | "Above your critical power for 5 minutes: at this pace you can hold about 4 min more." | Ride only: 30 s power above CP for 5 min | Re-arms after 60 s under CP; 10 min cooldown |
 
 Global limits: at most one alert every 90 s unless a more urgent one comes up, the one that closes the last (like
@@ -587,6 +590,9 @@ records a question, in the 15 s after an answer, or after a rider was told to st
 candidate that falls in its cooldown is dropped, not queued: an old alert is worse than none. A warning sign or a lost
 signal is the exception: left unsaid, it stays open, and is said after the cooldown if it is still true. An alert never encourages
 a harder effort when a warning sign is on.
+
+Once nobody rides the race any more, only a warning sign is still said: past the finish line, or before it when the
+rider left the game's ride or closed the game. A trainer that falls asleep is then no lost signal.
 
 In a race, the power to hold to the finish in the reserve and milestone alerts is worked out exactly as for a
 question: on a known, trusted course profile it is the highest power the rider can hold to the line ridden on the

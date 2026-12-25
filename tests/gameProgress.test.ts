@@ -19,6 +19,7 @@ describe("progressFromSamples", () => {
       trendSpeedKmh: 36,
       lastSampleMs: 1_000_000 + 600_000,
       rideStartMs: 1_000_000,
+      movingSinceMs: 1_000_000,
       lastPowerW: 250,
       fileSampleMs: 1_000_000 + 600_000,
     });
@@ -39,6 +40,14 @@ describe("progressFromSamples", () => {
     const p = progressFromSamples(0, samples);
     expect(p?.speedKmh).toBe(0);
     expect(p?.trendSpeedKmh).toBeCloseTo(28.8); // 2400 m in 300 s
+  });
+
+  it("tells when the rider set off, after a wait in the start pen", () => {
+    const pen: Sample[] = Array.from({ length: 60 }, (_, t) => ({ t, power: 0, distanceM: 0 }));
+    expect(progressFromSamples(1_000_000, pen)?.movingSinceMs).toBeUndefined();
+    const samples = [...pen, ...ride().map((s) => ({ ...s, t: s.t + 60 }))];
+    // The first record of the ride is still at 0 m, a second before the first metres.
+    expect(progressFromSamples(1_000_000, samples)?.movingSinceMs).toBe(1_060_000);
   });
 
   it("returns undefined when the file has no distance", () => {

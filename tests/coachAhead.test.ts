@@ -93,6 +93,19 @@ describe("answers on a known road", () => {
     expect(fr.quickText).toMatch(/^Montée dans 1 km : 2 km à 4 %, environ/);
   });
 
+  it("gives a climb no time at a stop or while coasting: nobody climbs at that effort", () => {
+    const ahead = (avg3min: number, course: CourseContext) => {
+      const r = prepareAnswer("what's ahead?", { ...ctx, power: { status: "ok", value: 0 }, avg30s: 0, avg3min, course });
+      if (r.kind !== "ready") throw new Error(r.text);
+      expect(roundTrip(r.request)).toEqual(r.request);
+      return r.quickText;
+    };
+    expect(ahead(2, course)).toBe("Climb in 1 km: 2 km at 4%.");
+    expect(ahead(180, course)).toMatch(/^Climb in 1 km: 2 km at 4%, about \d+ min/);
+    // Coasting is how a descent is ridden.
+    expect(ahead(2, { profile: loop, road, positionM: LEADIN_M + 5500 })).toMatch(/^On a descent: 1 km at 5%, about 1 min \d+ s\.$/);
+  });
+
   it("refuses what's ahead on an unknown road, or a profile whose passes disagree", () => {
     expect(prepareAnswer("what's ahead?", ctx)).toMatchObject({ kind: "refuse", text: expect.stringContaining("unknown") });
     const low = { ...course, profile: { ...finish, confidence: "low" as const } };

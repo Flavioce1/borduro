@@ -117,6 +117,23 @@ it("answers between two writes of the file, without a sensor, and says how old t
   expect((await engine.ask("how am I doing?")).refused).toBe(true);
 });
 
+it("counts the race to its last metre when the file is written after the finish, and not the cool-down", () => {
+  engine.stop();
+  engine = new RaceEngine(model, 1000, { kind: "sensors" }, () => {});
+  engine.start();
+  write(0);
+  for (let t = 1; t <= 120; t++) {
+    vi.advanceTimersByTime(1000);
+    if (t % 40) send(zwift.tick(Date.now())!);
+    else write(t, t - 41);
+  }
+  engine.stop();
+  // The finish is at 100 s: 80 s were known then, and the file written at 120 s holds the rest.
+  const { summary } = engine.journal();
+  expect(Math.abs(summary.durationS - 100)).toBeLessThanOrEqual(2);
+  expect(engine.session.summary().durationS).toBe(120);
+});
+
 it("clamps a slightly future record once, even when it arrives again after its timestamp", () => {
   write(0);
   vi.advanceTimersByTime(750);

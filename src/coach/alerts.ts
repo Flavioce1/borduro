@@ -37,11 +37,17 @@ export interface AlertInput {
   live: LiveFacts;
   /** Normal gaps between FIT writes hide stale values but do not mean the file stopped updating. */
   fileActive?: Partial<Record<"power" | "hr", boolean>>;
+  /** The last power received, W, however old: silent after a 0, a power meter may only be asleep. */
+  lastPowerW?: number;
   /** Read on the game's screen: a lost value means that the game is no longer read, not that a sensor failed. */
   onScreen?: Partial<Record<"power" | "hr", boolean>>;
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
+  /** Race only: nobody rides it any more, past the finish or before it (they left the ride, or closed the game). */
+  over?: boolean;
+  /** The speed of the moment, when it is known: in a sprint, far above the recent one of `progress`. */
+  speedKmh?: number;
   /**
    * The known road and the rider's place on it. In a race, the power to hold to the finish is then worked out on the
    * profile, as for a question; without it (or on a low-confidence profile), from distance ÷ recent speed.
@@ -77,8 +83,10 @@ export interface AlertFrame extends AlertInput {
   /** True when power is fresh, so the balance and the power averages describe now. */
   powerFresh: boolean;
   balancePercent: number;
-  /** Race: the finish line is crossed. What is left of the reserve is then no longer the coach's business. */
-  arrived: boolean;
+  /** Race: the finish line is crossed, or the rider left before it. Only a warning sign is then the coach's business. */
+  over: boolean;
+  /** Race: the final sprint, the last FINAL_SPRINT_S to the line. */
+  sprint: boolean;
   /** A warning sign that overrides any push (see stopCaution): no alert may then encourage a harder effort. */
   caution?: Caution;
   /**
@@ -145,10 +153,17 @@ export const PRIORITY = {
 export const RESERVE_LEVELS = [50, 25, 10] as const;
 export const RESERVE_REARM_POINTS = 10;
 const RESERVE_COOLDOWN_S = 180;
+/**
+ * This close to the line, at the speed of the moment, the rider sprints: "stay under 740 W" would be said over the
+ * sprint, about a reserve that is there to be emptied.
+ */
+export const FINAL_SPRINT_S = 20;
 /** "Reserve back": after dipping under this level, the reserve climbed back to that one. */
 export const RESERVE_DIP = 35;
 export const RESERVE_BACK = 60;
 const RESERVE_BACK_COOLDOWN_S = 180;
+/** Riding this many times CP, the rider has already gone again. */
+const GONE_AGAIN = 1.1;
 /** A warning sign must last this long to be said, and be gone this long before it can be said again. */
 export const CAUTION_CONFIRM_S = 20;
 export const CAUTION_CLEAR_S = 60;
@@ -157,8 +172,18 @@ const CAUTION_COOLDOWN_S = 300;
 export const SIGNAL_CONFIRM_S = 5;
 const SIGNAL_BACK_WINDOW_S = 30;
 const SIGNAL_COOLDOWN_S = 120;
-/** Race milestones, in km to go. A milestone seen more than 25 % past its distance is no longer news; that far before it, it is again. */
+/**
+ * A power meter can fall asleep when the pedals stop. Silent after 0 W, it is only missed after this long, the time the
+ * game's file needs to show the stop, and never while the rider stands still.
+ */
+const ASLEEP_CONFIRM_S = 45;
+const STANDING_KMH = 1;
+/**
+ * Race milestones, in km to go. One said more than 5 % past its distance, behind another alert, gives the distance
+ * there is by then; more than 25 % past, it is no longer news. That far before it, it is again.
+ */
 export const MILESTONES_KM = [5, 2, 1] as const;
+const MILESTONE_ROUND_SHARE = 0.05;
 const MILESTONE_LATE_SHARE = 0.25;
 const FINALE_KM = 2;
 /** A climb is announced from this far; closer than the second distance it is no longer news. */
@@ -241,10 +266,15 @@ function toFrame(input: AlertInput): AlertFrame {
     ...input,
     powerFresh: input.live.powerW !== undefined,
     balancePercent: (input.balanceJ / input.model.wPrime) * 100,
-    arrived: input.mode === "race" && input.progress !== undefined && input.progress.remainingM <= 0,
+    over: input.mode === "race" && (input.over === true || (input.progress !== undefined && input.progress.remainingM <= 0)),
+    sprint: inFinalSprint(input),
     ...(caution && { caution }),
     finishPowerW: () => (finish ??= { powerW: powerToFinish(input) }).powerW,
   };
+}
+
+function inFinalSprint({ mode, progress, speedKmh = 0 }: AlertInput): boolean {
+  return mode === "race" && progress !== undefined && progress.remainingM / (Math.max(speedKmh, progress.speedKmh) / 3.6) < FINAL_SPRINT_S;
 }
 
 /**
@@ -275,13 +305,16 @@ export function defaultAlertRules(): AlertRule[] {
   ];
 }
 
-/** Reserve 50, 25 and 10 % on the way down, with what to hold: to the finish in a race, for 20 minutes otherwise. */
+/**
+ * Reserve 50, 25 and 10 % on the way down, with what to hold: to the finish in a race, for 20 minutes otherwise. Not in
+ * the final sprint.
+ */
 export function reserveLowRule(levels: readonly number[] = RESERVE_LEVELS): AlertRule {
   const armed = new Map<number, boolean>(levels.map((level) => [level, true]));
   let percent = 100;
   return {
     check(f) {
-      if (!f.powerFresh || f.arrived) return undefined;
+      if (!f.powerFresh || f.over || f.sprint) return undefined;
       percent = f.balancePercent;
       for (const level of levels) if (percent >= level + RESERVE_REARM_POINTS) armed.set(level, true);
       const crossed = levels.filter((level) => armed.get(level) && percent < level);
@@ -323,14 +356,25 @@ function reserveLowText(f: AlertFrame, level: number): string {
   return fr ? `${head} ${rideWatts} W max sur les ${minutes} prochaines minutes.` : `${head} ${rideWatts} W max for the next ${minutes} minutes.`;
 }
 
-/** The reserve climbed back after a hard effort: the rider can go again. Never while a warning sign is on. */
+/**
+ * The reserve climbed back after a hard effort: the rider can go again. Never while a warning sign is on, and a rider
+ * who stopped pedalling hears it when they start again, if they do.
+ */
 export function reserveBackRule(): AlertRule {
   let dipped = false;
   return {
     check(f) {
-      if (!f.powerFresh || f.arrived) return undefined;
+      if (!f.powerFresh) return undefined;
       if (f.balancePercent < RESERVE_DIP) dipped = true;
       if (!dipped || f.balancePercent < RESERVE_BACK || f.caution) return undefined;
+      if (f.over) {
+        // Back while nobody was racing: no news for the start of the next race.
+        dipped = false;
+        return undefined;
+      }
+      // Held back by another alert, it would come in the middle of the next attack, just before "reserve under 50%".
+      if ((f.live.powerW ?? 0) > GONE_AGAIN * f.model.cp) return undefined;
+      if (f.live.avg30sW === 0) return undefined;
       return {
         id: `reserve-back-${RESERVE_BACK}`,
         priority: PRIORITY.reserveBack,
@@ -410,7 +454,8 @@ const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "unread" | "back" | "f
 
 /**
  * A signal that was there went stale or implausible, so the numbers built on it are paused; then it came back.
- * "Back" is only said after a "lost" that was said, and only shortly after the return.
+ * "Back" is only said after a "lost" that was said, and only shortly after the return. Once the race is over, a sensor
+ * that falls asleep is no news; one still silent when the rider goes again is said then.
  */
 export function signalRule(signal: "power" | "hr"): AlertRule {
   let lostSince: number | undefined;
@@ -419,6 +464,10 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
   let lostSaid = false;
   return {
     check(f) {
+      if (f.over) {
+        lostSince = undefined;
+        return undefined;
+      }
       const file = f.fileActive?.[signal];
       const lost = !file && f.live.lost?.includes(signal);
       const ok = signal === "power" ? f.live.powerW !== undefined : f.live.hr !== undefined;
@@ -427,10 +476,11 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         lostSince ??= f.nowS;
         // The power was read in the same window: its alert says it for both.
         if (signal === "hr" && f.onScreen?.hr && f.onScreen.power && f.live.lost?.includes("power")) return undefined;
-        // Past the finish, the game shows its results in place of the numbers: nothing to warn about.
-        if (f.arrived && f.onScreen?.[signal]) lostHandled = true;
-        if (lostHandled || f.nowS - lostSince < SIGNAL_CONFIRM_S) return undefined;
+        const lostFor = f.nowS - lostSince;
+        if (lostHandled || lostFor < SIGNAL_CONFIRM_S) return undefined;
         const kind = f.onScreen?.[signal] ? "unread" : "lost";
+        const maybeAsleep = signal === "power" && kind === "lost" && f.lastPowerW === 0;
+        if (maybeAsleep && (lostFor < ASLEEP_CONFIRM_S || (f.speedKmh ?? Infinity) < STANDING_KMH)) return undefined;
         return { id: `${signal}-${kind}`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal][kind][f.language] };
       }
       lostSince = undefined;
@@ -483,7 +533,7 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
   let seen = false;
   return {
     check(f) {
-      if (f.mode !== "race" || !f.progress || f.progress.estimated) return undefined;
+      if (f.mode !== "race" || !f.progress || f.progress.estimated || f.over) return undefined;
       const km = f.progress.remainingM / 1000;
       if (!seen) {
         seen = true;
@@ -504,7 +554,7 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
         id: `to-go-${level}km`,
         priority: PRIORITY.milestone,
         cooldownS: 0,
-        text: milestoneText(f, level),
+        text: milestoneText(f, km < level * (1 - MILESTONE_ROUND_SHARE) ? km : level),
         ...(level <= FINALE_KM && { ignoresCap: true }),
       };
     },
@@ -525,9 +575,14 @@ export function milestoneRule(levelsKm: readonly number[] = MILESTONES_KM): Aler
   };
 }
 
+function oneDecimal(value: number, fr: boolean): string {
+  const text = String(Math.round(value * 10) / 10);
+  return fr ? text.replace(".", ",") : text;
+}
+
 function milestoneText(f: AlertFrame, km: number): string {
   const fr = f.language === "fr";
-  const head = fr ? `Plus que ${km} km` : `${km} km to go`;
+  const head = fr ? `Plus que ${oneDecimal(km, fr)} km` : `${oneDecimal(km, fr)} km to go`;
   // The power to the line needs a current reserve, and is never offered while a warning sign says to ease off.
   const watts = f.powerFresh && !f.caution ? f.finishPowerW() : undefined;
   if (watts === undefined) return `${head}.`;
@@ -546,7 +601,7 @@ export function climbAheadRule(): AlertRule {
   return {
     check(f) {
       candidateM = undefined;
-      if (!trusted(f.course) || f.course.estimated) return undefined;
+      if (!trusted(f.course) || f.course.estimated || f.over) return undefined;
       const { positionM } = f.course;
       // The game started a new ride file: its distance is back to zero, and the climbs are ahead again.
       if (handledM !== undefined && positionM < handledM - CLIMB_FROM_M - MIN_LENGTH_M) handledM = undefined;
@@ -576,16 +631,12 @@ function climbToAnnounce({ profile, positionM }: CourseContext, finishM: number 
 
 function climbText(f: AlertFrame, climb: FeatureAhead, finishM: number | undefined): string {
   const fr = f.language === "fr";
-  const one = (value: number) => {
-    const text = String(Math.round(value * 10) / 10);
-    return fr ? text.replace(".", ",") : text;
-  };
   const inM = Math.round(climb.inM / 50) * 50;
   const metres = Math.round(climb.lengthM / 50) * 50;
-  const length = metres < 1000 ? `${metres} m` : `${one(climb.lengthM / 1000)} km`;
+  const length = metres < 1000 ? `${metres} m` : `${oneDecimal(climb.lengthM / 1000, fr)} km`;
   const head = fr
-    ? `Montée dans ${inM} m : ${length} à ${one(climb.gradePct)} %.`
-    : `Climb in ${inM} m: ${length} at ${one(climb.gradePct)}%.`;
+    ? `Montée dans ${inM} m : ${length} à ${oneDecimal(climb.gradePct, fr)} %.`
+    : `Climb in ${inM} m: ${length} at ${oneDecimal(climb.gradePct, fr)}%.`;
   const atFinish = finishM !== undefined && climb.endM >= finishM - FINISH_CLIMB_M;
   const watts = climbPower(f, climb, atFinish);
   if (watts === undefined) return head;

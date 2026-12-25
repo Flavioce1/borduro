@@ -50,13 +50,13 @@ export const trusted = (c: CourseContext | undefined): c is CourseContext => c !
 
 const km1 = (m: number) => Math.round(m / 100) / 10;
 
-function toFacts(f: FeatureAhead): AheadFeatureFacts {
+function toFacts(f: FeatureAhead, timed = true): AheadFeatureFacts {
   return {
     kind: f.kind,
     inKm: km1(f.inM),
     lengthKm: Math.max(0.1, km1(f.lengthM)),
     gradePct: Math.round(f.gradePct * 10) / 10,
-    ...(f.estS !== undefined && { estS: Math.round(f.estS) }),
+    ...(timed && f.estS !== undefined && { estS: Math.round(f.estS) }),
   };
 }
 
@@ -66,8 +66,11 @@ function startingAhead(c: CourseContext, options: Parameters<typeof featuresAhea
   return { features: features.filter((f) => f.inM <= AHEAD_M), knownToM: Math.min(knownToM, c.positionM + AHEAD_M) };
 }
 
-/** Facts for "what's ahead?", or undefined when nothing ahead is known. */
-export function buildAheadFacts(c: CourseContext, options: { finishM?: number; powerW?: number }): AheadFacts | undefined {
+/**
+ * Facts for "what's ahead?", or undefined when nothing ahead is known. `easy`: the rider is at a stop or coasting. Nobody
+ * climbs like that, so a climb then gets no time; a descent keeps its own.
+ */
+export function buildAheadFacts(c: CourseContext, options: { finishM?: number; powerW?: number; easy?: boolean }): AheadFacts | undefined {
   const { features, knownToM } = startingAhead(c, {
     ...(options.finishM !== undefined && { untilM: options.finishM }),
     ...(options.powerW !== undefined && c.road && { powerW: options.powerW, road: c.road }),
@@ -75,10 +78,11 @@ export function buildAheadFacts(c: CourseContext, options: { finishM?: number; p
   const withinM = knownToM - c.positionM;
   if (withinM < 200) return undefined;
   const finishInM = options.finishM !== undefined ? options.finishM - c.positionM : undefined;
-  const withEstimates = features.some((f) => f.estS !== undefined);
+  const sent = features.slice(0, MAX_FEATURES).map((f) => toFacts(f, !options.easy || f.kind === "descent"));
+  const withEstimates = sent.some((f) => f.estS !== undefined);
   return {
     withinKm: km1(withinM),
-    features: features.slice(0, MAX_FEATURES).map(toFacts),
+    features: sent,
     ...(finishInM !== undefined && finishInM >= 0 && finishInM <= withinM + 1 && { finishInKm: km1(finishInM) }),
     ...(withEstimates && options.powerW !== undefined && { powerW: Math.round(options.powerW) }),
   };

@@ -41,13 +41,24 @@ describe("the road kept with a race", () => {
     expect(completeStretch(completed, { ...later, profile: profile(10_000, "low") })).toBe(completed);
   });
 
+  it("ends its relief where the rider took another route, and forgets a route left early", () => {
+    const hills = { distanceM: 10_000, route: "Demo Hills", profile: profile(10_000), fromM: 0, toM: 10_000 };
+    const road = riddenRoad({ ...hills, onRouteM: 7000 });
+    expect(road).toMatchObject({ distanceM: 10_000, route: "Demo Hills" });
+    const lastKnown = Math.floor(0.7 * (RELIEF_POINTS - 1));
+    expect(road.altM?.[lastKnown]).toBeCloseTo(350, 0);
+    expect(road.altM?.slice(lastKnown + 1).every((alt) => alt === null)).toBe(true);
+    expect(riddenRoad({ ...hills, onRouteM: 4000 })).toEqual({ distanceM: 10_000 });
+  });
+
   it("keeps a name it can read back", () => {
     expect(isRiddenRoad(riddenRoad({ distanceM: 10, route: "x".repeat(500) }))).toBe(true);
   });
 
   it("refuses a damaged one", () => {
     for (const bad of [null, "road", {}, { distanceM: -1 }, { distanceM: 5, route: 3 }, { distanceM: 5, altM: [1] }, { distanceM: 5, altM: [1, "2"] },
-      { distanceM: 1e9 }, { distanceM: Number.NaN }, { distanceM: 5, altM: [1, 1e300] }, { distanceM: 5, route: "x".repeat(201) }]) {
+      { distanceM: 1e9 }, { distanceM: Number.NaN }, { distanceM: 5, altM: [1, 1e300] }, { distanceM: 5, route: "x".repeat(201) },
+      { distanceM: 5, timeS: -1 }, { distanceM: 5, timeS: "60" }, { distanceM: 5, timeS: 1e9 }]) {
       expect(isRiddenRoad(bad)).toBe(false);
     }
   });

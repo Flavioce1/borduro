@@ -183,20 +183,23 @@ export interface PendingDeps {
 /** A demo plays back a recorded ride for the automated tests: it never belongs in the rider's history. */
 const isDemo = (state: RaceInProgress) => state.resume.source.kind === "demo" || isReplaySource(state.journal.source);
 
+/** The finish line was crossed: Borduro was closed before the rider pressed Finish, and nothing is missing. */
+const finished = ({ resume }: RaceInProgress) => resume.mode === "race" && resume.remainingM !== undefined && resume.remainingM <= 0;
+
 /**
- * Saves a race that can no longer be resumed to the journal, marked interrupted, with the summary of its last save.
- * A demo or a race that already has a journal file is not saved. Returns the journal saved.
+ * Saves a race that can no longer be resumed to the journal, marked interrupted unless its finish was crossed, with the
+ * summary of its last save. A demo or a race that already has a journal file is not saved. Returns the journal saved.
  */
 export async function saveInterrupted(found: { state: RaceInProgress } | { journal: RaceJournal }, journalDir: string): Promise<RaceJournal | undefined> {
   const saved = "state" in found ? found.state.journal : found.journal;
   if (("state" in found && isDemo(found.state)) || isReplaySource(saved.source)) return undefined;
-  const journal: RaceJournal = { ...saved, interrupted: true };
+  const journal: RaceJournal = "state" in found && finished(found.state) ? saved : { ...saved, interrupted: true };
   return (await saveRaceIfAbsent(journalDir, journal)) ? journal : undefined;
 }
 
 /**
  * The race left by the last session, decided at launch: resumable when it was saved recently or the game is still
- * recording its ride; otherwise saved to the journal as interrupted (a demo is simply dropped).
+ * recording its ride; otherwise saved to the journal, see saveInterrupted (a demo is simply dropped).
  */
 export async function pendingRace({ store, journalDir, activitiesDir, nowMs }: PendingDeps): Promise<PendingRace | undefined> {
   const found = await store.readAny();
