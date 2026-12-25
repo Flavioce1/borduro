@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import http from "node:http";
-import { t } from "../shared/i18n";
+import { getLanguage, t } from "../shared/i18n";
 
 /**
  * Strava sign-in (OAuth 2.0) with the rider's own Strava API application.
@@ -42,7 +42,7 @@ export function authorizeUrl(clientId: string, redirectUri: string, state: strin
 
 function page(message: string): string {
   const safe = message.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  return `<!doctype html><meta charset="utf-8"><title>Borduro</title><body style="font:16px system-ui;margin:3rem">${safe}</body>`;
+  return `<!doctype html><html lang="${getLanguage()}"><meta charset="utf-8"><title>Borduro</title><body style="font:16px system-ui;margin:3rem">${safe}</body>`;
 }
 
 /**
@@ -92,19 +92,18 @@ export function waitForAuthorization(options: {
       server.close();
       reject(new Error(t("No answer from Strava within 5 minutes.")));
     }, options.timeoutMs ?? 5 * 60_000);
-    server.on("error", (e) => {
+    const notOpened = (e: unknown) => {
+      console.error("The sign-in page of Strava could not be opened:", e);
       clearTimeout(timer);
-      reject(e);
-    });
+      server.close();
+      reject(new Error(t("The sign-in page of Strava could not be opened in your browser.")));
+    };
+    server.on("error", notOpened);
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
       const port = typeof address === "object" && address ? address.port : 0;
       redirectUri = `http://127.0.0.1:${port}/callback`;
-      Promise.resolve(options.open(authorizeUrl(options.clientId, redirectUri, state, options.web))).catch((e: unknown) => {
-        clearTimeout(timer);
-        server.close();
-        reject(e instanceof Error ? e : new Error(String(e)));
-      });
+      Promise.resolve(options.open(authorizeUrl(options.clientId, redirectUri, state, options.web))).catch(notOpened);
     });
   });
 }
