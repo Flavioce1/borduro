@@ -14,11 +14,17 @@ const codec: SecretCodec = {
   decrypt: async (encoded) => ({ text: Buffer.from(encoded, "base64").toString("utf8"), reseal: false }),
 };
 
+const typedBests = (random: Random) => {
+  const best20min = random.int(50, 600);
+  return { best5min: best20min + random.int(1, 49), best20min, typedAtMs: random.int(1, 2_000_000_000_000) };
+};
+
 const savedSettings = (random: Random): Settings => ({
   ...normalizeSettings({}),
   language: random.pick(["en", "fr"] as const),
   activitiesDir: random.pick(["", "C:\\Users\\Zoé\\Documents\\Zwift", "/Users/zoé/Zwift"]),
   safety: random.int(80, 100) / 100,
+  typedBests: typedBests(random),
   weightKg: random.int(300, 2000) / 10,
   attackDeltaW: random.int(10, 500),
   remoteVoiceKey: random.pick(["", "F13", "Shift+A", "MediaPlayPause"]),

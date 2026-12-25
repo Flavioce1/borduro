@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assessAttack } from "../src/engine/assessAttack";
 import { bestAverage, toPerSecondPower } from "../src/engine/powerCurve";
-import { believableSeconds, effortCap, maxPowerFor } from "../src/engine/shortEfforts";
+import { believableSeconds, effortCap, maxPowerFor, shortLimitKnown } from "../src/engine/shortEfforts";
 import { RaceSession, type SessionSnapshot } from "../src/live/session";
 import { followUp, isRaceTrace, TRACE_MAX_STEPS, traceRows, type RaceTrace } from "../src/live/trace";
 import { RideClock } from "../src/race/rideClock";
@@ -173,8 +173,9 @@ describe("what the rider can still do", () => {
       expect(most).toBeLessThanOrEqual(3000);
       const ask = (targetPower: number) => assessAttack({ model, balanceJ, targetPower, remainingS, bests });
       expect(ask(most - 0.01).holdsToFinish).toBe(true);
-      // Critical power itself is always held, even past what a short best says.
-      if (most !== model.cp) expect(ask(most + 0.01).holdsToFinish).toBe(false);
+      // Critical power itself is always held, even past what a short best says. Without a short best, the last two
+      // minutes have a maximum held back on purpose: the reserve alone says yes or no.
+      if (most !== model.cp && shortLimitKnown(remainingS, bests)) expect(ask(most + 0.01).holdsToFinish).toBe(false);
       // Longer never allows more.
       expect(maxPowerFor(model, balanceJ, remainingS * 1.5, bests)).toBeLessThanOrEqual(most + 1e-9);
       expect(effortCap(remainingS * 1.5, bests)).toBeLessThanOrEqual(effortCap(remainingS, bests) + 1e-9);

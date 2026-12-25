@@ -2,13 +2,14 @@ import { useState, type PointerEvent, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { profileDoubt } from "../../../../src/engine/criticalPower";
 import type { ProfileMessage, StravaStatusMessage } from "../../../shared/api";
 import { locale, t, tn } from "../../../shared/i18n";
 import { AnimatedNumber } from "../components/AnimatedNumber";
+import { ProfileDoubtNote } from "../components/ProfileDoubtNote";
 import { Metric, PageHeading, Panel, StravaMark } from "../components/Shell";
 import { StravaUpdate } from "../components/StravaPanel";
 import { ProgressPanel } from "../components/ProgressPanel";
+import { fmtTypedDay } from "../components/TypedBests";
 import { fmtInt, fmtWindow } from "../format";
 import { axisStep } from "../lib/axis";
 import { useWidth } from "../lib/useWidth";
@@ -66,14 +67,15 @@ export function Profile({
             <>
               <Panel>
                 <ProfileMetrics profile={profile} weightKg={weightKg} />
-                <ProfileDoubtNote profile={profile} />
+                <ProfileDoubtNote model={profile.model} />
                 <p className="mt-4 border-t border-border pt-3 text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
               </Panel>
               <ProgressPanel progress={profile.progress} />
               <Panel className="grid gap-4" aria-labelledby="best-efforts">
                 <h2 className="section-title" id="best-efforts">{t("Best efforts")}</h2>
+                {profile.typed && <p className="text-sm text-muted-foreground">{t("Only what you rode shows here, not the powers you typed.")}</p>}
                 <PowerCurveChart curve={profile.curve} cp={profile.model.cp} weightKg={weightKg} />
-                <PowerTable curve={profile.curve} weightKg={weightKg} />
+                {profile.curve.length > 0 && <PowerTable curve={profile.curve} weightKg={weightKg} />}
               </Panel>
             </>
           ) : <ProfileStatus profile={profile} />}
@@ -144,7 +146,7 @@ export function ProfilePreview({ profile, weightKg, onProfile, children }: {
         {profile?.ok ? (
           <>
             <ProfileMetrics profile={profile} weightKg={weightKg} />
-            <ProfileDoubtNote profile={profile} />
+            <ProfileDoubtNote model={profile.model} />
             <p className="text-[13px] text-muted-foreground"><ProfileOrigin profile={profile} /></p>
           </>
         ) : <ProfileStatus profile={profile} />}
@@ -176,21 +178,6 @@ function ProfileMetrics({ profile, weightKg }: { profile: LoadedProfile; weightK
   );
 }
 
-/** Says when the figures come from rides without a real effort, and which one to ride. */
-function ProfileDoubtNote({ profile }: { profile: LoadedProfile }) {
-  const doubt = profileDoubt(profile.model);
-  if (!doubt) return null;
-  return (
-    <Alert className="mt-3" role="note">
-      <AlertDescription className="text-foreground">
-        {doubt === "short-effort"
-          ? t("Your best 5 minutes barely beat your best 20, so this reserve is probably too small. Ride 5 minutes flat out for advice you can trust.")
-          : t("Your best 20 minutes are far below your best 5, so this reserve is probably too big. Ride 20 minutes flat out for advice you can trust.")}
-      </AlertDescription>
-    </Alert>
-  );
-}
-
 function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
   const count = profile.rides;
   const period = profile.windowDays > 0 && !profile.usedAllHistory
@@ -205,11 +192,17 @@ function ProfileOrigin({ profile }: { profile: LoadedProfile }) {
   const ridesWithImports = profile.stravaRides > 0
     ? tn(profile.stravaRides, "{rides}, {n} from Strava", "{rides}, {n} from Strava", { rides: withImports })
     : withImports;
+  const { typed } = profile;
+  const date = typed && fmtTypedDay(typed.typedAtMs);
+  const typedPowers = date && (typed.best5min && typed.best20min
+    ? t("5 and 20-minute powers typed by you on {date}", { date })
+    : typed.best5min ? t("5-minute power typed by you on {date}", { date }) : t("20-minute power typed by you on {date}", { date }));
+  const sources = [count > 0 && ridesWithImports, typedPowers].filter(Boolean).join(" · ");
   const margin = t("{percent}% margin", { percent: Math.round((1 - profile.safety) * 100) });
   const skipped = profile.skipped > 0
     ? ` · ${tn(profile.skipped, "{n} file skipped", "{n} files skipped")}`
     : "";
-  return <>{ridesWithImports} ({period}) · {margin}{skipped}</>;
+  return <>{sources} ({period}) · {margin}{skipped}</>;
 }
 
 /**

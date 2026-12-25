@@ -379,6 +379,7 @@ ipcMain.handle("profile:get", () => {
         extraDirs: [importedFitsDir()],
         cacheFile: profileCacheFile(),
         stravaRides: getStravaStore().get().rides,
+        typedBests: current.typedBests,
       }),
       // The journal only adds the race summary: an unreadable journal must not block the profile.
       listRaces(raceDir()).catch(() => []),
@@ -441,7 +442,8 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   if (
     before.safety !== after.safety ||
     before.activitiesDir !== after.activitiesDir ||
-    before.profileDays !== after.profileDays
+    before.profileDays !== after.profileDays ||
+    before.typedBests?.typedAtMs !== after.typedBests?.typedAtMs
   ) {
     profileCache = undefined;
   }

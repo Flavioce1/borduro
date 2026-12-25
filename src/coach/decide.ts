@@ -86,9 +86,9 @@ export function decide(model: CriticalPowerModel, s: RaceSituation, targetPower:
 }
 
 function decideOnCourse(model: CriticalPowerModel, s: RaceSituation, targetPower: number, clock: FinishClock, bests?: ShortBests): CoachFacts {
-  const maxPower = maxPowerOnCourse(model, s.balanceJ, clock, bests);
   const atTarget = clock(targetPower);
   const a = assessAttack({ model, balanceJ: s.balanceJ, targetPower, remainingS: atTarget, bests });
+  const maxPower = Math.max(maxPowerOnCourse(model, s.balanceJ, clock, bests), a.holdsToFinish ? targetPower : 0);
   const verdict: Verdict = a.holdsToFinish ? "go" : a.maxSeconds >= MIN_USEFUL_ATTACK_S ? "partial" : "no";
   return {
     verdict,

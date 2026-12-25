@@ -33,12 +33,14 @@ export function assessAttack(input: {
   const fromReserve = over <= 0 ? Number.POSITIVE_INFINITY : Math.min(usable / over, believableSeconds(targetPower, bests));
   // Only a finish more than an hour away brings in the limit of long efforts: under critical power, nearer, there is none.
   const maxSeconds = remainingS > LONG_EFFORT_S ? Math.min(fromReserve, longEffortSeconds(model, targetPower)) : fromReserve;
-  const maxPowerToFinish = maxPowerFor(model, balanceJ, remainingS, bests);
+  const holdsToFinish = maxSeconds >= remainingS;
+  // Without the rider's short bests the maximum is held back (see maxPowerFor), never under a power that holds.
+  const maxPowerToFinish = Math.max(maxPowerFor(model, balanceJ, remainingS, bests), holdsToFinish ? targetPower : 0);
 
   return {
     targetPower,
     maxSeconds,
-    holdsToFinish: maxSeconds >= remainingS,
+    holdsToFinish,
     maxPowerToFinish,
   };
 }

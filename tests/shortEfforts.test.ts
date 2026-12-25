@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prepareAnswer, type AnswerContext } from "../src/coach/answer";
+import { decide } from "../src/coach/decide";
 import { validateCoachRequest } from "../src/coach/request";
 import type { RiderFacts } from "../src/coach/rider";
 import { believableSeconds, effortCap, maxPowerFor } from "../src/engine/shortEfforts";
@@ -24,8 +25,12 @@ describe("short efforts", () => {
     expect(believableSeconds(400, bests)).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it("stays within the bounds of a request when the best efforts are unknown", () => {
-    expect(maxPowerFor(model, model.wPrime, 1, undefined)).toBe(3000);
+  it("promises no more than the two-minute power when no ride gives a short best", () => {
+    // CP + W′/t alone would say 15,453 W for a second.
+    for (const s of [1, 10, 60, 120]) expect(maxPowerFor(model, model.wPrime, s, {})).toBeCloseTo(253 + 15_200 / 120);
+    // Less when the reserve does not allow it, and nothing changes from two minutes on.
+    expect(maxPowerFor(model, 1500, 30, undefined)).toBeCloseTo(303);
+    expect(maxPowerFor(model, model.wPrime, 300, undefined)).toBe(maxPowerFor(model, model.wPrime, 300, bests));
     expect(maxPowerFor(model, model.wPrime, 1, { best5sW: 800 })).toBeCloseTo(840);
   });
 });
@@ -55,13 +60,28 @@ describe("answers near the line and on sprints", () => {
     expect(ask(question, { balanceJ: 0 })).toBe("No: your reserve is empty, ease off.");
   });
 
-  it("gives a believable maximum in the last metres, with or without best efforts", () => {
+  it("gives a believable maximum in the last metres", () => {
     for (const remainingM of [100, 50, 20, 5]) {
-      const max = (r: RiderFacts) => Number(ask("how am I doing?", { rider: r, progress: { remainingM, speedKmh: 45 } }).match(/(\d+) W max/)?.[1]);
-      expect(max(rider)).toBeLessThanOrEqual(840);
-      const { best5sW: _5, best1minW: _1, ...unknown } = rider;
-      expect(max(unknown)).toBeLessThanOrEqual(3000);
+      const max = Number(ask("how am I doing?", { progress: { remainingM, speedKmh: 45 } }).match(/(\d+) W max/)?.[1]);
+      expect(max).toBeLessThanOrEqual(840);
     }
+  });
+
+  it("does not guess the sprint of a rider whose powers were typed", () => {
+    const { best5sW: _5, best1minW: _1, ...ridden } = rider;
+    const typed: RiderFacts = ridden;
+    const at = (remainingM: number) => ({ rider: typed, progress: { remainingM, speedKmh: 45 } });
+    expect(ask("how am I doing?", at(100))).toBe("Reserve 100%.");
+    expect(ask("how am I doing?", at(3000))).toMatch(/^Reserve 100%\. \d+ W max to the finish\.$/);
+    expect(ask("what gear should I use?", at(100))).not.toContain("to the finish");
+    // The answer is then about two minutes, and says so.
+    expect(ask("how hard can I go for 10 s?", at(8000))).toBe("Yes: up to 380 W for 2 min, you're at 240 W.");
+    // An attack the reserve allows is still a yes, and the maximum sent with it neither denies it nor promises the moon.
+    const answer = prepareAnswer("can I attack at 500 W?", { ...ctx, ...at(100) });
+    expect(answer).toMatchObject({ kind: "ready", quickText: "Yes: you can hold 500 W to the finish.", request: { facts: { verdict: "go", maxPowerToFinish: 500 } } });
+    // The same on a road known to the finish, 20 kJ away.
+    const situation = { powerNow: 240, speedKmh: 45, distanceRemainingM: 500, balanceJ: model.wPrime };
+    expect(decide(model, situation, 500, (watts) => 20_000 / watts, typed)).toMatchObject({ verdict: "go", maxPowerToFinish: 500, remainingS: 40 });
   });
 
   it("answers the question about the finish, not about a climb or an effort", () => {

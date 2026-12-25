@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessAttack } from "../src/engine/assessAttack";
+import { shortLimitKnown } from "../src/engine/shortEfforts";
 import { DEFAULT_RIDE_PARAMS } from "../src/game/virtualSpeed";
 import { buildCourse, type RouteKey } from "../src/race/course";
 import { finishClock, maxPowerOnCourse, type FinishClock } from "../src/race/timeToFinish";
@@ -40,7 +41,8 @@ describe("the highest power to the finish on a known road", () => {
         assessAttack({ model, balanceJ, targetPower, remainingS: clock(targetPower), bests }).holdsToFinish;
       // 0.2 W: the clock rounds the power to 0.1 W.
       expect(holds(power - 0.2)).toBe(true);
-      if (power < 2900) expect(holds(power * 1.02 + 1)).toBe(false);
+      // Near the line, a rider whose short efforts are not known is told a power that holds, not the highest one.
+      if (power < 2900 && shortLimitKnown(clock(power), bests)) expect(holds(power * 1.02 + 1)).toBe(false);
     });
   });
 

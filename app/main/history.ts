@@ -6,8 +6,9 @@ import { checkFitWeight, isRecordingFit, parseFit, parseFitDetailed } from "../.
 import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
 import { profileFromCurve } from "../../src/profile";
 import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
-import type { Sample } from "../../src/types";
+import type { AthleteProfile, Sample } from "../../src/types";
 import { t, tn } from "../shared/i18n";
+import type { TypedBests } from "../shared/settings";
 import { isRecording } from "./gameFile";
 
 export interface RideInfo {
@@ -69,6 +70,8 @@ export function listGameRides(dirs: readonly string[]): { dir: string; ride: Rid
 export interface ProfileResult {
   curve: PowerCurvePoint[];
   model: CriticalPowerModel;
+  /** Which of the two powers behind the model were typed by the rider, above anything ridden: never in `curve`. */
+  typed?: Partial<AthleteProfile> & { typedAtMs: number };
   safety: number;
   rides: number;
   /** Number of imported rides (Garmin / Strava .fit) taken from the extra folders. */
@@ -97,6 +100,8 @@ export interface ComputeProfileOptions {
   cacheFile?: string;
   /** Rides read from Strava: their power curve completes the profile, their summary the training history. */
   stravaRides?: readonly StravaRide[];
+  /** Best powers typed by the rider: they count like a ride of the day they were typed, or alone without any ride. */
+  typedBests?: TypedBests;
   nowMs?: number;
 }
 
@@ -180,7 +185,7 @@ export async function computeProfile(
     listRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
   );
   const allEntries = [...primaryRides, ...extraRides];
-  if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0)) {
+  if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0) && !opts.typedBests) {
     throw new Error(isRefused(dir) ? t("Borduro is not allowed to read {dir}.", { dir }) : t("No rides found in {dir}.", { dir }));
   }
 
@@ -250,36 +255,45 @@ export async function computeProfile(
     rideStats.push(stravaRideStats(ride));
   }
 
-  if (parsed.length === 0) {
+  if (parsed.length === 0 && !opts.typedBests) {
     throw new Error(
       tn(skipped, "No usable rides in {dir} ({n} unreadable file).", "No usable rides in {dir} ({n} unreadable files).", { dir }),
     );
   }
 
-  const buildFrom = (subset: typeof parsed) => {
+  const buildFrom = (subset: typeof parsed, bests?: TypedBests) => {
     const curve = mergeCurves(subset.map((item) => item.curve));
-    const model = fitCriticalPower(profileFromCurve(curve, { safety }));
+    const model = fitCriticalPower(profileFromCurve(curve, { safety, extra: bests }));
     const importedRides = subset.filter((item) => item.source === "imported").length;
     const stravaRides = subset.filter((item) => item.source === "strava").length;
-    return { curve, model, rides: subset.length, importedRides, stravaRides };
+    const ridden = (windowS: number) => curve.find((point) => point.windowS === windowS)?.watts ?? 0;
+    const typed = {
+      ...(bests && bests.best5min > ridden(300) && { best5min: bests.best5min }),
+      ...(bests && bests.best20min > ridden(1200) && { best20min: bests.best20min }),
+    };
+    return {
+      curve, model, rides: subset.length, importedRides, stravaRides,
+      ...(bests && (typed.best5min || typed.best20min) && { typed: { ...typed, typedAtMs: bests.typedAtMs } }),
+    };
   };
 
   if (windowDays > 0) {
     const cutoff = nowMs - windowDays * 86_400_000;
     const recent = parsed.filter((item) => item.startMs >= cutoff);
-    if (recent.length > 0) {
+    const recentBests = opts.typedBests && opts.typedBests.typedAtMs >= cutoff ? opts.typedBests : undefined;
+    if (recent.length > 0 || recentBests) {
       try {
-        const result = buildFrom(recent);
+        const result = buildFrom(recent, recentBests);
         return { ...result, safety, skipped, windowDays, usedAllHistory: false, rideStats };
       } catch {
         // Not enough recent efforts (e.g. no ride over 20 min): fall back to the full history.
       }
     }
-    const fallback = buildFrom(parsed);
+    const fallback = buildFrom(parsed, opts.typedBests);
     return { ...fallback, safety, skipped, windowDays, usedAllHistory: true, rideStats };
   }
 
-  const result = buildFrom(parsed);
+  const result = buildFrom(parsed, opts.typedBests);
   return { ...result, safety, skipped, windowDays: 0, usedAllHistory: false, rideStats };
 }
 

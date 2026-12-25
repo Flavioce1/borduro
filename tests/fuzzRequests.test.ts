@@ -132,6 +132,9 @@ describe("requests that were refused", () => {
 
   it("the pace to keep, asked on the finish line", () => {
     const line = { ...ride, progress: { remainingM: 3, speedKmh: 40 } };
-    expect(received(requestFor("how hard can I keep going?", line)).facts).toMatchObject({ durationS: 1 });
+    const rider = { cpW: 250, wPrimeKJ: 15, best5sW: 900, best1minW: 450, profileRides: 1, weekRides: 0, weekHours: 0, weekKm: 0, monthHours: 0, monthKm: 0 };
+    expect(received(requestFor("how hard can I keep going?", { ...line, rider })).facts).toMatchObject({ durationS: 1 });
+    // Without the rider's short efforts, the answer is about two minutes.
+    expect(received(requestFor("how hard can I keep going?", line)).facts).toMatchObject({ durationS: 120 });
   });
 });

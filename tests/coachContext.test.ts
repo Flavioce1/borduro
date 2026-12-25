@@ -150,8 +150,11 @@ describe("free question", () => {
   });
 
   it("computes the numbers any answer may need", () => {
-    const f = buildFreeFacts(model, { question: "q", balanceJ: 15_000, avg30s: 300, remainingS: 600 });
+    const asked = { question: "q", balanceJ: 15_000, avg30s: 300, remainingS: 600 };
+    const f = buildFreeFacts(model, { ...asked, bests: { best5sW: 900, best1minW: 500 } });
     expect(f).toEqual({ question: "q", maxPower1minW: 500, maxPower5minW: 300, maxPower20minW: 263, maxPowerToFinishW: 275, holdCurrentS: 300 });
+    // Powers typed over 5 and 20 minutes say nothing of a minute flat out: no more than over two.
+    expect(buildFreeFacts(model, asked)).toEqual({ ...f, maxPower1minW: 417 });
   });
 });
 

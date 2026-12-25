@@ -1,5 +1,5 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
-import { maxPowerFor, type ShortBests } from "../engine/shortEfforts";
+import { maxPowerFor, shortLimitKnown, type ShortBests } from "../engine/shortEfforts";
 import { boundedBalance } from "./live";
 
 /** Facts for "how am I doing?". Everything is computed by the code. */
@@ -12,7 +12,7 @@ export interface StatusFacts {
   hr?: number;
   /** Critical power from the profile. */
   cp: number;
-  /** Maximum power sustainable to the finish (absent when the remaining distance is unknown). */
+  /** Maximum power sustainable to the finish (absent when the remaining distance is unknown, or the maximum itself). */
   maxPowerToFinish?: number;
   remainingS?: number;
   /** Recent 7-day volume (e.g. from Strava), in km, if known. */
@@ -42,7 +42,7 @@ export function buildStatusFacts(input: {
   if (recentWeekKm !== undefined && recentWeekKm >= 0) facts.recentWeekKm = Math.round(recentWeekKm);
   if (remainingS !== undefined && remainingS > 0) {
     facts.remainingS = Math.round(remainingS);
-    facts.maxPowerToFinish = Math.round(maxPowerFor(model, balanceJ, remainingS, bests));
+    if (shortLimitKnown(remainingS, bests)) facts.maxPowerToFinish = Math.round(maxPowerFor(model, balanceJ, remainingS, bests));
   }
   return facts;
 }

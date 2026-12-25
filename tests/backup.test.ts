@@ -23,6 +23,7 @@ const { game: _none, ...withoutGame } = race;
 const earlier: RaceJournal = { ...withoutGame, sensorsOnly: true, date: "2026-11-29T12:00:00.000Z" };
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
+  typedBests: { best5min: 320, best20min: 270, typedAtMs: Date.UTC(2026, 10, 20) },
   weightKg: 71,
   language: "fr",
   token: "SECRET-token",
@@ -73,7 +74,7 @@ describe("backup of the rider's data", () => {
     expect(await backUp()).toEqual({ races: 2, rides: 1 });
     const to = folders("to");
     const restored = await restoreBackup(file, to);
-    expect(restored).toMatchObject({ races: 2, rides: 1, known: 0, settings: { weightKg: 71, language: "fr" } });
+    expect(restored).toMatchObject({ races: 2, rides: 1, known: 0, settings: { typedBests: settings.typedBests, weightKg: 71, language: "fr" } });
     expect(await listRaces(to.raceDir)).toEqual([race, earlier]);
     expect(await fs.readFile(path.join(to.importDir, "activity.fit"))).toEqual(fit("one"));
     expect(await names(to.importDir)).toEqual(["activity.fit"]);

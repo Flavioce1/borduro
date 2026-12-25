@@ -20,7 +20,7 @@ import type { FinishEstimate, FinishLineSnapshot } from "../../src/race/routeFin
 import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { SensorLogEvent } from "../../src/sensors/sensorLog";
-import type { Sample } from "../../src/types";
+import type { AthleteProfile, Sample } from "../../src/types";
 import type { NeuralSynthesisRequest, NeuralSynthesisResult, VoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
 import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
@@ -45,6 +45,8 @@ export type ProfileMessage =
       ok: true;
       curve: PowerCurvePoint[];
       model: CriticalPowerModel;
+      /** Which of the two powers behind the model were typed by the rider, above anything ridden: never in `curve`. */
+      typed?: Partial<AthleteProfile> & { typedAtMs: number };
       safety: number;
       rides: number;
       importedRides: number;

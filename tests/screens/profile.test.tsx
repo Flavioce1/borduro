@@ -1,0 +1,44 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { ProfileMessage } from "../../app/shared/api";
+import { openApp, PROFILE } from "./app";
+
+const typedAtMs = Date.UTC(2026, 2, 14, 12);
+const bestEfforts = () => screen.getByRole("region", { name: "Best efforts" });
+/** What the profile says it rests on: the start screen, still there behind, says the same. */
+const origin = () => {
+  const [start, profile] = screen.getAllByText(/% margin/).map((line) => line.textContent);
+  expect(start).toBe(profile);
+  return profile;
+};
+
+async function onProfile(changes: Partial<typeof PROFILE>) {
+  const app = await openApp({}, { getProfile: async (): Promise<ProfileMessage> => ({ ...PROFILE, ...changes }) });
+  await app.rider.click(screen.getByRole("button", { name: "View profile" }));
+  await screen.findByRole("heading", { level: 1, name: "Power profile" });
+  return app;
+}
+
+describe("power profile", () => {
+  it("draws and lists the best efforts of the rides", async () => {
+    await onProfile({});
+    expect(origin()).toBe("12 rides (last 90 days) · 5% margin");
+    expect(within(bestEfforts()).getByRole("img", { name: /^Power curve/ })).toBeVisible();
+    expect(within(bestEfforts()).getAllByRole("row")).toHaveLength(5);
+    expect(screen.queryByText(/typed/)).toBeNull();
+  });
+
+  it("says that the powers were typed, and shows none of them as ridden", async () => {
+    await onProfile({ curve: [], rides: 0, typed: { best5min: 300, best20min: 250, typedAtMs } });
+    expect(origin()).toBe("5 and 20-minute powers typed by you on March 14, 2026 (last 90 days) · 5% margin");
+    expect(within(bestEfforts()).getByText("Only what you rode shows here, not the powers you typed.")).toBeVisible();
+    expect(within(bestEfforts()).queryByRole("img")).toBeNull();
+    expect(within(bestEfforts()).queryByRole("table")).toBeNull();
+  });
+
+  it("names the one power that no ride reached", async () => {
+    await onProfile({ rides: 3, typed: { best20min: 290, typedAtMs } });
+    expect(origin()).toBe("3 rides · 20-minute power typed by you on March 14, 2026 (last 90 days) · 5% margin");
+    expect(within(bestEfforts()).getAllByRole("row")).toHaveLength(5);
+  });
+});
