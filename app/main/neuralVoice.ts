@@ -1,3 +1,4 @@
+import { respellFrench } from "../../src/coach/frenchVoice";
 import { spellNumbers } from "../../src/coach/numberWords";
 import { t } from "../shared/i18n";
 import {
@@ -304,7 +305,8 @@ export class NeuralVoiceService {
   async synthesize(request: NeuralSynthesisRequest, chunk?: Pending["chunk"], signal?: AbortSignal): Promise<NeuralSynthesisResult> {
     const voice = neuralVoice(request.voice);
     if (voice?.engine !== this.engine || !voice.languages.includes(request.language)) return { ok: false, error: t("Unknown voice.") };
-    const text = spellNumbers(request.text, request.language).trim();
+    const spelled = spellNumbers(request.text, request.language).trim();
+    const text = request.language === "fr" && voice.engine !== "pocket" ? respellFrench(spelled) : spelled;
     if (!text) return { ok: false, error: t("Nothing to say.") };
     if (text.length > MAX_TEXT) return { ok: false, error: t("Text too long for one sentence.") };
     if (!(await this.ensureStarted(voice))) {
