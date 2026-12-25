@@ -92,12 +92,26 @@ describe("a race read on the screen of another game", () => {
     for (const distanceM of [110, 120, 130]) await show({ distanceM, powerW });
     expect(screen.getByRole("region", { name: "Key measures" })).toHaveTextContent("W′ reserve—%Power · 30 s—WNo data");
     await finish();
+    expect(await screen.findByTestId("share-image")).toHaveTextContent("A picture with the figures. It is made on this computer");
     await rider.click(button("Open history"));
     const saved = await screen.findByRole("table", { name: "Saved races" });
     expect(within(saved).getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual(["—", "—"]);
     await rider.click(button("Export"));
     expect(exported).toContain("MyWhoosh live · 20.0 km target");
     expect(exported).not.toMatch(/Duration|reserve/);
+  });
+
+  it("says what the image of the race holds: never a course", async () => {
+    const { show, start, finish } = await withGame();
+    await show();
+    await start();
+    // The curve takes a point every 5 s.
+    for (let s = 1; s <= 12; s++) {
+      await show({ distanceM: 100 + 10 * s });
+      await wait(0.5);
+    }
+    await finish();
+    expect(await screen.findByTestId("share-image")).toHaveTextContent("A picture with the figures and the power curve. It is made on this computer");
   });
 
   it("shows no heart rate and no cadence when nothing measures them", async () => {
