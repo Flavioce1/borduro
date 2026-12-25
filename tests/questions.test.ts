@@ -273,10 +273,10 @@ describe("prepareAnswer", () => {
     expect(said("can I hold 50 watts above my threshold for 2 minutes?")).toBe("Yes: you can hold 250 W for 2 min.");
     expect(said("could I ride 20 watts below FTP for 2 minutes?")).toBe("Yes: you can hold 180 W for 2 min.");
     expect(said("can I hold 50 watts more than my threshold for 2 minutes?")).toBe("Yes: you can hold 250 W for 2 min.");
-    expect(said("how long can I hold 100 watts over critical power?")).toBe("Partly: 300 W for 2 min 40 s at most.");
+    expect(said("how long can I hold 100 watts over critical power?")).toBe("About 2 and a half minutes at 300 W.");
     expect(said("je peux tenir 50 watts au-dessus de mon seuil pendant 2 minutes ?", "fr")).toBe("Oui : 250 W tenables pendant 2 min.");
     expect(said("je tiens 50 watts de plus que ma FTP pendant 2 minutes ?", "fr")).toBe("Oui : 250 W tenables pendant 2 min.");
-    expect(said("combien de temps je tiens 100 watts au dessus du seuil ?", "fr")).toBe("Partiel : 300 W pendant 2 min 40 s maximum.");
+    expect(said("combien de temps je tiens 100 watts au dessus du seuil ?", "fr")).toBe("Environ 2 min et demie à 300 W.");
   });
 
   it("uses the increase set by the user", () => {

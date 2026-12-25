@@ -262,9 +262,12 @@ function ready(s: Situation, request: CoachRequest, quickText: string, caveat?: 
   const aboutRider = request.kind !== "ahead" && request.kind !== "rival" && request.kind !== "peloton";
   const powerNote = powerAgeS === undefined || !aboutRider ? undefined : s.fr ? `Puissance lue il y a ${powerAgeS} s.` : `Power read ${powerAgeS} s ago.`;
   const note = [caveat, powerNote].filter(Boolean).join(" ");
-  const verdict = headlineOf(request);
+  const verdict = HEADLINE.test(quickText) ? headlineOf(request) : undefined;
   return { kind: "ready", request: { ...request, ...context }, quickText: note ? `${quickText} ${note}` : quickText, ...(verdict && { verdict }), ...(note && { note }) };
 }
+
+/** "About 7 min at 300 W." answers "how long?": it has a decision behind it, and no yes or no in front. */
+const HEADLINE = /^(?:Yes|Partly|No|Oui|Partiel|Non) ?: /;
 
 /** The headline of an answer that carries a decision. */
 function headlineOf(request: CoachRequest): Verdict | undefined {
@@ -351,7 +354,16 @@ function answerHold(s: Situation, powerNow: number): Prepared {
   const facts = pace
     ? decideHorizon(ctx.model, ctx.balanceJ, current, durationS ?? s.remainingS ?? RIDE_HORIZON_S, durationS === undefined, ctx.rider)
     : decideHold(ctx.model, ctx.balanceJ, q.targetPower ?? current, q.targetPower === undefined, ctx.rider);
-  return push(s, { kind: "hold", facts }, holdText(facts, s.language, s.live.balancePercent));
+  if (pace && q.horizon) return push(s, { kind: "hold", facts }, paceText(facts, spanOf(facts, s), s.language));
+  const asksTime = !pace && HOW_LONG.test(readableQuestion(s.question));
+  return push(s, { kind: "hold", facts }, (asksTime ? timeText : holdText)(facts, s.language, s.live.balancePercent));
+}
+
+/** What a power to hold is for: the finish when the time is the one left to it, else the duration, exact only when asked. */
+function spanOf({ durationS = 0, durationAssumed }: HoldFacts, { q, fr, remainingS }: Situation): string {
+  if (durationAssumed && remainingS !== undefined && durationS === Math.max(1, Math.round(remainingS))) return fr ? "jusqu'à l'arrivée" : "to the finish";
+  const span = q.durationS !== undefined || durationAssumed ? fmtDuration(durationS) : aboutTime(durationS, fr);
+  return fr ? `sur ${span}` : `for ${span}`;
 }
 
 /** Questions about the other riders: they all need fresh rider data. */
@@ -558,6 +570,37 @@ export function statusText(f: StatusFacts, language: Language = "en"): string {
   }
   const finish = f.maxPowerToFinish !== undefined ? ` ${f.maxPowerToFinish} W max to the finish.` : "";
   return `Reserve ${f.balancePercent}%.${finish}`;
+}
+
+/** A time as people say it, no more exact than what is known of it: "45 s", "2 and a half minutes", "7 min", "65 min". */
+function aboutTime(s: number, fr: boolean): string {
+  if (s < 60) return `${Math.round(s / 5) * 5} s`;
+  if (s < 300) {
+    const halves = Math.round(s / 30);
+    const min = Math.floor(halves / 2);
+    if (halves % 2 === 0) return `${min} min`;
+    return fr ? `${min} min et demie` : min === 1 ? "a minute and a half" : `${min} and a half minutes`;
+  }
+  const step = s < 1200 ? 1 : 5;
+  return `${Math.round(s / 60 / step) * step} min`;
+}
+
+/** "How long can I hold this?": the time first. When the power cannot be held at all, there is none to give: it is a no. */
+export function timeText(f: HoldFacts, language: Language = "en", balancePercent = 0): string {
+  const fr = language === "fr";
+  if (f.holdS === undefined) return fr ? `Longtemps : ${f.powerW} W ne vident pas ta réserve.` : `A long time: ${f.powerW} W doesn't drain your reserve.`;
+  if (f.holdS === 0) return holdText(f, language, balancePercent);
+  const easeOff = f.verdict === "no" && f.current ? (fr ? ", lève le pied" : ", ease off") : "";
+  if (f.holdS < 10) return fr ? `Quelques secondes à ${f.powerW} W${easeOff}.` : `A few seconds at ${f.powerW} W${easeOff}.`;
+  const time = aboutTime(f.holdS, fr);
+  return fr ? `Environ ${time} à ${f.powerW} W${easeOff}.` : `About ${time} at ${f.powerW} W${easeOff}.`;
+}
+
+/** "How hard can I go?": the power first, then what it is for. */
+export function paceText(f: HoldFacts, span: string, language: Language = "en"): string {
+  const over = f.verdict !== "go";
+  if (language === "fr") return `${f.maxPowerW} W maximum ${span}${over ? ", lève le pied" : ""}.`;
+  return `${f.maxPowerW} W at most ${span}${over ? ", ease off" : ""}.`;
 }
 
 export function holdText(f: HoldFacts, language: Language = "en", balancePercent = 0): string {
