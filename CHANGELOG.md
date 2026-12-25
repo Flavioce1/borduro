@@ -98,6 +98,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   `base` quantized, 60 MB, more accurate in French than `tiny`) downloads once the rider accepts it, with
   progress, three attempts and a SHA-256 check. The status says
   what is happening with one button to fix it, and a warm-up run keeps the first question at 0.2 s on a Mac.
+- **Test the microphone**, in the voice step of the setup and in Settings: Borduro listens for five seconds, then says
+  that the microphone works and what it heard, that it hears nothing, or where to allow it. macOS asks for its
+  permission then, not in the middle of the first race. Not yet tried on a Mac or a Windows PC.
 - Pocket TTS adds Estelle in French and Alba in English. Choosing a voice downloads just its language
   (about 121 MB). Speech streams locally as it is generated. Supertonic 3 remains the default.
 - Natural voice: the coach speaks with a neural voice that runs on the computer, offline and free (Supertonic 3
@@ -143,6 +146,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   beside the point, wrong, blocked), and `scripts/coach-eval/compare.ts` compares several models with intervals and
   charts, and with the computed answer read when there is no model. The numbers said in words count as much as those in
   digits.
+- A comparison of fourteen free models small enough to run beside a game ([COACH-MODELS.md](docs/COACH-MODELS.md)), with
+  the 2,058 answers they gave. None beats the answers the app computes without a model: read one by one, 25 to 44 % of
+  what the rider hears with a model holds something false, against 4 % without.
 - Offline evaluation: synthetic scenarios checked by `npm test`, and `scripts/coach-eval/run.ts` to measure a
   local model's latency and faithfulness.
 - Game adapters: one interface for what a game offers (progress, grade, course profile, event, riders nearby, ride
@@ -297,6 +303,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Windows: the Pocket voices and the screen reader did not start on a PC without Microsoft's C++ runtime, as a new one.
   The app now brings it.
 - Windows: a voice model held by the antivirus just after its download no longer fails ("EBUSY") or downloads twice.
+- When the network is missing or keeps being cut, the download of a natural voice or of the larger speech model says to
+  check the Internet connection, in the language of the rider, instead of "fetch failed" or "terminated".
+- A natural voice or a larger speech model that does not fit on the disk no longer leaves it full, which also kept the
+  settings and the race from being saved: the part downloaded is removed, and the message gives the size of the model.
 - Windows: a voice question no longer waits behind a game that keeps the processor busy (up to 38 s, now 2 to 3 s on the
   same 4 cores).
 - Windows: with the microphone turned off in the privacy settings, Borduro says where to allow it instead of recording
@@ -370,6 +380,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   the rider goes on in another game.
 - The race goes on when the computer's clock is set back: its time went back with it, and a race resumed after the
   change ignored the power until the clock caught up.
+- MyWhoosh read on its screen: its five numbers could all go missing for 3 to 6 s at a time because one letter of "km/h" was
+  lost, and the distance nearly all along in a window of 2560 x 1440. Each text of a line is now read by itself, and the
+  unit is recognized with a letter missing. Checked on a drawing of the game, not on a ride.
 - A race read on the screen of Rouvy or MyWhoosh is no longer mixed with a Zwift left open behind it: neither its distance,
   nor the numbers of Sauce, which only knows Zwift.
 - Cadence: no false value (up to 120 rpm) on the first turn of the pedals after a stop longer than the sensor's own
@@ -391,6 +404,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A heart rate given by the language model without its unit ("your heart rate now is 207", from a power of 207 watts,
   with the sensor lost) is checked against the heart rate of the facts, and the computed answer is read instead.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
+- In a race without a game, "Attack?" was refused, and saying "5 km to go" as advised led to a second refusal. The answer now
+  comes from the reserve, and says that it leaves the finish out. The start screen says beforehand that the distance will not
+  count down, and the race window says it next to a distance typed by the rider, which stays as typed.
 - A question about the rider behind ("is the rider behind me strong?", "celui qui me suit il est cuit ?") is answered
   about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power

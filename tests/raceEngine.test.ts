@@ -273,13 +273,18 @@ describe("distance to go corrected by the rider", () => {
     engine.stop();
   });
 
-  it("catches up once a speed is known", () => {
+  it("stays as typed without a speed, then catches up once one is known", () => {
     const engine = raceEngine();
     engine.calibrateRemainingKm(8);
     vi.advanceTimersByTime(30_000);
-    expect(remainingKm(engine)).toBeCloseTo(8);
+    expect(engine.progress()).toMatchObject({ remainingM: 8000, still: true });
+    // Not where the rider is: a race resumed later would offer it as the distance to go.
+    expect(engine.inProgress().resume).toMatchObject({ manualRemainingM: 8000 });
+    expect(engine.inProgress().resume).not.toHaveProperty("remainingM");
     onGame({ progress: game(5000) });
     expect(remainingKm(engine)).toBeCloseTo(7.7);
+    expect(engine.progress()).not.toHaveProperty("still");
+    expect(engine.inProgress().resume.remainingM).toBeCloseTo(7700);
     engine.stop();
   });
 });

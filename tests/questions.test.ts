@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseQuestion, type Intent } from "../src/coach/questions";
-import { prepareAnswer } from "../src/coach/answer";
+import { prepareAnswer, type AnswerContext } from "../src/coach/answer";
+import { faithful } from "../src/coach/guard";
 import { validateCoachRequest } from "../src/coach/request";
 import { buildMessage } from "../src/coach/prompt";
 
@@ -232,9 +233,51 @@ describe("prepareAnswer", () => {
     expect(r).toEqual({ kind: "refuse", text: "No answer: power lost for 6 s." });
   });
 
-  it("refuses an attack without a remaining distance", () => {
-    const r = prepareAnswer("can I attack?", { ...ctx, progress: undefined });
-    expect(r.kind).toBe("refuse");
+  describe("without a finish it can count", () => {
+    const answer = (question: string, extra: Partial<AnswerContext> = {}) => {
+      const r = prepareAnswer(question, { ...ctx, progress: undefined, ...extra });
+      if (r.kind !== "ready") throw new Error(r.text);
+      return r;
+    };
+    /** Typed by the rider, with no speed to move it on. */
+    const typed = { remainingM: 5000, speedKmh: 0, still: true };
+
+    it("answers an attack from the reserve, and says that the finish is left out", () => {
+      const r = answer("can I attack?");
+      expect(r.request).toMatchObject({ kind: "hold", mode: "race", facts: { verdict: "partial", powerW: 300, holdS: 160 } });
+      expect(r.quickText).toBe("Partly: 300 W for 2 min 40 s at most. Without your distance to go, this ignores the finish.");
+      expect(answer("je peux attaquer ?", { language: "fr" }).quickText).toBe("Partiel : 300 W pendant 2 min 40 s maximum. Sans la distance restante, je ne tiens pas compte de l'arrivée.");
+    });
+
+    it("misses the speed, not the distance, once the rider has said or typed it", () => {
+      const note = "Without your speed, this ignores the finish.";
+      expect(answer("5 km to go, can I attack?").note).toBe(note);
+      expect(answer("can I attack?", { progress: typed }).note).toBe(note);
+      expect(answer("il reste 5 km, je peux attaquer ?", { language: "fr" }).note).toBe("Sans vitesse, je ne tiens pas compte de l'arrivée.");
+      const fromFile = { status: "stale", fileActive: true, ageMs: 30_000, lastRaw: 200 } as const;
+      expect(answer("can I attack?", { progress: typed, power: fromFile }).note).toBe(`${note} Power read 30 s ago.`);
+    });
+
+    it("gives the model the distance just said, not one typed earlier that nothing moved on", () => {
+      expect(answer("5 km to go, can I attack?", { progress: typed }).request.live?.remainingKm).toBe(5);
+      expect(answer("can I attack?", { progress: typed }).request.live?.remainingKm).toBeUndefined();
+    });
+
+    it("lets the model phrase it, but not promise the finish", () => {
+      const { request } = answer("can I attack?", { progress: typed });
+      expect(faithful("You can hold 300 watts, but only for about 2 minutes 40.", request)).toBe(true);
+      expect(faithful("Yes, 300 watts holds to the finish.", request)).toBe(false);
+    });
+
+    it("says nothing of the finish when it changes nothing", () => {
+      // A duration in the question, a ride, a finish already passed.
+      expect(answer("+100 W for 2 min?").quickText).toBe("Yes: you can hold 300 W for 2 min.");
+      expect(answer("can I attack?", { mode: "ride" }).note).toBeUndefined();
+      expect(answer("can I attack?", { progress: { remainingM: 0, speedKmh: 36 } }).quickText).toBe("Partly: 300 W for 2 min 40 s at most.");
+      // A warning sign: the answer is the reason to ease off.
+      const rider = { cpW: 200, wPrimeKJ: 20, profileRides: 3, weekRides: 2, weekHours: 2, weekKm: 60, monthHours: 8, monthKm: 240, hrAtCp: 170 };
+      expect(answer("can I attack?", { hr: { status: "ok", value: 175 }, avg30s: 110, avg5min: 110, rider }).quickText).toBe("No: heart rate too high for this power, ease off and drink.");
+    });
   });
 
   it("sends a question it does not recognize to the model as a free question", () => {
