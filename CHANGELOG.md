@@ -316,6 +316,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   hours, and a bridge got a yes at a power the coach refused when asked about it.
 - Claude answers cut at the token limit or declined are no longer shown as complete: the computed answer is used. The
   server leaves room for models that think before answering, such as Claude Haiku 5.5.
+- The model is no longer given a finish that does not exist: asked "can I hold 400 watts for two minutes?" in a ride, it read
+  "maximum power sustainable to the finish" and "time remaining: 2 minutes". Asked about a power above the rider's best
+  sprint, it no longer reads that a reserve still 80 % full is empty in 0 seconds.
 - A reserve below zero can no longer be said by the model as what is left ("you'd have 35 percent left" for -35%). Once
   the finish line is crossed, the alerts say nothing more about the reserve. The return of a lost signal is also
   announced when Borduro was restarted meanwhile.

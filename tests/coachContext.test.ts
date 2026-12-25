@@ -3,7 +3,7 @@ import { prepareAnswer, type AnswerContext } from "../src/coach/answer";
 import { buildFreeFacts, cleanQuestion, MAX_QUESTION_LENGTH, withoutNames } from "../src/coach/free";
 import { decideHold, decideHorizon, holdSeconds } from "../src/coach/hold";
 import { decideZone, stopCaution } from "../src/coach/live";
-import { buildContext, buildMessage, compareWithBests, systemPrompt } from "../src/coach/prompt";
+import { buildContext, buildMessage, buildPrompt, compareWithBests, systemPrompt } from "../src/coach/prompt";
 import { validateCoachRequest, type CoachRequest } from "../src/coach/request";
 import type { RiderFacts } from "../src/coach/rider";
 
@@ -214,6 +214,35 @@ describe("prepareAnswer with the rider and the ride", () => {
     if (r.kind !== "ready" || r.request.kind !== "hold") throw new Error();
     expect(r.request.facts).toMatchObject({ powerW: 300, current: false, holdS: 300 });
     expect(r.request.live?.remainingKm).toBeUndefined();
+  });
+
+  it("names no finish and no time left when a duration is asked about without a known finish", () => {
+    const facts = (question: string, ctx: AnswerContext) => {
+      const r = prepareAnswer(question, ctx);
+      if (r.kind !== "ready" || r.request.kind !== "attack") throw new Error(r.kind);
+      return buildPrompt(r.request).user;
+    };
+    const unknown = { ...base, balanceJ: 16_000, progress: undefined };
+    for (const mode of ["ride", "race"] as const) {
+      const user = facts("can I hold 400 watts for 2 minutes?", { ...unknown, mode });
+      // 250 W + 16 kJ over 120 s.
+      expect(user).toContain("Maximum power sustainable for 2 minutes: 383 watts");
+      expect(user).not.toMatch(/to the finish|time remaining/);
+    }
+    const race = facts("can I hold 400 watts for 2 minutes?", base);
+    expect(race).toContain("Estimated time remaining: about 15 minutes");
+    expect(race).toContain("Maximum power sustainable to the finish: 267 watts");
+  });
+
+  it("does not call the reserve empty when the power is above the rider's best sprint", () => {
+    const facts = (balanceJ: number) => {
+      const r = prepareAnswer("how long can I hold 1000 watts?", { ...base, mode: "ride", progress: undefined, balanceJ });
+      if (r.kind !== "ready") throw new Error(r.kind);
+      return buildPrompt(r.request).user;
+    };
+    expect(facts(16_000)).toContain("1000 watts is more than the rider can hold, even for a few seconds");
+    expect(facts(16_000)).not.toContain("empty");
+    expect(facts(0)).toContain("Time until the reserve is empty at 1000 watts: 0 seconds");
   });
 
   it("ignores the race distance in a ride", () => {
