@@ -313,7 +313,7 @@ export function Race({
           <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
             <p className="race-source">
               {!demo && (engine.game ? <GameIcon game={engine.game} size={13} /> : <Activity size={13} className="shrink-0" aria-hidden />)}
-              <span className="truncate">{source}</span>
+              <span className="leading-tight">{source}</span>
             </p>
             <div className="flex shrink-0 items-center gap-0.5">
               <Button
@@ -347,7 +347,7 @@ export function Race({
               </Button>
             </div>
           </div>
-          <div className="flex items-end justify-between gap-2">
+          <div className="race-figures flex flex-wrap items-end justify-between gap-2">
             {ride
               ? <Metric label={t("Distance")} value={doneText} unit="km" />
               : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !progress.still && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
@@ -654,7 +654,7 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
             title={t("Ask the coach how strong this rider is")}
             data-sfx="none"
           >
-            <span className="truncate">{rider.name}</span>
+            <span className="truncate" title={rider.name}>{rider.name}</span>
           </Button>
           {rider.category && <Badge size="sm">{rider.category}</Badge>}
         </div>
