@@ -46,7 +46,7 @@ export interface FeatureAhead extends CourseFeature {
   inM: number;
   /** The known road stops on it, before the finish or the end of the route: it goes on, nobody knows how far. */
   cut?: true;
-  /** Seconds to ride it at the power given, when a road model is given. */
+  /** Seconds to ride it at the power given, when a road model is given and its end is known. */
   estS?: number;
 }
 
@@ -213,7 +213,7 @@ export function featuresAhead(
     const gainM = underway ? (altitudeAt(course, f.endM) as number) - (altitudeAt(course, fromM) as number) : f.gainM;
     const item: FeatureAhead = { ...f, startM, lengthM, gainM, gradePct: (gainM / lengthM) * 100, underway, inM: startM - fromM };
     if (stopsShort && f.endM > knownToM - 2 * STEP_M) item.cut = true;
-    if (options.powerW !== undefined && options.road) {
+    else if (options.powerW !== undefined && options.road) {
       const s = courseSeconds(course, startM, f.endM, options.powerW, options.road);
       if (s !== undefined) item.estS = s;
     }
