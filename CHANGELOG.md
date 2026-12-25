@@ -391,6 +391,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - A heart rate given by the language model without its unit ("your heart rate now is 207", from a power of 207 watts,
   with the sensor lost) is checked against the heart rate of the facts, and the computed answer is read instead.
 - A remaining distance corrected by the rider wins over Sauce for Zwift, and goes down as they ride.
+- In a race without a game, "Attack?" was refused, and saying "5 km to go" as advised led to a second refusal. The answer now
+  comes from the reserve, and says that it leaves the finish out. The start screen says beforehand that the distance will not
+  count down, and the race window says it next to a distance typed by the rider, which stays as typed.
 - A question about the rider behind ("is the rider behind me strong?", "celui qui me suit il est cuit ?") is answered
   about that rider: it was answered about the closest one ahead.
 - Imported rides are dated by their content, not by the date of the file, so an old ride no longer raises the power
