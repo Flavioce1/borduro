@@ -403,6 +403,7 @@ All notable changes to this project are documented here. The format follows
   imported or restored from a backup, and skipped when it is already among the rides.
 - An answer from a model or a coach server is limited in size: past it, the computed answer is given. The Anthropic key
   no longer follows a redirect to another host.
+- Erasing one's data also removes the settings the app could not read and had kept aside: a key can be in them.
 
 ### Removed
 
