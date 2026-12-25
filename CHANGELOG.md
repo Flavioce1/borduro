@@ -400,6 +400,13 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - In a race of many short laps, the distance to go no longer drifts by 50 m or more after the second lap.
 - The relief kept with a race goes up to the finish on a road never ridden before: its last 40 seconds were missing, and
   the highest point of the image to share was too low after a finish at a summit.
+- Two races in a row on the same Zwift route: the second one no longer ends as soon as it starts, and it knows the finish
+  seen in the first ride, even when that ride was not saved.
+- A race started in Borduro during the cool-down of the one before, or begun again after giving up, counts from the start
+  of its own ride to its own finish. It was up to 690 m short in the simulated races.
+- When Zwift crashes or is closed during a race, the distance to go stops with the rider instead of running down to the
+  finish, and the first metres of the ride that follows are counted.
+- The automatic start no longer opens a race in the cool-down of the one just finished.
 - Race distance: it no longer goes back by up to 200 m at the moment the game's file gets 20 s old, and goes on while
   Sauce for Zwift is silent instead of standing still for 15 s. The distance to go typed by the rider is the one shown.
   A game closed and opened again counts the race from zero, and the finish learned on a Zwift route is forgotten when
