@@ -55,6 +55,13 @@ describe("settings", () => {
     expect(button("Save")).toBeEnabled();
   });
 
+  it("says its version and its license, and opens the licenses of what it contains", async () => {
+    const { rider, coach } = await inSettings();
+    expect(screen.getByText(/^Borduro \d+\.\d+\.\d+, under the MIT License\./)).toBeVisible();
+    await rider.click(button("Open-source licenses"));
+    expect(coach.showLicenses).toHaveBeenCalledOnce();
+  });
+
   it("computes the profile again when the period changes, not when the weight does", async () => {
     const { rider, coach } = await inSettings();
     vi.mocked(coach.getProfile).mockClear();

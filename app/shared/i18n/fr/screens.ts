@@ -387,6 +387,8 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Open the tests": "Ouvrir les essais",
   "Compare each picture with the numbers next to it.": "Compare chaque image avec les chiffres à côté.",
   "On the game's screen": "À l’écran du jeu",
+  "Borduro {version}, under the MIT License.": "Borduro {version}, sous licence MIT.",
+  "Open-source licenses": "Licences open source",
 
   // Pace plan on the start screen
   "Pace plan": "Plan d’allure",

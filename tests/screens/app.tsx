@@ -114,6 +114,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
     sendScreenFrame: nothing,
     screenCaptureEnded: nothing,
     showScreenTrials: async () => undefined,
+    showLicenses: vi.fn(async () => undefined),
     getLiveGame: async () => ({}),
     setAlwaysOnTop: nothing,
     setWindowMode: vi.fn(),

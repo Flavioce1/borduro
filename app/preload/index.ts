@@ -52,6 +52,7 @@ const api: CoachApi = {
   screenCaptureEnded: () => ipcRenderer.send("screen:ended"),
   onScreenReading: (cb) => listen<ScreenReading>("screen:reading", cb),
   showScreenTrials: () => ipcRenderer.invoke("screen:show-trials"),
+  showLicenses: () => ipcRenderer.invoke("app:show-licenses"),
   onRivals: (cb) => listen<RivalsSnapshot>("rivals:update", cb),
   onZwiftRoute: (cb) => listen("game:route", cb),
   getLiveGame: () => ipcRenderer.invoke("game:live"),

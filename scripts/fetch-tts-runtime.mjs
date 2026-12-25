@@ -162,21 +162,24 @@ for (const target of targets.filter((name) => name.startsWith("win-"))) {
   console.log(`Pocket ${target}: ${CRT_FILES.join(", ")} from ${crt}`);
 }
 
-// The runtime tarballs omit Microsoft's license and third-party notices.
+// The npm packages omit Microsoft's license and third-party notices. sherpa-onnx carries a newer ONNX Runtime than Pocket,
+// with other notices. scripts/licenses.mjs puts these files in the app.
+const SHERPA_ONNXRUNTIME = "1.28.2";
+for (const target of targets) {
+  const dir = path.join(root, "build", "tts-runtime", target);
+  const library = fs.readdirSync(dir).find((file) => /^(lib)?onnxruntime\./.test(file));
+  if (!fs.readFileSync(path.join(dir, library)).includes(SHERPA_ONNXRUNTIME)) throw new Error(`${library} of ${target} is not ONNX Runtime ${SHERPA_ONNXRUNTIME}: update its notices.`);
+}
 const notices = {
-  "LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
-  "ThirdPartyNotices.txt": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+  "onnxruntime.txt": [node.version, "LICENSE", "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"],
+  "onnxruntime-notices-pocket.txt": [node.version, "ThirdPartyNotices.txt", "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc"],
+  "onnxruntime-notices-sherpa.txt": [SHERPA_ONNXRUNTIME, "ThirdPartyNotices.txt", "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"],
 };
-for (const [file, digest] of Object.entries(notices)) {
-  const cached = path.join(root, "build", "tts-runtime", file);
+for (const [name, [version, file, digest]] of Object.entries(notices)) {
+  const cached = path.join(root, "build", "tts-runtime", "licenses", name);
   const valid = data => createHash("sha256").update(data).digest("hex") === digest;
   if (!fs.existsSync(cached) || !valid(fs.readFileSync(cached))) {
-    fs.writeFileSync(cached, await download(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${node.version}/${file}`, "sha256", digest, "hex"));
+    fs.mkdirSync(path.dirname(cached), { recursive: true });
+    fs.writeFileSync(cached, await download(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${version}/${file}`, "sha256", digest, "hex"));
   }
-  for (const target of targets) fs.copyFileSync(cached, path.join(root, "build", "tts-runtime", target, "pocket", file));
-}
-for (const target of targets) {
-  const dest = path.join(root, "build", "tts-runtime", target, "pocket");
-  fs.copyFileSync(path.join(root, "node_modules/@huggingface/tokenizers/LICENSE"), path.join(dest, "tokenizers-LICENSE"));
-  fs.copyFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), path.join(dest, "THIRD_PARTY_NOTICES.md"));
 }

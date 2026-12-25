@@ -390,6 +390,8 @@ export interface CoachApi {
   onScreenReading(callback: (reading: ScreenReading) => void): () => void;
   /** Reveals the test recordings in the system file manager. */
   showScreenTrials(): Promise<void>;
+  /** Opens the folder of the license texts. */
+  showLicenses(): Promise<void>;
   /** Nearby riders and live game telemetry (Phase 4, read-only, in memory). */
   onRivals(callback: (snapshot: RivalsSnapshot) => void): () => void;
   /** Last known state of the current Zwift ride (FIT file + route log + Sauce). */
