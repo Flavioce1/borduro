@@ -154,18 +154,23 @@ export class RaceDistance {
     return this.game && (this.game.screen ? this.game.game : "zwift");
   }
 
+  /** Another game than Zwift is followed: what Zwift writes, or Sauce tells, is not of this race. */
+  get outOfZwift(): boolean {
+    return this.followed !== undefined && this.followed !== "zwift";
+  }
+
   /** The game followed: once closed or left for another one, the one the distance comes from says no more of the race. */
   follow(game: GameApp | undefined, now: number): void {
     if (game === this.followed) return;
-    if (this.followed && this.followed === this.source) this.left = true;
+    if (this.source && this.source !== game) this.left = true;
     this.followed = game;
     this.followedMs = now;
   }
 
   /** Takes a new reading of the game's file; false when it belongs to a ride that is not the one being raced. */
   onGame(p: GameProgress, now: number): boolean {
-    // Zwift closed or left, its distance still moves on by itself for a while: only the end of that ride counts.
-    if (!p.screen && !p.saved && this.left && this.followed !== "zwift" && p.rideStartMs === this.game?.rideStartMs) return false;
+    // Zwift left, or closed while its distance still moves on by itself: only the end of its ride counts.
+    if (!p.screen && !p.saved && (this.outOfZwift || (this.left && !this.followed && p.rideStartMs === this.game?.rideStartMs))) return false;
     // The game being ridden is the one on screen: a file that another one left says nothing. Only a rider who moves
     // in Zwift, once the screen has been silent for a while, has changed games.
     const fromScreen = !p.screen && this.game?.screen ? this.game : undefined;
@@ -319,7 +324,7 @@ export class RaceDistance {
     const g = this.game;
     if (g?.saved) return g.lastSampleMs;
     // By now, the rider may be riding in the game followed, whose screen gives no distance.
-    if (g && this.left) return this.followed && this.followed !== "zwift" && now - this.followedMs > START_AGAIN_MS ? Infinity : g.lastSampleMs;
+    if (g && this.left) return this.outOfZwift && now - this.followedMs > START_AGAIN_MS ? Infinity : g.lastSampleMs;
     return g?.screen && now - g.lastSampleMs <= SCREEN_FRESH_MS ? g.lastSampleMs : now;
   }
 

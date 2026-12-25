@@ -5,6 +5,7 @@ import type { CourseMessage, RaceInProgress, RideMode } from "../app/shared/api"
 import type { ScreenStatus } from "../app/shared/screen";
 import type { GameApp } from "../src/game/running";
 import type { GameProgress } from "../src/race/gameProgress";
+import type { RivalsSnapshot } from "../src/rivals/types";
 import type { ScreenGame } from "../src/screen/display";
 import type { ScreenReading } from "../src/screen/tracker";
 
@@ -13,6 +14,7 @@ let onScreen: (r: ScreenReading) => void;
 let onStatus: (s: ScreenStatus) => void;
 let onGame: (m: { progress: GameProgress }) => void;
 let onCourse: (c: CourseMessage) => void;
+let onRivals: (snap: RivalsSnapshot) => void;
 let engine: RaceEngine;
 
 beforeEach(() => {
@@ -25,7 +27,7 @@ beforeEach(() => {
       onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
       onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
       screenStatus: async () => ({ state: "idle" }),
-      onRivals: () => () => undefined,
+      onRivals: (cb: typeof onRivals) => ((onRivals = cb), () => undefined),
       onCourse: (cb: typeof onCourse) => ((onCourse = cb), () => undefined),
       getLiveGame: async () => ({}),
     },
@@ -184,6 +186,47 @@ describe("a race that goes on in another game", () => {
     expect(kmToGo()).toBeCloseTo(3);
     shows(other(game), 200);
     expect(kmToGo()).toBeCloseTo(2.8);
+  });
+});
+
+describe("a race in a game whose numbers are not read, or not yet", () => {
+  it.each(games)("does not count it on the ride left open in Zwift, in %s", (game) => {
+    const rideStartMs = Date.now() - 1_200_000;
+    start(40_000);
+    runs(game);
+    // 40 km to go and 0 km/h otherwise, for the whole race when the reading is off.
+    for (const over of [{ speedKmh: 0, trendSpeedKmh: 0 }, { estimated: true }, {}]) {
+      zwift(12_000, { rideStartMs, ...over });
+      expect(engine.progress()).toBeUndefined();
+      expect(engine.liveSpeedKmh()).toBeUndefined();
+    }
+    shows(game, 700);
+    expect(kmToGo()).toBeCloseTo(40);
+  });
+
+  it("drops the ride of Zwift taken before the list of programs was read", () => {
+    start(40_000);
+    zwift(12_000, { speedKmh: 0, trendSpeedKmh: 0 });
+    runs("mywhoosh");
+    wait(61);
+    expect(engine.progress()).toBeUndefined();
+    shows("mywhoosh", 300);
+    expect(kmToGo()).toBeCloseTo(39.7);
+  });
+
+  it("does not take the figures of Sauce, which only knows Zwift", () => {
+    const sauce = () => onRivals({ updatedAtMs: Date.now(), source: "sauce", nearby: [], self: { powerW: 0, remainingM: 5000, speedKmh: 0 } });
+    start(40_000);
+    sauce();
+    expect(kmToGo()).toBeCloseTo(5);
+    runs("rouvy");
+    expect(engine.progress()).toBeUndefined();
+    expect(engine.hasFreshRivals).toBe(false);
+    sauce();
+    expect(engine.progress()).toBeUndefined();
+    runs("zwift");
+    sauce();
+    expect(kmToGo()).toBeCloseTo(5);
   });
 });
 

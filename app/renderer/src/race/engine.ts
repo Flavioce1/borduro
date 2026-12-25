@@ -362,7 +362,7 @@ export class RaceEngine {
 
   private onRivals(snap: RivalsSnapshot) {
     // Sauce only knows Zwift: left running, it says nothing of a race ridden in the game on screen.
-    if (this.lastScreen) return;
+    if (this.lastScreen || this.distance.outOfZwift) return;
     this.rivalsSnapshot = snap;
     const self = snap.self;
     // Sauce also answers when nobody is in Zwift: an empty list says nothing.
@@ -386,6 +386,7 @@ export class RaceEngine {
   /** From the list of programs: undefined once every game is closed. */
   private onFollowedGame(game: GameApp | undefined): void {
     this.distance.follow(game, Date.now());
+    if (this.distance.outOfZwift) this.rivalsSnapshot = undefined;
     this.onRunningGame(game);
   }
 
