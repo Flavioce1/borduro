@@ -59,6 +59,8 @@ All notable changes to this project are documented here. The format follows
   Windows about an app without a paid certificate, permissions, updates, removal and common problems.
 - Open-source release under the MIT License: contributing guide, code of conduct, security policy,
   citation metadata, third-party notices, issue and pull request templates.
+- **Settings → Open-source licenses** opens the license texts of everything Borduro contains, as files anyone can
+  read. The voice settings credit the authors of the natural voice.
 - English README and AI design document ([docs/AI-DESIGN.md](docs/AI-DESIGN.md)).
 - Borduro interface: profile and race journal screens, floating race window, light and dark themes.
 - Accessibility: the race window tells a screen reader the verdict, then the whole sentence once, and takes the keyboard
@@ -177,7 +179,7 @@ All notable changes to this project are documented here. The format follows
   around each piece of speech is cut, and the pause follows the punctuation. On a cloud machine, in French, the first
   word comes after 0.5 s instead of 0.9, and the silence between two pieces is 0.3 s instead of 1.2.
 - The installed app is about 95 MB smaller: it no longer carries a second copy of the packages already built into it,
-  nor Chromium's texts in languages Borduro does not speak. The license texts of the packages stay inside.
+  nor Chromium's texts in languages Borduro does not speak.
 - Less work beside the game: during a ride, only the new lines of Zwift's log are read, instead of the whole file every
   few seconds. On the first launch, ride files that no log can match to a route are no longer read for the course
   profile.
@@ -252,6 +254,8 @@ All notable changes to this project are documented here. The format follows
   afterwards, and the side panel opens inside the screen.
 - The file of an earlier Zwift ride, or a warm-up left for the menu without being saved, is no longer taken for the ride
   being raced: the distance could be about 100 m off, and the race did not end by itself at the finish.
+- The check of the model's sentences no longer lets a best effort through as a power to hold ("480 watts will hold to the
+  line"), nor a plain yes when the answer is "only for two minutes", "wait" or "you are not in that zone".
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the

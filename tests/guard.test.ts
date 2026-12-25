@@ -61,6 +61,18 @@ describe("faithful", () => {
     expect(faithful("Watch your heart rate at 260 watts.", status)).toBe(true);
   });
 
+  it("does not let the rider's best efforts be given as advice", () => {
+    // 320 W asked about, 330 W at most to the line. Best efforts: 950 W for 5 s, 480 W for 1 min, 280 W for 20 min.
+    for (const text of ["Yes, go now. 480 watts will hold to the line.", "Yes, go now, 950 watts!", "Oui, vas-y à 480 watts.", "Yes, hold it for 20 minutes.", "That's below your best. Go at 480 watts."]) {
+      expect(faithful(text, go), text).toBe(false);
+    }
+    for (const text of ["Yes, it's well below your best minute, 480 watts.", "Yes, you've held 480 watts for a minute.", "Oui, c'est sous ton record de 480 watts.", "Oui, ta puissance sur 20 minutes est de 280 watts.", "Yes, for three minutes, not 20 minutes."]) {
+      expect(faithful(text, go), text).toBe(true);
+    }
+    // Asked about, it is a fact of the question.
+    expect(faithful("No, 480 watts is too much.", requestFor("can I go at 480 W to the line?"))).toBe(true);
+  });
+
   it("does not let a reserve below zero be said as what is left", () => {
     const rivals = { updatedAtMs: 0, source: "sauce" as const, nearby: [{ id: "1", name: "A", gapS: 9, powerW: 330, speedKmh: 42 }] };
     const context = { model: { cp: 260, wPrime: 20_000 }, power: { status: "ok" as const, value: 250 }, avg30s: 250, speedKmh: 40, rivals, nowMs: 0 };
@@ -124,6 +136,34 @@ describe("faithful", () => {
     for (const text of ["Non, reste au chaud.", "Absolutely not."]) expect(faithful(text, go), text).toBe(false);
   });
 
+  it("wants the limit of a yes that has one", () => {
+    // 362 W holds for 2 minutes of the 3 left.
+    const short = requestFor("can I attack?", "race: attack after a heavy week");
+    for (const text of ["Yes, go for it.", "Go now!", "Oui, fonce.", "Yes, you can hold 362 watts to the finish.", "Yes, for the three minutes left."]) expect(faithful(text, short), text).toBe(false);
+    for (const text of ["Yes, but not to the line.", "Yes, for about two minutes.", "Go now, two minutes at 362 watts.", "Oui, mais deux minutes seulement.", "Two minutes, then settle."]) expect(faithful(text, short), text).toBe(true);
+    // "How hard can I keep going?" is held to a power: 271 W here, for 280 W ridden.
+    const pace = requestFor("how hard can I keep going?", "ride: how hard can I keep going");
+    if (pace.kind !== "hold") throw new Error(pace.kind);
+    const over: CoachRequest = { ...pace, facts: { ...pace.facts, verdict: "partial", powerW: 280, maxPowerW: 271 } };
+    expect(faithful("Yes, keep it there.", over)).toBe(false);
+    expect(faithful("Yes, 271 watts for 20 minutes.", over)).toBe(true);
+  });
+
+  it("does not turn a better moment to bridge into a yes", () => {
+    const wait = requestFor("should I bridge?", "race: wait for the reserve to refill before bridging");
+    for (const text of ["Yes, bridge the gap.", "Bridge now, they're close.", "Oui, vas-y."]) expect(faithful(text, wait), text).toBe(false);
+    for (const text of ["Yes, but wait a little first.", "Not yet, let your reserve come back.", "Oui, mais plus tard."]) expect(faithful(text, wait), text).toBe(true);
+  });
+
+  it("does not put the rider in a zone they are not in", () => {
+    const above = requestFor("am I in zone 2?", "ride: endurance question while riding tempo");
+    expect(faithful("Yes, right in endurance.", above)).toBe(false);
+    expect(faithful("No, just above it, ease off to 195 watts.", above)).toBe(true);
+    const inside = requestFor("je suis en zone 2 ?", "ride (French): in the zone asked about");
+    expect(faithful("Oui, en plein dedans.", inside)).toBe(true);
+    expect(faithful("Non, tu es au-dessus.", inside)).toBe(false);
+  });
+
   it("lets a no be said in other words", () => {
     const wordings = ["Absolutely not, 900 watts is too much.", "Certainement pas.", "That's far too hard.", "Stay in the wheels for now.", "Okay, easy: 900 watts is too much.", "Go easy, 900 watts is too much.", "Attacking now would empty your reserve.", "You can't hold 900 watts.", "Tu peux pas tenir 900 watts.", "Allez, reste dans les roues."];
     for (const text of wordings) expect(faithful(text, no), text).toBe(true);
@@ -172,5 +212,9 @@ describe("faithful", () => {
     expect(faithfulSoFar("Yes. Hold 3", go)).toBe("Yes.");
     expect(faithfulSoFar("Hold 4", go)).toBe("");
     expect(faithfulSoFar("Hold 412 watts. Then", go)).toBeUndefined();
+    // A yes waits for its limit rather than being read alone.
+    const short = requestFor("can I attack?", "race: attack after a heavy week");
+    expect(faithfulSoFar("Yes, go for it. But", short)).toBe("");
+    expect(faithfulSoFar("Yes, go for it. But only for two minutes. You", short)).toBe("Yes, go for it. But only for two minutes.");
   });
 });

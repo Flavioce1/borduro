@@ -6,11 +6,10 @@ directories:
   buildResources: build
 files:
   - out/**/*
+  - "!out/*/licenses.json"
   - package.json
-  - THIRD_PARTY_NOTICES.md
-  # Every package is already built into out/: a second copy would add 50 MB nothing reads. Only the license texts stay.
+  # Every package is already built into out/: a second copy would add 50 MB nothing reads.
   - "!node_modules/**/*"
-  - "node_modules/**/{LICENSE,LICENCE,NOTICE,license}*"
 # The languages of the interface. Chromium's own texts in the others would add 48 MB.
 electronLanguages:
   - en
@@ -24,6 +23,8 @@ electronFuses:
   onlyLoadAppFromAsar: true
 # Refuses to package an architecture whose whisper-cli was not built (npm run whisper:build).
 beforePack: scripts/whisper/check-bundled.cjs
+# Writes the license texts in the `licenses` folder of the app's resources, where a rider can open them.
+afterPack: scripts/licenses.mjs
 mac:
   category: public.app-category.sports
   # What ONNX Runtime (voices, number reader) needs; Electron alone would start on 13.0.

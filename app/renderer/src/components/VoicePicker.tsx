@@ -43,6 +43,15 @@ export function neuralVoiceLabel(voice: NeuralVoice, language: Language): string
   return voice.id === DEFAULT_NEURAL_VOICE[language] ? t("{voice} (recommended)", { voice: label }) : label;
 }
 
+/** The credit each model's license asks for, shown where its voice is chosen (THIRD_PARTY_NOTICES.md). */
+function voiceCredit(voice: NeuralVoice): string {
+  switch (voice.model) {
+    case "supertonic": return t("Synthetic voice: Supertonic 3 by Supertone, under a license that forbids some uses (OpenRAIL-M).");
+    case "pocket-fr": return t("Synthetic voice: Pocket TTS by Kyutai, converted by Vincweb (CC BY 4.0).");
+    case "pocket-en": return t("Synthetic voice: Pocket TTS by Kyutai, converted by Vincweb, from a recording of Alba MacKenna (CC BY 4.0).");
+  }
+}
+
 /** The state of the natural voice in words, with the action that moves it on. */
 function NeuralVoiceState({ status, voice, usingNeural }: { status: NeuralVoiceStatus; voice: NeuralVoice; usingNeural: boolean }) {
   const download = () => void window.coach.downloadNeuralVoice(voice.id);
@@ -172,6 +181,7 @@ export function VoicePicker({ id, language, value, onChange }: {
         </Button>
       </div>
       {status && <NeuralVoiceState voice={selected} status={status} usingNeural={current.kind === "neural"} />}
+      {status && status.engine !== "unavailable" && (current.kind === "neural" || status.model !== "ready") && <FieldDescription>{voiceCredit(selected)}</FieldDescription>}
       {hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
   );

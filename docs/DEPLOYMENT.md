@@ -53,9 +53,13 @@ Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlemen
 - **macOS installers (`.dmg`, one per architecture):** `npm run dist:mac`
   - For Apple notarization: set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and the `Developer ID Application` certificate.
 - **One-click Windows installer (NSIS `.exe` + portable):** `npm run dist:win` (run on Windows or through GitHub Actions `windows-latest`).
-- **What goes into the app:** the built files in `out/`, the notices and the packages' license texts. `node_modules`
-  stays out, so a package the main process imports must be built into `out/` (`externalizeDeps` in
-  `electron.vite.config.ts`); CI starts each packaged app and would catch one left out.
+- **What goes into the app:** the built files in `out/`. `node_modules` stays out, so a package the main process imports
+  must be built into `out/` (`externalizeDeps` in `electron.vite.config.ts`); CI starts each packaged app and would catch
+  one left out.
+- **Licenses:** `scripts/licenses.mjs` writes the license of everything in the app in `resources/licenses/`, which
+  **Settings → Open-source licenses** opens; packaging stops if a text is missing. `npm run build` compares the packages
+  built into the app with [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md): a new package needs a row there. After an
+  update of sherpa-onnx, `licenses/sherpa-onnx.txt` is updated by hand from its `cmake/` folder.
 - **Natural voice runtime:** `pack` and `dist:*` first run `scripts/fetch-tts-runtime.mjs`, which puts the sherpa-onnx
   addon and its ONNX Runtime library for each target architecture in `build/tts-runtime/<platform>-<arch>/` (ignored by
   git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
@@ -90,14 +94,14 @@ published are the ones that were checked, and writes their SHA-256 sums.
 
 1. On `main`: the version in `package.json` (and `package-lock.json`) and in `CITATION.cff`, a section for it in
    `CHANGELOG.md`, and its text in `docs/releases/<version>.md`.
-2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After about half an
-   hour the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
+2. GitHub → **Actions → Release → Run workflow**, with **Put the files in a draft release** ticked. After 10 to 30
+   minutes the draft holds the two `.dmg`, the two `.exe` and `SHA256SUMS.txt`. Only the owner of the repository sees it.
    Without the box, the same files stay in the workflow run for 30 days, and no draft is made.
 3. Download them **from the draft with a browser**, on a Mac and on a PC that never had Borduro, and follow
    [INSTALL.md](INSTALL.md) to the letter. macOS and SmartScreen only warn about a file that a browser downloaded: CI
    cannot see it.
 4. On the draft, **Publish release**: this creates the tag `v<version>` and makes the files public. If something is
-   wrong, delete the draft instead: nothing was public.
+   wrong, delete the draft instead: nothing was public. After the first release, say in the README that there is one.
 
 ## 3. Local speech recognition (`whisper.cpp`)
 

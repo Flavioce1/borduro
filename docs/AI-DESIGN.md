@@ -568,14 +568,18 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
 ## Limitations
 
 - **The output check has blind spots.** Each sentence is checked before it is shown or spoken
-  ([`src/coach/guard.ts`](../src/coach/guard.ts)): a figure that is not in the facts, or a yes on a computed no,
-  and the text computed by the code is used instead, at once. Figures are read in digits and in words, in English and
-  French, and one with a unit must come from a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
-  ([`src/coach/figures.ts`](../src/coach/figures.ts)). The figures of a free question are not facts: the coach may only
-  repeat them to say no. What still gets through: a right figure given to the wrong thing in the same unit (the best
-  5 minutes for the power to hold), a small number in words without a unit ("five riders"), a share or a multiple
-  ("half your reserve", "twice your threshold"), a number in words of a third language, a wrong statement without a
-  figure ("your reserve is full"), and a decision misread in the middle of a sentence.
+  ([`src/coach/guard.ts`](../src/coach/guard.ts)): with a figure that is not in the facts, a yes on a computed no, or
+  a yes that leaves out its limit ("yes, but only for about 2 minutes"), the text computed by the code is used
+  instead, at once. Figures are read in digits and in words, in English and French, and one with a unit must come from
+  a fact in the same unit: a reserve at 45 % does not allow "hold 45 watts"
+  ([`src/coach/figures.ts`](../src/coach/figures.ts)). The figures of a free question are not facts: the coach may
+  only repeat them to say no. The rider's best efforts are context: "480 watts will hold to the line" is refused when
+  480 watts is only their best minute, and "below your best minute, 480 watts" is not. What still gets through: a
+  right figure given to the wrong thing in the same unit (the power of the group for the power to hold), a best effort
+  given as advice and named as such ("go at your best minute, 480 watts"), a small number in words without a unit
+  ("five riders"), a share or a multiple ("half your reserve", "twice your threshold"), a number in words of a third
+  language, a wrong statement without a figure ("your reserve is full"), and a decision misread in the middle of a
+  sentence.
 - **Free questions** depend on the model. A 3B model sometimes answers an off-topic question as if it were about
   the ride; an 8B model follows the instruction.
 - **Heart rate needs history.** Heart rate at CP and the highest heart rate need steady riding with a heart-rate
