@@ -32,10 +32,10 @@ interface Situation {
   pct?: number;
   live?: Partial<LiveFacts>;
   mode?: "race" | "ride";
+  fileActive?: AlertInput["fileActive"];
   language?: "en" | "fr";
   progress?: AlertInput["progress"] | null;
   course?: CourseContext;
-  fileActive?: AlertInput["fileActive"];
 }
 
 const freshPower: Partial<LiveFacts> = { powerW: 260, avg30sW: 260, avg3minW: 255, avg5minW: 250, hr: 150 };
@@ -65,10 +65,10 @@ class Ride {
           model,
           balanceJ: (pct / 100) * model.wPrime,
           live: { balancePercent: Math.round(pct), ...(s.live ?? freshPower) },
+          ...(s.fileActive && { fileActive: s.fileActive }),
           rider: this.who,
           ...(s.progress !== null && { progress: s.progress ?? tenKm }),
           ...(s.course && { course: s.course }),
-          ...(s.fileActive && { fileActive: s.fileActive }),
         },
         this.gate,
       );
