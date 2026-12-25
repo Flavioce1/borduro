@@ -93,6 +93,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The natural voice is not ready.": "La voix naturelle n’est pas prête.",
   "The natural voice stopped answering.": "La voix naturelle ne répond plus.",
   "Check your Internet connection.": "Vérifie ta connexion Internet.",
+  "There is not enough space on the disk: the model takes {mb} MB.": "Il n’y a pas assez de place sur le disque : le modèle prend {mb} Mo.",
   "{file} is larger than expected.": "{file} est plus gros que prévu.",
   "{file} was cut short.": "{file} est incomplet.",
   "{file} stalled.": "{file} s’est bloqué.",

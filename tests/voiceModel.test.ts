@@ -127,6 +127,25 @@ describe("neural voice download", () => {
     }
   });
 
+  it("gives the space back when the disk is full, and says so", async () => {
+    // Resumed at 2000 bytes, on a disk with no room for the rest.
+    fs.writeFileSync(path.join(dir, "a.onnx.part"), FILES["a.onnx"]!.subarray(0, 2000));
+    const open = fs.createWriteStream;
+    const full = vi.spyOn(fs, "createWriteStream").mockImplementation((file, options) => {
+      const out = open(file, options);
+      out._write = (_chunk, _encoding, done) => done(Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }));
+      return out;
+    });
+    try {
+      const result = await downloadModel(dir, SPEC, { ...fast, fetch: fakeServer().fetch });
+      expect(!result.ok && result.error).toMatch(/^There is not enough space on the disk/);
+      expect(fs.readdirSync(dir)).toEqual([]);
+      expect(full).toHaveBeenCalledTimes(1);
+    } finally {
+      full.mockRestore();
+    }
+  });
+
   it("refuses a damaged file: retried, then reported, and the model is not installed", async () => {
     const server = fakeServer({ respond: (name) => (name === "b.bin" ? new Response(new Uint8Array(bytes(1200, 9)), { status: 200 }) : undefined) });
     const result = await downloadModel(dir, SPEC, { ...fast, fetch: server.fetch });

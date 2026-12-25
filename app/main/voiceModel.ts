@@ -240,6 +240,11 @@ export async function downloadModel(dir: string, spec: NeuralModelSpec, options:
     options.onProgress?.(100);
     return { ok: true };
   } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOSPC") {
+      // Left full, the disk could not save the settings nor the race in progress either.
+      await Promise.all(spec.files.map((file) => fsp.rm(path.join(dir, `${file.name}.part`), { force: true }).catch(() => undefined)));
+      return { ok: false, error: t("There is not enough space on the disk: the model takes {mb} MB.", { mb: Math.round(total / 1e6) }) };
+    }
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
