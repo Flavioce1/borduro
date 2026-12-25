@@ -46,7 +46,9 @@ export const FR_RACE: Readonly<Record<string, string>> = {
 
   // Before the race
   "Computing your profile…": "Calcul du profil en cours…",
-  "Check your rides folder in Settings.": "Vérifie ton dossier de sorties dans les réglages.",
+  "In Settings, choose your rides folder, import .fit files, connect Strava, or type your best 5 and 20-minute powers.":
+    "Dans les réglages, choisis ton dossier de sorties, importe des fichiers .fit, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes.",
+  "Open Settings": "Ouvrir les réglages",
   "Connect a power sensor, or choose “Show its numbers”.": "Connecte un capteur de puissance, ou choisis « Afficher ses chiffres ».",
   "Allow Borduro in macOS to read the game, or connect a power sensor.": "Autorise Borduro dans macOS pour lire le jeu, ou connecte un capteur de puissance.",
   "Connect a power sensor or start a ride in your game.": "Connecte un capteur de puissance ou lance une sortie dans ton jeu.",

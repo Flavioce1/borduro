@@ -35,8 +35,8 @@ function filesOf(dir: string): string[] | undefined {
 
 export const isRefused = (dir: string) => fs.existsSync(dir) && !filesOf(dir);
 
-/** Finished rides: skips the ride being recorded, the in-progress copy and empty files (under 10 KB). */
-export function listRides(dir: string): RideInfo[] {
+/** Finished rides: skips the ride being recorded, the in-progress copy and the empty files of the game (under 10 KB). */
+export function listRides(dir: string, minKb = 10): RideInfo[] {
   return (filesOf(dir) ?? [])
     .filter((f) => f.toLowerCase().endsWith(".fit") && f !== "inProgressActivity.fit")
     .flatMap((file) => {
@@ -44,7 +44,7 @@ export function listRides(dir: string): RideInfo[] {
         const stat = fs.statSync(path.join(dir, file));
         if (!stat.isFile()) return [];
         const sizeKb = Math.round(stat.size / 1024);
-        if (sizeKb < 10) return [];
+        if (sizeKb < minKb) return [];
         if (Date.now() - stat.mtimeMs < RECORDING_FRESH_MS && isRecording(path.join(dir, file))) return [];
         return [{ file, sizeKb, sizeBytes: stat.size, mtimeMs: stat.mtimeMs }];
       } catch {
@@ -53,6 +53,9 @@ export function listRides(dir: string): RideInfo[] {
     })
     .sort((a, b) => b.file.localeCompare(a.file));
 }
+
+/** The files chosen by the rider count whatever their size: 5 minutes flat out can hold in less than 10 KB. */
+export const listImportedRides = (dir: string) => listRides(dir, 0);
 
 /** The rides of the game's folders, the one used now first: a ride copied from one to another counts once. */
 export function listGameRides(dirs: readonly string[]): { dir: string; ride: RideInfo }[] {
@@ -182,7 +185,7 @@ export async function computeProfile(
 
   const primaryRides = listGameRides([dir, ...(opts.earlierDirs ?? [])]).map((entry) => ({ ...entry, imported: false }));
   const extraRides = (opts.extraDirs ?? []).flatMap((extraDir) =>
-    listRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
+    listImportedRides(extraDir).map((ride) => ({ dir: extraDir, ride, imported: true })),
   );
   const allEntries = [...primaryRides, ...extraRides];
   if (allEntries.length === 0 && !opts.stravaRides?.some((r) => r.curve.length > 0) && !opts.typedBests) {
