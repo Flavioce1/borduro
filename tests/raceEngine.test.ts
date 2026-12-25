@@ -219,6 +219,22 @@ describe("distance to go corrected by the rider", () => {
     engine.stop();
   });
 
+  it("does not take the file of last week's ride for the ride just joined", () => {
+    // Joined before the game's first write: only the recovery copy of an earlier ride is there.
+    const engine = new RaceEngine(model, 20_000, { kind: "sensors", fromRideStart: true }, () => undefined);
+    engine.start();
+    const lastWeek = START - 7 * 86_400_000;
+    onGame({ progress: game(31_000, { lastSampleMs: lastWeek, rideStartMs: lastWeek - 3_600_000 }) });
+    vi.advanceTimersByTime(40_000);
+    expect(engine.elapsedS()).toBeCloseTo(40);
+    onGame({ progress: game(500, { rideStartMs: START - 10_000 }) });
+    expect(engine.elapsedS()).toBeCloseTo(50);
+    expect(remainingKm(engine)).toBeCloseTo(19.5);
+    // The finish learned from the game's log still counts for this race.
+    expect(engine.inProgress().resume.finishLine?.manual).not.toBe(true);
+    engine.stop();
+  });
+
   it("catches up once a speed is known", () => {
     const engine = raceEngine();
     engine.calibrateRemainingKm(8);

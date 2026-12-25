@@ -6,6 +6,7 @@ import { parsePrograms, windowsProgram } from "../app/main/gameProcess";
 import { ScreenReader, type ScreenReaderDeps, type ScreenWorkerReply } from "../app/main/screenReader";
 import { ScreenTrial } from "../app/main/screenTrial";
 import { RaceEngine } from "../app/renderer/src/race/engine";
+import type { RaceInProgress } from "../app/shared/api";
 import type { ScreenCaptureRequest, ScreenStatus } from "../app/shared/screen";
 import { normalizeSettings } from "../app/shared/settings";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
@@ -447,6 +448,30 @@ describe("a race followed on the game's screen", () => {
     expect(engine.sourceLabel()).toContain("Zwift");
     zwift({ distanceM: 2200 });
     expect(engine.progress()?.remainingM).toBeCloseTo(29_000);
+    engine.stop();
+  });
+
+  /** Borduro closed and opened again, one minute later. */
+  const reopen = (engine: RaceEngine) => {
+    const state = JSON.parse(JSON.stringify(engine.inProgress())) as RaceInProgress;
+    engine.stop();
+    vi.advanceTimersByTime(60_000);
+    const next = new RaceEngine(model, 40_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, { state, gap: { unavailable: "no-game-file" } });
+    next.start();
+    return next;
+  };
+
+  it("takes up the race where it was after a restart, whatever file an old Zwift ride left", () => {
+    let engine = race();
+    onScreen(reading());
+    onScreen(reading({ distanceM: 34_800 }));
+    expect(engine.progress()?.remainingM).toBeCloseTo(30_000);
+    engine = reopen(engine);
+    // The recovery copy of a ride of last week, read at each launch: it is written while the rider moves.
+    const lastWeek = Date.now() - 7 * 86_400_000;
+    onGame({ progress: { distanceM: 21_000, speedKmh: 31, trendSpeedKmh: 31, lastSampleMs: lastWeek, rideStartMs: lastWeek - 2_400_000 } });
+    onScreen(reading({ distanceM: 35_400 }));
+    expect(engine.progress()?.remainingM).toBeCloseTo(29_400);
     engine.stop();
   });
 

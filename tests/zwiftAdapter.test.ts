@@ -165,7 +165,7 @@ describe("ZwiftAdapter", () => {
     expect(zwift.live(T0 + 60_000 + 16 * 60_000)).toEqual({});
   });
 
-  it("stops when the rider goes back to the menu without saving, and starts again with the ride", () => {
+  it("stops when the rider goes back to the menu without saving, and starts again with the next write", () => {
     const zwift = new ZwiftAdapter<Message>();
     zwift.onFile({ progress: fit(T0, 600, 6000, 36), writeIntervalS: 38, fileMtimeMs: T0 }, T0 + 600_000);
     const end = zwift.onRideClosed(true, T0 + 605_000);
@@ -174,7 +174,11 @@ describe("ZwiftAdapter", () => {
     expect(zwift.onRideClosed(true, T0 + 607_000)).toBeUndefined();
     expect(zwift.tick(T0 + 660_000)).toBeUndefined();
     zwift.onRideClosed(false, T0 + 661_000);
-    expect(zwift.tick(T0 + 662_000)?.progress).toBeDefined();
+    // Another ride, or the same one: only its file says.
+    expect(zwift.tick(T0 + 662_000)).toBeUndefined();
+    const next = T0 + 660_000;
+    zwift.onFile({ progress: fit(next, 40, 300, 36), writeIntervalS: 38, fileMtimeMs: next }, next + 41_000);
+    expect(zwift.tick(next + 42_000)?.progress).toMatchObject({ rideStartMs: next, distanceM: 320 });
   });
 
   it("describes what Zwift offers", () => {

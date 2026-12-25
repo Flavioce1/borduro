@@ -137,6 +137,8 @@ export class RaceDistance {
     // A ride already over when the race started is not the one being raced.
     if (p.saved && p.rideStartMs !== this.anchorRideStartMs) return false;
     const lagS = (now - p.lastSampleMs) / 1000;
+    // Nor is one that nobody has ridden for a while: Zwift leaves its recovery copy on disk, which is read at each launch.
+    if (!p.screen && lagS >= MAX_FILE_LAG_S && p.rideStartMs !== this.anchorRideStartMs) return false;
     if (this.o.fromRideStart) this.clockRideStartMs ??= p.rideStartMs;
     if (p.screen && this.game && !this.game.screen) {
       // Anchored so far on the file of another game, whose distance has nothing to do with this one.
