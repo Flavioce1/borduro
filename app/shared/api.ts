@@ -92,6 +92,8 @@ export interface RaceJournal {
   source: string;
   /** The app ridden in, when it was not Zwift. */
   game?: GameApp;
+  /** No game was seen during the race. Absent from older journals: they read as Zwift. */
+  sensorsOnly?: boolean;
   /** Absent from journals saved before rides were coached: those are races. */
   mode?: RideMode;
   /** Target distance of a race; 0 for a ride. */

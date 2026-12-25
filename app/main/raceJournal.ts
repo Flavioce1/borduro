@@ -124,7 +124,8 @@ export function raceRecords(journals: readonly RaceJournal[]): RaceRecord[] {
     .filter((j) => (j.mode ?? "race") === "race" && j.interrupted !== true)
     .map((j) => ({
       durationS: j.summary.durationS,
-      distanceM: j.raceDistanceM,
+      // Without a game, nothing says that the distance typed was ridden.
+      distanceM: j.sensorsOnly ? 0 : j.raceDistanceM,
       minBalancePercent: j.summary.minBalancePercent,
       ...(j.bonked !== undefined && { bonked: j.bonked }),
     }));
@@ -169,9 +170,10 @@ function isNumber(value: unknown): value is number {
 
 export function isJournal(value: unknown): value is RaceJournal {
   if (!isRecord(value) || !isRecord(value.summary)) return false;
-  const { date, source, mode, raceDistanceM, summary, exchanges, alerts, bonked, note, interrupted } = value;
+  const { date, source, sensorsOnly, mode, raceDistanceM, summary, exchanges, alerts, bonked, note, interrupted } = value;
   return typeof date === "string" && Number.isFinite(Date.parse(date)) &&
     typeof source === "string" && isNumber(raceDistanceM) &&
+    (sensorsOnly === undefined || typeof sensorsOnly === "boolean") &&
     (mode === undefined || mode === "race" || mode === "ride") &&
     isNumber(summary.durationS) && isNumber(summary.minBalancePercent) && isNumber(summary.gapS) &&
     (summary.avgPower === undefined || isNumber(summary.avgPower)) &&
