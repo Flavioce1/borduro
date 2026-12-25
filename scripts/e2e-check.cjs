@@ -178,7 +178,7 @@ async function run() {
     assert.ok(await button("Try a demo"));
     await waitText("Demo · made-up race");
     await waitText("This is a demo");
-    await until(() => win.getBounds().width === 352, "floating window (demo)");
+    await until(() => win.getContentBounds().width === 352, "floating window (demo)");
     await until(() => evaluate('!!document.querySelector(".relief")'), "relief strip (demo)");
     await checkFit("demo", true);
     assert.ok(await button("Status?"));
