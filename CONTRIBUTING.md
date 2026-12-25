@@ -26,18 +26,26 @@ Voice questions need the `whisper-cli` binary that ships with the app. Build it 
 (needs CMake and a C++ compiler, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#3-local-speech-recognition-whispercpp));
 on macOS, a Homebrew `whisper-cpp` is used instead when it is installed.
 
-## README screenshots
+## Images of the documentation
 
 The images in `docs/images` are taken from the built app with a made-up rider, so no personal data ends up in them:
 
 ```bash
-npm run screenshots                       # build, then retake all the images
-node scripts/screenshots/run.mjs race     # retake one set only: start, setup, dark, share, race, relief or plan
+npm run screenshots                       # build, then retake all the images but the film
+node scripts/screenshots/run.mjs relief   # one set only: start, setup, dark, share, relief or plan
+node scripts/screenshots/run.mjs film     # the film of the demo, in real time (5 minutes, needs ffmpeg)
 ```
 
 The rides, the route log and the race journal are written to a temporary folder (see
 [`scripts/screenshots`](scripts/screenshots)), with dates relative to today so that the profile never goes stale.
-The committed images come from a 2x screen; on a 1x screen the window shots come out narrower.
+The committed images come from a 2x screen; on a 1x screen the window shots come out narrower. Without a graphics card,
+the 3D trainer of `start` and `setup` becomes a flat drawing, unless the set is run by hand after a build:
+
+```bash
+SHOT_SET=start npx electron --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist scripts/screenshots/capture.cjs
+```
+
+Never use a screenshot of a real race: it shows other riders.
 
 ## Project principles
 
