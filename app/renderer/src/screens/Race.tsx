@@ -252,7 +252,7 @@ export function Race({
   const reserve = engine.session.balancePercent;
   const title = alert ? alertTitle(alert.rule)
     : !last ? t("Coach ready") : last.refused ? t("Not enough data") : last.verdict ? verdictWord(last.verdict) : t("Analysis");
-  const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : last?.quickText);
+  const text = alert ? alert.text : last?.text ?? (last?.verdict ? withoutHeadline(last.quickText) : pending && last?.unanswered ? undefined : last?.quickText);
   const verdict = alert ? undefined : last?.verdict;
   const shownAt = alert?.atMs ?? last?.atMs;
   // Read by a screen reader: the verdict at once, then the whole sentence when it is complete, never word by word.
@@ -313,7 +313,7 @@ export function Race({
           <div className="mb-1 flex min-h-7 items-center justify-between gap-2">
             <p className="race-source">
               {!demo && (engine.game ? <GameIcon game={engine.game} size={13} /> : <Activity size={13} className="shrink-0" aria-hidden />)}
-              <span className="truncate">{source}</span>
+              <span className="leading-tight">{source}</span>
             </p>
             <div className="flex shrink-0 items-center gap-0.5">
               <Button
@@ -347,7 +347,7 @@ export function Race({
               </Button>
             </div>
           </div>
-          <div className="flex items-end justify-between gap-2">
+          <div className="race-figures flex flex-wrap items-end justify-between gap-2">
             {ride
               ? <Metric label={t("Distance")} value={doneText} unit="km" />
               : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !progress.still && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
@@ -371,7 +371,7 @@ export function Race({
             <div key={shownAt ?? 0} className={shownAt !== undefined ? "verdict-reveal" : undefined}>
               <h1 className={verdict ? "coach-verdict" : "coach-title"} data-length={title.length <= 3 ? "short" : title.length <= 6 ? "medium" : "long"}>{title}</h1>
               <p className="coach-text mt-1.5 text-[17px]/[1.3] wrap-anywhere">
-                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : engine.isTour
+                {text ? <StreamText key={alert ? `alert-${alert.atMs}` : last?.text === undefined ? "computed" : "phrased"} text={text} /> : pending ? null : engine.isTour
                   ? t("This is a demo: the rider and the race are made up, the coach is real. Try “Attack?” before and after the climb.")
                   : ride ? t("Ask a question during the ride.") : t("Ask a question during the race.")}
               </p>
@@ -654,7 +654,7 @@ function RiderRow({ rider, onInspect }: { rider: NearbyRider; onInspect: () => v
             title={t("Ask the coach how strong this rider is")}
             data-sfx="none"
           >
-            <span className="truncate">{rider.name}</span>
+            <span className="truncate" title={rider.name}>{rider.name}</span>
           </Button>
           {rider.category && <Badge size="sm">{rider.category}</Badge>}
         </div>

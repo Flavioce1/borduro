@@ -85,9 +85,10 @@ describe("a finish at the top of a long climb", () => {
     const predictions: { atMs: number; seconds: number; text: string }[] = [];
     for (const m of [footM + 200, footM + climbM / 2, footM + climbM - 1500]) {
       await live.ride(() => live.zwift.distanceM > m, look, power);
-      const { quickText } = await engine.ask("what power can I hold to the finish?");
-      const [, min, s] = /(\d+) min (\d+) s/.exec(quickText) ?? [];
-      predictions.push({ atMs: live.nowMs, seconds: Number(min) * 60 + Number(s), text: quickText });
+      // The rider hears the watts alone: the time they are worked out for is in the facts.
+      const answer = engine["prepare"]("what power can I hold to the finish?", live.nowMs, undefined);
+      if (answer.kind !== "ready" || answer.request.kind !== "hold") throw new Error("Not an answer on a power to hold.");
+      predictions.push({ atMs: live.nowMs, seconds: answer.request.facts.durationS ?? NaN, text: answer.quickText });
       expect((await engine.ask("what's ahead?")).quickText).toContain(`On a climb: ${Math.round((footM + climbM - m) / 100) / 10} km`);
     }
     await live.ride(live.untilToGo(0), look, power);

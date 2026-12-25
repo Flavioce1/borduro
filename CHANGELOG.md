@@ -264,6 +264,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Fixed
 
+- Texts that did not fit in a small window. In the race window, the distance ridden, the distance left and the time no
+  longer overlap in a long MyWhoosh race, and the source of the data ("MyWhoosh live · screen") goes to a second line
+  instead of ending in an ellipsis. In the pace plan, the estimated time no longer covers the average power, and the
+  open table no longer makes the page scroll sideways. A rider's name cut in the table is whole in its tooltip.
 - Questions that got a sure answer to something else: "8 seconds ahead, do I go?" is about closing a gap, no longer an
   attack of 8 seconds; "can I attack in 2 minutes?" is no longer judged as an attack made now; "300 W to the top?" stops
   at the top of the climb, not at the finish; "can I recover now?" is answered with the reserve and "who should I watch?"
@@ -291,8 +295,23 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - "Il te reste moins de 12 %" is refused when the reserve is 12 % below zero: "moins" alone was taken for the minus sign.
 - "Yes, bridge now and recover in the group" is refused when the answer is to wait for the reserve to refill first, and
   "saute maintenant" when it is to stay.
+- "Should I bridge?" close to the finish no longer says to wait for a better moment when there is not enough road left to
+  close the gap: the answer is no, with that reason.
+- The alert over critical power says how long the rider can hold, no longer "your reserve lasts about 60 min more" when the
+  length of the effort is the limit and not the reserve.
 - Settings: a forgotten sensor no longer shows again after leaving the screen, and a sensor connected since the app opened
   is listed at once. The summary of the first-time setup shows it too.
+- Without a language model, the answers answer the question. "How long can I hold this?" gets the time first ("About 7 min
+  at 300 W.") and "how hard can I go?" the power, no longer "Yes" or "Partly" with a time to the second. "Am I in zone 2?"
+  is a no one zone off, no longer "Partly". A free question gets the figure it asks for (heart rate, cadence, speed,
+  watts, distance or time), or hears that it cannot be answered without a model: the coach used to recite the reserve and
+  the watts, whatever was asked.
+- An answer says that the power or the heart rate is lost, and that the reserve stands still since the last watts.
+- A question that has nothing to do with the race, such as a recipe or a timer, no longer gets a decision to push.
+- After "Stop riding now", a question about pushing gets the same warning again for five minutes. The reserve, which knows
+  nothing of a chest that hurts, used to answer it with a yes.
+- "Can I do 400 W for 2 minutes?" in the last minute of a race is judged to the finish line. It got a no with a higher
+  power allowed to the finish in the same sentence.
 - The coach answers about the rider clicked in the table or named in the question, by their last name too. It gave the
   figures of another rider when a name was also a word of the question, or when two riders share a first name.
 - Questions: "drop to 200 watts", "increase my power by 30 watts" and "30 watts above my threshold" are read as the power
@@ -493,6 +512,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 - Race window: the answer is readable when only the race is in dark theme.
 - Race window: "Heart rate at your highest, ease off" stays on screen when it comes before the answer to "am I in zone 3?".
   It was read aloud and cut from the text.
+- "Reserve under 25%" no longer comes with a power to hold while the coach asks to ease off for the heart rate.
 - A ride is called a ride from its window to its review, its curves and the button for the next one: they said "race".
 - The history counts the races and the rides, no longer out of five, a goal of the first prototype.
 - Automatic start: finishing a race no longer starts another one on the same ride.
