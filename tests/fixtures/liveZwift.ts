@@ -91,6 +91,8 @@ export class LiveZwift {
   private file = "";
   /** Share of the air drag the group ahead takes off, from 0 (alone) to 1. */
   draft = 0;
+  /** The game is late to write: nothing reaches the disk until this is over, then its next write has everything. */
+  late = false;
 
   constructor(dir: string, private readonly onWrite: (file: string) => void) {
     this.activitiesDir = path.join(dir, "Zwift", "Activities");
@@ -174,6 +176,11 @@ export class LiveZwift {
     return this.physics.speedMs;
   }
 
+  /** The rider brakes for a second: coasting alone, a rider on the flat takes more than a minute to stop. */
+  brake(): void {
+    this.physics.speedMs = Math.max(0, this.physics.speedMs - 2.5);
+  }
+
   /** The rider ends the ride: the file gets its size, as a finished activity. */
   saveRide(nowMs: number): void {
     this.write(this.file, fitBytes(this.startMs as number, this.samples, false), nowMs);
@@ -221,6 +228,7 @@ export class LiveZwift {
   }
 
   private write(file: string, content: Buffer | string, nowMs: number): void {
+    if (this.late) return;
     fs.writeFileSync(file, content);
     fs.utimesSync(file, nowMs / 1000, nowMs / 1000);
     this.onWrite(file);

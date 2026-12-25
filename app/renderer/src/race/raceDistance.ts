@@ -200,6 +200,11 @@ export class RaceDistance {
     return { ...p, distanceM: p.distanceM - stillM, ...(still && { speedKmh: 0, trendSpeedKmh: 0 }) };
   }
 
+  /** Where the finish line is known to be so far, in metres from the start of the race. */
+  get lineM(): number {
+    return this.o.raceDistanceM + this.finishLine.snapshot().targetM;
+  }
+
   /** The game's ride is over, and none was begun since. */
   get rideOver(): boolean {
     return this.game?.saved === true;

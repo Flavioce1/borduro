@@ -77,8 +77,8 @@ const AUTOSAVE_TICK_MS = 1000;
 const AUTOSAVE_FAILURES_SHOWN = 2;
 /** Without a watt for this long, the rider has stopped rather than coasted a moment. */
 const STOPPED_S = 30;
-/** The game's log is read a few seconds late: a finish it holds by then is the one already reached. */
-const FINISH_LOG_LAG_S = 5;
+/** The game's own line this far past the finish already reached moves the end of the race there; closer, it is the same one. */
+const FINISH_FURTHER_M = 50;
 
 export class RaceEngine {
   readonly session: RaceSession;
@@ -126,9 +126,10 @@ export class RaceEngine {
   private stretch: RiddenStretch | undefined;
   /**
    * The end of the race, at the finish or where the rider gave it up: when (on the session's clock), whether the game
-   * itself logged the finish, and what was measured of the race until there, taken when the first power after it comes in.
+   * itself logged the finish, where the line was then known to be, and what was measured of the race until there, taken
+   * when the first power after it comes in.
    */
-  private end: { t: number; logged: boolean; race?: Pick<RaceJournal, "summary" | "trace"> } | undefined;
+  private end: { t: number; logged: boolean; lineM: number; race?: Pick<RaceJournal, "summary" | "trace"> } | undefined;
   /** The road saved before a restart, until the game's distance is known again. */
   private savedRoad: RiddenRoad | undefined;
 
@@ -200,7 +201,7 @@ export class RaceEngine {
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
     // Closed after the finish: the cool-down is still not part of the race.
     if (this.savedRoad && r.remainingM !== undefined && r.remainingM <= 0) {
-      this.end = { t: this.clock.now(), logged: true, race: { summary: journal.summary, ...(isRaceTrace(journal.trace) && { trace: journal.trace }) } };
+      this.end = { t: this.clock.now(), logged: true, lineM: this.distance.lineM, race: { summary: journal.summary, ...(isRaceTrace(journal.trace) && { trace: journal.trace }) } };
     }
     this.game = isGameApp(journal.game) ? journal.game : journal.sensorsOnly ? undefined : "zwift";
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
@@ -549,14 +550,14 @@ export class RaceEngine {
     const over = progress ? progress.remainingM <= 0 || left : this.end !== undefined;
     if (over && this.end) {
       // The distance typed can fall short of the line where the game then puts the finish: the race goes on to it.
-      const further = logged && !this.end.logged && t - this.end.t > FINISH_LOG_LAG_S;
+      const further = logged && !this.end.logged && this.distance.lineM > this.end.lineM + FINISH_FURTHER_M;
       this.end.logged ||= logged;
       if (!further) {
         if (this.stretch) this.stretch = completeStretch(this.stretch, this.distance.ridden());
         return;
       }
     }
-    this.end = over ? { t, logged } : undefined;
+    this.end = over ? { t, logged, lineM: this.distance.lineM } : undefined;
     const doneM = this.demo?.doneM();
     const stretch = this.demo ? doneM !== undefined && { distanceM: doneM } : this.distance.ridden();
     if (stretch) this.stretch = stretch;
