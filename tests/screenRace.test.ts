@@ -1,9 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SensorEvents } from "../app/renderer/src/ble/sensors";
 import { RaceEngine } from "../app/renderer/src/race/engine";
+import { connect, disconnect, liveReadings } from "../app/renderer/src/race/liveSensors";
 import type { ScreenStatus } from "../app/shared/screen";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
 import { WBalanceTracker } from "../src/engine/wBalance";
 import type { ScreenReading } from "../src/screen/tracker";
+
+/** The power meter connected to Borduro, when there is one. */
+let trainer: SensorEvents;
+vi.mock("../app/renderer/src/ble/sensors", () => ({
+  connectSensor: async (_kind: string, events: SensorEvents) => {
+    trainer = events;
+    return { name: "Trainer", disconnect: () => undefined };
+  },
+}));
 
 /** A race whose numbers are read in the game's window, about once a second, against the truth. */
 describe("the numbers of a race read on screen", () => {
@@ -11,10 +22,14 @@ describe("the numbers of a race read on screen", () => {
   let onScreen: (r: ScreenReading) => void;
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_800_000_000_000 });
+    for (const metric of ["power", "hr", "cadence"] as const) liveReadings.clear(metric);
     vi.stubGlobal("window", {
+      addEventListener: () => undefined,
       coach: {
         autosaveRace: async () => undefined,
         logSensorEvent: () => undefined,
+        expectBle: () => undefined,
+        onBleDevices: () => () => undefined,
         onCoachDelta: () => () => undefined,
         onGameProgress: () => () => undefined,
         onScreenReading: (cb: typeof onScreen) => ((onScreen = cb), () => undefined),
@@ -27,6 +42,7 @@ describe("the numbers of a race read on screen", () => {
     });
   });
   afterEach(() => {
+    disconnect("power");
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -76,6 +92,36 @@ describe("the numbers of a race read on screen", () => {
     vi.advanceTimersByTime(200);
     expect(status()).toEqual(["stale", "stale", "stale"]);
     expect(engine.onScreen(Date.now())).toBeUndefined();
+    engine.stop();
+  });
+
+  it("gives the coach the cadence of the game when the trainer sends none, and never over the trainer's", async () => {
+    await connect("power");
+    const engine = race();
+    const cadence = () => engine.readings.get("cadence", Date.now()).value;
+    trainer.onValue("power", 240);
+    onScreen(reading({ powerW: 236, cadence: 88 }));
+    expect(cadence()).toBe(88);
+    // The game's power is not read, its cadence is.
+    vi.advanceTimersByTime(6000);
+    onScreen(reading({ powerW: undefined, cadence: 91 }));
+    expect(cadence()).toBe(91);
+    // A trainer that sends a cadence, not paired with the game for it.
+    trainer.onValue("cadence", 85);
+    onScreen(reading({ powerW: 236, cadence: 0 }));
+    expect(cadence()).toBe(85);
+    engine.stop();
+  });
+
+  it("does not take the 0 of a game without a cadence sensor for a cadence", () => {
+    const engine = race();
+    const cadence = () => engine.readings.get("cadence", Date.now());
+    onScreen(reading({ powerW: 224, cadence: 0 }));
+    expect(cadence().status).toBe("missing");
+    // A game that has one: 0 is the rider who stopped pedalling.
+    onScreen(reading({ powerW: 224, cadence: 88 }));
+    onScreen(reading({ powerW: 0, cadence: 0 }));
+    expect(cadence().value).toBe(0);
     engine.stop();
   });
 });

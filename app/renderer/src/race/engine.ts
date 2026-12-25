@@ -101,8 +101,11 @@ export class RaceEngine {
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
+  private lastBleCadenceMs = 0;
   private lastScreenPowerMs = 0;
   private lastScreen: ScreenReading | undefined;
+  /** The game on screen has shown a cadence: its 0 is a rider who stopped pedalling, not a missing sensor. */
+  private cadenceOnScreen = false;
   /** The game seen so far; undefined as long as there is none, with sensors only. */
   game: GameApp | undefined;
   private lastFileRecordMs: number;
@@ -320,7 +323,7 @@ export class RaceEngine {
         } else if (metric === "hr") {
           this.lastBleHrMs = Date.now();
           this.session.addHr(value, this.clock.at(t));
-        }
+        } else this.lastBleCadenceMs = Date.now();
       }),
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
@@ -436,8 +439,9 @@ export class RaceEngine {
       this.lastScreenPowerMs = r.atMs;
       set("power", r.powerW);
       this.session.addPower(r.powerW, t, true);
-      if (r.cadence !== undefined) set("cadence", r.cadence);
     }
+    if (r.cadence) this.cadenceOnScreen = true;
+    if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) set("cadence", r.cadence);
     // 0: the game has no heart rate sensor.
     if (r.hr && r.atMs - this.lastBleHrMs > 5000) {
       set("hr", r.hr);
