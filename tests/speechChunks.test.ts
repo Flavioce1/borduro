@@ -35,10 +35,10 @@ describe("speech chunks", () => {
   });
 
   it("keeps the piece after a short opening short too, so the voice does not fall silent after its first word", () => {
-    expect(speechChunks("Oui : saute à 390 watts pendant 45 secondes, plus 8 secondes, il te restera 41 pour cent de réserve.")).toEqual([
+    expect(speechChunks("Oui : fais la jonction à 390 watts pendant 45 secondes, 8 secondes d’écart, il te restera 41 pour cent de réserve.")).toEqual([
       "Oui :",
-      "saute à 390 watts pendant 45 secondes,",
-      "plus 8 secondes, il te restera 41 pour cent de réserve.",
+      "fais la jonction à 390 watts pendant 45 secondes,",
+      "8 secondes d’écart, il te restera 41 pour cent de réserve.",
     ]);
     // Nothing to gain after a longer opening, which plays long enough.
     expect(speechChunks("À ta portée maintenant, plus 12 secondes, 260 watts, catégorie B.")).toEqual([

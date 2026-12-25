@@ -209,7 +209,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     });
     if (fr.kind !== "ready" || fr.request.kind !== "hold") throw new Error();
     expect(fr.request.facts).toMatchObject({ durationS: 1200, durationAssumed: true, maxPowerW: 263 });
-    expect(fr.quickText).toBe("Oui : jusqu'à 263 W sur 20 min, tu es à 240 W.");
+    expect(fr.quickText).toBe("Oui : jusqu’à 263 W sur 20 min, tu es à 240 W.");
   });
 
   it("turns an attack into a hold question in a ride, which has no finish", () => {
@@ -262,7 +262,7 @@ describe("prepareAnswer with the rider and the ride", () => {
     expect(r.quickText).toBe("Yes: zone 2 (endurance) at 180 W.");
     const fr = prepareAnswer("je suis bien en endurance ?", { ...base, avg3min: 240, language: "fr" });
     if (fr.kind !== "ready") throw new Error();
-    expect(fr.quickText).toBe("Non : zone 4 (seuil) à 240 W, la zone 2, c'est 138–188 W.");
+    expect(fr.quickText).toBe("Non : tu es en zone 4 (seuil), à 240 W. La zone 2, c’est 138–188 W.");
   });
 
   it("refuses a zone question without a profile, and any power question without power", () => {

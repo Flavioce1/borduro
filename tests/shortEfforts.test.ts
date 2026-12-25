@@ -49,13 +49,13 @@ describe("answers near the line and on sprints", () => {
   it("does not say yes to a sprint above anything the rider has done", () => {
     expect(ask("can I do 1500 W for 10 s?")).toBe("No: 1500 W for 10 s is too much (264 W max to the finish).");
     expect(ask("can I do 600 W for 10 s?")).toBe("Yes: you can hold 600 W for 10 s.");
-    expect(ask("je peux faire 1500 W pendant 10 s ?", { language: "fr", progress: undefined })).toBe("Non : trop juste pour 1500 W sur 10 s (737 W max).");
+    expect(ask("je peux faire 1500 W pendant 10 s ?", { language: "fr", progress: undefined })).toBe("Non : 1500 W pendant 10 s, c’est trop (737 W max).");
   });
 
   it("does not call the reserve empty when the power asked about is above the best sprint", () => {
     const question = "how long can I hold 1000 W?";
     expect(ask(question)).toBe("No: 1000 W is more than you can hold.");
-    expect(ask(question, { language: "fr" })).toBe("Non : 1000 W, c'est plus que ce que tu peux tenir.");
+    expect(ask(question, { language: "fr" })).toBe("Non : 1000 W, c’est trop.");
     expect(ask("can I attack at 1000 W?", { mode: "ride", progress: undefined })).toBe("No: 1000 W is more than you can hold.");
     expect(ask(question, { balanceJ: 0 })).toBe("No: your reserve is empty, ease off.");
   });

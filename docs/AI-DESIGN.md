@@ -503,7 +503,7 @@ with the French rules ("quatre-vingts", "deux cents", "vingt et un"); with that,
 tests below.
 
 It also reads French letter by letter in places: "watts" lost its t at the end of a sentence, "soixante" was said with
-an x, "vingt pour cent" with a k, "Partiel" with a t, and "320 W vident ta réserve" as "vidant". Whisper hides most of
+an x, "vingt pour cent" with a k, "Partiel" (now "Limite") with a t, and "320 W vident ta réserve" as "vidant". Whisper hides most of
 these, because it writes the word it expects, so the audio was read by a
 [phoneme recognizer](https://huggingface.co/Cnam-LMSSC/wav2vec2-french-phonemizer) and compared with the reference
 pronunciation. [`frenchVoice.ts`](../src/coach/frenchVoice.ts) respells those words the way they sound ("watte",
