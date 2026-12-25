@@ -585,20 +585,20 @@ export function bridgeText(f: BridgeFacts, language: Language = "en"): string {
   const gap = fmtGap(f.gapS, language);
   if (language === "fr") {
     if (f.verdict === "bridge") {
-      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (+${gap} s), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
+      return `Oui : saute à ${f.bridgePowerW} W pendant ${fmtDuration(f.bridgeSeconds)} (${gap} s d'écart), il te restera ${f.afterBridgeBalancePercent} % de réserve.`;
     }
     if (f.verdict === "wait") {
-      return `Partiel : le pont (+${gap} s) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
+      return `Partiel : le pont (${gap} s d'écart) coûterait ${f.bridgePowerW} W sur ${fmtDuration(f.bridgeSeconds)}, attends un meilleur moment.`;
     }
-    return `Non : reste dans ton groupe, boucher +${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
+    return `Non : reste dans ton groupe, boucher ${gap} s à ${f.bridgePowerW} W viderait ta réserve.`;
   }
   if (f.verdict === "bridge") {
-    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (+${gap} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
+    return `Yes: bridge at ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)} (a gap of ${gap} s), you'll keep ${f.afterBridgeBalancePercent}% reserve.`;
   }
   if (f.verdict === "wait") {
-    return `Partly: bridging (+${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
+    return `Partly: bridging (a gap of ${gap} s) would take ${f.bridgePowerW} W for ${fmtDuration(f.bridgeSeconds)}, wait for a better moment.`;
   }
-  return `No: stay in your group, closing +${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
+  return `No: stay in your group, closing ${gap} s at ${f.bridgePowerW} W would empty your reserve.`;
 }
 
 export function rivalText(f: RivalFacts, language: Language = "en"): string {
