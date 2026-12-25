@@ -23,7 +23,7 @@ import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel
 import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
-import { parsePositive } from "../format";
+import { fmtField, parsePositive } from "../format";
 import { useMessage } from "../lib/message";
 import type { SensorKind } from "../ble/sensors";
 import { configureSfx, playSfx } from "../sfx/sfx";
@@ -55,9 +55,9 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     window.coach.setupStatus().then((status) => setDefaultDir(status.activitiesDir), () => undefined);
   }, []);
   const [profileDays, setProfileDays] = useState(settings.profileDays);
-  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? String(settings.weightKg) : "");
+  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? fmtField(settings.weightKg) : "");
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
-  const [deltaText, setDeltaText] = useState(String(settings.attackDeltaW));
+  const [deltaText, setDeltaText] = useState(fmtField(settings.attackDeltaW));
   const [language, setLanguageChoice] = useState(settings.language);
   const [voiceEnabled, setVoiceEnabled] = useState(settings.voiceEnabled);
   const [voiceName, setVoiceName] = useState(settings.voiceName);
@@ -125,8 +125,8 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
     const updated = await window.coach.setSettings({ ...form, safety: 1 - margin / 100 });
     setAi(aiFieldsOf(updated));
     setSauceUrl(updated.sauceUrl);
-    setWeightText(updated.weightKg !== undefined ? String(updated.weightKg) : "");
-    setDeltaText(String(updated.attackDeltaW));
+    setWeightText(updated.weightKg !== undefined ? fmtField(updated.weightKg) : "");
+    setDeltaText(fmtField(updated.attackDeltaW));
     onSaved(updated);
     return true;
   };
@@ -185,7 +185,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
   };
 
   const applyStravaWeight = async (kg: number) => {
-    setWeightText(String(kg));
+    setWeightText(fmtField(kg));
     try {
       onSaved(await window.coach.setSettings({ weightKg: kg }));
     } catch {
@@ -337,6 +337,7 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
                   onValueChange={(value) => {
                     if (isLanguage(value)) {
                       setLanguageChoice(value);
+                      if (weight !== undefined) setWeightText(fmtField(weight, value));
                       void window.coach.setSettings({ language: value }).then(onSaved, () => undefined);
                     }
                   }}

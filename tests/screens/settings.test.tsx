@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
+import { t } from "../../app/shared/i18n";
 import { SAVED_KEY_MASK, type Settings } from "../../app/shared/settings";
 import { connectPower, openApp } from "./app";
 
@@ -81,6 +82,15 @@ describe("settings", () => {
     await app.rider.click(screen.getByRole("radio", { name: "Français" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
     expect(app.settings).toMatchObject({ theme: "dark", language: "fr" });
+  });
+
+  it("writes a weight in its field the way of the language", async () => {
+    const { rider } = await inSettings({ weightKg: 72.5 });
+    expect(field("Weight (optional)")).toHaveValue("72.5");
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    expect(screen.getByDisplayValue("72,5")).toBeVisible();
+    expect(screen.queryByText(t("Changes not saved yet.", undefined, "fr"))).toBeNull();
   });
 
   it("keeps nothing said in the former language", async () => {

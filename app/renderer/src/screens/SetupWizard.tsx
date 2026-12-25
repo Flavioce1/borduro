@@ -20,7 +20,7 @@ import { VoicePicker } from "../components/VoicePicker";
 import { DEFAULT_NEURAL_VOICE, modelMB, neuralVoice, statusFor, voiceForLanguage } from "../../../shared/neuralVoice";
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
-import { fmtDecimal, parsePositive } from "../format";
+import { fmtDecimal, fmtField, parsePositive } from "../format";
 import { playSfx } from "../sfx/sfx";
 
 type StepId = "language" | "zwift" | "profile" | "strava" | "sensors" | "coach" | "voice" | "race" | "summary";
@@ -304,7 +304,7 @@ function ZwiftStep({ status, onRefresh }: { status?: SetupStatus; onRefresh: () 
 }
 
 function ProfileStep({ settings, save, onSaver }: StepProps) {
-  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? String(settings.weightKg) : "");
+  const [weightText, setWeightText] = useState(settings.weightKg !== undefined ? fmtField(settings.weightKg) : "");
   const [marginText, setMarginText] = useState(String(Math.round((1 - settings.safety) * 100)));
   const [profileDays, setProfileDays] = useState(settings.profileDays);
   const [checked, setChecked] = useState(false);

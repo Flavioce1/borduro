@@ -49,7 +49,7 @@ export function rankVoices<T extends VoiceInfo>(voices: readonly T[], language: 
   return voices
     .map((voice) => ({ voice, score: voiceScore(voice, language) }))
     .filter(({ score }) => score > -Infinity)
-    .sort((a, b) => b.score - a.score || a.voice.name.localeCompare(b.voice.name))
+    .sort((a, b) => b.score - a.score || a.voice.name.localeCompare(b.voice.name, language))
     .map(({ voice }) => voice);
 }
 
