@@ -224,6 +224,8 @@ export function Race({
   const doneM = ride || otherGame ? engine.doneM() : undefined;
   const doneText = doneM === undefined ? "—" : screen?.distanceM !== undefined ? fmtFixed(doneM / 1000, screen.distanceDecimals ?? 1) : `${otherGame ? "≈ " : ""}${fmtKm(doneM)}`;
   const finished = progress?.finished === true;
+  // Without the game's distance, the one left is worked out from the last speed; without any speed, it stays as typed.
+  const estimated = !progress?.still && (progress?.estimated === true || (otherGame && screen?.distanceM === undefined));
   // Past the finish line, the strip stays as it was: the road beyond is not part of the race.
   const lastRelief = useRef<Relief | undefined>(undefined);
   if (!finished) {
@@ -246,7 +248,8 @@ export function Race({
   const shown = (sensor: Reading, value: number | undefined): Reading => (value ? { status: "ok", value } : sensor);
   const hr = shown(readings.hr, screen?.hr);
   const cadence = shown(readings.cadence, screen?.cadence);
-  const speed = engine.liveSpeedKmh();
+  // Read on screen, the speed is that of now or unknown: the engine's own would be an older one, or an average.
+  const speed = otherGame ? undefined : engine.liveSpeedKmh();
   const powerNow = screen?.powerW ?? power.value;
   const avg30 = power.status === "ok" ? engine.session.average(30) : undefined;
   const avg5m = power.status === "ok" ? engine.session.average(300) : undefined;
@@ -351,7 +354,7 @@ export function Race({
           <div className="flex items-end justify-between gap-2">
             {ride
               ? <Metric label={t("Distance")} value={doneText} unit="km" />
-              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${progress.estimated && !progress.still && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
+              : <Metric label={finished ? t("Finish line crossed") : t("Remaining")} value={progress ? `${estimated && !finished ? "≈ " : ""}${fmtKm(progress.remainingM)}` : "—"} unit="km" />}
             {!ride && doneM !== undefined && <Metric label={t("Distance")} value={doneText} unit="km" />}
             <Metric className="text-right" label={t("Time")} value={fmtClock(engine.elapsedS())} />
           </div>

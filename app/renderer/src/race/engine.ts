@@ -264,7 +264,8 @@ export class RaceEngine {
     const now = Date.now();
     if (this.game !== "zwift") {
       const game = GAME_NAMES[this.game];
-      return this.onScreen(now) ? t("{game} live · screen", { game }) : t("{game} live", { game });
+      if (this.onScreen(now)) return t("{game} live · screen", { game });
+      return this.lastScreen ? t("{game} · not read", { game }) : t("{game} live", { game });
     }
     if (now - this.lastBlePowerMs <= 5000) return t("Zwift live");
     if (now - this.lastSaucePowerMs <= 8000) return t("Zwift live · Sauce");
