@@ -47,7 +47,8 @@ token `dev-token`). CI builds the image and asks it a question this way on every
 
 ## 2. Packaging the application (macOS & Windows)
 
-Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlements.mac.plist`.
+Configuration in `electron-builder.yml`, macOS entitlements in `build/entitlements.mac.plist`. The reasons that macOS
+shows with each permission request are in `extendInfo` (English) and `build/fr.lproj/InfoPlist.strings` (French).
 
 - **Check the bundle locally:** `npm run pack` (builds `dist/` without creating an installer).
 - **macOS installers (`.dmg`, one per architecture):** `npm run dist:mac`
@@ -144,8 +145,8 @@ There is no Apple Developer certificate yet, so the macOS app is signed ad hoc (
 - An ad hoc signature names no developer: macOS still stops a copy downloaded with a browser the first time. The rider
   opens it from System Settings → Privacy & Security → **Open Anyway**. Without a signature on the whole app, macOS
   says instead that the app is "damaged" and offers no way to open it.
-- `scripts/check-mac-app.sh` runs in CI: it checks the signature of the app inside each `.dmg`, then starts it. It does
-  not replace a try with a browser download on a second Mac.
+- `scripts/check-mac-app.sh` runs in CI: it checks the signature of the app inside each `.dmg` and its permission
+  requests in French, then starts it. It does not replace a try with a browser download on a second Mac.
 - macOS ties a permission to the signature, and an ad hoc signature changes with each build. After **every update** the
   rider must allow Screen Recording again (needed only to read Rouvy or MyWhoosh), often by removing Borduro from the
   list and adding it back. A Developer ID certificate, the same from one version to the next, would end this.
