@@ -677,6 +677,8 @@
 
   .race-header { padding: 10px 16px 11px; }
   .race-header .metric-value { font-size: 38px; }
+  /* Remaining, ridden and time on one row: "≈ 142,3 km", "≈ 118,7 km" and "10:59:59" fit at 352 px, and wrap below. */
+  .race-figures:has(> :nth-child(3)) .metric-value { font-size: clamp(21px, 7.6vw, 28px); }
   /* Read from the saddle, about a meter away: the figures that decide are the largest. */
   .race-key .metric-value { font-size: 42px; }
   .race-shell .metric-label { font-size: 13.5px; }
