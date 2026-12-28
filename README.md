@@ -127,7 +127,8 @@ What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was t
 | --- | --- |
 | Install and use the app | [INSTALL.md](docs/INSTALL.md), [USER-GUIDE.md](docs/USER-GUIDE.md), [GAMES.md](docs/GAMES.md) |
 | See how the AI works and how it is measured | [AI-DESIGN.md](docs/AI-DESIGN.md), [EVALUATION.md](docs/EVALUATION.md), [COACH-MODELS.md](docs/COACH-MODELS.md), [PHYSIOLOGY.md](docs/PHYSIOLOGY.md) |
-| Know what leaves your computer | [LEGAL.md](docs/LEGAL.md), [SECURITY.md](SECURITY.md) |
+| Know what it is for, and what it refuses to be | [PRODUCT.md](docs/PRODUCT.md) |
+| Know what leaves your computer | [LEGAL.md](docs/LEGAL.md), [security principles](docs/SECURITY.md) |
 | Host the server, build the installers | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Change the code | [CONTRIBUTING.md](CONTRIBUTING.md), [DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) |
 

@@ -221,6 +221,25 @@ async function run() {
     assert.ok(await button("Build my profile"));
     await waitText("Critical power");
     await checkFit("start", true);
+    // The same window leaves a smaller page on Windows: 16 px go to its borders, 39 px to its title bar. Checked here too,
+    // in both languages, since the check on Windows itself only starts once the installers are built.
+    const normal = win.getBounds();
+    win.setContentSize(1044, 751);
+    await until(() => evaluate("innerWidth === 1044 && innerHeight === 751"), "page size of Windows");
+    await checkFit("start at the size of Windows", true);
+    assert.ok(await button("Settings"));
+    assert.ok(await button("Français"));
+    await waitText("Réglages");
+    assert.ok(await button("Départ"));
+    await waitText("Puissance critique");
+    await checkFit("start in French at the size of Windows", true);
+    assert.ok(await button("Réglages"));
+    assert.ok(await button("English"));
+    await waitText("Appearance and racing");
+    assert.ok(await button("Start"));
+    await waitText("Critical power");
+    win.setBounds(normal);
+    await until(() => win.getBounds().width === 1060, "size restored (start)");
 
     // 2. Profile + SVG power curve
     assert.ok(await button("View profile"));

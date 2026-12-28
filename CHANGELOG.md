@@ -266,6 +266,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Fixed
 
+- On Windows in French, the start screen no longer scrolls by 39 px when a Zwift route is detected: two sentences took a
+  second line. The end-to-end test now checks this screen at the size of Windows, in both languages.
 - Texts that did not fit in a small window. In the race window, the distance ridden, the distance left and the time no
   longer overlap in a long MyWhoosh race, and the source of the data ("MyWhoosh live · screen") goes to a second line
   instead of ending in an ellipsis. In the pace plan, the estimated time no longer covers the average power, and the

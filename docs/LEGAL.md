@@ -40,7 +40,7 @@ This document sets out the data protection principles and the usage limits of Bo
 - **Bluetooth sensors:** open standard profiles (Cycling Power 0x1818, Fitness Machine 0x1826, Heart Rate 0x180D), **read-only** (no resistance command is ever sent). Borduro subscribes to the trainer's Fitness Machine Status notifications to read the grade the game sends it; it never writes the control point, so it never takes control of the trainer.
 - **Rivals (phase 4, optional):**
   - On by default; **Settings → Live rivals** turns it off.
-  - Live reading only: the list of riders is kept in memory during the race and cleared when it stops.
+  - Live reading only: the list of riders is read while Borduro is open and Sauce for Zwift runs, before and after the race too. Only the latest list is kept, in memory; it is gone when Borduro closes or the option is turned off.
   - When the rider asks about someone nearby, the coach's answer is saved in the race journal with the figures it gives (gap, power, W/kg, heart rate). The name is not: a question that holds it is saved with "the rider" in its place.
   - No name of a rival read by Borduro is sent to the server or to the language model (`riderLabel: "Rider ahead"`). For a question about a rival, their figures (gap, power, W/kg, heart rate, effort as a share of their threshold, category, racing score, threshold in W/kg, best 5 minutes) are sent without a name.
   - Before using rival reading, check compliance with the current terms of use of the virtual cycling platform in use.

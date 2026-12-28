@@ -14,6 +14,8 @@ Please do not open a public issue. Report it privately through GitHub:
 Include what you found, the steps to reproduce it, and its impact. You will get a first answer within 7 days.
 Once a fix is released, you will be credited in the advisory unless you prefer otherwise.
 
+How the app and the server are protected, and what is known to be left open: [docs/SECURITY.md](docs/SECURITY.md).
+
 ## Scope
 
 In scope:
