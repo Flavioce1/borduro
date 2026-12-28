@@ -71,7 +71,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Zwift ride in progress · {km} km ridden": "Sortie Zwift en cours · déjà {km} km",
   "Zwift route detected": "Parcours Zwift détecté",
   "about {km} km": "environ {km} km",
-  "{m} m climbing": "{m} m de D+",
+  "{m} m climbing": "{m} m D+",
   "Course from your earlier rides: {brief}": "Parcours d’après tes sorties : {brief}",
   "{n} climb": "{n} montée",
   "{n} climbs": "{n} montées",
@@ -88,7 +88,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Session": "Séance",
   "Ride": "Sortie",
   "No finish line: the coach talks time, intensity and zones.": "Sans ligne d’arrivée : le coach parle durée, intensité et zones.",
-  "A finish line: the coach manages your reserve to it.": "Avec une ligne d’arrivée : le coach t’aide à gérer ta réserve jusqu’au bout.",
+  "A finish line: the coach manages your reserve to it.": "Avec une arrivée : le coach t’aide à gérer ta réserve.",
   "No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.":
     "Aucun jeu détecté sur cet ordinateur : la distance ne se décomptera pas. Ouvre ton jeu, ou choisis « Sortie ».",
   "{game} is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.":

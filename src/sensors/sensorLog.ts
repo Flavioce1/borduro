@@ -9,7 +9,7 @@
  *
  * Privacy: device ids and names are the rider's own hardware; no position, no other rider, nothing leaves the computer.
  */
-import { LIMITS, LiveReadings, type Metric, type ReadingStatus } from "./liveReadings";
+import { LiveReadings, type Metric, type ReadingStatus } from "./liveReadings";
 
 export type SensorKind = "power" | "hr";
 
@@ -296,9 +296,6 @@ export class SensorEventShaper {
     });
   }
 }
-
-/** Staleness limit of a metric, for the report. */
-export const staleLimitMs = (metric: Metric): number => LIMITS[metric].staleMs;
 
 const MAX_TEXT = 200;
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

@@ -87,7 +87,7 @@ describe("a race read on the screen of another game", () => {
 
   it.each([
     ["en", "A finish line: the coach manages your reserve to it.", "MyWhoosh is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.", "Show its numbers"],
-    ["fr", "Avec une ligne d’arrivée : le coach t’aide à gérer ta réserve jusqu’au bout.", "MyWhoosh n’est pas lu : la distance ne se décomptera pas. Choisis « Afficher ses chiffres », ou « Sortie ».", "Afficher ses chiffres"],
+    ["fr", "Avec une arrivée : le coach t’aide à gérer ta réserve.", "MyWhoosh n’est pas lu : la distance ne se décomptera pas. Choisis « Afficher ses chiffres », ou « Sortie ».", "Afficher ses chiffres"],
   ] as const)("promises a finish only once the game is read (%s)", async (language, finishLine, notRead, read) => {
     const { rider, send } = await withGame({ language, readGameScreen: false });
     await send("onScreenStatus", { game: "mywhoosh", state: "idle" });

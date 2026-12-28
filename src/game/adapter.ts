@@ -40,13 +40,11 @@ export interface GameCapabilities {
   courseProfile: Capability;
   /** The event: race or ride, its distance, its laps. */
   event: Capability;
-  /** Riders nearby. Never stored: kept in memory during the race only. */
+  /** Riders nearby. Never stored: only the latest list is kept, in memory. */
   ridersNearby: Capability;
   /** Finished rides, for the power profile. */
   rideHistory: Capability;
 }
-
-export type CapabilityName = keyof GameCapabilities;
 
 /** Best quality a capability can reach (its first source), or "none". */
 export function bestQuality(capability: Capability): Quality {
