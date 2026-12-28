@@ -50,7 +50,8 @@ Never use a screenshot of a real race: it shows other riders.
 
 ## Project principles
 
-These rules keep the coach trustworthy. Pull requests that break them will be asked to change.
+These rules keep the coach trustworthy. Pull requests that break them will be asked to change. What the product is for is in
+[docs/PRODUCT.md](docs/PRODUCT.md), and the security rules, with the test of each, in [docs/SECURITY.md](docs/SECURITY.md).
 
 1. **The code computes, the model phrases.** Every number in an answer must come from deterministic code. Never ask
    the language model to compute, estimate or invent a value.

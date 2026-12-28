@@ -35,7 +35,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx --no-install install-electron
+      - name: Fetch Electron (its download has no retry of its own)
+        shell: bash
+        run: for wait in 10 30 0; do npx --no-install install-electron && exit 0; sleep $wait; done; exit 1
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -69,7 +71,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx --no-install install-electron
+      - name: Fetch Electron (its download has no retry of its own)
+        shell: bash
+        run: for wait in 10 30 0; do npx --no-install install-electron && exit 0; sleep $wait; done; exit 1
       - run: npm run build
       # The runner does not allow Chromium's own sandbox; the app keeps it everywhere else.
       - run: xvfb-run -a node scripts/run-e2e.mjs --no-sandbox
@@ -126,7 +130,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx --no-install install-electron
+      - name: Fetch Electron (its download has no retry of its own)
+        shell: bash
+        run: for wait in 10 30 0; do npx --no-install install-electron && exit 0; sleep $wait; done; exit 1
       # whisper.cpp takes a few minutes to compile: reuse the binaries until the pinned version or the build
       # flags change (both live in scripts/whisper). The build script also checks its own fingerprint.
       - name: Cache whisper-cli
