@@ -20,6 +20,7 @@ import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
 import { imageFileName, pngBytes } from "./shareImage";
 import { RaceWindow } from "./raceWindow";
+import { removeScreenReaderFolder } from "./screenReaderFolder";
 import { endPendingRace, isRaceInProgress, pendingRace, RaceInProgressStore, resumeRace, saveInterrupted } from "./raceInProgress";
 import { buildRiderFacts } from "../../src/coach/rider";
 import { buildProgress } from "../../src/history/progress";
@@ -961,6 +962,7 @@ void app.whenReady().then(async () => {
     dialog.showErrorBox("Borduro", `${t("Some of your data could not be erased. Close the programs that use these files, then delete them yourself:")}\n\n${notErased.join("\n")}`);
   }
   void removeLeftRecordings();
+  void removeScreenReaderFolder(app.getPath("userData"));
   await removeUnfinishedWrites([app.getPath("userData"), raceDir(), importedFitsDir()]);
   try {
     await loadStores();
