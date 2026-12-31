@@ -27,12 +27,13 @@ export const STRAVA_OFF: StravaStatusMessage = {
   connected: false, clientId: "", hasClientSecret: false, rides: 0, ridesWithPower: 0, pending: 0, recent: [], weekKm: 0, weekHours: 0,
 };
 
-/** What the main process answers after an import of this many rides, or when it refused the only file chosen. */
-export const importOf = (rides: number): FitImportResult => ({
+/** What the main process answers after an import: rides added, already there, and refused (one when nothing else). */
+export const importOf = (rides: number, known = 0, refused = rides + known > 0 ? 0 : 1): FitImportResult => ({
   imported: Array.from({ length: rides }, (_, i) => ({
-    hash: String(i).padStart(64, "0"), startMs: Date.UTC(2026, 2, 14 + i), durationS: 3600, hasPower: false, warnings: [], summary: undefined,
+    hash: String(i).padStart(64, "0"), startMs: Date.UTC(2026, 2, 14 + i), elapsedS: 3600, hasPower: false, warnings: [], summary: undefined,
   })),
-  refused: rides > 0 ? [] : [{ file: "activity.fit", reason: "unreadable" }],
+  alreadyImported: Array.from({ length: known }, (_, i) => `known-${i}.fit`),
+  refused: Array.from({ length: refused }, (_, i) => ({ file: `damaged-${i}.fit`, reason: "unreadable" })),
 });
 
 /** A race already in the history. */
@@ -128,7 +129,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
       return withMaskedKeys(settings);
     }),
     chooseFolder: async () => undefined,
-    importFitFiles: async () => ({ imported: [], refused: [] }),
+    importFitFiles: async () => ({ imported: [], alreadyImported: [], refused: [] }),
     setupStatus: async () => ({ activitiesDir: "/Users/rider/Zwift/Activities", exists: true, refused: false, rides: 12 }),
     checkCoach: vi.fn(async () => ({ ok: true, message: "Server reachable, token accepted." })),
     listAiModels: async () => [],

@@ -488,7 +488,7 @@ ipcMain.handle("fits:import", async (event): Promise<FitImportResult> => {
     filters: [{ name: t("FIT files"), extensions: ["fit"] }],
   };
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-  if (r.canceled) return { imported: [], refused: [] };
+  if (r.canceled) return { imported: [], alreadyImported: [], refused: [] };
   const result = await importFitFiles(r.filePaths, importedFitsDir());
   if (result.imported.length > 0) profileCache = undefined;
   return result;

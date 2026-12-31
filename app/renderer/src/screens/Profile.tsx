@@ -12,6 +12,7 @@ import { ProgressPanel } from "../components/ProgressPanel";
 import { fmtTypedDay } from "../components/TypedBests";
 import { fmtInt, fmtWindow } from "../format";
 import { axisStep } from "../lib/axis";
+import { importMessage } from "../lib/importNotice";
 import { useWidth } from "../lib/useWidth";
 
 /** Fixed number of decimals, in the current language ("12.4" or "12,4"). */
@@ -38,13 +39,9 @@ export function Profile({
   const importFits = async () => {
     setImportNotice("");
     try {
-      const { imported, refused } = await window.coach.importFitFiles();
-      if (imported.length > 0) {
-        setImportNotice(tn(imported.length, "{n} .fit file imported.", "{n} .fit files imported."));
-        onProfileReload?.();
-      } else if (refused.length > 0) {
-        setImportNotice(t("Could not import these .fit files."));
-      }
+      const result = await window.coach.importFitFiles();
+      setImportNotice(importMessage(result, t("Could not import these .fit files.")));
+      if (result.imported.length > 0) onProfileReload?.();
     } catch {
       setImportNotice(t("Could not import these .fit files."));
     }

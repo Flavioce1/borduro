@@ -42,9 +42,10 @@ describe("import of .fit files", () => {
   it("stores a ride under the SHA-256 of its bytes, once whatever its name", async () => {
     const content = ride();
     const files = [await save("activity.fit", content), await save("morning.FIT", content)];
-    const { imported, refused } = await importFitFiles(files, importDir);
+    const { imported, alreadyImported, refused } = await importFitFiles(files, importDir);
     expect(imported.map((r) => `${r.hash}.fit`)).toEqual([stored(content)]);
-    expect(refused).toEqual([{ file: "morning.FIT", reason: "already-imported" }]);
+    expect(alreadyImported).toEqual(["morning.FIT"]);
+    expect(refused).toEqual([]);
     expect(await names()).toEqual([stored(content)]);
     expect(await fs.readFile(path.join(importDir, stored(content)))).toEqual(content);
   });
@@ -53,7 +54,7 @@ describe("import of .fit files", () => {
     const content = ride();
     await importOne(content);
     const before = await fs.stat(path.join(importDir, stored(content)));
-    expect(await importOne(content)).toEqual({ imported: [], refused: [{ file: "activity.fit", reason: "already-imported" }] });
+    expect(await importOne(content)).toEqual({ imported: [], alreadyImported: ["activity.fit"], refused: [] });
     expect(await names()).toEqual([stored(content)]);
     expect((await fs.stat(path.join(importDir, stored(content)))).mtimeMs).toBe(before.mtimeMs);
   });
@@ -90,7 +91,7 @@ describe("import of .fit files", () => {
     expect(await names()).toEqual([]);
   });
 
-  it("reads the start and duration in the session message, or in the records without one", async () => {
+  it("measures the elapsed time in the records of every file, and reads the start and timer in the session message if any", async () => {
     const powers = steady(60);
     const session = { startS: START_S - 5, elapsedS: 90, timerS: 70 };
     const [withSession, without, wrongClock] = [
@@ -98,15 +99,16 @@ describe("import of .fit files", () => {
       await importOne(exportedRide({ startS: START_S, powers })),
       await importOne(exportedRide({ startS: START_S, powers, session: { ...session, startS: 631_065_610 } })),
     ];
-    expect(withSession.imported[0]).toMatchObject({ startMs: (START_S - 5) * 1000, durationS: 70, hasPower: true, warnings: [] });
-    expect(without.imported[0]).toMatchObject({ startMs: START_S * 1000, durationS: 59, hasPower: true, warnings: [] });
+    expect(withSession.imported[0]).toMatchObject({ startMs: (START_S - 5) * 1000, elapsedS: 59, timerS: 70, hasPower: true, warnings: [] });
+    expect(without.imported[0]).toMatchObject({ startMs: START_S * 1000, elapsedS: 59, hasPower: true, warnings: [] });
+    expect(without.imported[0]).not.toHaveProperty("timerS");
     expect(without.imported[0]?.summary).toMatchObject({ startMs: START_S * 1000, durationS: 60, avgPowerW: 200 });
-    expect(wrongClock.imported[0]).toMatchObject({ startMs: START_S * 1000, durationS: 70 });
+    expect(wrongClock.imported[0]).toMatchObject({ startMs: START_S * 1000, elapsedS: 59, timerS: 70 });
   });
 
   it("imports a ride without power", async () => {
     const { imported } = await importOne(exportedRide({ startS: START_S, powers: Array.from({ length: 60 }, () => undefined) }));
-    expect(imported).toMatchObject([{ startMs: START_S * 1000, durationS: 59, hasPower: false, warnings: [] }]);
+    expect(imported).toMatchObject([{ startMs: START_S * 1000, elapsedS: 59, hasPower: false, warnings: [] }]);
     expect(imported[0]?.summary).toBeUndefined();
   });
 

@@ -47,9 +47,28 @@ describe("power profile", () => {
     const { rider } = await onProfile({}, { importFitFiles: async () => importOf(rides) });
     const importButton = screen.getByRole("button", { name: "Import .fit (Garmin / Strava)" });
     await rider.click(importButton);
-    expect(await screen.findByText("1 .fit file imported.")).toBeVisible();
+    expect(await screen.findByText("1 ride added.")).toBeVisible();
     rides = 0;
     await rider.click(importButton);
     expect(await screen.findByText("Could not import these .fit files.")).toBeVisible();
+  });
+
+  it("does not take rides already imported for an error", async () => {
+    let answer = importOf(0, 2);
+    const { rider } = await onProfile({}, { importFitFiles: async () => answer });
+    const importButton = screen.getByRole("button", { name: "Import .fit (Garmin / Strava)" });
+    await rider.click(importButton);
+    expect(await screen.findByText("2 rides already in Borduro.")).toBeVisible();
+    expect(screen.queryByText(/Could not import/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    answer = importOf(3, 2);
+    await rider.click(importButton);
+    expect(await screen.findByText("3 rides added, 2 already in Borduro.")).toBeVisible();
+
+    // A real refusal is still told, next to the ride that was there.
+    answer = importOf(0, 1, 1);
+    await rider.click(importButton);
+    expect(await screen.findByText("1 ride already in Borduro. Could not import these .fit files.")).toBeVisible();
   });
 });

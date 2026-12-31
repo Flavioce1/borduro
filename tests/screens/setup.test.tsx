@@ -210,6 +210,16 @@ describe("first-time setup", () => {
     expect(await screen.findByText(/^Borduro is not allowed to read this folder/)).toBeVisible();
     await rider.click(button("Import .fit (Garmin / Strava)"));
     expect(await screen.findByText("Could not import these .fit files.")).toBeVisible();
+    expect(screen.getByRole("alert")).toBeVisible();
+  });
+
+  it("does not take rides already imported for an error", async () => {
+    const { rider } = await firstLaunch({}, { importFitFiles: async () => importOf(0, 2) });
+    await rider.click(jump("Zwift rides"));
+    await rider.click(button("Import .fit (Garmin / Strava)"));
+    expect(await screen.findByText("2 rides already in Borduro.")).toBeVisible();
+    expect(screen.queryByText(/Could not import/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("needs no AI: nothing to fill in, nothing to test, and the summary says so", async () => {

@@ -19,10 +19,11 @@ import { StravaPanel } from "../components/StravaPanel";
 import { TypedBestsField, useTypedBests } from "../components/TypedBests";
 import { VoicePicker } from "../components/VoicePicker";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
-import { isLanguage, LANGUAGES, t, tn } from "../../../shared/i18n";
+import { isLanguage, LANGUAGES, t } from "../../../shared/i18n";
 import type { Settings } from "../../../shared/settings";
 import { PageHeading, StravaMark, ZwiftMark } from "../components/Shell";
 import { fmtField, parsePositive } from "../format";
+import { importMessage } from "../lib/importNotice";
 import { useMessage } from "../lib/message";
 import type { SensorKind } from "../ble/sensors";
 import { configureSfx, playSfx } from "../sfx/sfx";
@@ -200,13 +201,10 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
 
   const importFits = async () => {
     try {
-      const { imported, refused } = await window.coach.importFitFiles();
-      if (imported.length > 0) {
-        setMessage(tn(imported.length, "{n} .fit file imported into your profile.", "{n} .fit files imported into your profile."));
-        onProfileReload?.();
-      } else if (refused.length > 0) {
-        setMessage(t("Could not import the .fit files."));
-      }
+      const result = await window.coach.importFitFiles();
+      const outcome = importMessage(result, t("Could not import the .fit files."));
+      if (outcome) setMessage(outcome);
+      if (result.imported.length > 0) onProfileReload?.();
     } catch {
       setMessage(t("Could not import the .fit files."));
     }

@@ -25,7 +25,7 @@ export async function storeRide(importDir: string, content: Buffer): Promise<boo
   return true;
 }
 
-async function importFile(src: string, importDir: string): Promise<ImportedRide | ImportRefusal["reason"]> {
+async function importFile(src: string, importDir: string): Promise<ImportedRide | "already-imported" | ImportRefusal["reason"]> {
   if (!isFitName(src)) return "extension";
   const stat = await fs.stat(src);
   if (!stat.isFile()) return "unreadable";
@@ -49,7 +49,8 @@ async function importFile(src: string, importDir: string): Promise<ImportedRide 
   return {
     hash: hashOf(content),
     startMs: ride.startMs,
-    durationS: ride.durationS,
+    elapsedS: ride.elapsedS,
+    ...(ride.timerS !== undefined && { timerS: ride.timerS }),
     hasPower: ride.samples.length > 0,
     warnings: hasValidCrc(content) ? [] : ["crc"],
     summary,
@@ -58,14 +59,15 @@ async function importFile(src: string, importDir: string): Promise<ImportedRide 
 
 /** Checks external .fit files (Garmin Connect, Strava export...), then copies the good ones into the import folder. */
 export async function importFitFiles(filePaths: readonly string[], importDir: string): Promise<FitImportResult> {
-  const result: FitImportResult = { imported: [], refused: [] };
+  const result: FitImportResult = { imported: [], alreadyImported: [], refused: [] };
   for (const src of filePaths) {
     const answer = await importFile(src, importDir).catch((error: unknown) => {
       // The file cannot be opened, or its copy cannot be written: the others still get their chance.
       console.error("Ride not imported:", error);
       return "unreadable" as const;
     });
-    if (typeof answer === "string") result.refused.push({ file: path.basename(src), reason: answer });
+    if (answer === "already-imported") result.alreadyImported.push(path.basename(src));
+    else if (typeof answer === "string") result.refused.push({ file: path.basename(src), reason: answer });
     else result.imported.push(answer);
   }
   return result;

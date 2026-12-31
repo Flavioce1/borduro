@@ -31,7 +31,10 @@ export interface ImportedRide {
   /** SHA-256 of the file, which also names it among the imported rides. */
   hash: string;
   startMs: number;
-  durationS: number;
+  /** From the first record to the last, pauses included. */
+  elapsedS: number;
+  /** Pauses left out, as the device counted it. Absent when the file does not say. */
+  timerS?: number;
   hasPower: boolean;
   /** `crc`: the checksum of the file is wrong or missing, so a part of it may be damaged. */
   warnings: "crc"[];
@@ -43,12 +46,14 @@ export interface ImportRefusal {
   /** Name of the file chosen, without its folder. */
   file: string;
   /** `unreadable` also stands for a file that could not be opened or copied. */
-  reason: "extension" | "too-heavy" | "unreadable" | "no-records" | "already-imported";
+  reason: "extension" | "too-heavy" | "unreadable" | "no-records";
 }
 
-/** One answer per file chosen, each list in the order chosen; both are empty when the rider cancels. */
+/** One answer per file chosen, each list in the order chosen; all are empty when the rider cancels. */
 export interface FitImportResult {
   imported: ImportedRide[];
+  /** Name of each file whose content is already stored, without its folder. Nothing went wrong with these. */
+  alreadyImported: string[];
   refused: ImportRefusal[];
 }
 

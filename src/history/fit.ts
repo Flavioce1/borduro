@@ -17,7 +17,6 @@ interface RawSession {
   start_time?: Date | string;
   /** Seconds, pauses left out. */
   total_timer_time?: number;
-  total_elapsed_time?: number;
 }
 
 /**
@@ -177,16 +176,18 @@ export async function parseFitDetailed(
 
 export interface FitRide {
   startMs: number;
-  /** Without the pauses when a session message gives it, else from the first record to the last. */
-  durationS: number;
+  /** From the first record to the last, pauses included. */
+  elapsedS: number;
+  /** Pauses left out, when the session message gives it. */
+  timerS?: number;
   /** The first record: the samples are timed from it. */
   recordsStartMs: number;
   samples: Sample[];
 }
 
 /**
- * A whole ride file, with the start and duration of its session message when it has a believable one: not every
- * exporter writes it, and a device can write it with a wrong clock. Undefined when no record has a time.
+ * A whole ride file, with the start and timer of its session message when they are believable: not every
+ * exporter writes one, and a device can write it with a wrong clock. Undefined when no record has a time.
  */
 export async function parseFitRide(buffer: Buffer | ArrayBuffer): Promise<FitRide | undefined> {
   const { records, sessions } = await decodeFit(buffer);
@@ -196,13 +197,11 @@ export async function parseFitRide(buffer: Buffer | ArrayBuffer): Promise<FitRid
 
   // A file can hold several sessions, one after the other.
   const sessionStartMs = sessions.reduce((start, s) => Math.min(start, timeOf(s.start_time)), Infinity);
-  const sessionS = sessions.reduce((sum, s) => {
-    const seconds = s.total_timer_time ?? s.total_elapsed_time;
-    return sum + (typeof seconds === "number" ? seconds : NaN);
-  }, 0);
+  const timerS = sessions.reduce((sum, s) => sum + (typeof s.total_timer_time === "number" ? s.total_timer_time : NaN), 0);
   return {
     startMs: Math.abs(sessionStartMs - recordsStartMs) <= MAX_FROM_MIDDLE_MS ? sessionStartMs : recordsStartMs,
-    durationS: sessionS > 0 && sessionS * 1000 <= 2 * MAX_FROM_MIDDLE_MS ? sessionS : (recordsEndMs - recordsStartMs) / 1000,
+    elapsedS: (recordsEndMs - recordsStartMs) / 1000,
+    ...(timerS > 0 && timerS * 1000 <= 2 * MAX_FROM_MIDDLE_MS && { timerS }),
     recordsStartMs,
     samples: recordsToSamples(records),
   };

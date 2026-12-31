@@ -60,10 +60,18 @@ describe("settings", () => {
     let rides = 2;
     const { rider } = await inSettings({}, { importFitFiles: async () => importOf(rides) });
     await rider.click(button("Import"));
-    expect(await screen.findByText("2 .fit files imported into your profile.")).toBeVisible();
+    expect(await screen.findByText("2 rides added.")).toBeVisible();
     rides = 0;
     await rider.click(button("Import"));
     expect(await screen.findByText("Could not import the .fit files.")).toBeVisible();
+  });
+
+  it("does not take rides already imported for an error", async () => {
+    const { rider } = await inSettings({}, { importFitFiles: async () => importOf(0, 2) });
+    await rider.click(button("Import"));
+    expect(await screen.findByText("2 rides already in Borduro.")).toBeVisible();
+    expect(screen.queryByText(/Could not import/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says its version and its license, and opens the licenses of what it contains", async () => {
