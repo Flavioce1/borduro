@@ -1,14 +1,12 @@
 import { z } from "zod";
 import { fitCriticalPower, profileDoubt, type CriticalPowerModel } from "../../../src/engine/criticalPower";
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../../src/engine/powerCurve";
-import { profileFromCurve } from "../../../src/profile";
+import { DEFAULT_SAFETY, profileFromCurve } from "../../../src/profile";
 import { fileError, isFileError, readRide, type FileError, type Ride } from "./rideFile";
 
 export const MAX_FILES = 200;
 /** 5 s, 1 min, 5 min, 20 min and 60 min. */
 const EFFORTS_S = [5, 60, 300, 1200, 3600];
-/** The app's default safety margin (5 %): the plugin does not read the rider's settings. */
-const SAFETY = 0.95;
 
 const curveOf = ({ ride }: Ride, windows: readonly number[]) => powerCurve(toPerSecondPower(ride.samples), windows);
 
@@ -80,7 +78,8 @@ async function criticalPower(paths: readonly string[]) {
   };
   let model: CriticalPowerModel;
   try {
-    model = fitCriticalPower(profileFromCurve(curve, { safety: SAFETY }));
+    // The app's default margin: the plugin does not read the rider's settings.
+    model = fitCriticalPower(profileFromCurve(curve, { safety: DEFAULT_SAFETY }));
   } catch {
     return {
       status: "not_enough_data",
@@ -93,7 +92,7 @@ async function criticalPower(paths: readonly string[]) {
     status: "ok",
     critical_power_w: Math.round(model.cp),
     w_prime_j: Math.round(model.wPrime),
-    safety_factor: SAFETY,
+    safety_factor: DEFAULT_SAFETY,
     ...(doubt && { doubt: { reason: doubt, message: DOUBTS[doubt] } }),
     ...common,
   };
@@ -176,7 +175,8 @@ export const TOOLS: readonly Tool[] = [
       title: "Estimate critical power",
       description:
         "Critical power (W) and W′ (J) from the best 5 and 20 minutes across one or several .fit rides. Like the Borduro app " +
-        "by default, both efforts are first lowered by 5 % (`safety_factor`); `best_5min_w` and `best_20min_w` are as ridden. " +
+        `by default, both efforts are first lowered by ${Math.round((1 - DEFAULT_SAFETY) * 100)} % (\`safety_factor\`); ` +
+        "`best_5min_w` and `best_20min_w` are as ridden. " +
         "Answers `not_enough_data` when the rides do not allow it. `doubt` says when an effort was probably not all-out. Give " +
         `the rides of the last weeks or months: old ones describe an older form. ${EACH_FILE}${LOCAL}`,
     },

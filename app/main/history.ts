@@ -4,7 +4,7 @@ import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/crit
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
 import { isRecordingFit, parseFit, parseFitDetailed } from "../../src/history/fit";
 import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
-import { profileFromCurve } from "../../src/profile";
+import { DEFAULT_SAFETY, profileFromCurve } from "../../src/profile";
 import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
 import type { AthleteProfile, Sample } from "../../src/types";
 import { t, tn } from "../shared/i18n";
@@ -178,11 +178,11 @@ function rideStartMs(ride: RideInfo, imported: boolean, recordedMs: number | und
 /** Computes the profile (best efforts and critical power) from local rides, with caching and error tolerance. */
 export async function computeProfile(
   dir: string,
-  safetyOrOptions: number | ComputeProfileOptions = 0.95,
+  safetyOrOptions: number | ComputeProfileOptions = DEFAULT_SAFETY,
 ): Promise<ProfileResult> {
   const opts: ComputeProfileOptions =
     typeof safetyOrOptions === "number" ? { safety: safetyOrOptions } : safetyOrOptions;
-  const safety = opts.safety ?? 0.95;
+  const safety = opts.safety ?? DEFAULT_SAFETY;
   const windowDays = opts.windowDays ?? 0;
   const nowMs = opts.nowMs ?? Date.now();
 

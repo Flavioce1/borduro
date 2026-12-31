@@ -8,6 +8,7 @@ import { MAX_FILES, TOOLS } from "../plugins/grok/src/tools";
 import { bestAverage, toPerSecondPower } from "../src/engine/powerCurve";
 import { MAX_FIT_BYTES, parseFitDetailed } from "../src/history/fit";
 import { rideStatsFromSamples } from "../src/history/rideStats";
+import { DEFAULT_SAFETY } from "../src/profile";
 import { exportedRide, fitFile, tooHeavy, type ExportedRide } from "./fixtures/fitFile";
 
 const START_S = Date.UTC(2026, 10, 20, 18) / 1000;
@@ -178,6 +179,14 @@ describe("estimate_critical_power", () => {
       best_20min_w: 290,
       errors: [],
     });
+  });
+
+  it("states and applies the default margin it shares with the app", async () => {
+    const file = await save("rides/ride.fit", ride());
+    const percent = Math.round((1 - DEFAULT_SAFETY) * 100);
+    expect(toolNamed("estimate_critical_power").description).toContain(`lowered by ${percent} %`);
+    expect((await appProfile()).safety).toBe(DEFAULT_SAFETY);
+    expect((await call("estimate_critical_power", { paths: [file] })).answer.safety_factor).toBe(DEFAULT_SAFETY);
   });
 
   it.each([

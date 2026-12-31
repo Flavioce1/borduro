@@ -36778,7 +36778,8 @@ function mergeCurves(curves) {
 }
 
 // src/profile.ts
-function profileFromCurve(curve, { safety = 0.95, extra = {} } = {}) {
+var DEFAULT_SAFETY = 0.95;
+function profileFromCurve(curve, { safety = DEFAULT_SAFETY, extra = {} } = {}) {
   if (!(safety > 0.5 && safety <= 1)) throw new Error("The safety factor must be between 0.5 and 1.");
   const at = (s) => curve.find((p) => p.windowS === s)?.watts;
   const p5 = Math.max(at(300) ?? 0, extra.best5min ?? 0);
@@ -56832,7 +56833,6 @@ async function readRide(path) {
 // plugins/grok/src/tools.ts
 var MAX_FILES = 200;
 var EFFORTS_S = [5, 60, 300, 1200, 3600];
-var SAFETY = 0.95;
 var curveOf = ({ ride }, windows) => powerCurve(toPerSecondPower(ride.samples), windows);
 function figures(read) {
   const { path, ride, stats, warnings } = read;
@@ -56896,7 +56896,7 @@ async function criticalPower(paths) {
   };
   let model;
   try {
-    model = fitCriticalPower(profileFromCurve(curve, { safety: SAFETY }));
+    model = fitCriticalPower(profileFromCurve(curve, { safety: DEFAULT_SAFETY }));
   } catch {
     return {
       status: "not_enough_data",
@@ -56909,7 +56909,7 @@ async function criticalPower(paths) {
     status: "ok",
     critical_power_w: Math.round(model.cp),
     w_prime_j: Math.round(model.wPrime),
-    safety_factor: SAFETY,
+    safety_factor: DEFAULT_SAFETY,
     ...doubt && { doubt: { reason: doubt, message: DOUBTS[doubt] } },
     ...common
   };
@@ -56954,7 +56954,7 @@ var TOOLS = [
     {
       name: "estimate_critical_power",
       title: "Estimate critical power",
-      description: `Critical power (W) and W′ (J) from the best 5 and 20 minutes across one or several .fit rides. Like the Borduro app by default, both efforts are first lowered by 5 % (\`safety_factor\`); \`best_5min_w\` and \`best_20min_w\` are as ridden. Answers \`not_enough_data\` when the rides do not allow it. \`doubt\` says when an effort was probably not all-out. Give the rides of the last weeks or months: old ones describe an older form. ${EACH_FILE}${LOCAL}`
+      description: `Critical power (W) and W′ (J) from the best 5 and 20 minutes across one or several .fit rides. Like the Borduro app by default, both efforts are first lowered by ${Math.round((1 - DEFAULT_SAFETY) * 100)} % (\`safety_factor\`); \`best_5min_w\` and \`best_20min_w\` are as ridden. Answers \`not_enough_data\` when the rides do not allow it. \`doubt\` says when an effort was probably not all-out. Give the rides of the last weeks or months: old ones describe an older form. ${EACH_FILE}${LOCAL}`
     },
     { paths: pathsSchema },
     ({ paths }) => criticalPower(paths)
