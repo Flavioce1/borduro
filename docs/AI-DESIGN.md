@@ -640,8 +640,8 @@ means writing one more `AlertRule` and adding it to `defaultAlertRules()`; a uni
   error 1.3 m, 95th percentile 15 m; the code has changed since. If the game stops logging positions, the distance keeps moving at the recent
   speed, marked "≈", for up to 15 minutes, unless the game was closed or the rider has not pedalled for 30 s. Speed
   comes from positions 8 s apart, so it lags the game by a few seconds (median error 1.4 km/h).
-- **Games without live data.** Rouvy's and MyWhoosh's numbers can be read on screen ([GAMES.md](GAMES.md)). For any
-  other game that shares no live distance (or no game at all), the sensors-only
+- **Games without live data.** Only Zwift gives a live distance ([GAMES.md](GAMES.md)). Next to any other game,
+  Rouvy and MyWhoosh included, or with no game at all, the sensors-only
   layer estimates speed and distance from power with a road-cycling model, on the grade the trainer reports if it
   does (untested), else on a flat road ([`src/game/sensorsOnly.ts`](../src/game/sensorsOnly.ts)). It is labelled
   as an estimate everywhere and is not fed to the decision engine yet. On a synthetic Zwift-like ride the default

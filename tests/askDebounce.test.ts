@@ -29,9 +29,8 @@ describe("RaceEngine.ask repeat guard", () => {
         autosaveRace: vi.fn().mockResolvedValue(undefined),
         onCoachDelta: () => () => undefined,
         onGameProgress: () => () => undefined,
-        onScreenReading: () => () => undefined,
-        onScreenStatus: () => () => undefined,
-        screenStatus: async () => ({ state: "idle" }),
+        onGameStatus: () => () => undefined,
+        gameStatus: async () => ({}),
         onRivals: (cb: (snap: RivalsSnapshot) => void) => {
           emitRivals = cb;
           return () => {

@@ -10,7 +10,7 @@ Everything the app does, screen by screen. To see the coach at work first, with 
 | [Race or ride, and the pace plan](#race-or-ride) | [The coach speaks first](#the-coach-speaks-first) | [Your data](#your-data) |
 
 Options: [coach AI](#coach-ai) · [voices](#voices) · [handlebar remote](#handlebar-remote) ·
-[Rouvy and MyWhoosh](GAMES.md#rouvy-and-mywhoosh) · [Strava](#connect-strava) · [language](#language) ·
+[Strava](#connect-strava) · [language](#language) ·
 [sound, motion and 3D](#sound-motion-and-3d)
 
 ## The demo
@@ -30,7 +30,7 @@ sensors, coach AI (optional), voice, race options, then a summary. Everything ca
 A race needs a power profile. It comes from your rides with power, at least one of them 20 minutes long: from Zwift, from
 Strava, or `.fit` files you import in the step **Zwift rides**. No ride to give, or none long enough? Type your best
 average power over 5 and over 20 minutes in the step **Your profile**. A race then needs a source of power to start: a
-sensor, a ride open in Zwift, or [Rouvy or MyWhoosh read on screen](GAMES.md#rouvy-and-mywhoosh).
+sensor, or a ride open in Zwift.
 
 Sensors use the standard Bluetooth profiles: Cycling Power, Fitness Machine (read only: Borduro never controls the
 trainer) and Heart Rate. A sensor that drops out is reconnected by itself.
@@ -59,9 +59,10 @@ flat out, then 20 minutes flat out on another day or after a real rest.
 <img src="images/prepare.jpg" alt="Start screen: the 3D home trainer with the power profile, the Zwift route, the sensors, race or ride, and the target distance" width="560">
 
 A **race** has a finish line and a target distance. A **ride** has neither, and its own questions: *"how hard can I keep
-going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*. With a home trainer and no game on this computer,
+going?"*, *"am I in the right zone?"*, *"how long can I hold this?"*. With a home trainer and no Zwift on this computer,
 nothing counts the distance down: the start screen says so, and a ride suits better
-([sensors only](GAMES.md#sensors-only)).
+([sensors only](GAMES.md#sensors-only)). The same goes next to another game, such as
+[Rouvy or MyWhoosh](GAMES.md#rouvy-and-mywhoosh).
 
 On a Zwift route you have ridden before, the start screen sums up the course and proposes a **pace plan**: watts for
 each climb, descent and flat stretch, an estimated time, and the reserve expected along the way. It is computed without
@@ -79,7 +80,7 @@ and speed. It has not been tried over a game in full screen yet: if you do not s
 Borduro does not know, the strip is simply not there.
 
 The distance left can be corrected by hand, and the screen stays awake. **Settings → Auto-start when you ride** (off by
-default) opens the window as soon as a ride is detected in your game. If Borduro stops during a race, it offers to resume
+default) opens the window as soon as a ride is detected in Zwift. If Borduro stops during a race, it offers to resume
 it for 10 minutes, or up to 4 hours while Zwift still records the same ride. After that, the race goes to **History** as
 interrupted. The window works with a screen reader and with the system's "more contrast" setting.
 

@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 // Three parts: "main" (Node, windows and files), "preload" (secure bridge),
 // "renderer" (the React UI). The computation engine (src/) is shared.
-// The main part has a utility process entry for each voice engine and for the reader of the game's screen.
+// The main part has a utility process entry for each voice engine.
 
 // Each part lists the packages built into it, for scripts/licenses.mjs. The list stays out of the installers.
 const license = { fileName: "licenses.json" };
@@ -22,7 +22,6 @@ export default defineConfig({
           neuralVoiceWorker: resolve("app/main/neuralVoiceWorker.ts"),
           pocketVoiceWorker: resolve("app/main/pocketVoiceWorker.ts"),
           parakeetWorker: resolve("app/main/parakeetWorker.ts"),
-          screenWorker: resolve("app/main/screenWorker.ts"),
         },
       },
     },

@@ -31,7 +31,6 @@ function journal(random: Random, startedAtMs: number): RaceJournal {
   return {
     date: new Date(startedAtMs).toISOString(),
     source: "sensors",
-    ...(random.chance(0.3) && { game: "rouvy" as const }),
     ...(random.chance(0.5) && { mode: "ride" as const }),
     raceDistanceM: random.pick([0, 1000, 30_000.5]),
     summary: { durationS: random.int(0, 90_000), avgPower: random.int(0, 500), minBalancePercent: random.int(-1500, 100), gapS: random.int(0, 100) },

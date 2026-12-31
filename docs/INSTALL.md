@@ -34,7 +34,6 @@ Borduro downloads these later, only when you ask, and shows the size first. They
 | Speech model | 60 MB | Asking questions out loud |
 | Larger speech model | 672 MB | Hears questions better, above all in French, if you choose it in Settings |
 | Pocket voice | about 120 MB per language | Another voice, if you choose it in Settings |
-| Number reader | 13 MB | Only for Rouvy and MyWhoosh |
 
 ## Check the download (optional)
 
@@ -92,7 +91,6 @@ Each request comes when Borduro needs it. You can change your answer in **Privac
 | Documents folder, listed in **Files & Folders** (*Fichiers et dossiers*) | First start | Reading the rides that Zwift keeps there |
 | **Bluetooth** | You connect the first sensor | Power, heart rate, cadence |
 | **Microphone** | You press **Test the microphone** in the setup, or ask your first question out loud | The question, transcribed on your Mac |
-| **Screen & System Audio Recording** (*Enregistrement de l'écran et des sons du système*) | Only if you turn on **Show the same numbers as the game** for Rouvy or MyWhoosh | Reading the numbers in the game's window |
 | **Accessibility** (*Accessibilité*) | Only if you give a media key of a handlebar remote to Borduro | Receiving that key |
 
 ## Windows
@@ -155,8 +153,7 @@ Your settings, races and keys stay. If you want a copy first: **Settings → You
   - the warning of the first time, with the same steps;
   - a request for your Mac password, before the window shows, to use `borduro Safe Storage`. This is where macOS keeps
     the key that protects your API keys and Strava connection. If you refuse, Borduro opens but cannot read them;
-  - the permissions again. For Rouvy and MyWhoosh, remove Borduro from the list **Screen & System Audio Recording**, add
-    it again, then restart Borduro.
+  - the permissions again.
 - **Windows:** run the new installer. If Borduro is open, it offers to close it, and a race under way can be resumed.
   With the portable version, replace the file with the new one.
 
@@ -180,7 +177,7 @@ below: it still holds the voices and the speech model.
 - The installed and the portable versions for Windows use the same data.
 - **Settings → Your data → Save backup** puts your races, imported rides and preferences in one file, to take to another
   computer. It leaves out API keys and Strava. The file is not encrypted: keep it somewhere private.
-- Your Zwift, Rouvy and MyWhoosh files are never changed.
+- Your Zwift files are never changed.
 
 ## Troubleshooting
 
@@ -192,10 +189,9 @@ below: it still holds the voices and the speech model.
 | "No server answered at this address" after **Save and test** | "Borduro server" is for people who run their own. Choose **No AI** in **Who phrases the answers**: the coach works without one |
 | "No sensor found" or "The sensor did not answer" | Turn the pedals or put the strap on. Check that no other app, phone or bike computer is connected to the sensor: some accept one connection only. Then press **Connect** again |
 | "Borduro is not allowed to use Bluetooth" (macOS) | Allow Borduro in **Privacy & Security → Bluetooth**, then restart Borduro |
-| Rouvy or MyWhoosh numbers gone after an update (macOS) | See [Update](#update): remove Borduro from the list, add it again, restart |
 | "The speech engine could not start" | Install Borduro again. On Windows, check that your antivirus does not block `whisper-cli.exe` |
 | "This computer's processor is too old for voice questions" | It has no AVX2. Ask with the buttons or the keyboard |
-| The voice, the speech model or the number reader cannot be downloaded | Check your Internet connection and the free space on the disk, then press the button under the message. The coach works meanwhile: a system voice speaks, and you ask with the buttons or the keyboard. These files come from Hugging Face (`huggingface.co` and `hf.co`), which some networks block |
+| The voice or the speech model cannot be downloaded | Check your Internet connection and the free space on the disk, then press the button under the message. The coach works meanwhile: a system voice speaks, and you ask with the buttons or the keyboard. These files come from Hugging Face (`huggingface.co` and `hf.co`), which some networks block |
 | The check says "no file was verified" | The installer and `SHA256SUMS.txt` must both be in Downloads, under their original names (no `(1)`) |
 
 Something else, or a screen that does not match this guide? The macOS and Windows warnings are described from Apple's

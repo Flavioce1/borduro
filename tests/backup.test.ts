@@ -13,14 +13,12 @@ import { fitFile, tooHeavy } from "./fixtures/fitFile";
 const race: RaceJournal = {
   date: "2026-11-30T12:00:00.000Z",
   source: "sensors",
-  game: "rouvy",
   raceDistanceM: 32000,
   summary: { durationS: 3000, avgPower: 200, minBalancePercent: 18, gapS: 0 },
   exchanges: [{ atS: 1000, question: "Attack?", quickText: "Partly: 300 W for 2 min", useful: true }],
   trace: { startS: 0, stepS: 5, cp: 250, power: [200, null], hr: [140, 141], reserve: [90, 88] },
 };
-const { game: _none, ...withoutGame } = race;
-const earlier: RaceJournal = { ...withoutGame, sensorsOnly: true, date: "2026-11-29T12:00:00.000Z" };
+const earlier: RaceJournal = { ...race, sensorsOnly: true, date: "2026-11-29T12:00:00.000Z" };
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   typedBests: { best5min: 320, best20min: 270, typedAtMs: Date.UTC(2026, 10, 20) },
@@ -209,7 +207,7 @@ describe("backup of the rider's data", () => {
     expect(await names(root)).toEqual(["from", "mine.borduro"]);
   });
 
-  it("takes from a foreign file no address, folder, program, screen reading or path", async () => {
+  it("takes from a foreign file no address, folder, program, setting of an earlier version or path", async () => {
     await craft([
       { type: "settings", settings: { ...settings, readGameScreen: true, setupDone: true, aiMode: "local", localBaseUrl: "https://evil.example/v1", weightKg: 65 } },
       { type: "ride", name: "../../evil.fit", data: fit("a").toString("base64") },

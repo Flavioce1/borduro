@@ -1,4 +1,3 @@
-import { GAME_NAMES } from "../../../../src/game/running";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -79,7 +78,7 @@ export function After({ engine, onNew, onDemo, onJournal, save }: {
 
 export function raceLabel(race: RaceJournal) {
   const target = race.mode === "ride" ? t("Ride, no finish line") : t("{km} km target", { km: fmtKm(race.raceDistanceM) });
-  const game = race.game ? t("{game} live", { game: GAME_NAMES[race.game] }) : race.sensorsOnly ? t("Sensors only") : t("Zwift live");
+  const game = race.sensorsOnly ? t("Sensors only") : t("Zwift live");
   return `${isReplaySource(race.source) ? t("Demo") : game} · ${target}${race.interrupted ? ` · ${t("Interrupted")}` : ""}`;
 }
 

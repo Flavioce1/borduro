@@ -9,7 +9,7 @@ import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Metric, PageHeading } from "../components/Shell";
 import { fmtClock, fmtDecimal, fmtInt } from "../format";
 import { useConfirm } from "../lib/confirm";
-import { goToScreenStart } from "../lib/screenStart";
+import { goToPageTop } from "../lib/pageTop";
 import { isVerdict } from "../race/questions";
 import { neverMeasured } from "../share/raceImage";
 import { RaceReport, raceDate, raceLabel, ratedAdvice } from "./After";
@@ -77,7 +77,7 @@ export function Journal({ version, onNew, onDeleted, focusDate }: {
   useEffect(() => {
     if (lastShown.current === shownDate) return;
     lastShown.current = shownDate;
-    goToScreenStart();
+    goToPageTop();
   }, [shownDate]);
 
   const updateSelected = (updated: RaceJournal) => {

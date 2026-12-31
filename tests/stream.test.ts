@@ -352,9 +352,8 @@ describe("RaceEngine partial answer replacement", () => {
         };
       },
       onGameProgress: () => () => undefined,
-      onScreenReading: () => () => undefined,
-      onScreenStatus: () => () => undefined,
-      screenStatus: async () => ({ state: "idle" }),
+      onGameStatus: () => () => undefined,
+      gameStatus: async () => ({}),
       onRivals: () => () => undefined,
       onCourse: () => () => undefined,
       getLiveGame: async () => ({}),

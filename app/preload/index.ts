@@ -1,8 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage, WhisperStatusMessage } from "../shared/api";
+import type { BleDeviceChoice, CoachApi, CourseMessage, GameProgressMessage, GameStatus, WhisperStatusMessage } from "../shared/api";
 import type { VoiceStatus } from "../shared/neuralVoice";
-import type { GameIconUrls, ScreenCaptureRequest, ScreenReading, ScreenStatus } from "../shared/screen";
 import type { ShortcutFailure } from "../shared/shortcuts";
 
 /** Subscribes a callback to a channel and returns an unsubscribe function. */
@@ -41,17 +40,8 @@ const api: CoachApi = {
   restoreData: () => ipcRenderer.invoke("data:restore"),
   eraseData: () => ipcRenderer.invoke("data:erase"),
   onGameProgress: (cb) => listen<GameProgressMessage>("game:progress", cb),
-  gameIcons: () => ipcRenderer.invoke("game:icons"),
-  onGameIcons: (cb) => listen<GameIconUrls>("game:icons-changed", cb),
-  screenStatus: () => ipcRenderer.invoke("screen:status"),
-  onScreenStatus: (cb) => listen<ScreenStatus>("screen:status-changed", cb),
-  downloadScreenReader: () => ipcRenderer.invoke("screen:download"),
-  allowScreenReading: (step) => ipcRenderer.invoke("screen:allow", step),
-  onScreenCapture: (cb) => listen<ScreenCaptureRequest | undefined>("screen:capture", cb),
-  sendScreenFrame: (frame) => ipcRenderer.send("screen:frame", frame),
-  screenCaptureEnded: () => ipcRenderer.send("screen:ended"),
-  onScreenReading: (cb) => listen<ScreenReading>("screen:reading", cb),
-  showScreenTrials: () => ipcRenderer.invoke("screen:show-trials"),
+  gameStatus: () => ipcRenderer.invoke("game:status"),
+  onGameStatus: (cb) => listen<GameStatus>("game:status-changed", cb),
   showLicenses: () => ipcRenderer.invoke("app:show-licenses"),
   onRivals: (cb) => listen<RivalsSnapshot>("rivals:update", cb),
   onZwiftRoute: (cb) => listen("game:route", cb),

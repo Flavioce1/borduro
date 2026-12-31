@@ -107,7 +107,7 @@ export async function listRaces(dir: string): Promise<RaceJournal[]> {
     files.filter((file) => file.isFile() && file.name.endsWith(".json")).map(async ({ name }) => {
       try {
         const value: unknown = JSON.parse(await fs.readFile(path.join(dir, name), "utf8"));
-        return isJournal(value) && !isReplaySource(value.source) ? withReadableDrawings(value) : undefined;
+        return isJournal(value) && !isReplaySource(value.source) ? cleanJournal(value) : undefined;
       } catch {
         return undefined;
       }
@@ -130,8 +130,8 @@ export function raceRecords(journals: readonly RaceJournal[]): RaceRecord[] {
     .filter((j) => (j.mode ?? "race") === "race" && j.interrupted !== true && !givenUp(j))
     .map((j) => ({
       durationS: j.summary.durationS,
-      // Without a game, nothing says that the distance typed was ridden.
-      distanceM: j.sensorsOnly ? 0 : j.raceDistanceM,
+      // Without a game nor a road, nothing says that the distance typed was ridden.
+      distanceM: j.sensorsOnly && !j.road ? 0 : j.raceDistanceM,
       minBalancePercent: j.summary.minBalancePercent,
       ...(j.bonked !== undefined && { bonked: j.bonked }),
     }));
@@ -160,9 +160,18 @@ export async function deleteRace(dir: string, date: string): Promise<boolean> {
   return removed;
 }
 
-/** Damaged curves or a damaged road are left out; the rest of the race stays readable. */
-export function withReadableDrawings(journal: RaceJournal): RaceJournal {
-  const { trace, road, ...rest } = journal;
+/**
+ * Earlier versions followed other games than Zwift and named them in the journal. Such a race reads as one ridden with
+ * sensors only: without that mark, it would pass for a Zwift race.
+ */
+export function withoutOtherGame(journal: RaceJournal): RaceJournal {
+  const { game, ...race }: RaceJournal & { game?: unknown } = journal;
+  return { ...race, ...(game !== undefined && game !== "zwift" && { sensorsOnly: true }) };
+}
+
+/** Damaged curves or a damaged road are left out, like a game no longer followed; the rest of the race stays readable. */
+export function cleanJournal(journal: RaceJournal): RaceJournal {
+  const { trace, road, ...rest } = withoutOtherGame(journal);
   return { ...rest, ...(isRaceTrace(trace) && { trace }), ...(isRiddenRoad(road) && { road }) };
 }
 
