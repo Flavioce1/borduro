@@ -12,7 +12,7 @@ import type { RiderFacts } from "../../src/coach/rider";
 import type { GameApp } from "../../src/game/running";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import { LiveZwift, type SimRoute } from "./liveZwift";
-import { MemoryDisk, type AsyncCall } from "./memoryDisk";
+import { MemoryDisk } from "./memoryDisk";
 import { sensorLinks } from "./sensorLinks";
 
 export const MODEL = { cp: 250, wPrime: 20_000 };
@@ -41,6 +41,8 @@ export function expectFinishAtTheLine(seen: Followed): void {
   expect(delayS).toBeGreaterThanOrEqual(0);
   expect(delayS).toBeLessThanOrEqual(3);
 }
+
+type AsyncCall = (...args: unknown[]) => Promise<unknown>;
 
 interface WatchedFile {
   file: string;
@@ -91,9 +93,8 @@ export class LiveRace {
   constructor(startMs: number, options: { disk?: "real" | "memory" } = {}) {
     vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     vi.setSystemTime(startMs);
-    const memory = options.disk === "memory" ? new MemoryDisk(this.dir) : undefined;
-    memory?.install();
-    this.trackIo(memory);
+    if (options.disk === "memory") new MemoryDisk(this.dir).install();
+    this.trackIo();
     this.zwift = new LiveZwift(this.dir, (file) => this.written(file));
     vi.spyOn(fs, "watchFile").mockImplementation(((file: string, options: { interval: number }, listener: WatchedFile["listener"]) => {
       this.files.add({ file, intervalS: options.interval / 1000, seenMs: this.mtimeMs(file), listener });
@@ -333,15 +334,17 @@ export class LiveRace {
     }
   }
 
-  private trackIo(memory: MemoryDisk | undefined): void {
+  private trackIo(): void {
     const io = fs.promises as unknown as Record<string, AsyncCall>;
     for (const name of ["readFile", "readdir", "stat", "access", "open", "rename", "rm", "mkdir", "writeFile"]) {
-      const real = (io[name] as AsyncCall).bind(fs.promises);
-      const inMemory = memory?.promises[name];
+      const current = io[name] as AsyncCall;
+      // Spying twice gives the same spy: the answers of the disk in memory have to be taken out of it first.
+      const inMemory = vi.isMockFunction(current) ? (current.getMockImplementation() as AsyncCall | undefined) : undefined;
+      const answer = (inMemory ?? (current as AsyncCall)).bind(fs.promises);
       vi.spyOn(io, name).mockImplementation(async (...args) => {
         this.pendingIo += 1;
         try {
-          const result = await (inMemory && memory?.holds(args[0]) ? inMemory(...args) : real(...args));
+          const result = await answer(...args);
           return name === "open" ? this.trackHandle(result as fs.promises.FileHandle) : result;
         } finally {
           this.pendingIo -= 1;
