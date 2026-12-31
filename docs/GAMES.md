@@ -24,7 +24,7 @@ Protocols and results, ride by ride: [FIELD-TESTS.md](FIELD-TESTS.md).
 
 ## Zwift
 
-Read from the files it writes ([`src/game/zwift.ts`](../src/game/zwift.ts)), never on screen.
+Read from the files it writes ([`src/game/zwift.ts`](../src/game/zwift.ts)).
 
 The game records the ride in a dated activity file every ~40 seconds, with a header that only becomes valid once the
 ride is saved; Borduro reads it while it grows. Between two writes, the distance advances with the rider positions the

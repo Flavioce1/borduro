@@ -46,7 +46,7 @@ This document sets out the data protection principles and the usage limits of Bo
 
 - **Games:**
   - **Rouvy and MyWhoosh:** they offer no public live data API, and their terms of use forbid automated data extraction, so Borduro reads nothing from them. Riders can still use it next to them with their own sensors only; a `.FIT` file import after the ride is planned.
-  - **Zwift is not read on screen.** Its terms forbid data extraction by any application without authorization; Borduro reads only the ride and log files that Zwift writes on the rider's computer.
+  - **Zwift:** its terms forbid data extraction by any application without authorization. Borduro reads the game only through the ride and log files that Zwift writes on the rider's computer.
 
 - **Strava (optional):**
   - Uses the rider's **own** Strava API application (client ID and secret entered in the app); no Borduro credentials exist or ship with the code.
