@@ -200,10 +200,12 @@ export function SettingsScreen({ settings, onSaved, onProfileReload, onDiagnosti
 
   const importFits = async () => {
     try {
-      const { imported } = await window.coach.importFitFiles();
-      if (imported > 0) {
-        setMessage(tn(imported, "{n} .fit file imported into your profile.", "{n} .fit files imported into your profile."));
+      const { imported, refused } = await window.coach.importFitFiles();
+      if (imported.length > 0) {
+        setMessage(tn(imported.length, "{n} .fit file imported into your profile.", "{n} .fit files imported into your profile."));
         onProfileReload?.();
+      } else if (refused.length > 0) {
+        setMessage(t("Could not import the .fit files."));
       }
     } catch {
       setMessage(t("Could not import the .fit files."));

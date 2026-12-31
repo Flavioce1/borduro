@@ -38,10 +38,12 @@ export function Profile({
   const importFits = async () => {
     setImportNotice("");
     try {
-      const { imported } = await window.coach.importFitFiles();
-      if (imported > 0) {
-        setImportNotice(tn(imported, "{n} .fit file imported.", "{n} .fit files imported."));
+      const { imported, refused } = await window.coach.importFitFiles();
+      if (imported.length > 0) {
+        setImportNotice(tn(imported.length, "{n} .fit file imported.", "{n} .fit files imported."));
         onProfileReload?.();
+      } else if (refused.length > 0) {
+        setImportNotice(t("Could not import these .fit files."));
       }
     } catch {
       setImportNotice(t("Could not import these .fit files."));

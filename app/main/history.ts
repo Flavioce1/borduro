@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fitCriticalPower, type CriticalPowerModel } from "../../src/engine/criticalPower";
 import { mergeCurves, powerCurve, toPerSecondPower, type PowerCurvePoint } from "../../src/engine/powerCurve";
-import { checkFitWeight, isRecordingFit, parseFit, parseFitDetailed } from "../../src/history/fit";
+import { isRecordingFit, parseFit, parseFitDetailed } from "../../src/history/fit";
 import { rideStatsFromSamples, type RideStats } from "../../src/history/rideStats";
 import { profileFromCurve } from "../../src/profile";
 import { stravaRideStats, withoutLocalDuplicates, type StravaRide } from "../../src/strava/activities";
@@ -118,8 +118,11 @@ interface CacheEntry {
   statsV?: number;
 }
 
-/** To raise when the aggregates are computed differently: the files are then read once more. 2: pauses left out of NP. */
-const STATS_VERSION = 2;
+/**
+ * To raise when the aggregates are computed differently: the files are then read once more. 2: pauses left out of NP.
+ * 3: power within the limits of the sensors.
+ */
+const STATS_VERSION = 3;
 
 type CurveCache = Record<string, CacheEntry>;
 
@@ -305,37 +308,6 @@ export async function computeProfile(
 
   const result = buildFrom(parsed, opts.typedBests);
   return { ...result, safety, skipped, windowDays: 0, usedAllHistory: false, rideStats };
-}
-
-/**
- * Where to copy an imported file. Exports often share one name ("activity.fit"): a different ride gets a number
- * instead of replacing the first one; the same file imported again keeps its place.
- */
-export async function importDestination(src: string, importDir: string, content: Buffer): Promise<string> {
-  const { name, ext } = path.parse(src);
-  for (let n = 1; ; n++) {
-    const dest = path.join(importDir, n === 1 ? `${name}${ext}` : `${name} (${n})${ext}`);
-    const existing = await fs.promises.readFile(dest).catch(() => undefined);
-    if (!existing || existing.equals(content)) return dest;
-  }
-}
-
-/** Copies external .fit files (Garmin Connect, Strava export...) into the local import folder. */
-export async function importFitFiles(filePaths: readonly string[], importDir: string): Promise<number> {
-  await fs.promises.mkdir(importDir, { recursive: true });
-  let count = 0;
-  for (const src of filePaths) {
-    if (!src.toLowerCase().endsWith(".fit")) continue;
-    try {
-      const content = await fs.promises.readFile(src);
-      checkFitWeight(content);
-      await fs.promises.copyFile(src, await importDestination(src, importDir, content));
-      count += 1;
-    } catch {
-      // Skip inaccessible files, and those too heavy to be a ride.
-    }
-  }
-  return count;
 }
 
 /** Loads a recorded ride (the hidden demo of the automated UI test). */

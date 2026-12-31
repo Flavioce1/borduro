@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -33,6 +34,8 @@ const settings: Settings = {
 };
 const heavy = tooHeavy(fitFile([{ atS: 1_764_000_000, distanceM: 0, power: 200 }], false));
 const fit = (text: string) => Buffer.concat([Buffer.from([14, 0, 0, 0, 9, 0, 0, 0]), Buffer.from(`.FIT${text}`)]);
+/** The name a restored ride is stored under. */
+const stored = (text: string) => `${createHash("sha256").update(fit(text)).digest("hex")}.fit`;
 
 let root: string;
 let file: string;
@@ -74,8 +77,10 @@ describe("backup of the rider's data", () => {
     const restored = await restoreBackup(file, to);
     expect(restored).toMatchObject({ races: 2, rides: 1, known: 0, settings: { typedBests: settings.typedBests, weightKg: 71, language: "fr" } });
     expect(await listRaces(to.raceDir)).toEqual([race, earlier]);
-    expect(await fs.readFile(path.join(to.importDir, "activity.fit"))).toEqual(fit("one"));
-    expect(await names(to.importDir)).toEqual(["activity.fit"]);
+    // Saved under its original name, as before the rides were named after their content.
+    expect((await lines()).find((line) => line.type === "ride")).toMatchObject({ name: "activity.fit" });
+    expect(await names(to.importDir)).toEqual([stored("one")]);
+    expect(await fs.readFile(path.join(to.importDir, stored("one")))).toEqual(fit("one"));
   });
 
   it("holds no key, token, address, folder or program path", async () => {
@@ -91,10 +96,10 @@ describe("backup of the rider's data", () => {
     const rated = { ...race, note: "rated later" };
     await saveRace(to.raceDir, rated);
     await fs.mkdir(to.importDir);
-    await fs.writeFile(path.join(to.importDir, "activity.fit"), fit("another ride"));
+    await fs.writeFile(path.join(to.importDir, stored("another ride")), fit("another ride"));
     expect(await restoreBackup(file, to)).toMatchObject({ races: 1, rides: 1, known: 1 });
     expect(await listRaces(to.raceDir)).toEqual([rated, earlier]);
-    expect((await names(to.importDir)).sort()).toEqual(["activity (2).fit", "activity.fit"]);
+    expect((await names(to.importDir)).sort()).toEqual([stored("one"), stored("another ride")].sort());
     expect(await restoreBackup(file, to)).toMatchObject({ races: 0, rides: 0, known: 3 });
   });
 
@@ -151,7 +156,7 @@ describe("backup of the rider's data", () => {
     await fs.writeFile(path.join(from.importDir, "activity.fit"), fit("one"));
     expect(await writeBackup(file, settings, from)).toEqual({ races: 1, rides: 1 });
     expect(await restoreBackup(file, folders("to"))).toMatchObject({ races: 1, rides: 1 });
-    expect(await names(folders("to").importDir)).toEqual(["activity.fit"]);
+    expect(await names(folders("to").importDir)).toEqual([stored("one")]);
   });
 
   it("tells a backup of a newer Borduro and a missing file from a damaged one", async () => {
@@ -223,7 +228,7 @@ describe("backup of the rider's data", () => {
       expect(taken).not.toHaveProperty(key);
     }
     expect((await names(root)).sort()).toEqual(["mine.borduro", "to"]);
-    expect((await names(to.importDir)).sort()).toEqual(["C__Windows_evil.exe.fit", "_.fit", "_CON.fit", "_.._evil.fit"].sort());
+    expect((await names(to.importDir)).sort()).toEqual(["a", "b", "c", "d"].map(stored).sort());
     const [saved] = await listRaces(to.raceDir);
     expect(saved).not.toHaveProperty("game");
     expect(saved).not.toHaveProperty("trace");

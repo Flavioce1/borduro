@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
-import type { BackupMessage, CourseMessage, DemoRide, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, RestoreMessage, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
+import type { BackupMessage, CourseMessage, DemoRide, FitImportResult, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, RestoreMessage, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withoutKeyMasks, type Settings } from "../shared/settings";
 import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, type ShortcutHost, type ShortcutProblem } from "../shared/shortcuts";
 import { BACKUP_EXTENSION, BackupError, restoreBackup, writeBackup } from "./backup";
@@ -14,7 +14,8 @@ import { phrase } from "./coachClient";
 import { listModels, phraseDirect } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
 import { fileProblem } from "./fileProblem";
-import { computeProfile, importFitFiles, isRefused, listGameRides, listImportedRides, listRides, loadRide } from "./history";
+import { importFitFiles, renameImportedFits } from "./fitImport";
+import { computeProfile, isRefused, listGameRides, listImportedRides, listRides, loadRide } from "./history";
 import { alwaysOnTopLevel, appMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
@@ -479,7 +480,7 @@ ipcMain.handle("folder:choose", async (event) => {
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   return r.canceled ? undefined : r.filePaths[0];
 });
-ipcMain.handle("fits:import", async (event) => {
+ipcMain.handle("fits:import", async (event): Promise<FitImportResult> => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const options = {
     title: t("Import .fit rides (Garmin, Strava…)"),
@@ -487,11 +488,10 @@ ipcMain.handle("fits:import", async (event) => {
     filters: [{ name: t("FIT files"), extensions: ["fit"] }],
   };
   const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-  if (r.canceled || r.filePaths.length === 0) return { imported: 0 };
-  const imported = await importFitFiles(r.filePaths, importedFitsDir());
-  if (imported === 0) throw new Error("None of the chosen files could be imported"); // shown by the screen that asked
-  profileCache = undefined;
-  return { imported };
+  if (r.canceled) return { imported: [], refused: [] };
+  const result = await importFitFiles(r.filePaths, importedFitsDir());
+  if (result.imported.length > 0) profileCache = undefined;
+  return result;
 });
 ipcMain.handle("setup:status", (): SetupStatus => {
   const { live, earlier } = rideFolders();
@@ -964,6 +964,7 @@ void app.whenReady().then(async () => {
   void removeLeftRecordings();
   void removeScreenReaderFolder(app.getPath("userData"));
   await removeUnfinishedWrites([app.getPath("userData"), raceDir(), importedFitsDir()]);
+  await renameImportedFits(importedFitsDir());
   try {
     await loadStores();
   } catch (error) {

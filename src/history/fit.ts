@@ -1,5 +1,5 @@
 import FitParser from "fit-file-parser";
-import { MAX_POWER_W } from "../engine/powerCurve";
+import { usableValue } from "../sensors/liveReadings";
 import type { Sample } from "../types";
 
 interface RawRecord {
@@ -11,6 +11,13 @@ interface RawRecord {
   distance?: number;
   altitude?: number;
   enhanced_altitude?: number;
+}
+
+interface RawSession {
+  start_time?: Date | string;
+  /** Seconds, pauses left out. */
+  total_timer_time?: number;
+  total_elapsed_time?: number;
 }
 
 /**
@@ -46,7 +53,7 @@ function readableFit(buffer: Buffer | ArrayBuffer): Buffer | ArrayBuffer {
 }
 
 /** The longest rides, recorded every second by the most talkative devices, stay well under both. */
-const MAX_FIT_BYTES = 32 * 1024 * 1024;
+export const MAX_FIT_BYTES = 32 * 1024 * 1024;
 const MAX_FIT_FIELDS = 10_000_000;
 
 /**
@@ -56,7 +63,8 @@ const MAX_FIT_FIELDS = 10_000_000;
 function countFields(bytes: Uint8Array): number {
   const at = (i: number) => bytes[i] ?? 0;
   const dataSize = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(4, true);
-  const end = Math.min(bytes.length, at(0) + dataSize);
+  // A file still being recorded declares no size yet: all of it is read (see readableFit).
+  const end = isRecordingFit(bytes) ? bytes.length : Math.min(bytes.length, at(0) + dataSize);
   /** What each of the 16 local messages holds, as last defined. */
   const layouts = new Map<number, { fields: number; size: number; leadingTimeSize: number }>();
   let count = 0;
@@ -97,6 +105,28 @@ export function checkFitWeight(buffer: Uint8Array | ArrayBuffer): void {
   if (bytes.length >= 12 && countFields(bytes) > MAX_FIT_FIELDS) throw new Error("FIT file too heavy to read");
 }
 
+const CRC_TABLE = [
+  0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401, 0xa001, 0x6c00, 0x7800, 0xb401, 0x5000, 0x9c01, 0x8801, 0x4400,
+] as const;
+
+/**
+ * Whether the checksum at the end of a FIT file matches its content. The parser says nothing of a wrong one when it is
+ * asked to read the file all the same.
+ */
+export function hasValidCrc(bytes: Uint8Array): boolean {
+  if (bytes.length < 12 || isRecordingFit(bytes)) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = view.getUint8(0) + view.getUint32(4, true);
+  if (end + 2 > bytes.length) return false;
+  let crc = 0;
+  for (let i = 0; i < end; i++) {
+    const byte = bytes[i] as number;
+    crc = (crc >> 4) ^ (CRC_TABLE[crc & 0xf] as number) ^ (CRC_TABLE[byte & 0xf] as number);
+    crc = (crc >> 4) ^ (CRC_TABLE[crc & 0xf] as number) ^ (CRC_TABLE[byte >> 4] as number);
+  }
+  return crc === view.getUint16(end, true);
+}
+
 /** No ride lasts this long: a record further than this from the middle of the file has a wrong clock. */
 const MAX_FROM_MIDDLE_MS = 48 * 3_600_000;
 
@@ -112,16 +142,16 @@ export function withoutStrayTimes<T extends { timestamp?: Date | string }>(recor
   return records.filter((_, i) => !(Math.abs((times[i] as number) - middle) > MAX_FROM_MIDDLE_MS));
 }
 
+const timeOf = (time: Date | string | undefined): number => (time === undefined ? NaN : new Date(time).getTime());
+
 /** The earliest record. A device that corrects its clock during the ride can date the first ones after the next. */
 const startOf = (records: readonly RawRecord[]): number | undefined => {
-  const times = records.map((r) => (r.timestamp === undefined ? NaN : new Date(r.timestamp).getTime())).filter(Number.isFinite);
+  const times = records.map((r) => timeOf(r.timestamp)).filter(Number.isFinite);
   return times.length > 0 ? times.reduce((a, b) => Math.min(a, b)) : undefined;
 };
 
-/** Like parseFit, but also returns the absolute time of the first record (Unix epoch ms). */
-export function parseFitDetailed(
-  buffer: Buffer | ArrayBuffer,
-): Promise<{ startMs: number | undefined; samples: Sample[] }> {
+/** The records of a FIT file, those with a wrong clock left out, and its session messages. */
+function decodeFit(buffer: Buffer | ArrayBuffer): Promise<{ records: RawRecord[]; sessions: RawSession[] }> {
   const parser = new FitParser({ force: true, mode: "list" });
   return new Promise((resolve, reject) => {
     const file = readableFit(buffer);
@@ -131,10 +161,51 @@ export function parseFitDetailed(
         reject(error instanceof Error ? error : new Error(String(error)));
         return;
       }
-      const records = withoutStrayTimes((data as { records?: RawRecord[] } | undefined)?.records ?? []);
-      resolve({ startMs: startOf(records), samples: recordsToSamples(records) });
+      const { records = [], sessions = [] } = (data ?? {}) as { records?: RawRecord[]; sessions?: RawSession[] };
+      resolve({ records: withoutStrayTimes(records), sessions });
     });
   });
+}
+
+/** Like parseFit, but also returns the absolute time of the first record (Unix epoch ms). */
+export async function parseFitDetailed(
+  buffer: Buffer | ArrayBuffer,
+): Promise<{ startMs: number | undefined; samples: Sample[] }> {
+  const { records } = await decodeFit(buffer);
+  return { startMs: startOf(records), samples: recordsToSamples(records) };
+}
+
+export interface FitRide {
+  startMs: number;
+  /** Without the pauses when a session message gives it, else from the first record to the last. */
+  durationS: number;
+  /** The first record: the samples are timed from it. */
+  recordsStartMs: number;
+  samples: Sample[];
+}
+
+/**
+ * A whole ride file, with the start and duration of its session message when it has a believable one: not every
+ * exporter writes it, and a device can write it with a wrong clock. Undefined when no record has a time.
+ */
+export async function parseFitRide(buffer: Buffer | ArrayBuffer): Promise<FitRide | undefined> {
+  const { records, sessions } = await decodeFit(buffer);
+  const recordsStartMs = startOf(records);
+  if (recordsStartMs === undefined) return undefined;
+  const recordsEndMs = records.reduce((end, r) => Math.max(end, timeOf(r.timestamp) || end), recordsStartMs);
+
+  // A file can hold several sessions, one after the other.
+  const sessionStartMs = sessions.reduce((start, s) => Math.min(start, timeOf(s.start_time)), Infinity);
+  const sessionS = sessions.reduce((sum, s) => {
+    const seconds = s.total_timer_time ?? s.total_elapsed_time;
+    return sum + (typeof seconds === "number" ? seconds : NaN);
+  }, 0);
+  return {
+    startMs: Math.abs(sessionStartMs - recordsStartMs) <= MAX_FROM_MIDDLE_MS ? sessionStartMs : recordsStartMs,
+    durationS: sessionS > 0 && sessionS * 1000 <= 2 * MAX_FROM_MIDDLE_MS ? sessionS : (recordsEndMs - recordsStartMs) / 1000,
+    recordsStartMs,
+    samples: recordsToSamples(records),
+  };
 }
 
 /** Exported for tests: converts raw records into samples. */
@@ -148,8 +219,9 @@ export function recordsToSamples(records: readonly RawRecord[]): Sample[] {
 
   const samples: Sample[] = [];
   for (const r of withTime) {
-    if (typeof r.power !== "number" || !Number.isFinite(r.power) || r.power < 0 || r.power >= MAX_POWER_W) continue;
-    const sample: Sample = { t: (toMs(r) - start) / 1000, power: r.power };
+    const power = typeof r.power === "number" ? usableValue("power", r.power) : undefined;
+    if (power === undefined) continue;
+    const sample: Sample = { t: (toMs(r) - start) / 1000, power };
     // 0 is a file written without a heart-rate sensor: nothing was measured, and nothing is lost.
     if (typeof r.heart_rate === "number" && r.heart_rate > 0) sample.hr = r.heart_rate;
     if (typeof r.cadence === "number") sample.cadence = r.cadence;

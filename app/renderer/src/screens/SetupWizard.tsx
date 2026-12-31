@@ -292,9 +292,9 @@ function ZwiftStep({ status, lacking, onRefresh }: {
   };
   const importFits = async () => {
     try {
-      const { imported } = await window.coach.importFitFiles();
-      if (imported > 0) await onRefresh();
-      setError("");
+      const { imported, refused } = await window.coach.importFitFiles();
+      if (imported.length > 0) await onRefresh();
+      setError(imported.length === 0 && refused.length > 0 ? t("Could not import these .fit files.") : "");
     } catch {
       setError(t("Could not import these .fit files."));
     }
