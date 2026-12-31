@@ -4,7 +4,7 @@ Audit réalisé le 21 décembre 2026 sur le commit `8e6e5b0` (branche `main`), e
 
 Contexte : application de bureau Electron (macOS et Windows) qui conseille un cycliste en direct pendant une course sur home trainer, plus un petit serveur Node facultatif. Il n'y a ni base de données, ni site web, ni paiement.
 
-> **Mise à jour du même jour.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 45 problèmes sur 48 sont corrigés, dont les 8 élevés. Le détail est en [section 7](#7-suivi-des-correctifs).
+> **Mise à jour du 31/12/2026.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 46 problèmes sur 48 sont corrigés, dont les 8 élevés. Le détail est en [section 7](#7-suivi-des-correctifs).
 
 ## 1. Synthèse
 
@@ -154,15 +154,15 @@ Les corrections listées ici sont fusionnées dans `main`.
 ```mermaid
 pie showData
     title Où en sont les 48 problèmes
-    "Corrigé" : 45
-    "Non traité" : 3
+    "Corrigé" : 46
+    "Non traité" : 2
 ```
 
 | Gravité | Corrigé | En partie | Non traité |
 |---|:---:|:---:|:---:|
 | Élevée | 8 | 0 | 0 |
 | Moyenne | 23 | 0 | 1 |
-| Faible | 14 | 0 | 2 |
+| Faible | 15 | 0 | 1 |
 
 ### Ce qui est corrigé
 
@@ -189,6 +189,7 @@ pie showData
 | Q2 | La formule est partagée ; `prepareAnswer`, `validateFacts` et `RaceEngine` sont découpées, à comportement égal | `c46f7cb`, `14a2a3c`, `92bff94` |
 | R4 | Réglages, « Tes données » : sauvegarde sans clés ni jetons, restauration qui ajoute sans rien supprimer, effacement complet au redémarrage | `app/main/backup.ts`, `app/main/erase.ts` |
 | Q3 | `npm run lint` et `npm run test:coverage`, lancés aussi par la CI ; seuil de 95 % des lignes de `src/` et `server/` | `67966fa` |
+| B17 | Une puissance négative d'au plus 50 W compte comme 0 W et la réserve remonte ; en dessous de -50 W, elle reste ignorée. Pas encore essayé avec un vrai capteur | — |
 
 ### Ce qui reste
 
@@ -196,7 +197,6 @@ pie showData
 |---|---|---|
 | D3 | Non traité | Publier, signer et protéger `main` demandent vos comptes et vos décisions |
 | R5 | Non traité | Réécrire un historique public est votre choix |
-| B17 | Corrigé | Une puissance négative d'au plus 50 W compte comme 0 W et la réserve remonte ; en dessous de -50 W, elle reste ignorée. Pas encore essayé avec un vrai capteur |
 
 ### Contrôles après correction
 
