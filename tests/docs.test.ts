@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const DOCUMENTS = [...fs.readdirSync(".").filter((f) => f.endsWith(".md")), ...fs.readdirSync("docs").filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)]
   // Working notes kept out of the repository (.gitignore) may lie here too.
-  .filter((f) => !["CLAUDE.md", "docs/PRD.md"].includes(f));
+  .filter((f) => !["docs/PRD.md"].includes(f));
 
 /** Anchor of a heading, as GitHub makes it. */
 const anchor = (heading: string) =>
