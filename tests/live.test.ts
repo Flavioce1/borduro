@@ -128,7 +128,8 @@ describe("RaceSession", () => {
     s.addPower(LIMITS.power.min, 1);
     s.addPower(LIMITS.power.max, 2);
     expect(s.balanceJ).toBeCloseTo(model.wPrime - (LIMITS.power.max - model.cp));
-    expect(s.summary().avgPower).toBeCloseTo((LIMITS.power.min + LIMITS.power.max) / 2);
+    // The lowest accepted power counts as 0 W.
+    expect(s.summary().avgPower).toBeCloseTo(LIMITS.power.max / 2);
   });
 
   it("summarizes the race", () => {

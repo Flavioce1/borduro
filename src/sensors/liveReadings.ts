@@ -12,7 +12,7 @@ export interface Reading {
   status: ReadingStatus;
   /** Usable value, only when status === "ok". */
   value?: number;
-  /** Last value received, even if rejected (to show in an error message). A slightly negative power reads as 0. */
+  /** Last value received, even if rejected (to show in an error message): as sent when "aberrant", else as usable. */
   lastRaw?: number;
   /** Age of the last reading, in milliseconds. */
   ageMs?: number;
@@ -22,27 +22,32 @@ export interface Reading {
   onScreen?: boolean;
 }
 
-/** Physiological bounds and the longest allowed time without a new reading. */
-export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number }> = {
-  power: { min: 0, max: 2500, staleMs: 3000 },
-  hr: { min: 30, max: 230, staleMs: 5000 },
-  cadence: { min: 0, max: 200, staleMs: 4000 },
-};
-
 /**
  * Lowest power accepted (W). Some power meters send small negative values when the rider stops pedalling: down to this
  * value they count as 0 W. Below it, the value is implausible.
  */
 export const NEGATIVE_POWER_TOLERANCE_W = -50;
 
+/** Physiological bounds and the longest allowed time without a new reading. */
+export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number }> = {
+  power: { min: NEGATIVE_POWER_TOLERANCE_W, max: 2500, staleMs: 3000 },
+  hr: { min: 30, max: 230, staleMs: 5000 },
+  cadence: { min: 0, max: 200, staleMs: 4000 },
+};
+
 /** A picture of the game can take seconds to read, or not be read at all: a number read there is used for longer. */
 export const SCREEN_STALE_MS = 5000;
 
-/** Whether a value can be used for this metric. A slightly negative power can: it is to be read as 0 W. */
+/** Whether a raw value is within the limits of this metric (see usableValue for the value to use). */
 export function inRange(metric: Metric, value: number): boolean {
-  const { max } = LIMITS[metric];
-  const min = metric === "power" ? NEGATIVE_POWER_TOLERANCE_W : LIMITS[metric].min;
+  const { min, max } = LIMITS[metric];
   return Number.isFinite(value) && value >= min && value <= max;
+}
+
+/** The value to use for a raw reading: undefined when it is implausible, 0 W for a slightly negative power. */
+export function usableValue(metric: Metric, raw: number): number | undefined {
+  if (!inRange(metric, raw)) return undefined;
+  return metric === "power" ? Math.max(0, raw) : raw;
 }
 
 export class LiveReadings {
@@ -76,10 +81,8 @@ export class LiveReadings {
     const entry = this.last.get(metric);
     if (!entry) return { status: "missing" };
     const ageMs = nowMs - entry.atMs;
-    if (!inRange(metric, entry.value)) {
-      return { status: "aberrant", lastRaw: entry.value, ageMs };
-    }
-    const value = metric === "power" ? Math.max(0, entry.value) : entry.value;
+    const value = usableValue(metric, entry.value);
+    if (value === undefined) return { status: "aberrant", lastRaw: entry.value, ageMs };
     const source = {
       ...(entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs && { fileActive: true }),
       ...(entry.onScreen && { onScreen: true }),

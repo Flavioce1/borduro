@@ -1,5 +1,5 @@
 import type { RaceSession } from "../live/session";
-import { LIMITS } from "../sensors/liveReadings";
+import { usableValue } from "../sensors/liveReadings";
 
 /**
  * A race that survives a crash, a quit or a restart.
@@ -110,11 +110,14 @@ export interface GapReport {
   lastSampleMs?: number;
 }
 
-/** Both resume and live file updates replay only plausible power, in recording order. */
+/** Both resume and live file updates replay only usable power (see usableValue), in recording order. */
 export function recordedPower(samples: readonly TimedPower[], afterMs: number, throughMs: number): TimedPower[] {
-  const { min, max } = LIMITS.power;
   return samples
-    .filter((s) => s.atMs > afterMs && s.atMs <= throughMs && Number.isFinite(s.power) && s.power >= min && s.power <= max)
+    .filter((s) => s.atMs > afterMs && s.atMs <= throughMs)
+    .flatMap((s) => {
+      const power = usableValue("power", s.power);
+      return power === undefined ? [] : [{ ...s, power }];
+    })
     .sort((a, b) => a.atMs - b.atMs);
 }
 

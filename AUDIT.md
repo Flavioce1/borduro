@@ -189,7 +189,7 @@ pie showData
 | Q2 | La formule est partagée ; `prepareAnswer`, `validateFacts` et `RaceEngine` sont découpées, à comportement égal | `c46f7cb`, `14a2a3c`, `92bff94` |
 | R4 | Réglages, « Tes données » : sauvegarde sans clés ni jetons, restauration qui ajoute sans rien supprimer, effacement complet au redémarrage | `app/main/backup.ts`, `app/main/erase.ts` |
 | Q3 | `npm run lint` et `npm run test:coverage`, lancés aussi par la CI ; seuil de 95 % des lignes de `src/` et `server/` | `67966fa` |
-| B17 | Une puissance négative d'au plus 50 W compte comme 0 W et la réserve remonte ; en dessous de -50 W, elle reste ignorée. Pas encore essayé avec un vrai capteur | — |
+| B17 | Une puissance négative d'au plus 50 W compte comme 0 W et la réserve remonte ; en dessous de -50 W, elle reste ignorée. Corrigé, à confirmer sur un capteur réel | — |
 
 ### Ce qui reste
 

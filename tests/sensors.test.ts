@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CadenceFromCrank, parseCyclingPower } from "../src/sensors/cyclingPower";
 import { FrozenHeartRate, parseHeartRate } from "../src/sensors/heartRate";
 import { parseIndoorBikeData } from "../src/sensors/indoorBike";
-import { inRange, LiveReadings, NEGATIVE_POWER_TOLERANCE_W } from "../src/sensors/liveReadings";
+import { inRange, LiveReadings, NEGATIVE_POWER_TOLERANCE_W, usableValue } from "../src/sensors/liveReadings";
 import { PowerSources } from "../src/sensors/powerSources";
 
 /** Builds a Bluetooth frame from bytes, like those received from the sensor. */
@@ -186,5 +186,12 @@ describe("LiveReadings", () => {
     expect(accepted("power", [NaN, -Infinity, -51, -50, -1, 0, 2500, 2501])).toEqual([-50, -1, 0, 2500]);
     expect(accepted("hr", [-1, 0, 29, 30, 230, 231])).toEqual([30, 230]);
     expect(accepted("cadence", [-1, 0, 200, 201])).toEqual([0, 200]);
+  });
+
+  it("converts a raw reading to the value to use", () => {
+    const usable = (metric: "power" | "hr" | "cadence", values: number[]) => values.map((v) => usableValue(metric, v));
+    expect(usable("power", [NaN, Infinity, -51, -50, -2, 0, 250, 2500, 2501])).toEqual([undefined, undefined, undefined, 0, 0, 0, 250, 2500, undefined]);
+    expect(usable("hr", [29, 30, 230, 231])).toEqual([undefined, 30, 230, undefined]);
+    expect(usable("cadence", [-1, 0, 200, 201])).toEqual([undefined, 0, 200, undefined]);
   });
 });

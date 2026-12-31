@@ -1,5 +1,5 @@
 import type { FitnessMachineStatus } from "../sensors/fitnessMachineStatus";
-import { inRange, LIMITS } from "../sensors/liveReadings";
+import { LIMITS, usableValue } from "../sensors/liveReadings";
 import { TrainerStatusLog } from "../sensors/trainerGrade";
 import type { GameAdapter, GameCapabilities, GameLiveState } from "./adapter";
 import { DEFAULT_RIDE_PARAMS, VirtualRide, type RideParams } from "./virtualSpeed";
@@ -64,11 +64,11 @@ export class SensorsOnlyAdapter implements GameAdapter {
 
   /**
    * A power reading (W) at an absolute time (ms). Out-of-range values are left out, never used; a slightly negative
-   * power counts as 0 W (see NEGATIVE_POWER_TOLERANCE_W).
+   * power counts as 0 W (see usableValue).
    */
   onPower(power: number, atMs: number): void {
-    if (!inRange("power", power)) return;
-    const watts = Math.max(0, power);
+    const watts = usableValue("power", power);
+    if (watts === undefined) return;
     const previous = this.last;
     if (previous && atMs <= previous.atMs) return;
     this.last = { watts, atMs };
