@@ -7,8 +7,8 @@ import { createGunzip, createGzip } from "node:zlib";
 import { checkFitWeight } from "../../src/history/fit";
 import type { RaceJournal } from "../shared/api";
 import { backupSettings, type Settings } from "../shared/settings";
-import { importDestination } from "./history";
-import { cleanJournal, isJournal, listRaces, renameWithRetry, saveRace, writeFileAtomic } from "./raceJournal";
+import { storeRide } from "./fitImport";
+import { cleanJournal, isJournal, listRaces, renameWithRetry, saveRace } from "./raceJournal";
 
 /**
  * A backup of the rider's data: one gzip file of JSON lines, a header, the settings, one line per race and per imported
@@ -50,7 +50,7 @@ export class BackupError extends Error {
 type BackupRecord =
   | { type: "settings"; settings: Partial<Settings> }
   | { type: "race"; race: RaceJournal }
-  | { type: "ride"; name: string; content: Buffer };
+  | { type: "ride"; content: Buffer };
 
 export interface BackupFolders {
   raceDir: string;
@@ -95,12 +95,6 @@ function isRide(content: Buffer): boolean {
   } catch {
     return false;
   }
-}
-
-/** The name of an imported ride as a plain file name on every system: no folder, no reserved character or name. */
-function rideFileName(name: string): string {
-  const base = name.replace(/\.fit$/i, "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^[. ]+/, "").slice(0, 150);
-  return `${/^(con|prn|aux|nul|com\d|lpt\d)?(\.|$)/i.test(base) ? `_${base}` : base}.fit`;
 }
 
 /** Writes the backup next to its final place, then renames it: a failure leaves no half file, nor harms an older one. */
@@ -201,7 +195,8 @@ function readRecord(value: Record<string, unknown>): BackupRecord {
   }
   if (value.type === "ride" && typeof value.name === "string" && typeof value.data === "string") {
     const content = Buffer.from(value.data, "base64");
-    if (isRide(content)) return { type: "ride", name: rideFileName(value.name), content };
+    // The name given is not used: the ride is stored under the hash of its content.
+    if (isRide(content)) return { type: "ride", content };
   }
   throw new BackupError("damaged");
 }
@@ -276,19 +271,11 @@ export async function restoreBackup(file: string, { raceDir, importDir }: Backup
       await saveRace(raceDir, record.race);
       saved.add(record.race.date);
       result.races++;
-    } else if (await addRide(importDir, record.name, record.content)) {
+    } else if (await storeRide(importDir, record.content)) {
       result.rides++;
     } else {
       result.known++;
     }
   }
   return result;
-}
-
-/** False when the same ride is already there; another ride of the same name gets a number. */
-async function addRide(importDir: string, name: string, content: Buffer): Promise<boolean> {
-  const target = await importDestination(name, importDir, content);
-  if (fs.existsSync(target)) return false;
-  await writeFileAtomic(target, content);
-  return true;
 }

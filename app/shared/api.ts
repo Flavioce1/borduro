@@ -7,6 +7,7 @@ import type { AlertMonitorSnapshot } from "../../src/coach/alerts";
 import type { CoachRequest } from "../../src/coach/request";
 import type { RiderFacts } from "../../src/coach/rider";
 import type { RiderProgress } from "../../src/history/progress";
+import type { RideStats } from "../../src/history/rideStats";
 import type { CriticalPowerModel } from "../../src/engine/criticalPower";
 import type { PowerCurvePoint } from "../../src/engine/powerCurve";
 import type { SessionSnapshot } from "../../src/live/session";
@@ -24,6 +25,37 @@ import type { Language } from "./i18n";
 import type { NeuralSynthesisRequest, NeuralSynthesisResult, VoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
 import type { ShortcutFailure, ShortcutProblem } from "./shortcuts";
+
+/** A ride just imported, as read from its FIT file: the file stays the only source of truth. */
+export interface ImportedRide {
+  /** SHA-256 of the file, which also names it among the imported rides. */
+  hash: string;
+  startMs: number;
+  /** From the first record to the last, pauses included. */
+  elapsedS: number;
+  /** Pauses left out, as the device counted it. Absent when the file does not say. */
+  timerS?: number;
+  hasPower: boolean;
+  /** `crc`: the checksum of the file is wrong or missing, so a part of it may be damaged. */
+  warnings: "crc"[];
+  /** Undefined without power. */
+  summary: RideStats | undefined;
+}
+
+export interface ImportRefusal {
+  /** Name of the file chosen, without its folder. */
+  file: string;
+  /** `unreadable` also stands for a file that could not be opened or copied. */
+  reason: "extension" | "too-heavy" | "unreadable" | "no-records";
+}
+
+/** One answer per file chosen, each list in the order chosen; all are empty when the rider cancels. */
+export interface FitImportResult {
+  imported: ImportedRide[];
+  /** Name of each file whose content is already stored, without its folder. Nothing went wrong with these. */
+  alreadyImported: string[];
+  refused: ImportRefusal[];
+}
 
 export interface BleDeviceChoice {
   id: string;
@@ -412,7 +444,7 @@ export interface CoachApi {
   /** Opens the system folder picker; undefined if cancelled. */
   chooseFolder(): Promise<string | undefined>;
   /** Opens a multi-file .fit picker (Garmin, Strava export...) and imports the files into the local profile. */
-  importFitFiles(): Promise<{ imported: number }>;
+  importFitFiles(): Promise<FitImportResult>;
   setupStatus(): Promise<SetupStatus>;
   /**
    * Checks whoever phrases the answers (see Settings.aiMode): the Borduro server, or the rider's own model,

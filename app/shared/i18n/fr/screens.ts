@@ -89,8 +89,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Download failed.": "Téléchargement échoué.",
   "Could not open the folder picker.": "Impossible d’ouvrir le sélecteur de dossier.",
   "Could not import the .fit files.": "Impossible d’importer les fichiers .fit.",
-  "{n} .fit file imported into your profile.": "{n} fichier .fit importé dans ton profil.",
-  "{n} .fit files imported into your profile.": "{n} fichiers .fit importés dans ton profil.",
   "Save": "Enregistrer",
   "Profile and effort": "Profil et effort",
   "Rides folder": "Dossier des sorties",
@@ -153,8 +151,12 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Your FIT rides, raw power data and voice recordings stay on this computer.": "Tes sorties FIT, le détail de ta puissance et tes enregistrements vocaux restent sur cet ordinateur.",
 
   // Profile
-  "{n} .fit file imported.": "{n} fichier .fit importé.",
-  "{n} .fit files imported.": "{n} fichiers .fit importés.",
+  "{n} ride added.": "{n} sortie ajoutée.",
+  "{n} rides added.": "{n} sorties ajoutées.",
+  "{n} ride added, {known} already in Borduro.": "{n} sortie ajoutée, {known} déjà dans Borduro.",
+  "{n} rides added, {known} already in Borduro.": "{n} sorties ajoutées, {known} déjà dans Borduro.",
+  "{n} ride already in Borduro.": "{n} sortie déjà dans Borduro.",
+  "{n} rides already in Borduro.": "{n} sorties déjà dans Borduro.",
   "Could not import these .fit files.": "Impossible d’importer ces fichiers .fit.",
   "Power profile": "Profil de puissance",
   "Import .fit (Garmin / Strava)": "Importer .fit (Garmin / Strava)",

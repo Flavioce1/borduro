@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
 import { t } from "../../app/shared/i18n";
 import type { Settings } from "../../app/shared/settings";
-import { connectPower, openApp } from "./app";
+import { connectPower, importOf, openApp } from "./app";
 import { bluetooth } from "./bluetooth";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -164,7 +164,7 @@ describe("first-time setup", () => {
     let rides = 0;
     const { rider } = await firstLaunch({}, {
       setupStatus: async () => ({ activitiesDir: "/none", exists: false, refused: false, rides }),
-      importFitFiles: async () => ({ imported: (rides = 3) }),
+      importFitFiles: async () => importOf((rides = 3)),
     });
     await rider.click(jump("Zwift rides"));
     expect(await screen.findByText("No Zwift folder found")).toBeVisible();
@@ -204,12 +204,22 @@ describe("first-time setup", () => {
   it("says when the system keeps Borduro out of the rides folder, and when files could not be imported", async () => {
     const { rider } = await firstLaunch({}, {
       setupStatus: async () => ({ activitiesDir: "/rides", exists: true, refused: true, rides: 0 }),
-      importFitFiles: async () => { throw new Error("none"); },
+      importFitFiles: async () => importOf(0),
     });
     await rider.click(jump("Zwift rides"));
     expect(await screen.findByText(/^Borduro is not allowed to read this folder/)).toBeVisible();
     await rider.click(button("Import .fit (Garmin / Strava)"));
     expect(await screen.findByText("Could not import these .fit files.")).toBeVisible();
+    expect(screen.getByRole("alert")).toBeVisible();
+  });
+
+  it("does not take rides already imported for an error", async () => {
+    const { rider } = await firstLaunch({}, { importFitFiles: async () => importOf(0, 2) });
+    await rider.click(jump("Zwift rides"));
+    await rider.click(button("Import .fit (Garmin / Strava)"));
+    expect(await screen.findByText("2 rides already in Borduro.")).toBeVisible();
+    expect(screen.queryByText(/Could not import/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("needs no AI: nothing to fill in, nothing to test, and the summary says so", async () => {

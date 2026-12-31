@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { computeProfile, importFitFiles } from "../app/main/history";
+import { importFitFiles } from "../app/main/fitImport";
+import { computeProfile } from "../app/main/history";
 import { checkFitWeight, parseFitDetailed } from "../src/history/fit";
 import { fitFile, tooHeavy } from "./fixtures/fitFile";
 
@@ -47,8 +48,10 @@ describe("weight of a ride file", () => {
     const [good, heavy] = [path.join(downloads, "good.fit"), path.join(downloads, "heavy.fit")];
     await fs.writeFile(good, ride(1500));
     await fs.writeFile(heavy, tooHeavy(ride(1500)));
-    expect(await importFitFiles([heavy, good], importDir)).toBe(1);
-    expect(await fs.readdir(importDir)).toEqual(["good.fit"]);
+    const { imported, refused } = await importFitFiles([heavy, good], importDir);
+    expect(refused).toEqual([{ file: "heavy.fit", reason: "too-heavy" }]);
+    expect(await fs.readdir(importDir)).toEqual(imported.map((r) => `${r.hash}.fit`));
+    expect(imported).toHaveLength(1);
   });
 
   it("skips one already in the rides folder, and still computes the profile", async () => {
