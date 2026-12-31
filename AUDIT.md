@@ -4,7 +4,7 @@ Audit réalisé le 21 décembre 2026 sur le commit `8e6e5b0` (branche `main`), e
 
 Contexte : application de bureau Electron (macOS et Windows) qui conseille un cycliste en direct pendant une course sur home trainer, plus un petit serveur Node facultatif. Il n'y a ni base de données, ni site web, ni paiement.
 
-> **Mise à jour du même jour.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 39 problèmes sur 48 sont corrigés, dont les 8 élevés. Le détail est en [section 7](#7-suivi-des-correctifs).
+> **Mise à jour du même jour.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 45 problèmes sur 48 sont corrigés, dont les 8 élevés. Le détail est en [section 7](#7-suivi-des-correctifs).
 
 ## 1. Synthèse
 
@@ -154,15 +154,15 @@ Les corrections listées ici sont fusionnées dans `main`.
 ```mermaid
 pie showData
     title Où en sont les 48 problèmes
-    "Corrigé" : 44
-    "Non traité" : 4
+    "Corrigé" : 45
+    "Non traité" : 3
 ```
 
 | Gravité | Corrigé | En partie | Non traité |
 |---|:---:|:---:|:---:|
 | Élevée | 8 | 0 | 0 |
 | Moyenne | 23 | 0 | 1 |
-| Faible | 13 | 0 | 3 |
+| Faible | 14 | 0 | 2 |
 
 ### Ce qui est corrigé
 
