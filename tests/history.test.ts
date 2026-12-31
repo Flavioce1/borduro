@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeProfile, importFitFiles, listImportedRides, listRides } from "../app/main/history";
+import { importFitFiles } from "../app/main/fitImport";
+import { computeProfile, listImportedRides, listRides } from "../app/main/history";
 import { setLanguage } from "../app/shared/i18n";
 import type { StravaRide } from "../src/strava/activities";
 import { fitFile } from "./fixtures/fitFile";
@@ -13,6 +14,8 @@ afterEach(async () => {
   setLanguage("en");
   await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { force: true, recursive: true })));
 });
+
+const countImported = async (files: string[], importDir: string) => (await importFitFiles(files, importDir)).imported.length;
 
 describe("computeProfile (cache and FIT error tolerance)", () => {
   it("reports an empty rides folder in the app language", async () => {
@@ -79,7 +82,7 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     ];
     const stats = { startMs: Date.UTC(2026, 10, 20, 17), durationS: 3600, workKJ: 800, npW: 240, curve };
     const cacheFile = path.join(dir, "fit-cache.json");
-    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats, statsV: 2 } }));
+    await fs.writeFile(cacheFile, JSON.stringify({ [`${dir}:${name}`]: { sizeBytes: stat.size, mtimeMs: stat.mtimeMs, curve, stats, statsV: 3 } }));
 
     const res = await computeProfile(dir, { cacheFile, nowMs: Date.UTC(2026, 11, 1) });
     expect(res.rides).toBe(1);
@@ -166,35 +169,16 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
 
     const garminFile = path.join(garminSrc, "2026-11-28-garmin.fit");
     const ignoredTxt = path.join(garminSrc, "notes.txt");
-    await fs.writeFile(garminFile, Buffer.alloc(12_000, 0x41));
+    await fs.writeFile(garminFile, rideFile(Date.UTC(2026, 10, 28, 9), 340, 280));
     await fs.writeFile(ignoredTxt, "ignore");
 
-    const count = await importFitFiles([garminFile, ignoredTxt], importDir);
-    expect(count).toBe(1);
-
-    const importedStat = await fs.stat(path.join(importDir, "2026-11-28-garmin.fit"));
-    const cacheFile = path.join(dir, "fit-cache.json");
-    await fs.writeFile(
-      cacheFile,
-      JSON.stringify({
-        [`${importDir}:2026-11-28-garmin.fit`]: {
-          sizeBytes: importedStat.size,
-          mtimeMs: importedStat.mtimeMs,
-          curve: [
-            { windowS: 5, watts: 900 },
-            { windowS: 60, watts: 460 },
-            { windowS: 300, watts: 340 },
-            { windowS: 1200, watts: 280 },
-          ],
-        },
-      }),
-    );
+    expect(await countImported([garminFile, ignoredTxt], importDir)).toBe(1);
 
     const res = await computeProfile(zwiftDir, {
       safety: 0.95,
       windowDays: 90,
       extraDirs: [importDir],
-      cacheFile,
+      cacheFile: path.join(dir, "fit-cache.json"),
       nowMs: Date.UTC(2026, 11, 1),
     });
     expect(res.rides).toBe(1);
@@ -272,7 +256,7 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     await fs.writeFile(alone, fitFile(Array.from({ length: 300 }, (_, i) => ({ atS: Math.floor(startMs / 1000) + i, distanceM: i * 10, power: 330 })), false));
     const long = path.join(downloads, "twenty-minutes.fit");
     await fs.writeFile(long, rideFile(startMs - 86_400_000, 260, 240));
-    expect(await importFitFiles([alone, long], importDir)).toBe(2);
+    expect(await countImported([alone, long], importDir)).toBe(2);
     expect(listImportedRides(importDir)).toHaveLength(2);
     const { rides, curve } = await computeProfile(zwiftDir, { extraDirs: [importDir] });
     expect(rides).toBe(2);
@@ -292,7 +276,7 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
 
     const old = path.join(downloads, "7654321_ACTIVITY.fit");
     await fs.writeFile(old, rideFile(Date.UTC(2021, 4, 1), 380, 310));
-    expect(await importFitFiles([old], importDir)).toBe(1);
+    expect(await countImported([old], importDir)).toBe(1);
     // Read once from the file, then from the cache.
     for (let i = 0; i < 2; i++) {
       const after = await computeProfile(zwiftDir, options);
@@ -306,7 +290,7 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
     const file = path.join(downloads, "outdoor.fit");
     // What a bike computer writes without a power meter.
     await fs.writeFile(file, rideFile(Date.now() - 86_400_000, 0xffff, 0xffff));
-    expect(await importFitFiles([file], importDir)).toBe(1);
+    expect(await countImported([file], importDir)).toBe(1);
     const profile = () => computeProfile(zwiftDir, { windowDays: 90, extraDirs: [importDir] });
     await expect(profile()).rejects.toThrow("No profile yet: it needs a ride with power, at least 20 minutes long, 5 of them harder.");
     setLanguage("fr");
@@ -314,10 +298,10 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
   });
 
   it("names the folder of the imported files it cannot read, not the game's", async () => {
-    const { zwiftDir, downloads, importDir } = await setup();
-    const file = path.join(downloads, "damaged.fit");
-    await fs.writeFile(file, Buffer.alloc(12_000, 0x41));
-    expect(await importFitFiles([file], importDir)).toBe(1);
+    const { zwiftDir, importDir } = await setup();
+    // Imported before the files were checked.
+    await fs.mkdir(importDir);
+    await fs.writeFile(path.join(importDir, "damaged.fit"), Buffer.alloc(12_000, 0x41));
     await expect(computeProfile(zwiftDir, { extraDirs: [importDir] })).rejects.toThrow(`No usable rides in ${importDir} (1 unreadable file).`);
   });
 
@@ -359,9 +343,9 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
       await fs.writeFile(file, rideFile(Date.now() - day * 86_400_000, 300 + i, 250));
       paths.push(file);
     }
-    expect(await importFitFiles(paths, importDir)).toBe(2);
-    expect(await importFitFiles(paths, importDir)).toBe(2);
-    expect((await fs.readdir(importDir)).sort()).toEqual(["activity (2).fit", "activity.fit"]);
+    expect(await countImported(paths, importDir)).toBe(2);
+    expect(await countImported(paths, importDir)).toBe(0);
+    expect(await fs.readdir(importDir)).toHaveLength(2);
     expect((await computeProfile(zwiftDir, { extraDirs: [importDir] })).rides).toBe(2);
   });
 
@@ -392,7 +376,7 @@ describe("computeProfile (cache and FIT error tolerance)", () => {
       const profile = (typedBests?: ReturnType<typeof typed>) => computeProfile(zwiftDir, { ...options, extraDirs: [importDir], typedBests });
       const add = async (name: string, content: Buffer) => {
         await fs.writeFile(path.join(downloads, name), content);
-        expect(await importFitFiles([path.join(downloads, name)], importDir)).toBe(1);
+        expect(await countImported([path.join(downloads, name)], importDir)).toBe(1);
         await expect(profile()).rejects.toThrow();
       };
       // What a bike computer writes without a power meter.

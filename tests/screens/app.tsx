@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { App } from "../../app/renderer/src/App";
 import { disconnect } from "../../app/renderer/src/race/liveSensors";
-import type { CoachApi, ProfileMessage, RaceInProgress, RaceJournal, StravaStatusMessage } from "../../app/shared/api";
+import type { CoachApi, FitImportResult, ProfileMessage, RaceInProgress, RaceJournal, StravaStatusMessage } from "../../app/shared/api";
 import { normalizeSettings, withMaskedKeys, withoutKeyMasks, type Settings } from "../../app/shared/settings";
 import { bluetooth, SENSOR_NAMES, sensors } from "./bluetooth";
 
@@ -26,6 +26,15 @@ export const PROFILE: Extract<ProfileMessage, { ok: true }> = {
 export const STRAVA_OFF: StravaStatusMessage = {
   connected: false, clientId: "", hasClientSecret: false, rides: 0, ridesWithPower: 0, pending: 0, recent: [], weekKm: 0, weekHours: 0,
 };
+
+/** What the main process answers after an import: rides added, already there, and refused (one when nothing else). */
+export const importOf = (rides: number, known = 0, refused = rides + known > 0 ? 0 : 1): FitImportResult => ({
+  imported: Array.from({ length: rides }, (_, i) => ({
+    hash: String(i).padStart(64, "0"), startMs: Date.UTC(2026, 2, 14 + i), elapsedS: 3600, hasPower: false, warnings: [], summary: undefined,
+  })),
+  alreadyImported: Array.from({ length: known }, (_, i) => `known-${i}.fit`),
+  refused: Array.from({ length: refused }, (_, i) => ({ file: `damaged-${i}.fit`, reason: "unreadable" })),
+});
 
 /** A race already in the history. */
 export const race = (changes: Partial<RaceJournal> = {}): RaceJournal => ({
@@ -120,7 +129,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
       return withMaskedKeys(settings);
     }),
     chooseFolder: async () => undefined,
-    importFitFiles: async () => ({ imported: 0 }),
+    importFitFiles: async () => ({ imported: [], alreadyImported: [], refused: [] }),
     setupStatus: async () => ({ activitiesDir: "/Users/rider/Zwift/Activities", exists: true, refused: false, rides: 12 }),
     checkCoach: vi.fn(async () => ({ ok: true, message: "Server reachable, token accepted." })),
     listAiModels: async () => [],

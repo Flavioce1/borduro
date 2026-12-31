@@ -22,6 +22,7 @@ import { DEFAULT_NEURAL_VOICE, modelMB, neuralVoice, statusFor, voiceForLanguage
 import { useNeuralVoiceStatus } from "../race/neuralVoiceState";
 import { useWhisperStatus, VoiceInputPanel } from "../components/VoiceInputPanel";
 import { fmtDecimal, fmtField, fmtInt, parsePositive } from "../format";
+import { importFailed, importNotice } from "../lib/importNotice";
 import { playSfx } from "../sfx/sfx";
 
 type StepId = "language" | "zwift" | "profile" | "strava" | "sensors" | "coach" | "voice" | "race" | "summary";
@@ -279,10 +280,12 @@ function ZwiftStep({ status, lacking, onRefresh }: {
   onRefresh: () => Promise<void>;
 }) {
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const chooseFolder = async () => {
     try {
       const folder = await window.coach.chooseFolder();
       if (!folder) return;
+      setNotice("");
       await window.coach.setSettings({ activitiesDir: folder });
       await onRefresh();
       setError("");
@@ -292,10 +295,12 @@ function ZwiftStep({ status, lacking, onRefresh }: {
   };
   const importFits = async () => {
     try {
-      const { imported } = await window.coach.importFitFiles();
-      if (imported > 0) await onRefresh();
-      setError("");
+      const result = await window.coach.importFitFiles();
+      if (result.imported.length > 0) await onRefresh();
+      setNotice(importNotice(result));
+      setError(importFailed(result) ? t("Could not import these .fit files.") : "");
     } catch {
+      setNotice("");
       setError(t("Could not import these .fit files."));
     }
   };
@@ -312,6 +317,7 @@ function ZwiftStep({ status, lacking, onRefresh }: {
       </p>
       {/* Imported files are not in the game's folder, and a rider without a game has none. */}
       {status && (status.exists || !found) && <p className="text-sm text-muted-foreground wrap-anywhere">{status.activitiesDir}</p>}
+      {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void chooseFolder()}>{t("Choose folder")}</Button>

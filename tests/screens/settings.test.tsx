@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
 import { t } from "../../app/shared/i18n";
 import { SAVED_KEY_MASK, type Settings } from "../../app/shared/settings";
-import { connectPower, openApp } from "./app";
+import { connectPower, importOf, openApp } from "./app";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const page = (name: string) => within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name });
@@ -54,6 +54,24 @@ describe("settings", () => {
     expect(await screen.findByText("Could not save settings.")).toBeVisible();
     expect(field("Weight (optional)")).toHaveValue("68");
     expect(button("Save")).toBeEnabled();
+  });
+
+  it("counts the files imported, and says when none could be", async () => {
+    let rides = 2;
+    const { rider } = await inSettings({}, { importFitFiles: async () => importOf(rides) });
+    await rider.click(button("Import"));
+    expect(await screen.findByText("2 rides added.")).toBeVisible();
+    rides = 0;
+    await rider.click(button("Import"));
+    expect(await screen.findByText("Could not import the .fit files.")).toBeVisible();
+  });
+
+  it("does not take rides already imported for an error", async () => {
+    const { rider } = await inSettings({}, { importFitFiles: async () => importOf(0, 2) });
+    await rider.click(button("Import"));
+    expect(await screen.findByText("2 rides already in Borduro.")).toBeVisible();
+    expect(screen.queryByText(/Could not import/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says its version and its license, and opens the licenses of what it contains", async () => {

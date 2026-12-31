@@ -1,6 +1,6 @@
 import type { Sample } from "../types";
 
-/** Recorded power at or above this is implausible (glitch spike) and dropped on import. */
+/** Power read from Strava at or above this is implausible (glitch spike). FIT files follow the sensors' limits (usableValue). */
 export const MAX_POWER_W = 3000;
 
 /**

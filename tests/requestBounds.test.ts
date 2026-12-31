@@ -44,7 +44,7 @@ const base: AnswerContext = {
 const roundTrip = (r: CoachRequest) => validateCoachRequest(JSON.parse(JSON.stringify(r)));
 
 describe("FIT and Strava power bounds", () => {
-  it("drops implausible FIT power samples using the same bound as Strava import", () => {
+  it("drops implausible power: over the sensors' limit in a FIT file, from 3000 W on Strava", () => {
     const samples = recordsToSamples([
       { timestamp: "2026-11-16T10:00:00Z", power: 250 },
       { timestamp: "2026-11-16T10:00:01Z", power: 3000 },
@@ -52,10 +52,13 @@ describe("FIT and Strava power bounds", () => {
       { timestamp: "2026-11-16T10:00:03Z", power: -5 },
       { timestamp: "2026-11-16T10:00:04Z", power: Number.NaN },
       { timestamp: "2026-11-16T10:00:05Z", power: Number.POSITIVE_INFINITY },
-      { timestamp: "2026-11-16T10:00:06Z", power: 2999 },
-      { timestamp: "2026-11-16T10:00:07Z", power: 0 },
+      { timestamp: "2026-11-16T10:00:06Z", power: 2501 },
+      { timestamp: "2026-11-16T10:00:07Z", power: 2500 },
+      { timestamp: "2026-11-16T10:00:08Z", power: -51 },
+      { timestamp: "2026-11-16T10:00:09Z", power: 0 },
     ]);
-    expect(samples.map((s) => s.power)).toEqual([250, 2999, 0]);
+    // -5 W counts as 0 W.
+    expect(samples.map((s) => [s.t, s.power])).toEqual([[0, 250], [3, 0], [7, 2500], [9, 0]]);
 
     const time = Array.from({ length: 5 }, (_, i) => i);
     const watts = time.map((i) => (i === 2 ? 3000 : 250));

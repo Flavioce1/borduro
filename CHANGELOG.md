@@ -182,6 +182,12 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Changed
 
+- Power readings in FIT files above 2500 W are now left out, where they were kept up to 3000 W before, and slightly
+  negative power (down to -50 W) now counts as 0 W, as with live sensors. Ride files are read once more to apply it.
+- Imported `.fit` files are checked before they are copied: a file that cannot be read or holds no timed record is
+  refused. A ride already imported, even under another name, is not copied again, and the message says how many were
+  already there. Files are now stored under the SHA-256 of their content; those already imported are renamed at the next
+  start.
 - The coach's natural voice starts sooner and no longer falls silent between two sentences. The silence the model puts
   around each piece of speech is cut, and the pause follows the punctuation. On a cloud machine, in French, the first
   word comes after 0.5 s instead of 0.9, and the silence between two pieces is 0.3 s instead of 1.2.
