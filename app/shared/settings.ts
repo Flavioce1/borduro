@@ -15,11 +15,12 @@ export type ThemeMode = "system" | "light" | "dark";
  * - `none`: nobody, the text computed by the code is the answer and nothing leaves the computer (the default);
  * - `server`: the Borduro coach server (it holds the model key);
  * - `anthropic`: Claude, with the rider's own Anthropic API key;
+ * - `grok`: Grok, with the rider's own Grok API key;
  * - `openai`: any OpenAI-compatible API (OpenAI, Mistral, Groq, OpenRouter…) with the rider's own key;
  * - `local`: a model running on this computer (Ollama, LM Studio, llama.cpp server), nothing leaves it.
  */
-export type AiMode = "none" | "server" | "anthropic" | "openai" | "local";
-export const AI_MODES: readonly AiMode[] = ["none", "server", "anthropic", "openai", "local"];
+export type AiMode = "none" | "server" | "anthropic" | "grok" | "openai" | "local";
+export const AI_MODES: readonly AiMode[] = ["none", "server", "anthropic", "grok", "openai", "local"];
 
 /** Shown instead of a saved API key or access token: they never go back to the interface. */
 export const SAVED_KEY_MASK = "••••••••";
@@ -81,6 +82,9 @@ export interface Settings {
   /** Anthropic API key (encrypted at rest, never sent back to the interface). */
   anthropicKey: string;
   anthropicModel: string;
+  /** Grok API key (encrypted at rest, never sent back to the interface). */
+  grokKey: string;
+  grokModel: string;
   /** Base URL of the OpenAI-compatible API, up to /v1. */
   openaiBaseUrl: string;
   /** Key of the OpenAI-compatible API (encrypted at rest, never sent back to the interface). */
@@ -100,7 +104,7 @@ export interface Settings {
 }
 
 /** Settings fields encrypted at rest. */
-export const SECRET_FIELDS = ["token", "anthropicKey", "openaiKey"] as const;
+export const SECRET_FIELDS = ["token", "anthropicKey", "grokKey", "openaiKey"] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
 
 export interface RememberedDevice {
@@ -140,6 +144,8 @@ export const DEFAULT_SETTINGS: Settings = {
   token: "dev-token",
   anthropicKey: "",
   anthropicModel: "claude-haiku-4-5",
+  grokKey: "",
+  grokModel: "grok-4.7",
   openaiBaseUrl: "https://api.openai.com/v1",
   openaiKey: "",
   openaiModel: "",
@@ -183,6 +189,8 @@ const IN_BACKUP: Readonly<Record<keyof Settings, boolean>> = {
   token: false,
   anthropicKey: false,
   anthropicModel: false,
+  grokKey: false,
+  grokModel: false,
   openaiBaseUrl: false,
   openaiKey: false,
   openaiModel: false,
@@ -260,8 +268,8 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     const read = readAddress(str(k, DEFAULT_SETTINGS[k]));
     return "url" in read ? read.url : "";
   };
-  const secret = (k: "anthropicKey" | "openaiKey") => str(k, "").replace(/\s+/g, "").slice(0, 400);
-  const model = (k: "anthropicModel" | "openaiModel" | "localModel") => str(k, DEFAULT_SETTINGS[k]).slice(0, 200);
+  const secret = (k: "anthropicKey" | "grokKey" | "openaiKey") => str(k, "").replace(/\s+/g, "").slice(0, 400);
+  const model = (k: "anthropicModel" | "grokModel" | "openaiModel" | "localModel") => str(k, DEFAULT_SETTINGS[k]).slice(0, 200);
   const weightKg = inRange(r.weightKg, LIMITS.weightKg.min, LIMITS.weightKg.max)
     ? Math.round(r.weightKg * 10) / 10
     : undefined;
@@ -308,6 +316,8 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     token: str("token", DEFAULT_SETTINGS.token).replace(/^jeton-de-dev$/, DEFAULT_SETTINGS.token),
     anthropicKey: secret("anthropicKey"),
     anthropicModel: model("anthropicModel") || DEFAULT_SETTINGS.anthropicModel,
+    grokKey: secret("grokKey"),
+    grokModel: model("grokModel") || DEFAULT_SETTINGS.grokModel,
     openaiBaseUrl: address("openaiBaseUrl"),
     openaiKey: secret("openaiKey"),
     openaiModel: model("openaiModel"),
@@ -323,7 +333,8 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
 
 /**
  * The secrets that go to an address the rider types. Each belongs to that address: it is forgotten when the address
- * leads elsewhere (see SettingsStore.update).
+ * leads elsewhere (see SettingsStore.update). The Anthropic and Grok keys are not listed: their addresses are constants
+ * (see app/main/directLlm.ts).
  */
 export const SECRET_ADDRESS = { token: "serverUrl", openaiKey: "openaiBaseUrl" } as const satisfies Partial<Record<keyof Settings, keyof Settings>>;
 
@@ -336,6 +347,7 @@ export function withMaskedKeys(s: Settings): Settings {
     ...s,
     token: s.token && s.token !== PUBLIC_TOKEN ? SAVED_KEY_MASK : s.token,
     anthropicKey: s.anthropicKey ? SAVED_KEY_MASK : "",
+    grokKey: s.grokKey ? SAVED_KEY_MASK : "",
     openaiKey: s.openaiKey ? SAVED_KEY_MASK : "",
   };
 }
@@ -345,6 +357,7 @@ export function withoutKeyMasks(patch: Partial<Settings>): Partial<Settings> {
   const out = { ...patch };
   if (out.token === SAVED_KEY_MASK) delete out.token;
   if (out.anthropicKey === SAVED_KEY_MASK) delete out.anthropicKey;
+  if (out.grokKey === SAVED_KEY_MASK) delete out.grokKey;
   if (out.openaiKey === SAVED_KEY_MASK) delete out.openaiKey;
   return out;
 }

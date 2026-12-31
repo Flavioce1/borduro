@@ -1,6 +1,6 @@
 import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
-import type { AiMode, Settings } from "../shared/settings";
+import { SAVED_KEY_MASK, type AiMode, type Settings } from "../shared/settings";
 import { AnswerTooLong, limitBytes, limitedJson, MAX_ANSWER_CHARS } from "./answerLimits";
 import type { PhraseResult } from "./coachClient";
 
@@ -20,11 +20,14 @@ interface Endpoint {
   model: string;
   /** Ask the model to answer at once instead of thinking first. */
   noThinking?: boolean;
+  /** The address is a constant: neither the key nor the facts follow a redirect elsewhere. */
+  fixedAddress?: boolean;
   firstTextTimeoutMs: number;
   totalTimeoutMs: number;
 }
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1";
+const GROK_URL = "https://api.x.ai/v1";
 
 /**
  * First bound waits for the first piece of visible text; the second bounds the whole answer.
@@ -32,15 +35,19 @@ const ANTHROPIC_URL = "https://api.anthropic.com/v1";
  */
 const TIMEOUT_MS: Record<DirectMode, { firstText: number; total: number }> = {
   anthropic: { firstText: 6000, total: 15_000 },
+  grok: { firstText: 6000, total: 15_000 },
   openai: { firstText: 6000, total: 15_000 },
   local: { firstText: 20_000, total: 35_000 },
 };
 
-/** `anthropicUrl` only changes in tests, which answer from a local fake server. */
-export function endpointFor(mode: DirectMode, s: Settings, anthropicUrl = ANTHROPIC_URL): Endpoint {
+/** `testUrl` replaces the constant address of Claude or Grok in tests, which answer from a local fake server. */
+export function endpointFor(mode: DirectMode, s: Settings, testUrl?: string): Endpoint {
   const { firstText, total } = TIMEOUT_MS[mode];
   if (mode === "anthropic") {
-    return { protocol: "anthropic", baseUrl: anthropicUrl, key: s.anthropicKey, model: s.anthropicModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+    return { protocol: "anthropic", baseUrl: testUrl ?? ANTHROPIC_URL, key: s.anthropicKey, model: s.anthropicModel, fixedAddress: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+  }
+  if (mode === "grok") {
+    return { protocol: "openai", baseUrl: testUrl ?? GROK_URL, key: s.grokKey, model: s.grokModel, fixedAddress: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
   }
   if (mode === "openai") {
     return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
@@ -185,7 +192,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         signal: controller.signal,
         headers: headersFor(e),
         // Anthropic's key travels in a header of its own, which would follow a redirect to another host.
-        ...(anthropic && { redirect: "error" as const }),
+        ...(e.fixedAddress && { redirect: "error" as const }),
         body: JSON.stringify({ ...body, ...extra }),
       });
     let res = await send(e.noThinking ? NO_THINKING : {});
@@ -251,7 +258,8 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         if (!anthropic) finished = true;
       },
     );
-    if (streamError) throw new AiError(streamError.slice(0, 200));
+    // Shown to the rider as is: a provider may quote the key it was given.
+    if (streamError) throw new AiError((e.key ? streamError.replaceAll(e.key, SAVED_KEY_MASK) : streamError).slice(0, 200));
     if (!finished) throw new AiError("Incomplete response from the model");
     return visibleAnswer(raw).trim();
   } catch (error) {
@@ -283,10 +291,10 @@ export async function phraseDirect(
   mode: DirectMode,
   settings: Settings,
   onDelta?: (partialText: string) => void,
-  anthropicUrl = ANTHROPIC_URL,
+  testUrl?: string,
 ): Promise<PhraseResult> {
   const started = Date.now();
-  const endpoint = endpointFor(mode, settings, anthropicUrl);
+  const endpoint = endpointFor(mode, settings, testUrl);
   const missing = missingSetting(mode, endpoint);
   if (missing) return { error: missing, ms: 0 };
   try {
@@ -299,13 +307,13 @@ export async function phraseDirect(
   }
 }
 
-/** Models offered by the provider (GET /models works with Anthropic, OpenAI-compatible APIs, Ollama and LM Studio). */
+/** Models offered by the provider (GET /models works with Anthropic, Grok, OpenAI-compatible APIs, Ollama and LM Studio). */
 export async function listModels(
   mode: DirectMode,
   settings: Settings,
-  anthropicUrl = ANTHROPIC_URL,
+  testUrl?: string,
 ): Promise<{ models: string[]; error?: string }> {
-  const endpoint = endpointFor(mode, settings, anthropicUrl);
+  const endpoint = endpointFor(mode, settings, testUrl);
   if (!endpoint.baseUrl) return { models: [], error: "No API address" };
   if (mode !== "local" && !endpoint.key) return { models: [], error: "No API key" };
   try {
@@ -314,7 +322,7 @@ export async function listModels(
     const res = await fetch(`${endpoint.baseUrl}/models${endpoint.protocol === "anthropic" ? "?limit=100" : ""}`, {
       headers,
       signal: AbortSignal.timeout(5000),
-      ...(endpoint.protocol === "anthropic" && { redirect: "error" as const }),
+      ...(endpoint.fixedAddress && { redirect: "error" as const }),
     });
     if (!res.ok) throw statusError(res.status);
     const body = (await limitedJson(res, MAX_RESPONSE_BYTES)) as { data?: { id?: unknown }[] };
