@@ -59,8 +59,6 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "In Settings, choose your rides folder, import .fit files, connect Strava, or type your best 5 and 20-minute powers.":
     "Dans les réglages, choisis ton dossier de sorties, importe des fichiers .fit, connecte Strava, ou saisis tes meilleures puissances sur 5 et 20 minutes.",
   "Open Settings": "Ouvrir les réglages",
-  "Connect a power sensor, or choose “Show its numbers”.": "Connecte un capteur de puissance, ou choisis « Afficher ses chiffres ».",
-  "Allow Borduro in macOS to read the game, or connect a power sensor.": "Autorise Borduro dans macOS pour lire le jeu, ou connecte un capteur de puissance.",
   "Connect a power sensor or start a ride in your game.": "Connecte un capteur de puissance ou lance une sortie dans ton jeu.",
   "Enter the target distance.": "Indique la distance de la course.",
   "Zwift race detected ({event})": "Course Zwift détectée ({event})",
@@ -91,8 +89,6 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "A finish line: the coach manages your reserve to it.": "Avec une arrivée : le coach t’aide à gérer ta réserve.",
   "No game detected on this computer: the distance will not count down. Open your game, or choose “Ride”.":
     "Aucun jeu détecté sur cet ordinateur : la distance ne se décomptera pas. Ouvre ton jeu, ou choisis « Sortie ».",
-  "{game} is not read: the distance will not count down. Choose “Show its numbers”, or “Ride”.":
-    "{game} n’est pas lu : la distance ne se décomptera pas. Choisis « Afficher ses chiffres », ou « Sortie ».",
 
   // During the race
   "Yes": "Oui",
@@ -162,7 +158,7 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Other": "Autre",
   "Details": "Détails",
   "Group ahead": "Groupe devant",
-  "{game} lag": "Retard de {game}",
+  "Zwift lag": "Retard de Zwift",
   "Response": "Réponse",
   "computed locally": "calcul local",
   "Correct the remaining distance (km)": "Corriger la distance restante (km)",
@@ -188,7 +184,6 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Analyze peloton": "Analyser le peloton",
   "No riders detected yet. In Zwift, the riders around you show here when the Sauce for Zwift app is running (name, flag, watts, heart rate, cadence, draft).":
     "Aucun coureur détecté pour le moment. Sur Zwift, les coureurs proches s’affichent ici quand l’app Sauce for Zwift tourne (nom, drapeau, watts, cardio, cadence, aspiration).",
-  "Borduro does not see the other riders in {game}.": "Borduro ne voit pas les autres coureurs dans {game}.",
   "Borduro sees no game on this computer, so no other riders either.": "Borduro ne voit aucun jeu sur cet ordinateur, donc pas les autres coureurs.",
   "Nearby riders, live": "Coureurs proches en direct",
   "Gap": "Écart",

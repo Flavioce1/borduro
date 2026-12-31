@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isRecordingFit, parseFitDetailed } from "../../src/history/fit";
 import { remainingNowM, resumeDecision, type GameFileState, type TimedPower } from "../../src/race/resume";
-import { isReplaySource, type PendingRace, type RaceInProgress, type RaceJournal, type ResumeMessage } from "../shared/api";
-import { isJournal, saveRaceIfAbsent, writeFileAtomic } from "./raceJournal";
+import { isReplaySource, type PendingRace, type RaceInProgress, type RaceJournal, type RaceResumeState, type ResumeMessage } from "../shared/api";
+import { isJournal, saveRaceIfAbsent, withoutOtherGame, writeFileAtomic } from "./raceJournal";
 
 /**
  * The race in progress, saved in the app's data folder while it goes on (see src/race/resume.ts).
@@ -74,8 +74,8 @@ export class RaceInProgressStore {
   async readAny(): Promise<{ state: RaceInProgress } | { journal: RaceJournal } | undefined> {
     try {
       const value: unknown = JSON.parse(await fs.readFile(this.file, "utf8"));
-      if (isRaceInProgress(value)) return { state: value };
-      if (isRecord(value) && isJournal(value.journal)) return { journal: value.journal };
+      if (isRaceInProgress(value)) return { state: ofThisVersion(value) };
+      if (isRecord(value) && isJournal(value.journal)) return { journal: withoutOtherGame(value.journal) };
     } catch {
       // No file, or not JSON: nothing to resume.
     }
@@ -271,6 +271,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const optionalNumber = (value: unknown) => value === undefined || isNumber(value);
 
+/**
+ * A race saved by an earlier version in a game that is no longer followed: its distance to go carries on as if the rider
+ * had typed it, since the ride it was anchored on is no longer read.
+ */
+function ofThisVersion(state: RaceInProgress): RaceInProgress {
+  const { lastOnScreen, ...resume }: RaceResumeState & { lastOnScreen?: unknown } = state.resume;
+  if (lastOnScreen !== undefined) {
+    delete resume.rideStartMs;
+    delete resume.startDistanceM;
+    const remainingM = resume.manualRemainingM ?? resume.remainingM;
+    if (resume.mode === "race" && remainingM !== undefined) resume.manualRemainingM = remainingM;
+  }
+  return { ...state, journal: withoutOtherGame(state.journal), resume };
+}
+
 /** Checks the shape of a race in progress read from disk; anything else is ignored, never resumed. */
 export function isRaceInProgress(value: unknown): value is RaceInProgress {
   if (!isRecord(value) || value.version !== 1 || !isNumber(value.savedAtMs) || !isJournal(value.journal)) return false;
@@ -290,12 +305,8 @@ export function isRaceInProgress(value: unknown): value is RaceInProgress {
     (finish.finished === undefined || typeof finish.finished === "boolean") &&
     (finish.laps === undefined || finish.laps === null || isNumber(finish.laps))
   );
-  const screen = r.lastOnScreen;
-  const screenOk = screen === undefined || (
-    isRecord(screen) && ["distanceM", "speedKmh", "trendSpeedKmh", "lastSampleMs"].every((key) => isNumber(screen[key])) && optionalNumber(screen.rideStartMs)
-  );
   return isNumber(r.startedAtMs) && (r.mode === "race" || r.mode === "ride") && isNumber(r.raceDistanceM) && sourceOk &&
-    isNumber(model.cp) && model.cp > 0 && isNumber(model.wPrime) && model.wPrime > 0 && sessionOk && finishOk && screenOk &&
+    isNumber(model.cp) && model.cp > 0 && isNumber(model.wPrime) && model.wPrime > 0 && sessionOk && finishOk &&
     isNumber(r.correctionM) && Array.isArray(r.notes) && r.notes.every((note) => typeof note === "string") &&
     ["balanceAtMs", "demoT", "demoFirstDistanceM", "rideStartMs", "startDistanceM", "manualRemainingM", "remainingM", "doneM"].every((key) => optionalNumber(r[key])) &&
     (r.corrected === undefined || typeof r.corrected === "boolean") &&

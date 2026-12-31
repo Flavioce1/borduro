@@ -392,37 +392,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Each point of the curves covers {n} s. A hole in a curve means no reading.": "Chaque point des courbes couvre {n} s. Un trou dans une courbe : aucune mesure à ce moment-là.",
   "Over the next 2 min: {power} W on average, reserve from {from}% to {to}%.": "Sur les 2 min suivantes : {power} W de moyenne, réserve de {from} % à {to} %.",
 
-  // Rouvy and MyWhoosh, read on screen
-  "Rouvy and MyWhoosh": "Rouvy et MyWhoosh",
-  "{game} detected": "{game} détecté",
-  "{game} live": "{game} en direct",
-  "{game} live · screen": "{game} en direct · écran",
-  "{game} · not read": "{game} · non lu",
-  "Not read": "Non lu",
-  "Show its numbers": "Afficher ses chiffres",
-  "Show the same numbers as the game": "Afficher les mêmes chiffres que le jeu",
-  "Reads the game's window on this computer, no picture is sent. Rouvy and MyWhoosh forbid robots and data extraction, without mentioning this use: it is your choice.":
-    "Lit la fenêtre du jeu sur cet ordinateur, aucune image n’est envoyée. Rouvy et MyWhoosh interdisent les robots et l’extraction de données, sans parler de cet usage : à toi de choisir.",
-  "Waiting for Rouvy or MyWhoosh.": "En attente de Rouvy ou de MyWhoosh.",
-  "The number reader must be downloaded once.": "Le lecteur de chiffres doit être téléchargé une fois.",
-  "Downloading the number reader…": "Téléchargement du lecteur de chiffres…",
-  "The number reader could not be downloaded. {error} In the meantime, the coach works from your sensors, without the game's distance.":
-    "Le lecteur de chiffres n’a pas pu être téléchargé. {error} En attendant, le coach travaille avec tes capteurs, sans la distance du jeu.",
-  "The number reader does not work on this computer.": "Le lecteur de chiffres ne marche pas sur cet ordinateur.",
-  "macOS must allow Borduro to see the game's window.": "macOS doit autoriser Borduro à voir la fenêtre du jeu.",
-  "Answer the question macOS shows, then restart Borduro. No question? Open the settings: if Borduro is already in the list (after an update), remove it and add it again.":
-    "Réponds à la question de macOS, puis relance Borduro. Pas de question ? Ouvre les réglages : si Borduro est déjà dans la liste (après une mise à jour), retire-le et ajoute-le à nouveau.",
-  "{game} is running, its window is not found.": "{game} est ouvert, mais sa fenêtre est introuvable.",
-  "Looking for the numbers of {game}: open a route in the game.": "Recherche des chiffres de {game} : ouvre un parcours dans le jeu.",
-  "Download the number reader ({mb} MB)": "Télécharger le lecteur de chiffres ({mb} Mo)",
-  "Allow in macOS": "Autoriser dans macOS",
-  "Open macOS settings": "Ouvrir les réglages de macOS",
-  "Record a test": "Enregistrer un essai",
-  "Every 10 s, keeps a picture of the game's numbers next to those Borduro read, on this computer, to compare them after the ride.":
-    "Toutes les 10 s, garde une image des chiffres du jeu à côté de ceux lus par Borduro, sur cet ordinateur, pour les comparer après la sortie.",
-  "Open the tests": "Ouvrir les essais",
-  "Compare each picture with the numbers next to it.": "Compare chaque image avec les chiffres à côté.",
-  "On the game's screen": "À l’écran du jeu",
   "Borduro {version}, under the MIT License.": "Borduro {version}, sous licence MIT.",
   "Open-source licenses": "Licences open source",
 
@@ -451,7 +420,6 @@ export const FR_SCREENS: Readonly<Record<string, string>> = {
   "Flat": "Plat",
   "Final climb": "Montée finale",
   "Finale": "Final",
-  "No pace plan: Borduro does not know the courses of {game}.": "Pas de plan d’allure : Borduro ne connaît pas les parcours de {game}.",
   "No pace plan: it needs your power profile.": "Pas de plan d’allure : il lui faut ton profil de puissance.",
   "No pace plan: your power profile is incomplete.": "Pas de plan d’allure : ton profil de puissance est incomplet.",
   "No pace plan: enter your weight in Settings.": "Pas de plan d’allure : indique ton poids dans les réglages.",

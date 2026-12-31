@@ -103,8 +103,8 @@ export function DataPanel({ unsaved, restored, onRestored }: {
       {erasure.armed && (
         <Alert variant="destructive" className="mt-3">
           <AlertDescription className="gap-2">
-            <p>{t("This erases your race history, imported rides, settings, API keys, Strava connection, sensor logs and test pictures from this computer. It cannot be undone.")}</p>
-            <p>{t("Your Zwift, Rouvy and MyWhoosh files are not touched, nor are the backups you saved. Downloaded voices stay.")}</p>
+            <p>{t("This erases your race history, imported rides, settings, API keys, Strava connection and sensor logs from this computer. It cannot be undone.")}</p>
+            <p>{t("Your Zwift files are not touched, nor are the backups you saved. Downloaded voices stay.")}</p>
             <div className="flex flex-wrap gap-2">
               <Button ref={cancel} type="button" variant="outline" size="sm" disabled={busy !== undefined} onClick={erasure.disarm}>{t("Keep my data")}</Button>
               <Button type="button" variant="destructive" size="sm" disabled={busy !== undefined} onClick={() => erasure.confirm(() => void erase())}>

@@ -4,7 +4,7 @@ What Borduro reads from each game, how good each value is, and what has really b
 
 Zwift and the sensors-only mode each go through a small adapter ([`src/game/adapter.ts`](../src/game/adapter.ts)) that
 declares what it offers, with a quality: **exact** (from the game), **estimated** (computed by Borduro) or **none**.
-Rouvy and MyWhoosh go through a screen reader ([`app/main/screenReader.ts`](../app/main/screenReader.ts)). The game being
+Rouvy and MyWhoosh go through a screen reader. The game being
 played is found by itself, from the names of the running programs
 ([`src/game/running.ts`](../src/game/running.ts)).
 
@@ -38,7 +38,7 @@ How the course profile, the finish and the time left are worked out: [AI-DESIGN.
 ## Rouvy and MyWhoosh
 
 They write no live ride file. When the rider turns it on (**Settings → Rouvy and MyWhoosh**), Borduro reads the numbers
-in the game's window ([`src/screen`](../src/screen)), so that both show the same distance, speed, power, heart rate and
+in the game's window, so that both show the same distance, speed, power, heart rate and
 cadence. One part of that one window is captured once a second and read on the computer by a small text recognition
 model (13 MB, downloaded once); no picture is sent. A number read with doubt, or that jumps without being confirmed, is
 left out rather than guessed. Expect a delay of one to two seconds, sometimes a few more when a number has to be

@@ -4,12 +4,11 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
-import { isGameApp } from "../../src/game/running";
 import { checkFitWeight } from "../../src/history/fit";
 import type { RaceJournal } from "../shared/api";
 import { backupSettings, type Settings } from "../shared/settings";
 import { importDestination } from "./history";
-import { isJournal, listRaces, renameWithRetry, saveRace, withReadableDrawings, writeFileAtomic } from "./raceJournal";
+import { cleanJournal, isJournal, listRaces, renameWithRetry, saveRace, writeFileAtomic } from "./raceJournal";
 
 /**
  * A backup of the rider's data: one gzip file of JSON lines, a header, the settings, one line per race and per imported
@@ -198,9 +197,7 @@ function readRecord(value: Record<string, unknown>): BackupRecord {
     return { type: "settings", settings: backupSettings(value.settings) };
   }
   if (value.type === "race" && isJournal(value.race) && isIsoDate(value.race.date)) {
-    const { game, ...race } = withReadableDrawings(value.race);
-    // The review looks the game up by name: one it does not know is left out.
-    return { type: "race", race: { ...race, ...(isGameApp(game) && { game }) } };
+    return { type: "race", race: cleanJournal(value.race) };
   }
   if (value.type === "ride" && typeof value.name === "string" && typeof value.data === "string") {
     const content = Buffer.from(value.data, "base64");

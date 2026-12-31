@@ -13,10 +13,10 @@ export const FR_DATA: Record<string, string> = {
   "Erase all my data": "Effacer toutes mes données",
   "Borduro starts again as on the first day.": "Borduro repart comme au premier jour.",
   "Erase…": "Effacer…",
-  "This erases your race history, imported rides, settings, API keys, Strava connection, sensor logs and test pictures from this computer. It cannot be undone.":
-    "Cela efface de cet ordinateur ton historique de courses, tes sorties importées, tes réglages, tes clés API, la connexion Strava, les journaux des capteurs et les images de test. C’est définitif.",
-  "Your Zwift, Rouvy and MyWhoosh files are not touched, nor are the backups you saved. Downloaded voices stay.":
-    "Tes fichiers Zwift, Rouvy et MyWhoosh ne sont pas touchés, ni les sauvegardes que tu as enregistrées. Les voix téléchargées restent.",
+  "This erases your race history, imported rides, settings, API keys, Strava connection and sensor logs from this computer. It cannot be undone.":
+    "Cela efface de cet ordinateur ton historique de courses, tes sorties importées, tes réglages, tes clés API, la connexion Strava et les journaux des capteurs. C’est définitif.",
+  "Your Zwift files are not touched, nor are the backups you saved. Downloaded voices stay.":
+    "Tes fichiers Zwift ne sont pas touchés, ni les sauvegardes que tu as enregistrées. Les voix téléchargées restent.",
   "Keep my data": "Garder mes données",
   "Erase everything": "Tout effacer",
   "Erasing…": "Effacement…",

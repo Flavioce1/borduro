@@ -7,7 +7,6 @@ import { isRaceTrace } from "../src/live/trace";
 import { progressFromSamples } from "../src/race/gameProgress";
 import type { FinishEstimate } from "../src/race/routeFinish";
 import type { RivalsSnapshot } from "../src/rivals/types";
-import { ScreenTracker, type ScreenReading } from "../src/screen/tracker";
 import type { Sample } from "../src/types";
 import { forSeeds, Random } from "./fixtures/random";
 
@@ -17,7 +16,6 @@ const T0 = Date.UTC(2026, 11, 21, 18);
 let send: {
   ble: Parameters<typeof sensors.onValue>[0];
   game: (m: GameProgressMessage) => void;
-  screen: (r: ScreenReading) => void;
   rivals: (s: RivalsSnapshot) => void;
   course: (c: CourseMessage) => void;
 };
@@ -28,12 +26,11 @@ beforeEach(() => {
   vi.stubGlobal("window", {
     coach: {
       onCoachDelta: none,
-      onScreenStatus: none,
+      onGameStatus: none,
       onGameProgress: (cb: typeof send.game) => ((send.game = cb), () => undefined),
-      onScreenReading: (cb: typeof send.screen) => ((send.screen = cb), () => undefined),
       onRivals: (cb: typeof send.rivals) => ((send.rivals = cb), () => undefined),
       onCourse: (cb: typeof send.course) => ((send.course = cb), () => undefined),
-      screenStatus: async () => ({ state: "idle" }),
+      gameStatus: async () => ({}),
       getLiveGame: async () => ({}),
       autosaveRace: async () => undefined,
       phrase: async () => ({ error: "offline", ms: 1 }),
@@ -52,8 +49,6 @@ afterEach(() => {
 /** What goes wrong in a race, besides a power sensor that comes and goes. */
 interface Trouble {
   zwift?: boolean;
-  /** MyWhoosh, read on the screen with misread digits, silences, and a game closed and opened again. */
-  screen?: boolean;
   sauce?: boolean;
   /** The computer's clock is set back or forward. */
   clock?: boolean;
@@ -107,12 +102,6 @@ function ride(random: Random, trouble: Trouble, seconds = 240): RaceInProgress {
   const route = { name: "Loop", routeM: raceDistanceM - 300, leadinM: 300 };
   const finish: FinishEstimate = { finishM: raceDistanceM, nominalM: raceDistanceM, basis: "nominal", completions: 0 };
 
-  let screen = new ScreenTracker("mywhoosh");
-  let screenFromM = -random.pick([0, 200, 700, 24_000]);
-  let read = { atMs: -Infinity, distanceM: 0 };
-  let readable = true;
-  let reopened = false;
-
   const event = random.chance(0.7);
   let sauce = random.chance(0.7);
   let sauceMs = -Infinity;
@@ -156,32 +145,6 @@ function ride(random: Random, trouble: Trouble, seconds = 240): RaceInProgress {
       // Sauce given up for the game's file: two sources never agree to the metre.
       told ||= Math.floor((Date.now() - sauceMs) / 1000) === 15;
 
-      if (trouble.screen) {
-        if (random.chance(0.03)) readable = !readable;
-        if (Date.now() - read.atMs < 3000 && read.distanceM > 500 && random.chance(0.01)) {
-          screen = new ScreenTracker("mywhoosh");
-          screenFromM = distanceM;
-          reopened = true;
-        }
-        const km = Math.floor((distanceM - screenFromM) / 100) / 10;
-        // Two readings that agree are enough to begin with: a digit misread twice in a row there is believed for a few seconds.
-        const misread = read.distanceM > 0 && !reopened && random.chance(0.05) ? random.pick([0.1, 10, 2]) : 1;
-        const reading = readable && screen.add({
-          distanceKm: { value: Math.round(km * misread * 10) / 10, decimals: 1 },
-          speedKmh: { value: Math.round(speed * 3.6), decimals: 0 },
-          powerW: { value: power, decimals: 0 },
-        }, Date.now());
-        if (reading) {
-          send.screen(reading);
-          if (reading.distanceM !== undefined) {
-            told ||= Date.now() - read.atMs > 5000 || reading.distanceM < read.distanceM;
-            if (reopened && reading.distanceM <= 500) expect(engine.progress()?.remainingM ?? 0).toBeLessThanOrEqual(raceDistanceM);
-            reopened = false;
-            read = { atMs: Date.now(), distanceM: reading.distanceM };
-          }
-        }
-      }
-
       if (trouble.zwift && samples.length % 40 === 0) {
         writeFile();
         if (random.chance(0.3)) finish.finishM = raceDistanceM + random.int(-900, 900);
@@ -201,7 +164,6 @@ function ride(random: Random, trouble: Trouble, seconds = 240): RaceInProgress {
         const gap = random.chance(0.5) ? { samples: records } : { unavailable: "no-game-file" as const };
         engine = start({ state: JSON.parse(JSON.stringify(saved)) as RaceInProgress, gap });
         zwift = new ZwiftAdapter();
-        read = { atMs: -Infinity, distanceM: 0 };
         sauceMs = -Infinity;
         told = true;
       }
@@ -210,7 +172,6 @@ function ride(random: Random, trouble: Trouble, seconds = 240): RaceInProgress {
         const km = random.int(1, 200) / 10;
         engine.calibrateRemainingKm(km);
         if (mode === "race") expect(engine.progress()?.remainingM).toBeCloseTo(km * 1000, 0);
-        reopened = false;
         told = true;
       }
 
@@ -224,11 +185,9 @@ function ride(random: Random, trouble: Trouble, seconds = 240): RaceInProgress {
       if (!(source.fromRideStart && told)) expect(now.elapsedS).toBeGreaterThanOrEqual(shown.elapsedS);
       if (shown.remainingM !== undefined && now.remainingM !== undefined && !told && !progress?.finished) {
         const movedM = shown.remainingM - now.remainingM;
-        // The number on screen moves by 100 m at a time, and stands still for up to 9 s when it is no longer read.
-        const step = trouble.screen ? 200 : 0;
         // The finish the game's log gives is reached at 25 m/s at most, on top of the rider's speed.
-        expect(movedM).toBeGreaterThanOrEqual(-26 - step);
-        expect(movedM).toBeLessThanOrEqual(65 + step);
+        expect(movedM).toBeGreaterThanOrEqual(-26);
+        expect(movedM).toBeLessThanOrEqual(65);
       }
       const { balanceJ, ridingS, gapS, durationS } = saved.resume.session;
       expect(balanceJ).toBeLessThanOrEqual(model.wPrime);
@@ -250,7 +209,6 @@ describe("a race, whatever goes wrong", () => {
     { zwift: true, clock: true },
     { zwift: true, clock: true, restart: true, typed: true },
     { zwift: true, sauce: true, restart: true, typed: true },
-    { screen: true, restart: true, typed: true },
   ];
   it.each(troubles)("never shows a number that jumps, goes back or is not one: %j", async (trouble) => {
     await forSeeds(10, (random) => void ride(random, trouble));
@@ -278,7 +236,6 @@ describe("found by these races", () => {
     }
     return engine;
   };
-  const onScreen = (distanceM: number) => send.screen({ game: "mywhoosh", atMs: Date.now(), distanceM, distanceDecimals: 1, speedKmh: 36 });
 
   it("keeps the race clock and the curves in place when the computer's clock is set back", () => {
     const engine = pedal(start(), 60);
@@ -305,42 +262,6 @@ describe("found by these races", () => {
     send.rivals({ source: "sauce", nearby: [], updatedAtMs: Date.now(), self: { speedKmh: 36, remainingM: 3000 } });
     vi.advanceTimersByTime(10_000);
     expect(engine.progress()?.remainingM).toBeCloseTo(2900);
-    engine.stop();
-  });
-
-  it("shows the distance to go just typed, between two readings of the screen", () => {
-    const engine = start();
-    onScreen(24_800);
-    vi.advanceTimersByTime(4000);
-    engine.calibrateRemainingKm(5);
-    expect(engine.progress()?.remainingM).toBeCloseTo(5000);
-    engine.stop();
-  });
-
-  it("counts from zero when the game on screen is closed and opened again", () => {
-    const engine = start();
-    onScreen(24_800);
-    onScreen(30_000);
-    expect(engine.progress()?.remainingM).toBeCloseTo(34_800);
-    vi.advanceTimersByTime(60_000);
-    onScreen(100);
-    // 64.7 km to go in a race of 40 km otherwise.
-    expect(engine.progress()?.remainingM).toBeCloseTo(39_900);
-    engine.stop();
-  });
-
-  it("forgets the finish of the Zwift route once the rider is in another game", () => {
-    const engine = start();
-    const finish: FinishEstimate = { finishM: 39_400, nominalM: 40_000, basis: "learned", completions: 0 };
-    send.course({ rideStartMs: T0, route: { name: "Loop", routeM: 39_500, leadinM: 500 }, finish });
-    for (let s = 1; s <= 60; s++) {
-      vi.advanceTimersByTime(1000);
-      send.game({ progress: { distanceM: 10 * s, speedKmh: 36, trendSpeedKmh: 36, lastSampleMs: Date.now(), rideStartMs: T0 }, fileMtimeMs: Date.now(), writeIntervalS: 40 });
-      engine.progress();
-    }
-    expect(engine.progress()?.remainingM).toBeCloseTo(38_800);
-    onScreen(0);
-    expect(engine.progress()?.remainingM).toBeCloseTo(40_000);
     engine.stop();
   });
 });

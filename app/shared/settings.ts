@@ -70,12 +70,8 @@ export interface Settings {
   rivalsEnabled: boolean;
   /** Local address of Sauce for Zwift. */
   sauceUrl: string;
-  /** Opens the race window automatically as soon as a ride is detected (Zwift, or Rouvy and MyWhoosh when their screen is read). */
+  /** Opens the race window automatically as soon as a Zwift ride is detected. */
   autoStartRace: boolean;
-  /** Reads the numbers Rouvy and MyWhoosh show on screen (off until the rider turns it on, see app/main/screenReader.ts). */
-  readGameScreen: boolean;
-  /** Keeps pictures of those numbers next to what was read, to compare them after a ride. */
-  screenTrial: boolean;
   /** Last start mode chosen: a race to a finish line, or a ride without one. */
   startMode: "race" | "ride";
   /** Who phrases the coach's answer (see AiMode). */
@@ -138,8 +134,6 @@ export const DEFAULT_SETTINGS: Settings = {
   rivalsEnabled: true,
   sauceUrl: "http://127.0.0.1:1080",
   autoStartRace: false,
-  readGameScreen: false,
-  screenTrial: false,
   startMode: "race",
   aiMode: "none",
   serverUrl: "http://127.0.0.1:8787",
@@ -159,7 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
 /**
  * What a backup of the rider's data carries (see app/main/backup.ts); each new setting must choose. Left out: keys and
  * tokens, and everything a file made by someone else must not decide on this computer: the programs it runs, the
- * folders it reads, the addresses the coach's facts go to and the reading of the screen.
+ * folders it reads and the addresses the coach's facts go to.
  */
 const IN_BACKUP: Readonly<Record<keyof Settings, boolean>> = {
   language: true,
@@ -183,8 +177,6 @@ const IN_BACKUP: Readonly<Record<keyof Settings, boolean>> = {
   rivalsEnabled: true,
   sauceUrl: false,
   autoStartRace: true,
-  readGameScreen: false,
-  screenTrial: false,
   startMode: true,
   aiMode: false,
   serverUrl: false,
@@ -309,8 +301,6 @@ export function normalizeSettings(raw: unknown, systemLanguage: Language = DEFAU
     rivalsEnabled: typeof r.rivalsEnabled === "boolean" ? r.rivalsEnabled : DEFAULT_SETTINGS.rivalsEnabled,
     sauceUrl: address("sauceUrl") || DEFAULT_SETTINGS.sauceUrl,
     autoStartRace: typeof r.autoStartRace === "boolean" ? r.autoStartRace : DEFAULT_SETTINGS.autoStartRace,
-    readGameScreen: r.readGameScreen === true,
-    screenTrial: r.screenTrial === true,
     startMode: r.startMode === "ride" ? "ride" : "race",
     aiMode: AI_MODES.includes(r.aiMode as AiMode) ? (r.aiMode as AiMode) : DEFAULT_SETTINGS.aiMode,
     serverUrl: address("serverUrl"),

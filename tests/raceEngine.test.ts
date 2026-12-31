@@ -3,8 +3,7 @@ import * as answerModule from "../src/coach/answer";
 import { setLanguage } from "../app/shared/i18n";
 import { RaceEngine } from "../app/renderer/src/race/engine";
 import * as sensors from "../app/renderer/src/race/liveSensors";
-import type { CourseMessage, RaceInProgress } from "../app/shared/api";
-import type { ScreenStatus } from "../app/shared/screen";
+import type { CourseMessage, GameStatus, RaceInProgress } from "../app/shared/api";
 import type { GameProgress } from "../src/race/gameProgress";
 import type { RivalsSnapshot } from "../src/rivals/types";
 
@@ -197,9 +196,8 @@ describe("distance to go corrected by the rider", () => {
         autosaveRace: async () => undefined,
         onCoachDelta: () => () => undefined,
         onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
-        onScreenReading: () => () => undefined,
-        onScreenStatus: () => () => undefined,
-        screenStatus: async () => ({ state: "idle" }),
+        onGameStatus: () => () => undefined,
+        gameStatus: async () => ({}),
         onRivals: (cb: typeof onRivals) => ((onRivals = cb), () => undefined),
         onCourse: () => () => undefined,
         getLiveGame: async () => ({}),
@@ -303,7 +301,7 @@ describe("distance to go corrected by the rider", () => {
 describe("a game that falls silent, or starts another ride", () => {
   const START = Date.UTC(2026, 11, 6, 9, 0, 0);
   let onGame: (m: { progress: GameProgress }) => void;
-  let onStatus: (s: ScreenStatus) => void;
+  let onStatus: (s: GameStatus) => void;
   let onCourse: (c: CourseMessage) => void;
   let onPower: Parameters<typeof sensors.onValue>[0];
 
@@ -314,9 +312,8 @@ describe("a game that falls silent, or starts another ride", () => {
         autosaveRace: async () => undefined,
         onCoachDelta: () => () => undefined,
         onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
-        onScreenReading: () => () => undefined,
-        onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
-        screenStatus: () => new Promise(() => undefined),
+        onGameStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
+        gameStatus: () => new Promise(() => undefined),
         onRivals: () => () => undefined,
         onCourse: (cb: typeof onCourse) => ((onCourse = cb), () => undefined),
         getLiveGame: async () => ({}),
@@ -330,7 +327,7 @@ describe("a game that falls silent, or starts another ride", () => {
   function silentRace(listed = true) {
     const engine = new RaceEngine(model, 11_000, { kind: "sensors" }, () => undefined);
     engine.start();
-    onStatus({ state: "idle", ...(listed && { game: "zwift" }) });
+    onStatus(listed ? { game: "zwift" } : {});
     const game = { speedKmh: 36, trendSpeedKmh: 36, rideStartMs: START };
     const at = (distanceM: number, estimated = true) => onGame({ progress: { ...game, distanceM, lastSampleMs: Date.now(), estimated } });
     at(0, false);
@@ -366,7 +363,7 @@ describe("a game that falls silent, or starts another ride", () => {
   it("does not ride on in a game that was closed", () => {
     const { engine, goOn } = silentRace();
     expect(goOn(20)).toBeCloseTo(4.8);
-    onStatus({ state: "idle" });
+    onStatus({});
     expect(goOn(600)).toBeCloseTo(4.8);
     engine.stop();
   });
@@ -375,7 +372,7 @@ describe("a game that falls silent, or starts another ride", () => {
     // The system can refuse that list, and Sauce can run next to a game on another computer.
     const { engine, goOn } = silentRace(false);
     expect(engine.game).toBe("zwift");
-    onStatus({ state: "idle" });
+    onStatus({});
     expect(goOn(60)).toBeCloseTo(4.4);
     engine.stop();
   });
@@ -425,7 +422,7 @@ describe("a game that falls silent, or starts another ride", () => {
   function minuteOfRace(inZwift = true) {
     const engine = new RaceEngine(model, 11_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", true);
     engine.start();
-    onStatus({ state: "idle", game: "zwift" });
+    onStatus({ game: "zwift" });
     let last: GameProgress = { distanceM: 0, speedKmh: 36, trendSpeedKmh: 36, rideStartMs: START, lastSampleMs: START };
     const pedal = (seconds: number, watts: number, inGame = false) => {
       for (let s = 0; s < seconds; s++) {
@@ -437,7 +434,7 @@ describe("a game that falls silent, or starts another ride", () => {
       }
     };
     pedal(60, 230, inZwift);
-    return { engine, pedal, leave: () => onGame({ progress: { ...last, saved: true } }), close: () => onStatus({ state: "idle" }) };
+    return { engine, pedal, leave: () => onGame({ progress: { ...last, saved: true } }), close: () => onStatus({}) };
   }
 
   it.each([

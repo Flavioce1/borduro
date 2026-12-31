@@ -39,8 +39,6 @@ export interface AlertInput {
   fileActive?: Partial<Record<"power" | "hr", boolean>>;
   /** The last power received, W, however old: silent after a 0, a power meter may only be asleep. */
   lastPowerW?: number;
-  /** Read on the game's screen: a lost value means that the game is no longer read, not that a sensor failed. */
-  onScreen?: Partial<Record<"power" | "hr", boolean>>;
   rider?: RiderFacts;
   /** Race only: distance to the finish and the recent speed. `estimated` when the game stopped logging positions. */
   progress?: { remainingM: number; speedKmh: number; estimated?: boolean };
@@ -437,16 +435,14 @@ export function cautionRule(): AlertRule {
   };
 }
 
-const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "unread" | "back" | "fileBack", Record<Language, string>>> = {
+const SIGNAL_TEXT: Record<"power" | "hr", Record<"lost" | "back" | "fileBack", Record<Language, string>>> = {
   power: {
     lost: { en: "Power signal lost: the numbers are paused.", fr: "Signal de puissance perdu : les chiffres sont en pause." },
-    unread: { en: "The game's power is no longer read: the numbers are paused.", fr: "La puissance du jeu n’est plus lue : les chiffres sont en pause." },
     fileBack: { en: "Recorded power is available again.", fr: "La puissance enregistrée par le jeu est revenue." },
     back: { en: "Power is back: the numbers are live again.", fr: "La puissance est revenue : les chiffres repartent." },
   },
   hr: {
     lost: { en: "Heart rate signal lost.", fr: "Signal cardio perdu." },
-    unread: { en: "The game's heart rate is no longer read.", fr: "Le cardio du jeu n’est plus lu." },
     fileBack: { en: "Recorded heart rate is available again.", fr: "Le cardio enregistré par le jeu est revenu." },
     back: { en: "Heart rate is back.", fr: "Le cardio est revenu." },
   },
@@ -474,14 +470,11 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
       if (lost) {
         okSince = undefined;
         lostSince ??= f.nowS;
-        // The power was read in the same window: its alert says it for both.
-        if (signal === "hr" && f.onScreen?.hr && f.onScreen.power && f.live.lost?.includes("power")) return undefined;
         const lostFor = f.nowS - lostSince;
         if (lostHandled || lostFor < SIGNAL_CONFIRM_S) return undefined;
-        const kind = f.onScreen?.[signal] ? "unread" : "lost";
-        const maybeAsleep = signal === "power" && kind === "lost" && f.lastPowerW === 0;
+        const maybeAsleep = signal === "power" && f.lastPowerW === 0;
         if (maybeAsleep && (lostFor < ASLEEP_CONFIRM_S || (f.speedKmh ?? Infinity) < STANDING_KMH)) return undefined;
-        return { id: `${signal}-${kind}`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal][kind][f.language] };
+        return { id: `${signal}-lost`, priority: PRIORITY.signalLost, cooldownS: SIGNAL_COOLDOWN_S, text: SIGNAL_TEXT[signal].lost[f.language] };
       }
       lostSince = undefined;
       if (!file && !ok) return undefined;
@@ -501,7 +494,7 @@ export function signalRule(signal: "power" | "hr"): AlertRule {
         // It only follows a "lost" that was said, and has its own cooldown: without its "back", that loss would seem to last.
         cooldownS: 0,
         text: SIGNAL_TEXT[signal][file ? "fileBack" : "back"][f.language],
-        closes: [`${signal}-lost`, `${signal}-unread`],
+        closes: [`${signal}-lost`],
       };
     },
     handled(candidate, _nowS, spoken) {

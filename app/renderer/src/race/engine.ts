@@ -12,13 +12,12 @@ import { fileReadings, MAX_FILE_LAG_S, type GameProgress } from "../../../../src
 import { AutosaveThrottle, fillGap, recordedPower, type AutosaveReason, type GapReport } from "../../../../src/race/resume";
 import { completeStretch, isRiddenRoad, riddenRoad, type RiddenRoad, type RiddenStretch } from "../../../../src/race/ridden";
 import { RideClock } from "../../../../src/race/rideClock";
-import { GAME_NAMES, isGameApp, type GameApp } from "../../../../src/game/running";
+import type { GameApp } from "../../../../src/game/running";
 import { ZWIFT_LOG_FRESH_MS } from "../../../../src/game/zwift";
-import type { ScreenReading } from "../../../../src/screen/tracker";
 import { clusterRivals } from "../../../../src/rivals/groups";
 import { simulateReplayRivals } from "../../../../src/rivals/simulateReplay";
 import type { RivalsSnapshot } from "../../../../src/rivals/types";
-import { inRange, LiveReadings, SCREEN_STALE_MS } from "../../../../src/sensors/liveReadings";
+import { inRange, LiveReadings } from "../../../../src/sensors/liveReadings";
 import type { Sample } from "../../../../src/types";
 import type { GapUnavailable, RaceInProgress, RaceJournal, ResumeMessage, RideMode } from "../../../shared/api";
 import { getLanguage, t, tn } from "../../../shared/i18n";
@@ -103,11 +102,6 @@ export class RaceEngine {
   private lastBlePowerMs = 0;
   private lastSaucePowerMs = 0;
   private lastBleHrMs = 0;
-  private lastBleCadenceMs = 0;
-  private lastScreenPowerMs = 0;
-  private lastScreen: ScreenReading | undefined;
-  /** The game on screen has shown a cadence: its 0 is a rider who stopped pedalling, not a missing sensor. */
-  private cadenceOnScreen = false;
   /** The game seen so far; undefined as long as there is none, with sensors only. */
   game: GameApp | undefined;
   /** The game was seen running, among the programs of this computer; and it no longer is: closed, or crashed. */
@@ -196,7 +190,7 @@ export class RaceEngine {
   private restore({ state, gap }: ResumeMessage): ResumeReport {
     const r = state.resume;
     const { journal } = state;
-    this.distance.restore(r, state.savedAtMs, isGameApp(journal.game) ? journal.game : undefined);
+    this.distance.restore(r, state.savedAtMs);
     this.notes = [...r.notes, "Resumed after a restart."];
     if (isRaceTrace(journal.trace)) this.session.trace.restore(journal.trace);
     if (isRiddenRoad(journal.road)) this.savedRoad = journal.road;
@@ -204,7 +198,7 @@ export class RaceEngine {
     if (this.savedRoad && r.remainingM !== undefined && r.remainingM <= 0) {
       this.end = { t: this.clock.now(), logged: true, lineM: this.distance.lineM, race: { summary: journal.summary, ...(isRaceTrace(journal.trace) && { trace: journal.trace }) } };
     }
-    this.game = isGameApp(journal.game) ? journal.game : journal.sensorsOnly ? undefined : "zwift";
+    this.game = journal.sensorsOnly ? undefined : "zwift";
     if (journal.bonked !== undefined) this.bonked = journal.bonked;
     if (journal.note) this.note = journal.note;
     // Race times count from the race clock, which starts with the game ride when it was joined under way.
@@ -280,21 +274,11 @@ export class RaceEngine {
     if (this.source.kind === "demo") return t("Demo ×{speed}", { speed: this.source.speed });
     if (!this.game) return t("Sensors only");
     const now = Date.now();
-    if (this.game !== "zwift") {
-      const game = GAME_NAMES[this.game];
-      if (this.onScreen(now)) return t("{game} live · screen", { game });
-      return this.lastScreen ? t("{game} · not read", { game }) : t("{game} live", { game });
-    }
     if (now - this.lastBlePowerMs <= 5000) return t("Zwift live");
     if (now - this.lastSaucePowerMs <= 8000) return t("Zwift live · Sauce");
     const fileMs = this.distance.lastSampleMs;
     if (fileMs !== undefined && now - fileMs < 90_000) return t("Zwift live · file");
     return t("Zwift live");
-  }
-
-  /** The numbers on the game's screen, undefined when it is not read or no longer is. */
-  onScreen(now: number): ScreenReading | undefined {
-    return this.lastScreen && now - this.lastScreen.atMs <= SCREEN_STALE_MS ? this.lastScreen : undefined;
   }
 
   groupAheadSummary(): string | undefined {
@@ -342,19 +326,12 @@ export class RaceEngine {
         } else if (metric === "hr") {
           this.lastBleHrMs = Date.now();
           this.session.addHr(value, this.clock.at(t));
-        } else this.lastBleCadenceMs = Date.now();
+        }
       }),
     );
     this.stops.push(window.coach.onGameProgress((m) => this.onGame(m.progress)));
-    this.stops.push(window.coach.onScreenReading((r) => this.onScreenReading(r)));
-    this.stops.push(window.coach.onScreenStatus(({ game }) => this.onFollowedGame(game)));
-    void window.coach.screenStatus().then(
-      ({ game, reading }) => {
-        this.onFollowedGame(game);
-        if (reading) this.onScreenReading(reading);
-      },
-      () => undefined,
-    );
+    this.stops.push(window.coach.onGameStatus(({ game }) => this.onRunningGame(game)));
+    void window.coach.gameStatus().then(({ game }) => this.onRunningGame(game), () => undefined);
     this.stops.push(window.coach.onRivals((snap) => this.onRivals(snap)));
     this.stops.push(window.coach.onCourse((c) => (this.distance.course = c)));
     void window.coach.getLiveGame().then(
@@ -379,14 +356,10 @@ export class RaceEngine {
     this.stops = [];
     // Privacy: clear rival data from memory right away.
     this.rivalsSnapshot = undefined;
-    // The next race may be ridden in another game, where nothing read on this one's screen is lost.
-    this.readings.clearOnScreen();
     this.questions.clearPending();
   }
 
   private onRivals(snap: RivalsSnapshot) {
-    // Sauce only knows Zwift: left running, it says nothing of a race ridden in the game on screen.
-    if (this.lastScreen || this.distance.outOfZwift) return;
     this.rivalsSnapshot = snap;
     const self = snap.self;
     // Sauce also answers when nobody is in Zwift: an empty list says nothing.
@@ -407,15 +380,9 @@ export class RaceEngine {
     }
   }
 
-  /** From the list of programs: undefined once every game is closed. */
-  private onFollowedGame(game: GameApp | undefined): void {
-    this.distance.follow(game, Date.now());
-    if (this.distance.outOfZwift) this.rivalsSnapshot = undefined;
-    this.onRunningGame(game);
-  }
-
-  /** A game closed before the rider ends the race is still the one it was ridden in; so is one read on screen while another opens. */
+  /** From the list of programs. A game closed before the rider ends the race is still the one it was ridden in. */
   private onRunningGame(game: GameApp | undefined): void {
+    this.distance.follow(game !== undefined);
     // Only a game seen among the running programs can be said closed: the list can be refused, or miss a name.
     this.programSeen ||= game !== undefined;
     this.gameClosed = game === undefined && this.programSeen;
@@ -428,7 +395,7 @@ export class RaceEngine {
   }
 
   private nameGame(game: GameApp): void {
-    if (this.lastScreen || game === this.game) return;
+    if (game === this.game) return;
     this.game = game;
     this.onChange();
   }
@@ -436,57 +403,14 @@ export class RaceEngine {
   private onGame(p: GameProgress | undefined) {
     const now = Date.now();
     if (!p) return;
-    // Nobody rides in Zwift: left open, it does not take over from the game on screen, even while its distance is not read.
-    if (this.lastScreen && (p.estimated || !(p.speedKmh > 0))) return;
     if (!this.distance.onGame(p, now)) return;
-    // The rider went on in Zwift after another game: its numbers on screen are over.
-    if (this.lastScreen) {
-      this.lastScreen = undefined;
-      this.game = "zwift";
-    }
     this.seenInZwift();
     this.addFilePower(p, now);
   }
 
-  /**
-   * Numbers read on the game's screen: its distance and speed, and what no sensor sends. Bluetooth sensors stay the
-   * source of the reserve, since they send every change; the race window shows the game's numbers (see onScreen).
-   */
-  private onScreenReading(r: ScreenReading): void {
-    if (this.stopped) return;
-    this.lastScreen = r;
-    this.rivalsSnapshot = undefined;
-    this.game = r.game;
-    if (r.distanceM !== undefined) {
-      this.distance.onGame({
-        distanceM: r.distanceM,
-        speedKmh: r.speedKmh ?? r.trendSpeedKmh ?? 0,
-        trendSpeedKmh: r.trendSpeedKmh ?? r.speedKmh ?? 0,
-        lastSampleMs: r.atMs,
-        screen: true,
-        game: r.game,
-        ...(r.rideStartMs !== undefined && { rideStartMs: r.rideStartMs }),
-      }, Date.now());
-    }
-    const t = this.clock.now() - Math.max(0, Date.now() - r.atMs) / 1000;
-    if (r.powerW !== undefined && r.atMs - this.lastBlePowerMs > 5000) {
-      this.lastScreenPowerMs = r.atMs;
-      this.readings.setOnScreen("power", r.powerW, r.atMs);
-      this.addPower(r.powerW, t, true);
-    }
-    if (r.cadence) this.cadenceOnScreen = true;
-    if (r.cadence !== undefined && this.cadenceOnScreen && r.atMs - this.lastBleCadenceMs > 5000) this.readings.setOnScreen("cadence", r.cadence, r.atMs);
-    // 0: the game has no heart rate sensor, or has lost it.
-    if (r.hr === 0) this.readings.lostInGame("hr");
-    else if (r.hr !== undefined && r.atMs - this.lastBleHrMs > 5000) {
-      this.readings.setOnScreen("hr", r.hr, r.atMs);
-      this.session.addHr(r.hr, t);
-    }
-  }
-
   /** Power and heart rate from the game's file, when neither Bluetooth nor Sauce gives them. */
   private addFilePower(p: GameProgress, now: number): void {
-    if (now - this.lastBlePowerMs <= 5000 || now - this.lastSaucePowerMs <= 8000 || now - this.lastScreenPowerMs <= 8000) return;
+    if (now - this.lastBlePowerMs <= 5000 || now - this.lastSaucePowerMs <= 8000) return;
 
     const atMs = p.fileSampleMs ?? p.lastSampleMs;
     if (now - atMs >= MAX_FILE_LAG_S * 1000) return;
@@ -513,9 +437,9 @@ export class RaceEngine {
   }
 
   /** Power read from the game's file comes up to 40 s late: only a sample from after its end closes the race. */
-  private addPower(watts: number, t: number, onScreen = false): void {
+  private addPower(watts: number, t: number): void {
     if (this.end && t > this.end.t) this.end.race ??= this.measures();
-    this.session.addPower(watts, t, onScreen);
+    this.session.addPower(watts, t);
   }
 
   private onDemoSample(s: Sample) {
@@ -624,7 +548,6 @@ export class RaceEngine {
         live,
         fileActive: { power: power.fileActive, hr: hr.fileActive },
         ...(power.lastRaw !== undefined && { lastPowerW: power.lastRaw }),
-        onScreen: { power: power.onScreen, hr: hr.onScreen },
         ...(this.rider && { rider: this.rider }),
         ...(progress && { progress }),
         ...(this.end && { over: true }),
@@ -725,7 +648,6 @@ export class RaceEngine {
       date: new Date(this.startedAt).toISOString(),
       source: this.source.kind === "demo" ? `replay ${this.source.file}` : "sensors",
       raceDistanceM: this.raceDistanceM,
-      ...(this.game && this.game !== "zwift" && { game: this.game }),
       ...(this.sensorsOnly && { sensorsOnly: true }),
       ...(this.mode === "ride" && { mode: "ride" as const }),
       summary,
@@ -783,7 +705,6 @@ export class RaceEngine {
       progress: this.progress(),
       course: this.courseContext(),
       rivals: this.rivalsSnapshot,
-      ...(this.game && this.game !== "zwift" && { otherGame: GAME_NAMES[this.game] }),
       sensorsOnly: this.sensorsOnly,
       targetRiderId,
       nowMs: now,
