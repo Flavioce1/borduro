@@ -4,7 +4,7 @@ Audit réalisé le 21 décembre 2026 sur le commit `8e6e5b0` (branche `main`), e
 
 Contexte : application de bureau Electron (macOS et Windows) qui conseille un cycliste en direct pendant une course sur home trainer, plus un petit serveur Node facultatif. Il n'y a ni base de données, ni site web, ni paiement.
 
-> **Mise à jour du 31/12/2026.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 46 problèmes sur 48 sont corrigés, dont les 8 élevés. Le détail est en [section 7](#7-suivi-des-correctifs).
+> **Mise à jour du 31/12/2026.** Les sections 1 à 6 décrivent l'état **avant** correction. Depuis, 46 problèmes sur 48 sont corrigés, dont les 8 élevés, et 1 est accepté. Le détail est en [section 7](#7-suivi-des-correctifs).
 
 ## 1. Synthèse
 
@@ -155,14 +155,15 @@ Les corrections listées ici sont fusionnées dans `main`.
 pie showData
     title Où en sont les 48 problèmes
     "Corrigé" : 46
-    "Non traité" : 2
+    "Accepté" : 1
+    "Non traité" : 1
 ```
 
-| Gravité | Corrigé | En partie | Non traité |
-|---|:---:|:---:|:---:|
-| Élevée | 8 | 0 | 0 |
-| Moyenne | 23 | 0 | 1 |
-| Faible | 15 | 0 | 1 |
+| Gravité | Corrigé | En partie | Accepté | Non traité |
+|---|:---:|:---:|:---:|:---:|
+| Élevée | 8 | 0 | 0 | 0 |
+| Moyenne | 23 | 0 | 0 | 1 |
+| Faible | 15 | 0 | 1 | 0 |
 
 ### Ce qui est corrigé
 
@@ -196,7 +197,7 @@ pie showData
 | ID | État | Pourquoi |
 |---|---|---|
 | D3 | Non traité | Publier, signer et protéger `main` demandent vos comptes et vos décisions |
-| R5 | Non traité | Réécrire un historique public est votre choix |
+| R5 | Accepté | Risque jugé faible : les anciens documents de travail, retirés du dépôt le 06/12, ne contiennent aucun secret. La réécriture de l'historique du 31/12 n'a changé que les identités des commits : ils restent donc lisibles dans les anciens commits, et il n'y aura pas de seconde réécriture |
 
 ### Contrôles après correction
 
