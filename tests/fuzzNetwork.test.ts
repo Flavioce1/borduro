@@ -200,7 +200,7 @@ describe("what the other programs answer", () => {
   });
 
   it("is told in a sentence when a check fails, and never as a wrong value", async () => {
-    const settings = normalizeSettings({ anthropicKey: "k", openaiKey: "k", openaiModel: "m", localModel: "m" });
+    const settings = normalizeSettings({ anthropicKey: "k", grokKey: "k", openaiKey: "k", openaiModel: "m", localModel: "m" });
     await forSeeds(250, async (random) => {
       const expected = random.pick([
         { ok: true, remainingThisHour: 3, perHour: 120 },
@@ -211,7 +211,7 @@ describe("what the other programs answer", () => {
       const status = random.pick([200, 200, 200, 400, 401, 404, 429, 500]);
       vi.stubGlobal("fetch", async () => new Response(body, { status }));
       const messages = [(await checkServer("https://coach.example.com", "t")).message, (await checkSauceServer("http://127.0.0.1:1080")).message];
-      for (const mode of ["anthropic", "openai", "local"] as const) {
+      for (const mode of ["anthropic", "grok", "openai", "local"] as const) {
         messages.push((await checkCoach({ ...settings, aiMode: mode })).message);
         for (const model of (await listModels(mode, settings)).models) expect(model).toEqual(expect.stringMatching(/./s));
       }

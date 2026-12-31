@@ -14,7 +14,7 @@ import { AddressField, validAddress } from "./AddressField";
 /** The settings that say who phrases the coach's answers. */
 export type AiFields = Pick<
   Settings,
-  "aiMode" | "serverUrl" | "token" | "anthropicKey" | "anthropicModel" | "openaiBaseUrl" | "openaiKey" | "openaiModel" | "localBaseUrl" | "localModel"
+  "aiMode" | "serverUrl" | "token" | "anthropicKey" | "anthropicModel" | "grokKey" | "grokModel" | "openaiBaseUrl" | "openaiKey" | "openaiModel" | "localBaseUrl" | "localModel"
 >;
 
 export const aiFieldsOf = (s: Settings): AiFields => ({
@@ -23,6 +23,8 @@ export const aiFieldsOf = (s: Settings): AiFields => ({
   token: s.token,
   anthropicKey: s.anthropicKey,
   anthropicModel: s.anthropicModel,
+  grokKey: s.grokKey,
+  grokModel: s.grokModel,
   openaiBaseUrl: s.openaiBaseUrl,
   openaiKey: s.openaiKey,
   openaiModel: s.openaiModel,
@@ -32,7 +34,7 @@ export const aiFieldsOf = (s: Settings): AiFields => ({
 
 /** False while the address of the chosen AI cannot be used (the other modes' addresses do not matter). */
 export const aiAddressValid = (ai: AiFields): boolean =>
-  ai.aiMode === "none" || ai.aiMode === "anthropic" ||
+  ai.aiMode === "none" || ai.aiMode === "anthropic" || ai.aiMode === "grok" ||
   validAddress({ server: ai.serverUrl, openai: ai.openaiBaseUrl, local: ai.localBaseUrl }[ai.aiMode]);
 
 export type CoachCheck = { ok: boolean; message: string; models?: string[] };
@@ -42,6 +44,7 @@ const modeLabel = (mode: AiMode): string =>
     none: t("No AI: computed answers"),
     server: t("Borduro server"),
     anthropic: t("Claude, with your API key"),
+    grok: t("Grok, with your API key"),
     openai: t("OpenAI-compatible API, with your key"),
     local: t("Local AI (Ollama, LM Studio)"),
   })[mode];
@@ -51,13 +54,14 @@ const modeHint = (mode: AiMode): string =>
     none: t("The coach computes each answer on this computer: nothing to set up, nothing sent. An AI would say the same in more natural words and take freer questions, such as “should I eat now?”."),
     server: t("The coach server turns the computed figures into a short spoken sentence. Without it, the coach still answers with the figures."),
     anthropic: t("Your key stays on this computer, encrypted, and only goes to Anthropic. Create one in the Claude Console (console.anthropic.com)."),
+    grok: t("Your key stays on this computer, encrypted, and only goes to the Grok API. Create one in the xAI Console (console.x.ai)."),
     openai: t("For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address."),
     local: t("The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model such as gemma4:e4b (6.6 GB) and test it: small models make more mistakes than the computed answers."),
   })[mode];
 
 /**
- * Choice of who phrases the coach's answers: the Borduro server, Claude or an OpenAI-compatible API with the
- * rider's own key, or a model running on this computer. Controlled by the parent, which saves the fields;
+ * Choice of who phrases the coach's answers: the Borduro server, Claude, Grok or an OpenAI-compatible API with
+ * the rider's own key, or a model running on this computer. Controlled by the parent, which saves the fields;
  * `onTest` saves them and asks the chosen AI a sample question.
  */
 export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
@@ -96,7 +100,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
       return <FieldDescription className="text-destructive">{t("The saved key cannot be read on this computer. Paste it again.")}</FieldDescription>;
     }
     if (value[field] !== SAVED_KEY_MASK) return null;
-    const address = field === "anthropicKey" ? undefined : SECRET_ADDRESS[field];
+    const address = field === "anthropicKey" || field === "grokKey" ? undefined : SECRET_ADDRESS[field];
     const kept = !address || value[address] === saved[address] || sameOrigin(saved[address], value[address]);
     return (
       <FieldDescription>
@@ -105,7 +109,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
     );
   };
 
-  const keyField = (field: "anthropicKey" | "openaiKey") => (
+  const keyField = (field: "anthropicKey" | "grokKey" | "openaiKey") => (
     <Field className="gap-2">
       <FieldLabel htmlFor={id("key")}>{t("API key")}</FieldLabel>
       <Input
@@ -121,7 +125,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
     </Field>
   );
 
-  const modelField = (field: "anthropicModel" | "openaiModel" | "localModel", placeholder: string) => (
+  const modelField = (field: "anthropicModel" | "grokModel" | "openaiModel" | "localModel", placeholder: string) => (
     <Field className="gap-2">
       <FieldLabel htmlFor={id("model")}>{t("Model")}</FieldLabel>
       <Input
@@ -184,6 +188,12 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
         <>
           {keyField("anthropicKey")}
           {modelField("anthropicModel", "claude-haiku-4-5")}
+        </>
+      )}
+      {mode === "grok" && (
+        <>
+          {keyField("grokKey")}
+          {modelField("grokModel", "grok-4.7")}
         </>
       )}
       {mode === "openai" && (

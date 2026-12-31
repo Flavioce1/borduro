@@ -11,6 +11,8 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Added
 
+- **Settings → Coach AI** offers Grok next to Claude: the rider pastes their own Grok API key, encrypted on this computer
+  and only sent to the Grok API, and can change the model (`grok-4.7` by default). Tested on simulated answers only.
 - **Settings → Voice input** offers a second speech model on this computer, Parakeet Ultra (672 MB, about 900 MB of memory
   during a race). On 800 synthetic recordings with breathing and trainer noise, 61 % of the questions are read right
   instead of 52 %, in a quarter of a second. Whisper stays the default and takes over when it is missing or fails. Not

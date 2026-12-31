@@ -27,6 +27,7 @@ const settings: Settings = {
   language: "fr",
   token: "SECRET-token",
   anthropicKey: "SECRET-anthropic",
+  grokKey: "SECRET-grok",
   openaiKey: "SECRET-openai",
   serverUrl: "https://private.example",
   activitiesDir: "/home/rider/Zwift",
@@ -224,7 +225,7 @@ describe("backup of the rider's data", () => {
     const to = folders("to");
     const { settings: taken } = await restoreBackup(file, to);
     expect(taken.weightKg).toBe(65);
-    for (const key of ["token", "anthropicKey", "openaiKey", "serverUrl", "sauceUrl", "openaiBaseUrl", "localBaseUrl", "aiMode", "activitiesDir", "whisperBinaryPath", "whisperModelPath", "readGameScreen", "screenTrial", "setupDone"]) {
+    for (const key of ["token", "anthropicKey", "grokKey", "grokModel", "openaiKey", "serverUrl", "sauceUrl", "openaiBaseUrl", "localBaseUrl", "aiMode", "activitiesDir", "whisperBinaryPath", "whisperModelPath", "readGameScreen", "screenTrial", "setupDone"]) {
       expect(taken).not.toHaveProperty(key);
     }
     expect((await names(root)).sort()).toEqual(["mine.borduro", "to"]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readAddress } from "../app/shared/address";
-import { DEFAULT_SETTINGS, normalizeSettings, pushRecentKm } from "../app/shared/settings";
+import { DEFAULT_SETTINGS, normalizeSettings, pushRecentKm, type Settings } from "../app/shared/settings";
 
 describe("normalizeSettings", () => {
   it("returns the default settings for a missing or corrupted file", () => {
@@ -11,6 +11,15 @@ describe("normalizeSettings", () => {
   it("keeps valid values", () => {
     const s = normalizeSettings({ safety: 0.9, attackDeltaW: 80, serverUrl: "https://coach.example.com/", token: " abc ", setupDone: true });
     expect(s).toMatchObject({ safety: 0.9, attackDeltaW: 80, serverUrl: "https://coach.example.com", token: "abc", setupDone: true });
+  });
+
+  it("loads a file from before Grok with its defaults, and cleans what was typed", () => {
+    const old: Partial<Settings> = { ...DEFAULT_SETTINGS, aiMode: "anthropic", anthropicKey: "sk-ant" };
+    delete old.grokKey;
+    delete old.grokModel;
+    expect(normalizeSettings(old)).toEqual({ ...old, grokKey: "", grokModel: "grok-4.7" });
+    expect(normalizeSettings({ aiMode: "grok", grokKey: " xai-\nabc ", grokModel: ` ${"m".repeat(300)}` })).toMatchObject({ aiMode: "grok", grokKey: "xai-abc", grokModel: "m".repeat(200) });
+    expect(normalizeSettings({ aiMode: "grok-2", grokKey: 42, grokModel: " " })).toMatchObject({ aiMode: "none", grokKey: "", grokModel: "grok-4.7" });
   });
 
   it("replaces out-of-range values instead of using them", () => {

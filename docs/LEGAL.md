@@ -31,7 +31,7 @@ This document sets out the data protection principles and the usage limits of Bo
   - Stores no race history, no FIT profiles, no audio data and no names of other riders.
   - Keeps only the question count per access token, in memory, for the hourly quota.
 - **With the rider's own AI (optional, chosen in Settings):**
-  - Own API key (Anthropic or an OpenAI-compatible provider): the same aggregated facts go straight from the computer to that provider, under the rider's own account and that provider's terms. The Borduro server is not involved.
+  - Own API key (Anthropic, xAI or an OpenAI-compatible provider): the same aggregated facts go straight from the computer to that provider, under the rider's own account and that provider's terms. The Borduro server is not involved.
   - Local model (Ollama, LM Studio): the facts stay on the computer.
 
 ## 2. Sensors, game and rivals (read-only)

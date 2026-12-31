@@ -9,7 +9,7 @@ import { forSeeds, type Random } from "./fixtures/random";
 afterEach(() => vi.unstubAllGlobals());
 
 const REQUEST: CoachRequest = { kind: "status", facts: { balancePercent: 82, cp: 230, profileLikelyLow: false } };
-const SETTINGS = normalizeSettings({ anthropicKey: "k", openaiKey: "k", openaiModel: "m", localModel: "m" });
+const SETTINGS = normalizeSettings({ anthropicKey: "k", grokKey: "k", openaiKey: "k", openaiModel: "m", localModel: "m" });
 
 const WORDS = ["Yes, ", "go", " 250 W", "é", "’", "🚴", "Réserve ", "\n", "\\n\\n", "\u2028", "data: x", "event: error", "\"", ".", "  "];
 const answer = (random: Random) => ["Go ", ...random.list(10, () => random.pick(WORDS)), "now."];
@@ -98,7 +98,7 @@ describe("streamed answers, however the network cuts them", () => {
 
   it("come whole from the rider's own model, without its thinking, or not at all", async () => {
     await forSeeds(700, async (random) => {
-      const mode = random.pick(["anthropic", "openai", "local"] as const);
+      const mode = random.pick(["anthropic", "grok", "openai", "local"] as const);
       const pieces = answer(random);
       const end = random.pick(ENDS);
       const nl = random.pick(["\n", "\r\n"]);

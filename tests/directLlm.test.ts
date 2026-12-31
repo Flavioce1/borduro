@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listModels, phraseDirect, visibleAnswer } from "../app/main/directLlm";
+import { endpointFor, listModels, phraseDirect, visibleAnswer } from "../app/main/directLlm";
 import type { CoachRequest } from "../src/coach/request";
 import { AI_MODES, DEFAULT_SETTINGS, normalizeSettings, SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks, type Settings } from "../app/shared/settings";
 
@@ -84,6 +84,57 @@ describe("own AI: Claude with the rider's key", () => {
     expect((await phraseDirect(request, "anthropic", s, undefined, provider.url)).error).toBe("API key rejected");
     expect((await phraseDirect(request, "anthropic", settings({ anthropicKey: "" }), undefined, provider.url)).error).toBe("No API key");
     expect(provider.seen).toHaveLength(1);
+  });
+});
+
+describe("own AI: Grok with the rider's key", () => {
+  const mine = settings({ aiMode: "grok", grokKey: "xai-secret", openaiBaseUrl: "https://elsewhere.example/v1", openaiKey: "sk-other" });
+
+  it("goes to the constant address with its own key and model, whatever the other settings say", () => {
+    expect(endpointFor("grok", mine)).toMatchObject({
+      protocol: "openai", baseUrl: "https://api.x.ai/v1", key: "xai-secret", model: "grok-4.7", firstTextTimeoutMs: 6000, totalTimeoutMs: 15_000,
+    });
+    const edited = normalizeSettings({ ...mine, grokBaseUrl: "https://elsewhere.example/v1" });
+    expect(endpointFor("grok", edited).baseUrl).toBe("https://api.x.ai/v1");
+  });
+
+  it("streams the answer in the OpenAI format with the server's prompt", async () => {
+    const provider = await fakeProvider((_seen, res) =>
+      sse(res, [{ choices: [{ delta: { content: "Réserve pleine, " } }] }, { choices: [{ delta: { content: "vas-y." }, finish_reason: "stop" }] }, "[DONE]"]),
+    );
+    const partials: string[] = [];
+    const result = await phraseDirect(request, "grok", mine, (text) => partials.push(text), provider.url);
+    expect(result.text).toBe("Réserve pleine, vas-y.");
+    expect(partials).toEqual(["Réserve pleine, ", "Réserve pleine, vas-y."]);
+    const call = provider.seen[0]!;
+    expect(call.url).toBe("/v1/chat/completions");
+    expect(call.headers.authorization).toBe("Bearer xai-secret");
+    expect(call.body).toMatchObject({ model: "grok-4.7", stream: true });
+    expect(call.body).not.toHaveProperty("reasoning_effort");
+    expect(JSON.stringify(call.body.messages)).toContain("directeur sportif");
+  });
+
+  it("calls nobody without a key", async () => {
+    const provider = await fakeProvider((_seen, res) => res.end("{}"));
+    const none = settings({ aiMode: "grok" });
+    expect((await phraseDirect(request, "grok", none, undefined, provider.url)).error).toBe("No API key");
+    expect((await listModels("grok", none, provider.url)).error).toBe("No API key");
+    expect(provider.seen).toHaveLength(0);
+  });
+
+  it("never puts the key in an error or a log, even when the provider quotes it", async () => {
+    const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => undefined));
+    try {
+      const quoting = await fakeProvider((_seen, res) => sse(res, [{ error: { message: "Incorrect API key provided: xai-secret." } }]));
+      expect((await phraseDirect(request, "grok", mine, undefined, quoting.url)).error).toBe(`Incorrect API key provided: ${SAVED_KEY_MASK}.`);
+      const refusing = await fakeProvider((_seen, res) => res.writeHead(401).end('{"error":"xai-secret"}'));
+      expect((await phraseDirect(request, "grok", mine, undefined, refusing.url)).error).toBe("API key rejected");
+      expect(await listModels("grok", mine, refusing.url)).toEqual({ models: [], error: "API key rejected" });
+      expect((await phraseDirect(request, "grok", mine, undefined, "http://127.0.0.1:9/v1")).error).toBe("Model unreachable");
+      expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toContain("xai-secret");
+    } finally {
+      for (const log of logs) log.mockRestore();
+    }
   });
 });
 
@@ -205,12 +256,12 @@ describe("own AI: limits on what comes back", () => {
     await closed;
   });
 
-  it("never sends the Anthropic key to the host of a redirect", async () => {
+  it.each(["anthropic", "grok"] as const)("never sends the key or the facts to the host of a redirect: %s", async (mode) => {
     const other = await fakeProvider((_seen, res) => res.end("{}"));
-    const provider = await fakeProvider((_seen, res) => res.writeHead(307, { location: `${other.url}/messages` }).end());
-    const mine = settings({ anthropicKey: "sk-ant-secret" });
-    expect((await phraseDirect(request, "anthropic", mine, undefined, provider.url)).text).toBeUndefined();
-    expect((await listModels("anthropic", mine, provider.url)).models).toEqual([]);
+    const provider = await fakeProvider((_seen, res) => res.writeHead(307, { location: `${other.url}/elsewhere` }).end());
+    const mine = settings({ anthropicKey: "sk-ant-secret", grokKey: "xai-secret" });
+    expect((await phraseDirect(request, mode, mine, undefined, provider.url)).text).toBeUndefined();
+    expect((await listModels(mode, mine, provider.url)).models).toEqual([]);
     expect(provider.seen).toHaveLength(2);
     expect(other.seen).toHaveLength(0);
   });
@@ -239,12 +290,13 @@ describe("own AI settings", () => {
   });
 
   it("never sends a saved key back to the interface, and keeps it when the mask comes back", () => {
-    const saved = settings({ anthropicKey: "sk-ant-secret", openaiKey: "" });
+    const saved = settings({ anthropicKey: "sk-ant-secret", grokKey: "xai-secret", openaiKey: "" });
     const shown = withMaskedKeys(saved);
     expect(shown.anthropicKey).toBe(SAVED_KEY_MASK);
+    expect(shown.grokKey).toBe(SAVED_KEY_MASK);
     expect(shown.openaiKey).toBe("");
-    expect(JSON.stringify(shown)).not.toContain("sk-ant-secret");
-    expect(withoutKeyMasks({ anthropicKey: SAVED_KEY_MASK, openaiKey: "sk-new" })).toEqual({ openaiKey: "sk-new" });
+    expect(JSON.stringify(shown)).not.toMatch(/sk-ant-secret|xai-secret/);
+    expect(withoutKeyMasks({ anthropicKey: SAVED_KEY_MASK, grokKey: SAVED_KEY_MASK, openaiKey: "sk-new" })).toEqual({ openaiKey: "sk-new" });
   });
 });
 

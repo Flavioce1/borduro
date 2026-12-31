@@ -61,8 +61,8 @@ flowchart LR
   A -- "no model, or refused" --> V
 ```
 
-The model is your choice: one running on your computer (Ollama, LM Studio), Claude or an OpenAI-compatible API with your
-own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
+The model is your choice: one running on your computer (Ollama, LM Studio), Claude, Grok or an OpenAI-compatible API with
+your own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
 
 ## How well does it work?
 
