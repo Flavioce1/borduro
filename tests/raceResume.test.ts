@@ -10,6 +10,7 @@ import {
   AutosaveThrottle,
   fillGap,
   GAME_FILE_FRESH_S,
+  recordedPower,
   remainingNowM,
   RESUME_MAX_S,
   RESUME_RECENT_S,
@@ -192,6 +193,27 @@ describe("W′ gap filled from the game's ride file", () => {
     expect(session.balanceJ).toBeGreaterThanOrEqual(start);
     expect(report.filledS).toBe(10);
     expect(report.missingS).toBe(0);
+  });
+
+  it("ends with the same reserve whether 2 minutes at -2 W are ridden live or replayed from the file", () => {
+    const samples = seconds(1, 120, -2);
+    const live = restored();
+    const start = live.balanceJ;
+    for (const s of samples) live.addPower(s.power, toT(s.atMs));
+
+    const resumed = restored();
+    const report = fillGap(resumed, savedAtMs, samples, savedAtMs + 120_000, toT);
+
+    expect(live.balanceJ).toBeGreaterThan(start);
+    expect(resumed.balanceJ).toBe(live.balanceJ);
+    expect(resumed.summary()).toEqual(live.summary());
+    expect(report).toMatchObject({ filledS: 120, missingS: 0 });
+  });
+
+  it("reads slightly negative recorded power as 0 W, in order and within the time window", () => {
+    const at = (s: number, power: number): TimedPower => ({ atMs: savedAtMs + s * 1000, power });
+    const samples = [at(7, 2500), at(3, -50), at(2, -2), at(4, -51), at(5, 2501), at(6, NaN), at(0, 200), at(8, 200)];
+    expect(recordedPower(samples, savedAtMs, savedAtMs + 7000)).toEqual([at(2, 0), at(3, 0), at(7, 2500)]);
   });
 
   it("changes nothing when there is no recorded power", () => {
