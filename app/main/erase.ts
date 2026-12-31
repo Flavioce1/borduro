@@ -19,6 +19,7 @@ export const RIDER_DATA = [
   // Pictures left by earlier versions.
   "screen-tests",
   "app-icons",
+  "screen-reader", // the text recognition model folder left by earlier versions
 ] as const;
 
 const REQUEST = "erase-requested";
