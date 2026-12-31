@@ -3,8 +3,8 @@ import path from "node:path";
 import { removeUnfinishedWrites } from "./raceJournal";
 
 /**
- * Everything Borduro keeps about the rider, by name in its data folder. The voice, speech and screen models stay: they
- * hold nothing personal and are long to download. The rest of the folder is Chromium's own.
+ * Everything Borduro keeps about the rider, by name in its data folder. The voice and speech models stay: they hold
+ * nothing personal and are long to download. The rest of the folder is Chromium's own.
  */
 export const RIDER_DATA = [
   "settings.json",
@@ -16,6 +16,7 @@ export const RIDER_DATA = [
   "fit-cache.json",
   "course-index.json",
   "logs",
+  // Pictures left by earlier versions.
   "screen-tests",
   "app-icons",
 ] as const;

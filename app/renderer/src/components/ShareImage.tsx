@@ -11,9 +11,8 @@ import { averageHr, describeImage, fmtWeight, imageName, NOTHING_PERSONAL, raceI
 /** Makes an image of the race to save or copy. Nothing is drawn until the rider asks for it. */
 export function ShareImage({ race }: { race: RaceJournal }) {
   const [open, setOpen] = useState(false);
-  // The courses of Rouvy and MyWhoosh are not known, still less that of a game that was not seen. A power that was never
-  // read has no curve.
-  const holds = race.game || race.sensorsOnly
+  // The course of a game that was not seen is not known. A power that was never read has no curve.
+  const holds = race.sensorsOnly
     ? raceImage(race, NOTHING_PERSONAL).power
       ? t("A picture with the figures and the power curve. It is made on this computer and nothing is sent.")
       : t("A picture with the figures. It is made on this computer and nothing is sent.")

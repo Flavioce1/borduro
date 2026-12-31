@@ -35,26 +35,10 @@ describe("RaceSession", () => {
     expect(s.balanceJ).toBe(before);
   });
 
-  it("counts the time between two powers read on a game's screen at the mean of both, up to 10 s", () => {
+  it("leaves out more than 3 s without a sample, and counts up to 3 s", () => {
     const s = new RaceSession(model);
-    for (let t = 0; t <= 30; t++) s.addPower(300, t, true);
-    // Pictures that cannot be read: 6 s without a number.
-    s.addPower(400, 36, true);
-    expect(s.gapS).toBe(0);
-    expect(s.balanceJ).toBeCloseTo(model.wPrime - 30 * 100 - 6 * 150);
-    expect(s.average(30)).toBeCloseTo((24 * 300 + 6 * 350) / 30);
-    // The curves of the review have no hole there either.
-    expect(s.trace.snapshot(0, 200)?.power).not.toContain(null);
-    // Longer, nobody knows what the rider did: it stays a gap, as with a sensor.
-    s.addPower(400, 47, true);
-    expect(s.gapS).toBe(11);
-    expect(s.balanceJ).toBeCloseTo(model.wPrime - 30 * 100 - 6 * 150);
-  });
-
-  it("leaves out more than 3 s without a sensor's sample, whatever was read on screen before", () => {
-    const s = new RaceSession(model);
-    s.addPower(300, 0, true);
-    s.addPower(300, 1, true);
+    s.addPower(300, 0);
+    s.addPower(300, 1);
     s.addPower(300, 5);
     expect(s.gapS).toBe(4);
     s.addPower(300, 8);

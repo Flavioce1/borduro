@@ -7,8 +7,7 @@ import { saveRace } from "../../app/main/raceJournal";
 import { watchZwift } from "../../app/main/zwift";
 import { RaceEngine, type RaceSource } from "../../app/renderer/src/race/engine";
 import { connect, disconnect } from "../../app/renderer/src/race/liveSensors";
-import type { CourseMessage, GameProgressMessage, PendingRace, RaceInProgress, RaceJournal, RideMode } from "../../app/shared/api";
-import type { ScreenStatus } from "../../app/shared/screen";
+import type { CourseMessage, GameProgressMessage, GameStatus, PendingRace, RaceInProgress, RaceJournal, RideMode } from "../../app/shared/api";
 import type { RiderFacts } from "../../src/coach/rider";
 import type { GameApp } from "../../src/game/running";
 import type { RivalsSnapshot } from "../../src/rivals/types";
@@ -76,8 +75,8 @@ export class LiveRace {
   private gameListeners = new Set<(m: GameProgressMessage) => void>();
   private courseListeners = new Set<(c: CourseMessage | undefined) => void>();
   private rivalsListeners = new Set<(r: RivalsSnapshot) => void>();
-  private statusListeners = new Set<(s: ScreenStatus) => void>();
-  private status: ScreenStatus = { state: "idle" };
+  private statusListeners = new Set<(s: GameStatus) => void>();
+  private status: GameStatus = {};
   private stopApp: (() => void) | undefined;
   private store: RaceInProgressStore | undefined;
   private elapsedS = 0;
@@ -179,7 +178,7 @@ export class LiveRace {
 
   /** The game Borduro sees among the programs of the computer: undefined once it was closed or has crashed. */
   running(game: GameApp | undefined): void {
-    this.status = { state: "idle", ...(game && { game }) };
+    this.status = game ? { game } : {};
     this.statusListeners.forEach((cb) => cb(structuredClone(this.status)));
   }
 
@@ -369,9 +368,8 @@ export class LiveRace {
       onCoachDelta: () => () => undefined,
       onRivals: on(this.rivalsListeners),
       onGameProgress: on(this.gameListeners),
-      onScreenReading: () => () => undefined,
-      onScreenStatus: on(this.statusListeners),
-      screenStatus: async () => structuredClone(this.status),
+      onGameStatus: on(this.statusListeners),
+      gameStatus: async () => structuredClone(this.status),
       onCourse: on(this.courseListeners),
       getLiveGame: async () => structuredClone({
         ...(this.game && { game: this.game }), ...(this.course && { course: this.course }), ...(this.rivals && { rivals: this.rivals }),

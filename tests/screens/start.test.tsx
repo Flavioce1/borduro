@@ -77,12 +77,10 @@ describe("start screen", () => {
     expect(warned()).toBe(false);
     await rider.click(screen.getByRole("radio", { name: "Race" }));
 
-    for (const game of ["zwift", "rouvy"] as const) {
-      await send("onScreenStatus", { state: "idle", game });
-      expect(warned()).toBe(false);
-      await send("onScreenStatus", { state: "idle" });
-      expect(warned()).toBe(true);
-    }
+    await send("onGameStatus", { game: "zwift" });
+    expect(warned()).toBe(false);
+    await send("onGameStatus", {});
+    expect(warned()).toBe(true);
     // Zwift tells it by its log too, even when its program is not seen.
     await send("onZwiftRoute", route());
     expect(warned()).toBe(false);
@@ -181,28 +179,6 @@ describe("start screen with a game", () => {
     // The next ride is another race.
     await send("onGameProgress", { ...message, progress: { ...progress, rideStartMs: Date.now() - 10_000, distanceM: 60 } });
     await raceWindow();
-  });
-
-  it("asks before reading the numbers of another game", async () => {
-    const { rider, send, settings } = await openApp({ recentKm: [20] });
-    expect(settings.readGameScreen).toBe(false);
-    await send("onScreenStatus", { game: "rouvy", state: "idle" });
-    expect(screen.getByText("Rouvy detected")).toBeVisible();
-    expect(screen.getByText("Connect a power sensor, or choose “Show its numbers”.")).toBeVisible();
-    await rider.click(screen.getByRole("button", { name: "Show its numbers" }));
-    await send("onScreenStatus", { game: "rouvy", state: "reading" });
-    await send("onScreenReading", { game: "rouvy", atMs: Date.now(), distanceM: 1200, distanceDecimals: 2, speedKmh: 31, powerW: 210 });
-    expect(screen.getByTestId("screen-state")).toHaveTextContent("1.20 km · 31 km/h · 210 W");
-    expect(start()).toBeEnabled();
-  });
-
-  it("says what still works when the number reader cannot be downloaded", async () => {
-    const { send } = await openApp({ recentKm: [20], readGameScreen: true });
-    await send("onScreenStatus", { game: "rouvy", state: "download-failed", downloadError: "Check your Internet connection." });
-    expect(screen.getByTestId("screen-state")).toHaveTextContent(
-      "The number reader could not be downloaded. Check your Internet connection. In the meantime, the coach works from your sensors, without the game's distance.",
-    );
-    expect(screen.getByRole("button", { name: "Download the number reader (13 MB)" })).toBeEnabled();
   });
 });
 

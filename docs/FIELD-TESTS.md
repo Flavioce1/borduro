@@ -184,8 +184,7 @@ no OneDrive account and no antivirus at work, and run Windows Server in English.
 1. Download the installer with a browser and open it. Note SmartScreen's message, any reaction of the antivirus, and the
    time until the window shows. Do the same with the portable version. Check the download with the PowerShell command of
    [INSTALL.md](INSTALL.md), and note whether Smart App Control is on: it may block the app with no way around.
-2. Open Zwift, then Rouvy and MyWhoosh. Note whether Borduro names the game and shows its icon, and for Zwift the folder
-   in use (Documents, OneDrive or `%LOCALAPPDATA%`) and whether the older rides are listed.
+2. Open Zwift. Note whether Borduro detects it, the folder in use (Documents, OneDrive or `%LOCALAPPDATA%`) and whether the older rides are listed.
 3. Start a race with the game in full screen, then in a window. The race window should stay in front, without the game
    leaving full screen or stuttering.
 4. Pair the trainer and the strap in both apps. Note whether each keeps its values.
@@ -203,8 +202,8 @@ cannot work).
 | Check | Result |
 | --- | --- |
 | Install from a browser download (SmartScreen, antivirus) | Not yet run |
-| Game named, its folder and older rides found | Not yet run |
-| Race window above Zwift, Rouvy and MyWhoosh in full screen | Not yet run |
+| Zwift detected, its folder and older rides found | Not yet run |
+| Race window above Zwift in full screen | Not yet run |
 | Trainer and strap shared with the game | Not yet run |
 | Spoken question during a game, with a real microphone | Not yet run |
 | Handlebar remote with the game in front | Not yet run |
@@ -300,56 +299,26 @@ replace the ride below.
 | Manual correction kept across the restart | Not yet run |
 | Stale race saved as interrupted and rated in the review | Not yet run |
 
-## Rouvy and MyWhoosh on screen
+## Zwift at a standstill
 
-**Status: no ride yet.** On December 24, 2026, on a Mac with MyWhoosh in a window, standing still and without sensors,
-the game was detected and its window captured, but only the power (0 W) was read: the icon that touches each value was
-mistaken for a digit. The values are now located on the pixels, icon left out. On the picture of that window, all five
-zeros are read at four sizes; on 160 variants of it with other values and backgrounds, no number was wrong, and 88%
-of the distances, 92% of the speeds and nearly all the others were read. Tried again
-in the game the same day, still without riding: the five numbers shown were the game's (0 km, 0 km/h, 0 W, 0 bpm, 0 rpm)
-and the ride could be started.
-Rouvy was only tried on public screenshots and on a simulated window.
-A drawing of both displays (made-up values, backgrounds and fonts, not the games themselves) was read at nine window
-sizes, from 900 x 600 to 3840 x 2160 and up to a 32:9 screen, 15 pictures each. MyWhoosh: 674 numbers out of 675, none
-wrong. Rouvy, with the units of five languages: 640 out of 675, one wrong ("8" for "8.2"), the others left out; a
-speed that loses its decimal now waits to be confirmed. A window that is no longer drawn, a change of game, a ride
-left without saving and a misread digit that lasts are covered by automatic tests only.
-Zwift was tried the same day on that Mac, standing still and without sensors, on The Uber Pretzel: the route was found,
-but its length read 128.8 km against 129.0 km in the game, and the ride could not be started. The log gives 128.3 km
-and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets it start. Tried again
-the same day with that change, still at a standstill, on Four Horsemen: "about 90 km" (90.1 km in the game), 0 km and
-0 km/h as in the game, and the ride could be started. Not ridden yet.
-On December 25, 2026, the built app ran for a minute at a time next to a drawing of MyWhoosh whose numbers change as on a
-ride, its window captured and read once a second at three sizes. A letter lost in "km/h" left out the five numbers on 4 to
-6 pictures out of 10, and at 2560 x 1440 the distance on 45 out of 52. Read again after the fixes, the same 158 pictures
-give them all but one power. No wrong number was shown, before or after. On drawings of longer rides, "21.1 km" was
-read as 1 km: the two readings of the distance now have to agree.
+**Status: tried at a standstill only.** On December 24, 2026, on a Mac, standing still and without sensors, on The Uber
+Pretzel: the route was found, but its length read 128.8 km against 129.0 km in the game, and the ride could not be
+started. The log gives 128.3 km and a 0.5 km lead-in; 129.0 is not in it. It does say that a ride is open, which now lets
+it start. Tried again the same day with that change, still at a standstill, on Four Horsemen: "about 90 km" (90.1 km in
+the game), 0 km and 0 km/h as in the game, and the ride could be started. Not ridden yet.
 
-1. Open the game **on the computer that runs Borduro** (not a tablet), then Borduro. The start screen should say "MyWhoosh detected" or "Rouvy detected".
-2. Turn on **Settings → Rouvy and MyWhoosh → Show the same numbers as the game**, download the number reader, and on
-   macOS allow Screen Recording (then restart Borduro). Turn on **Record a test**.
-3. Leave another game open in its menu for the first minute: the start screen should follow the one you ride in. Then
-   ride 10 minutes. The start screen, then the race window, should show the game's numbers. Include a sprint, a stop,
-   a menu opened and closed, the window minimized for 30 seconds (its last numbers must not stay as if they were
-   current), and the game in full screen then in a window.
-4. Look at the two distances at the same moment five times, and note any difference and the delay.
-   Then close the game and go on in the other one, and quit Zwift in the middle of a race: the distance to go must stay
-   where it was, then count down again in the new game.
-5. Afterwards, **Open the tests**: on each line, compare the picture with the numbers next to it. A "?" is a number
-   left out; a wrong number is the thing to report, with its picture.
-6. In a race or an event, note whether the distance starts again from zero at the start, and whether Rouvy's first
-   distance is the one ridden.
-7. Ride for a minute without the heart rate strap in the game, then with the strap connected to Borduro only: note what the
-   game writes (0, "--", nothing), and whether Borduro shows the strap.
-8. At the finish, note whether the end is offered at the line, and what Borduro shows on the results page.
-9. For Zwift, which is read from its files, take a photo showing both screens five times during the ride.
+On the next ride, take a photo showing both screens five times, and note any difference between the two distances.
 
-| Check | MyWhoosh | Rouvy |
-| --- | --- | --- |
-| Game detected | Yes (macOS) | Not yet run |
-| Window captured | Yes (macOS, in a window) | Not yet run |
-| Window captured in full screen | Not yet run | Not yet run |
-| Distance, speed, power, heart rate and cadence equal to the game's | Not yet run | Not yet run |
-| Delay | Not yet run | Not yet run |
-| Wrong numbers in the recorded test | Not yet run | Not yet run |
+## Sensors only, next to another game (not yet run)
+
+**Status: not yet run.** Borduro reads nothing from Rouvy or MyWhoosh ([why](GAMES.md#rouvy-and-mywhoosh)): next to them,
+it works with the rider's own sensors.
+
+1. Pair the trainer and the strap in the game, then connect them in Borduro. Note whether each app keeps its values.
+2. Start a ride in Borduro and ride 10 minutes. The race window should say **Sensors only**.
+3. Compare the power, the heart rate and the cadence with the game's five times.
+
+| Check | Result |
+| --- | --- |
+| Trainer and strap shared with the game | Not yet run |
+| Power, heart rate and cadence close to the game's | Not yet run |

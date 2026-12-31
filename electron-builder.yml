@@ -27,7 +27,7 @@ beforePack: scripts/whisper/check-bundled.cjs
 afterPack: scripts/licenses.mjs
 mac:
   category: public.app-category.sports
-  # What ONNX Runtime (voices, number reader) needs; Electron alone would start on 13.0.
+  # What ONNX Runtime (voices) needs; Electron alone would start on 13.0.
   minimumSystemVersion: "13.4"
   icon: build/icon.png
   # No Apple Developer certificate yet: "-" signs the whole app ad hoc. Without it only Electron's own binary keeps a

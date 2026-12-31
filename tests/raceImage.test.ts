@@ -7,7 +7,6 @@ import { setLanguage } from "../app/shared/i18n";
 const race: RaceJournal = {
   date: "2026-12-20T12:00:00.000Z",
   source: "sensors",
-  game: "mywhoosh",
   raceDistanceM: 31_600,
   summary: { durationS: 2841, avgPower: 244, minBalancePercent: 12, gapS: 0 },
   exchanges: [{ atS: 640, question: "can I follow Alex Martin?", quickText: "Alex Martin is at 4.2 W/kg", text: "Follow Alex Martin." }],
@@ -38,9 +37,9 @@ describe("what the image of a race says", () => {
     expect(raceImage(race, ALL, 72).personal.map((f) => `${f.value} ${f.unit}`)).toEqual(["155 bpm", "3.4 W/kg", "72 kg"]);
   });
 
-  it("never carries the coach's words, another rider or the game", () => {
+  it("never carries the coach's words nor another rider", () => {
     const all = JSON.stringify(raceImage(race, ALL, 72)) + describeImage(raceImage(race, ALL, 72));
-    expect(all).not.toMatch(/Martin|4\.2|signal|whoosh/i);
+    expect(all).not.toMatch(/Martin|4\.2|signal/i);
   });
 
   it("leaves out what is not known", () => {
@@ -53,12 +52,12 @@ describe("what the image of a race says", () => {
     expect(labels(old)).toEqual(["Race distance", "Time ridden"]);
     expect(labels({ ...old, interrupted: true })).toEqual(["Time ridden"]);
     // Nor does anything say, without a game, that the distance typed was ridden.
-    expect(labels({ ...old, game: undefined, sensorsOnly: true })).toEqual(["Time ridden"]);
+    expect(labels({ ...old, sensorsOnly: true })).toEqual(["Time ridden"]);
     expect(raceImage({ ...old, mode: "ride", raceDistanceM: 0 }, ALL)).toMatchObject({ kind: "Ride", title: "Indoor ride" });
-    // The game's power was never read: no time was measured either.
-    const unread = { ...race, summary: { durationS: 0, avgPower: undefined, minBalancePercent: 100, gapS: 0 } };
-    expect(labels(unread)).toEqual(["Distance"]);
-    expect(labels({ ...unread, road: undefined, game: undefined, sensorsOnly: true })).toEqual([]);
+    // The power never came: no time was measured either.
+    const { road, ...unmeasured } = { ...race, sensorsOnly: true, summary: { durationS: 0, avgPower: undefined, minBalancePercent: 100, gapS: 0 } };
+    expect(labels({ ...unmeasured, ...(road && { road }) })).toEqual(["Distance"]);
+    expect(labels(unmeasured)).toEqual([]);
   });
 
   it("speaks French, and says when the race is a demo", () => {

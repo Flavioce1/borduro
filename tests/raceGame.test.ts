@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RaceEngine } from "../app/renderer/src/race/engine";
-import type { CoachApi, RaceInProgress } from "../app/shared/api";
-import type { ScreenStatus } from "../app/shared/screen";
+import type { CoachApi, GameStatus, RaceInProgress, RideMode } from "../app/shared/api";
 import type { CriticalPowerModel } from "../src/engine/criticalPower";
 import type { GameProgress } from "../src/race/gameProgress";
 import type { RivalsSnapshot } from "../src/rivals/types";
@@ -11,7 +10,7 @@ const model: CriticalPowerModel = { cp: 250, wPrime: 20_000 };
 
 /** What the main process already knows of Zwift when the race starts. */
 let live: Awaited<ReturnType<CoachApi["getLiveGame"]>>;
-let onStatus: (s: ScreenStatus) => void;
+let onStatus: (s: GameStatus) => void;
 let onRivals: (s: RivalsSnapshot) => void;
 let onGame: (m: { progress: GameProgress }) => void;
 let engine: RaceEngine;
@@ -24,9 +23,8 @@ beforeEach(() => {
       autosaveRace: async () => undefined,
       onCoachDelta: () => () => undefined,
       onGameProgress: (cb: typeof onGame) => ((onGame = cb), () => undefined),
-      onScreenReading: () => () => undefined,
-      onScreenStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
-      screenStatus: async () => ({ state: "idle" }),
+      onGameStatus: (cb: typeof onStatus) => ((onStatus = cb), () => undefined),
+      gameStatus: async () => ({}),
       onRivals: (cb: typeof onRivals) => ((onRivals = cb), () => undefined),
       onCourse: () => () => undefined,
       getLiveGame: async () => live,
@@ -38,8 +36,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function race(resume?: RaceInProgress) {
-  engine = new RaceEngine(model, 20_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, "race", false, resume && { state: resume, gap: { unavailable: "no-game-file" } });
+async function race(resume?: RaceInProgress, mode: RideMode = "race") {
+  engine = new RaceEngine(model, mode === "ride" ? 0 : 20_000, { kind: "sensors" }, () => undefined, undefined, undefined, undefined, mode, false, resume && { state: resume, gap: { unavailable: "no-game-file" } });
   engine.start();
   await vi.advanceTimersByTimeAsync(0);
 }
@@ -56,7 +54,7 @@ describe("the game a race is ridden in", () => {
   });
 
   it.each<[string, () => void]>([
-    ["its program", () => onStatus({ state: "idle", game: "zwift" })],
+    ["its program", () => onStatus({ game: "zwift" })],
     ["its ride file", () => file()],
     ["Sauce with the rider", () => sauce({ self: { speedKmh: 36 } })],
     ["Sauce with riders around", () => sauce({ nearby: [{ id: "1", name: "A. Rider", gapS: 2 }] })],
@@ -66,7 +64,7 @@ describe("the game a race is ridden in", () => {
     tell();
     expect(engine.sourceLabel()).toContain("Zwift");
     // Closed before the end, it is still the game of the race.
-    onStatus({ state: "idle" });
+    onStatus({});
     expect(engine.sourceLabel()).toContain("Zwift");
     expect(engine.journal()).not.toHaveProperty("sensorsOnly");
   });
@@ -96,5 +94,60 @@ describe("the game a race is ridden in", () => {
     await race({ ...state, journal });
     expect(engine.sourceLabel()).toBe("Zwift live");
     expect(engine.journal()).not.toHaveProperty("sensorsOnly");
+  });
+});
+
+describe("Zwift closed, or its next ride", () => {
+  const zwift = (distanceM: number, over: Partial<GameProgress> = {}) => file({ distanceM, rideStartMs: START, ...over });
+  const kmToGo = () => (engine.progress()?.remainingM ?? Number.NaN) / 1000;
+  /** Another ride begins at 10 m/s: its first file comes 40 s after its start. */
+  const nextRide = () => {
+    const rideStartMs = Date.now();
+    vi.advanceTimersByTime(40_000);
+    zwift(400, { rideStartMs });
+  };
+
+  // Closed in the middle of a ride, Zwift cut it short: the race goes on. A ride the rider ended was not the race.
+  it.each([[true, 7.6], [false, 19.6]])("counts the first seconds of the next ride once Zwift was closed (ride cut short: %s)", async (cut, km) => {
+    await race();
+    onStatus({ game: "zwift" });
+    zwift(0);
+    zwift(12_000);
+    zwift(12_000, { saved: true, ...(cut && { cut }) });
+    onStatus({});
+    vi.advanceTimersByTime(90_000);
+    onStatus({ game: "zwift" });
+    nextRide();
+    expect(kmToGo()).toBeCloseTo(km);
+  });
+
+  it("leaves the distance where Zwift was closed, though it is carried on at the last speed", async () => {
+    await race();
+    onStatus({ game: "zwift" });
+    zwift(0);
+    zwift(12_000);
+    onStatus({});
+    for (let s = 1; s <= 600; s++) {
+      vi.advanceTimersByTime(1000);
+      zwift(12_000 + 10 * s, s > 20 ? { estimated: true } : {});
+      expect(kmToGo()).toBeCloseTo(8);
+    }
+    expect(engine.liveSpeedKmh() ?? 0).toBe(0);
+    // Its last file, once the ride is saved.
+    zwift(12_050, { saved: true });
+    expect(kmToGo()).toBeCloseTo(7.95);
+  });
+
+  it("adds up the road of a ride without a finish over two rides of Zwift", async () => {
+    await race(undefined, "ride");
+    onStatus({ game: "zwift" });
+    zwift(0);
+    zwift(1000);
+    zwift(1000, { saved: true });
+    vi.advanceTimersByTime(60_000);
+    nextRide();
+    expect(engine.doneM()).toBeCloseTo(1400);
+    engine.stop();
+    expect(engine.journal().road?.distanceM).toBeCloseTo(1400);
   });
 });

@@ -18,8 +18,6 @@ export interface Reading {
   ageMs?: number;
   /** A game file is still updating normally, even when its last number is too old to display. */
   fileActive?: boolean;
-  /** Read on the game's screen: once stale, it is the game that is no longer read, not a sensor that is lost. */
-  onScreen?: boolean;
 }
 
 /**
@@ -35,9 +33,6 @@ export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number 
   cadence: { min: 0, max: 200, staleMs: 4000 },
 };
 
-/** A picture of the game can take seconds to read, or not be read at all: a number read there is used for longer. */
-export const SCREEN_STALE_MS = 5000;
-
 /** Whether a raw value is within the limits of this metric (see usableValue for the value to use). */
 export function inRange(metric: Metric, value: number): boolean {
   const { min, max } = LIMITS[metric];
@@ -51,30 +46,15 @@ export function usableValue(metric: Metric, raw: number): number | undefined {
 }
 
 export class LiveReadings {
-  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number; onScreen?: true }>();
+  private readonly last = new Map<Metric, { value: number; atMs: number; fileUntilMs?: number }>();
 
   set(metric: Metric, value: number, nowMs: number, fileUntilMs?: number): void {
     this.last.set(metric, { value, atMs: nowMs, fileUntilMs });
   }
 
-  /** A number read on the game's screen, in a picture taken at `atMs`. */
-  setOnScreen(metric: Metric, value: number, atMs: number): void {
-    this.last.set(metric, { value, atMs, onScreen: true });
-  }
-
-  /** The game is read, and no longer has this sensor: it is the sensor that is lost. */
-  lostInGame(metric: Metric): void {
-    delete this.last.get(metric)?.onScreen;
-  }
-
   /** Forgets a metric: it reads as missing until a new value arrives. */
   clear(metric: Metric): void {
     this.last.delete(metric);
-  }
-
-  /** Forgets what was read on a game's screen. */
-  clearOnScreen(): void {
-    for (const [metric, entry] of this.last) if (entry.onScreen) this.last.delete(metric);
   }
 
   get(metric: Metric, nowMs: number): Reading {
@@ -83,11 +63,8 @@ export class LiveReadings {
     const ageMs = nowMs - entry.atMs;
     const value = usableValue(metric, entry.value);
     if (value === undefined) return { status: "aberrant", lastRaw: entry.value, ageMs };
-    const source = {
-      ...(entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs && { fileActive: true }),
-      ...(entry.onScreen && { onScreen: true }),
-    };
-    if (ageMs > (entry.onScreen ? SCREEN_STALE_MS : LIMITS[metric].staleMs)) return { status: "stale", lastRaw: value, ageMs, ...source };
+    const source = entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs && { fileActive: true };
+    if (ageMs > LIMITS[metric].staleMs) return { status: "stale", lastRaw: value, ageMs, ...source };
     return { status: "ok", value, lastRaw: value, ageMs, ...source };
   }
 

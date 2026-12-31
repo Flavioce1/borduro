@@ -66,7 +66,7 @@ shows with each permission request are in `extendInfo` (English) and `build/fr.l
   git, checked against the integrity in `package-lock.json`); `extraResources` copies it to `resources/tts-runtime/`,
   outside the asar archive. The voice model itself (~221 MB) is never packaged: the app downloads it into
   `userData/voices/` when the rider accepts. Without the runtime, the app falls back to the system voices.
-- **C++ runtime on Windows:** ONNX Runtime for Pocket and the screen reader needs four DLLs of Microsoft's C++ runtime,
+- **C++ runtime on Windows:** ONNX Runtime for Pocket needs four DLLs of Microsoft's C++ runtime,
   which a new PC does not have. `scripts/fetch-tts-runtime.mjs` copies them from the Visual Studio of the computer that
   builds, next to `onnxruntime_binding.node`: Windows looks there before any other copy, so an older one installed by
   another program is never used. sherpa-onnx and `whisper-cli` contain their C++ runtime. Packaging stops without them.
@@ -147,9 +147,8 @@ There is no Apple Developer certificate yet, so the macOS app is signed ad hoc (
   says instead that the app is "damaged" and offers no way to open it.
 - `scripts/check-mac-app.sh` runs in CI: it checks the signature of the app inside each `.dmg` and its permission
   requests in French, then starts it. It does not replace a try with a browser download on a second Mac.
-- macOS ties a permission to the signature, and an ad hoc signature changes with each build. After **every update** the
-  rider must allow Screen Recording again (needed only to read Rouvy or MyWhoosh), often by removing Borduro from the
-  list and adding it back. A Developer ID certificate, the same from one version to the next, would end this.
+- macOS ties a permission to the signature, and an ad hoc signature changes with each build. After **every update**
+  macOS may ask the rider for the permissions again. A Developer ID certificate, the same from one version to the next, would end this.
   For the same reason, macOS may ask for the Mac password after an update, before the window shows, to give the new
   version the key that protects the API keys (`borduro Safe Storage` in the keychain). Not yet seen on a Mac.
 - Two copies of the app with the same identifier share one permission, tied to the signature of only one of them. A test

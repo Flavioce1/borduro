@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, shell, systemPreferences, utilityProcess } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -39,19 +39,14 @@ import { reloadAfterCrash } from "./windowRecovery";
 import { SensorLogWriter } from "./sensorLogFile";
 import { NeuralVoiceService, type WorkerHandle } from "./neuralVoice";
 import type { WorkerReply, WorkerRequest } from "./neuralVoiceProtocol";
-import { GameIcons } from "./gameIcons";
-import { macAppIcon } from "./macAppIcon";
-import { ZWIFT_LOG_FRESH_MS } from "../../src/game/zwift";
-import { listPrograms, windowsProgramPath } from "./gameProcess";
-import { ScreenReader, type ScreenWorkerHandle, type ScreenWorkerReply } from "./screenReader";
-import { ScreenTrial } from "./screenTrial";
-import { SCREEN_MODEL, type ScreenFrame } from "../shared/screen";
+import { listPrograms } from "./gameProcess";
+import { GameWatcher } from "./gameWatcher";
 import { modelDir } from "./voiceModel";
 import { NEURAL_MODEL, NEURAL_MODELS, neuralVoice as findVoice, type VoiceStatus, type NeuralSynthesisRequest } from "../shared/neuralVoice";
 import { getLanguage, isLanguage, languageFromLocale, setLanguage, t } from "../shared/i18n";
 
 // Development variables that replace the page or run a script in it. An installed app ignores them: whoever starts it
-// could otherwise act with the permissions the rider gave Borduro (microphone, screen).
+// could otherwise act with the permissions the rider gave Borduro (microphone, Bluetooth).
 const devEnv: NodeJS.ProcessEnv = app.isPackaged ? {} : process.env;
 // Dev tool: COACH_USER_DATA isolates the settings (automated tests).
 const legacyUserData = process.env.COACH_USER_DATA ? undefined : path.join(app.getPath("appData"), "coach-course");
@@ -191,7 +186,7 @@ function startWatcher(win: BrowserWindow) {
         lastCourse = course;
         send("game:course", course);
       },
-    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg, running: () => screenReader.runs("zwift") });
+    }, { earlierDirs: earlier, courseIndexFile: courseIndexFile(), weightKg: () => getSettingsStore().get().weightKg, running: () => gameWatcher.zwiftRuns });
   });
 }
 
@@ -316,11 +311,10 @@ function createWindow(): BrowserWindow {
   win.webContents.once("did-finish-load", () => {
     startWatcher(win);
     syncRivalsWatcher(win);
-    void gameIcons.load();
-    screenReader.start();
+    gameWatcher.start();
   });
   win.on("closed", () => {
-    screenReader.stop();
+    gameWatcher.stop();
     blePicker.reset();
     stopWatcher?.();
     stopRivals?.();
@@ -470,8 +464,6 @@ function applySettings(patch: Partial<Settings>, win: BrowserWindow | null): Set
   if (win && (before.rivalsEnabled !== after.rivalsEnabled || before.sauceUrl !== after.sauceUrl)) {
     syncRivalsWatcher(win);
   }
-  if (before.screenTrial && !after.screenTrial) void screenTrial.end();
-  if (before.readGameScreen !== after.readGameScreen || before.screenTrial !== after.screenTrial) void screenReader.tick();
   return store.shown();
 }
 ipcMain.handle("game:live", () => ({
@@ -801,94 +793,12 @@ const pocket = new NeuralVoiceService({
 const sendToWindows = (channel: string, value: unknown) => {
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send(channel, value);
 };
-const screenTrial = new ScreenTrial(path.join(app.getPath("userData"), "screen-tests"));
-const screenPermission = () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted";
-const gameIcons = new GameIcons({
-  dir: path.join(app.getPath("userData"), "app-icons"),
-  platform: process.platform,
-  appDirs: ["/Applications", path.join(app.getPath("home"), "Applications")],
-  iconOf: async (file) => {
-    if (process.platform === "darwin") return macAppIcon(file);
-    const icon = await app.getFileIcon(file, { size: "normal" });
-    if (icon.isEmpty()) return undefined;
-    // The sharpest version the system gives.
-    return icon.toPNG({ scaleFactor: Math.max(1, ...icon.getScaleFactors()) });
-  },
-  pathOf: windowsProgramPath,
-  onChange: (icons) => sendToWindows("game:icons-changed", icons),
+const gameWatcher = new GameWatcher({
+  programs: () => listPrograms(),
+  onStatus: (status) => sendToWindows("game:status-changed", status),
 });
-ipcMain.handle("game:icons", () => gameIcons.urls);
+ipcMain.handle("game:status", () => gameWatcher.status());
 let raceWindow = false;
-/** A distance of Zwift older than this does not say that its rider moves now. */
-const ZWIFT_MOVING_MS = 15_000;
-const screenReader = new ScreenReader({
-  modelDir: path.join(app.getPath("userData"), "screen-reader", SCREEN_MODEL.id),
-  // The ONNX Runtime shipped for the Pocket voice also runs this reader.
-  addonPath: pocketRuntime,
-  enabled: () => getSettingsStore().get().readGameScreen,
-  pictures: () => getSettingsStore().get().screenTrial,
-  programs: async () => {
-    const programs = await listPrograms();
-    if (programs) void gameIcons.see(programs);
-    return programs;
-  },
-  zwift: () => {
-    const p = lastGameProgress?.progress;
-    const now = Date.now();
-    return {
-      // Zwift silent, its distance moves on by itself for a while: that is not a rider moving.
-      moving: p !== undefined && !p.saved && !p.estimated && p.speedKmh > 0 && now - p.lastSampleMs < ZWIFT_MOVING_MS,
-      open: lastZwiftRoute?.riding === true && now - lastZwiftRoute.logMtimeMs < ZWIFT_LOG_FRESH_MS,
-    };
-  },
-  // Titles only: no picture of the other windows is taken.
-  windows: () => desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }),
-  permitted: screenPermission,
-  fork: (): ScreenWorkerHandle => {
-    const child = utilityProcess.fork(path.join(import.meta.dirname, "screenWorker.js"), [], { serviceName: "Borduro screen reader" });
-    return {
-      postMessage: (message) => child.postMessage(message),
-      onMessage: (callback) => child.on("message", (message: ScreenWorkerReply) => callback(message)),
-      onExit: (callback) => child.on("exit", callback),
-      kill: () => {
-        child.kill();
-      },
-    };
-  },
-  onStatus: (status) => sendToWindows("screen:status-changed", status),
-  onCapture: (request) => {
-    // The game covers Borduro's window: the capture must go on at its pace all the same.
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(!raceWindow && !request);
-    sendToWindows("screen:capture", request);
-  },
-  onReading: (reading) => sendToWindows("screen:reading", reading),
-  onRead: (frame, read, kept) => screenTrial.add(frame, read, kept),
-});
-
-ipcMain.handle("screen:status", () => ({
-  ...screenReader.status(),
-  ...(screenReader.request && { capture: screenReader.request }),
-  ...(screenReader.last && { reading: screenReader.last }),
-}));
-ipcMain.handle("screen:download", () => screenReader.download());
-ipcMain.handle("screen:allow", async (_event, step: unknown) => {
-  if (step === "settings") await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
-  // Asking for the windows is what makes macOS show its question. The settings must not open at the same time:
-  // their window would hide the question.
-  else await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
-  await screenReader.tick();
-});
-ipcMain.on("screen:frame", (_event, frame: ScreenFrame) => {
-  const { width, height, data } = frame;
-  if (!(data instanceof Uint8Array) || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 32 || height < 32 || data.length !== width * height * 4) return;
-  screenReader.frame(frame);
-});
-ipcMain.on("screen:ended", () => screenReader.captureEnded());
-ipcMain.handle("screen:show-trials", async () => {
-  await screenTrial.flush();
-  await fs.promises.mkdir(screenTrial.folder, { recursive: true });
-  await shell.openPath(screenTrial.folder);
-});
 // Written by scripts/licenses.mjs when the app is packaged; from the sources, the folder holds only the texts kept there.
 ipcMain.handle("app:show-licenses", async () => {
   await shell.openPath(path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), "licenses"));
@@ -993,7 +903,7 @@ function setWindowMode(win: BrowserWindow, mode: WindowMode): void {
   // During a race, keep sensor reconnect timers and alert intervals running while the window is hidden.
   if (race !== raceWindow) voiceInput.race(race);
   raceWindow = race;
-  win.webContents.setBackgroundThrottling(!race && !screenReader.capturing);
+  win.webContents.setBackgroundThrottling(!race);
   win.setAlwaysOnTop(race, alwaysOnTopLevel());
   if (process.platform === "darwin") {
     win.setVisibleOnAllWorkspaces(race, { visibleOnFullScreen: true });
@@ -1092,7 +1002,7 @@ app.on("will-quit", () => {
   pocket.dispose();
   parakeet.stop();
   stopRivals?.();
-  screenReader.stop();
+  gameWatcher.stop();
   racePowerBlocker.stop();
 });
 
