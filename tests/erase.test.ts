@@ -51,9 +51,9 @@ it("also erases the screen-reader model left by earlier versions", async () => {
   expect(await fs.readdir(userData)).not.toContain("screen-reader");
 });
 
-it("also erases the unreadable settings kept aside, which can hold a key", async () => {
+it.each(["anthropicKey", "grokKey", "openaiKey"])("also erases the unreadable settings kept aside, which can hold a key: %s", async (key) => {
   const file = path.join(userData, "settings.json");
-  await fs.writeFile(file, '{ "openaiKey": "sk-typed-by-hand", }');
+  await fs.writeFile(file, `{ "${key}": "sk-typed-by-hand", }`);
   const store = await SettingsStore.load(file);
   store.update({ weightKg: 70 });
   await store.flush();

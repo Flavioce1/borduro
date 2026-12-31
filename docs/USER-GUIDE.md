@@ -145,6 +145,7 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 | **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
+| **Grok, with your API key** | A Grok key | xAI |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
 | **Borduro server** | A server you host ([DEPLOYMENT.md](DEPLOYMENT.md)) | Your server, then Anthropic |
 

@@ -97,11 +97,11 @@ describe("SettingsStore (token encryption)", () => {
   it("forgets a key when its address leads to another host, so it is never sent there", async () => {
     const file = await tempFile();
     const store = await SettingsStore.load(file, codec);
-    store.update({ openaiBaseUrl: "https://api.openai.com/v1", openaiKey: "sk-one", serverUrl: "https://coach.example.com", token: "tok-one", anthropicKey: "sk-ant" });
+    store.update({ openaiBaseUrl: "https://api.openai.com/v1", openaiKey: "sk-one", serverUrl: "https://coach.example.com", token: "tok-one", anthropicKey: "sk-ant", grokKey: "xai-one" });
 
     // Another path on the same host keeps both.
     expect(store.update({ openaiBaseUrl: "https://api.openai.com/v2", serverUrl: "https://coach.example.com/api" })).toMatchObject({ openaiKey: "sk-one", token: "tok-one" });
-    expect(store.update({ openaiBaseUrl: "https://api.mistral.ai/v1" })).toMatchObject({ openaiKey: "", token: "tok-one", anthropicKey: "sk-ant" });
+    expect(store.update({ openaiBaseUrl: "https://api.mistral.ai/v1" })).toMatchObject({ openaiKey: "", token: "tok-one", anthropicKey: "sk-ant", grokKey: "xai-one" });
     expect(store.update({ serverUrl: "https://other.example.com" }).token).toBe("");
     // A key given with the new address is the new address's.
     expect(store.update({ openaiBaseUrl: "https://api.groq.com/v1", openaiKey: "sk-two" }).openaiKey).toBe("sk-two");
@@ -144,46 +144,46 @@ describe("SettingsStore (token encryption)", () => {
   it("keeps unreadable sealed secrets on disk across saves until replaced, and recovers them when the keychain unlocks", async () => {
     const file = await tempFile();
     const initial = await SettingsStore.load(file, codec);
-    initial.update({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+    initial.update({ token: "coach-tok", anthropicKey: "sk-ant-1", grokKey: "xai-3", openaiKey: "sk-oai-2" });
     await initial.flush();
 
     const locked: SecretCodec = { ...codec, decrypt: async () => { throw new Error("denied"); } };
     const denied = await SettingsStore.load(file, locked);
-    expect(denied.get()).toMatchObject({ token: "", anthropicKey: "", openaiKey: "" });
-    denied.update({ recentKm: [42], safety: 0.9, token: "", anthropicKey: "", openaiKey: "" });
+    expect(denied.get()).toMatchObject({ token: "", anthropicKey: "", grokKey: "", openaiKey: "" });
+    denied.update({ recentKm: [42], safety: 0.9, token: "", anthropicKey: "", grokKey: "", openaiKey: "" });
     await denied.flush();
 
     const recovered = (await SettingsStore.load(file, codec)).get();
-    expect(recovered).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2", recentKm: [42], safety: 0.9 });
+    expect(recovered).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", grokKey: "xai-3", openaiKey: "sk-oai-2", recentKm: [42], safety: 0.9 });
 
     const unavailable: SecretCodec = { ...codec, isAvailable: async () => false };
     const offline = await SettingsStore.load(file, unavailable);
-    expect(offline.get()).toMatchObject({ token: "", anthropicKey: "", openaiKey: "" });
+    expect(offline.get()).toMatchObject({ token: "", anthropicKey: "", grokKey: "", openaiKey: "" });
     offline.update({ autoStartRace: true });
     await offline.flush();
 
     const afterOffline = (await SettingsStore.load(file, codec)).get();
-    expect(afterOffline).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2", autoStartRace: true });
+    expect(afterOffline).toMatchObject({ token: "coach-tok", anthropicKey: "sk-ant-1", grokKey: "xai-3", openaiKey: "sk-oai-2", autoStartRace: true });
 
     const replacing = await SettingsStore.load(file, locked);
     replacing.update({ token: "new-tok" });
     await replacing.flush();
 
     const afterReplace = (await SettingsStore.load(file, codec)).get();
-    expect(afterReplace).toMatchObject({ token: "new-tok", anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+    expect(afterReplace).toMatchObject({ token: "new-tok", anthropicKey: "sk-ant-1", grokKey: "xai-3", openaiKey: "sk-oai-2" });
   });
 
   it("tells the interface which saved keys cannot be read, until they are replaced", async () => {
     const file = await tempFile();
     const initial = await SettingsStore.load(file, codec);
-    initial.update({ anthropicKey: "sk-ant-1", openaiKey: "sk-oai-2" });
+    initial.update({ anthropicKey: "sk-ant-1", grokKey: "xai-3", openaiKey: "sk-oai-2" });
     expect(initial.shown()).not.toHaveProperty("unreadableKeys");
     await initial.flush();
 
     const locked = await SettingsStore.load(file, { ...codec, decrypt: async () => { throw new Error("denied"); } });
-    expect(locked.shown()).toMatchObject({ anthropicKey: "", openaiKey: "", unreadableKeys: ["anthropicKey", "openaiKey"] });
+    expect(locked.shown()).toMatchObject({ anthropicKey: "", grokKey: "", openaiKey: "", unreadableKeys: ["anthropicKey", "grokKey", "openaiKey"] });
     locked.update({ ...locked.shown(), anthropicKey: "sk-ant-3" });
-    expect(locked.shown()).toMatchObject({ anthropicKey: SAVED_KEY_MASK, unreadableKeys: ["openaiKey"] });
+    expect(locked.shown()).toMatchObject({ anthropicKey: SAVED_KEY_MASK, unreadableKeys: ["grokKey", "openaiKey"] });
     await locked.flush();
     expect(await fs.readFile(file, "utf8")).not.toContain("unreadableKeys");
   });
@@ -213,13 +213,14 @@ describe("SettingsStore (own AI keys)", () => {
   it("encrypts the API keys on disk", async () => {
     const file = await tempFile();
     const store = await SettingsStore.load(file, codec);
-    store.update({ aiMode: "openai", anthropicKey: "sk-ant-key-1", openaiKey: "sk-openai-key-2" });
+    store.update({ aiMode: "openai", anthropicKey: "sk-ant-key-1", grokKey: "xai-key-3", openaiKey: "sk-openai-key-2" });
     await store.flush();
     const onDisk = await fs.readFile(file, "utf8");
     expect(onDisk).not.toContain("sk-ant-key-1");
+    expect(onDisk).not.toContain("xai-key-3");
     expect(onDisk).not.toContain("sk-openai-key-2");
     const reloaded = (await SettingsStore.load(file, codec)).get();
-    expect([reloaded.aiMode, reloaded.anthropicKey, reloaded.openaiKey]).toEqual(["openai", "sk-ant-key-1", "sk-openai-key-2"]);
+    expect([reloaded.aiMode, reloaded.anthropicKey, reloaded.grokKey, reloaded.openaiKey]).toEqual(["openai", "sk-ant-key-1", "xai-key-3", "sk-openai-key-2"]);
   });
 });
 

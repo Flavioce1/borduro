@@ -236,6 +236,25 @@ describe("coach AI", () => {
     expect(screen.getByText(/The saved key was for the previous address/)).toBeVisible();
   });
 
+  it("offers Grok with a key and a model but no address, and keeps each key when the choice changes", async () => {
+    const app = await inSettings({ aiMode: "anthropic", anthropicKey: "sk-ant-secret" });
+    const choose = (mode: string) => app.rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
+    await choose("grok");
+    expect(screen.getByText(/only goes to xAI/)).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "API address" })).toBeNull();
+    expect(screen.getByLabelText("Model")).toHaveValue("grok-4.7");
+    expect(screen.getByLabelText("API key")).toHaveValue("");
+    await app.rider.type(screen.getByLabelText("API key"), "xai-secret");
+    await choose("anthropic");
+    expect(screen.getByLabelText("API key")).toHaveValue(SAVED_KEY_MASK);
+    await choose("grok");
+    expect(screen.getByLabelText("API key")).toHaveValue("xai-secret");
+    await app.rider.click(button("Save"));
+    expect(await screen.findByText("Settings saved.")).toBeVisible();
+    expect(app.settings).toMatchObject({ aiMode: "grok", anthropicKey: "sk-ant-secret", grokKey: "xai-secret" });
+    expect(screen.getByLabelText("API key")).toHaveValue(SAVED_KEY_MASK);
+  });
+
   it("refuses an address that would travel in clear", async () => {
     const { rider } = await inSettings({ aiMode: "openai" });
     await retype(rider, "API address", "http://example.org/v1");

@@ -84,6 +84,23 @@ describe("checking the rider's own model", () => {
     expect(await checkCoach(own)).toEqual({ ok: false, message: "The model gave no usable answer. Try again, or choose another model." });
   });
 
+  it("asks Grok at its own address, and explains its refusals like another provider's", async () => {
+    const grok = settings({ aiMode: "grok", grokKey: "xai-secret" });
+    const chunk = { choices: [{ delta: { content: "Hold 250 watts." }, finish_reason: "stop" }] };
+    const fetch = vi.fn(async (url: string | URL) =>
+      String(url).endsWith("/models")
+        ? new Response(JSON.stringify({ data: [{ id: "grok-4.7" }] }))
+        : new Response(`data: ${JSON.stringify(chunk)}\n\n`, { headers: { "content-type": "text/event-stream" } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    expect(await checkCoach({ ...grok, grokKey: "" })).toEqual({ ok: false, message: "Enter your API key first." });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await checkCoach(grok)).toEqual({ ok: true, message: expect.stringContaining("Hold 250 watts."), models: ["grok-4.7"] });
+    expect(fetch.mock.calls.map(([url]) => String(url)).sort()).toEqual(["https://api.x.ai/v1/chat/completions", "https://api.x.ai/v1/models"]);
+    vi.stubGlobal("fetch", answer(401, { error: "xai-secret" }));
+    expect(await checkCoach(grok)).toEqual({ ok: false, message: "The provider rejected the API key." });
+  });
+
   it("points to Ollama when no local model answers", async () => {
     vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
     const local = settings({ aiMode: "local", localBaseUrl: "http://127.0.0.1:11434/v1", localModel: "llama3.2" });
