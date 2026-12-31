@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RaceSession } from "../src/live/session";
-import { LIMITS } from "../src/sensors/liveReadings";
+import { LIMITS, NEGATIVE_POWER_TOLERANCE_W } from "../src/sensors/liveReadings";
 
 const model = { cp: 200, wPrime: 20000 };
 
@@ -62,14 +62,14 @@ describe("RaceSession", () => {
     expect(s.balanceJ).toBeCloseTo(model.wPrime - 4 * 100);
   });
 
-  it("ignores non-finite, negative, and implausible power samples", () => {
+  it("ignores non-finite, strongly negative, and implausible power samples", () => {
     const s = new RaceSession(model);
     for (let t = 0; t <= 30; t++) s.addPower(250, t);
     const balanceBefore = s.balanceJ;
     const summaryBefore = s.summary();
     const avgBefore = s.average(30);
 
-    const outliers = [NaN, Infinity, -Infinity, -1, -50, LIMITS.power.max + 1, 4000, 32767];
+    const outliers = [NaN, Infinity, -Infinity, NEGATIVE_POWER_TOLERANCE_W - 1, -300, LIMITS.power.max + 1, 4000, 32767];
     outliers.forEach((watts, i) => s.addPower(watts, 31 + i));
 
     expect(s.balanceJ).toBe(balanceBefore);
@@ -83,6 +83,22 @@ describe("RaceSession", () => {
     expect(s.balanceJ).toBe(balanceBefore);
     expect(s.gapS).toBe(outliers.length + 1);
     expect(s.summary().avgPower).toBeCloseTo(250);
+  });
+
+  it("recovers W′ as at 0 W when the sensor sends slightly negative power", () => {
+    const afterEffort = (coastingW: number) => {
+      const s = new RaceSession(model);
+      for (let t = 0; t <= 100; t++) s.addPower(300, t);
+      const before = s.balanceJ;
+      for (let t = 101; t <= 220; t++) s.addPower(coastingW, t); // 2 minutes
+      return { before, balanceJ: s.balanceJ, summary: s.summary(), avg30s: s.average(30) };
+    };
+    const coasting = afterEffort(-2);
+    expect(coasting.balanceJ).toBeGreaterThan(coasting.before);
+    expect(coasting.summary.gapS).toBe(0);
+    expect(coasting.avg30s).toBe(0);
+    expect(coasting).toEqual(afterEffort(0));
+    expect(afterEffort(NEGATIVE_POWER_TOLERANCE_W)).toEqual(afterEffort(0));
   });
 
   it("does not start the session clock on an implausible first sample", () => {
@@ -112,7 +128,8 @@ describe("RaceSession", () => {
     s.addPower(LIMITS.power.min, 1);
     s.addPower(LIMITS.power.max, 2);
     expect(s.balanceJ).toBeCloseTo(model.wPrime - (LIMITS.power.max - model.cp));
-    expect(s.summary().avgPower).toBeCloseTo((LIMITS.power.min + LIMITS.power.max) / 2);
+    // The lowest accepted power counts as 0 W.
+    expect(s.summary().avgPower).toBeCloseTo(LIMITS.power.max / 2);
   });
 
   it("summarizes the race", () => {

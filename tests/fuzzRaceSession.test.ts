@@ -5,6 +5,7 @@ import { believableSeconds, effortCap, maxPowerFor, shortLimitKnown } from "../s
 import { RaceSession, type SessionSnapshot } from "../src/live/session";
 import { followUp, isRaceTrace, TRACE_MAX_STEPS, traceRows, type RaceTrace } from "../src/live/trace";
 import { RideClock } from "../src/race/rideClock";
+import { NEGATIVE_POWER_TOLERANCE_W } from "../src/sensors/liveReadings";
 import { forSeeds, type Random } from "./fixtures/random";
 
 interface Reading {
@@ -43,8 +44,10 @@ function byHand(list: readonly Reading[], model: { cp: number; wPrime: number })
   let gapS = 0;
   let balance = model.wPrime;
   let lowest = balance;
-  for (const { kind, value, t } of list) {
-    if (kind !== "power" || !(value >= 0 && value <= 2500) || (last !== undefined && t <= last)) continue;
+  for (const { kind, value: sent, t } of list) {
+    if (kind !== "power" || !(sent >= NEGATIVE_POWER_TOLERANCE_W && sent <= 2500) || (last !== undefined && t <= last)) continue;
+    // Slightly negative: the rider is not pedalling.
+    const value = sent < 0 ? 0 : sent;
     const dt = last === undefined ? 0 : t - last;
     first ??= t;
     last = t;
