@@ -419,6 +419,16 @@ Reasoning models served locally write their thinking between `<think>` tags: it 
 the rider only hears the answer. The test button asks a sample question, shows the latency and the answer, and
 lists the models the provider offers.
 
+Grok goes through the same `/chat/completions` client as the OpenAI-compatible APIs
+([`app/main/directLlm.ts`](../app/main/directLlm.ts)), but its address is a constant, as for Claude: it cannot be
+edited, and a redirect is refused, so neither the key nor the facts go elsewhere. A question sends the key, the name of
+the model (`grok-4.7` by default), the system prompt and the validated facts, with the cleaned words of a free question.
+The test button also asks for the list of models, with the key alone. This was tested on simulated answers only:
+`grok-4.7` has not been checked against the API with a real key.
+
+The [Grok Build plugin](../plugins/grok/README.md) is separate: it computes figures from `.fit` files with the same
+engine, and has no part in the coach's answers.
+
 ### Written for the ear
 
 Small models copy the wording of what they read, whatever the instructions say. So the code writes the facts the way
