@@ -673,6 +673,9 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Removed
 
+- On-screen reading of Rouvy and MyWhoosh, with its settings, its test recordings and its text recognition model. Both
+  offer no public live data API, and their terms of use forbid automated data extraction. Borduro still works next to
+  them with the rider's own sensors, and races already saved still open. A `.FIT` file import after the ride is planned.
 - Internal working documents from the repository: the UI anti-pattern guide and the branding notes (their
   lasting rules are now in [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)), the early mockups, and the product
   requirements document. The field-test protocol is now [docs/FIELD-TESTS.md](docs/FIELD-TESTS.md).

@@ -4,21 +4,19 @@ What Borduro reads from each game, how good each value is, and what has really b
 
 Zwift and the sensors-only mode each go through a small adapter ([`src/game/adapter.ts`](../src/game/adapter.ts)) that
 declares what it offers, with a quality: **exact** (from the game), **estimated** (computed by Borduro) or **none**.
-Rouvy and MyWhoosh go through a screen reader. The game being
-played is found by itself, from the names of the running programs
-([`src/game/running.ts`](../src/game/running.ts)).
+Zwift is found by itself, from the names of the running programs ([`src/game/running.ts`](../src/game/running.ts)).
 
-| | Zwift | Rouvy and MyWhoosh | Sensors only (any game, or none) |
-| --- | --- | --- | --- |
-| How | The files Zwift writes on the computer | The numbers in the game's window, read on the computer. Off by default | Your trainer and heart-rate strap |
-| Distance and speed | Exact: activity file every ~40 s, positions in the log every ~8 s | The game's own numbers, about once a second | Not used by the coach. An estimate from power, marked "≈", shows in the sensor diagnostics |
-| Power, heart rate, cadence | Your sensors, else Sauce for Zwift, else the activity file, ignored past 90 s | The game's numbers on display, your sensors' where it has none; your sensors, when connected, for the reserve | Your sensors |
-| Grade | None from the game | None | The grade the game sends the trainer, if the trainer shares it |
-| Course profile | Estimated from your earlier rides on the same route | None | None |
-| Event distance | The route length in the log, or Sauce for Zwift (optional) | Typed by the rider | Typed by the rider, but nothing counts it down |
-| Riders nearby | Sauce for Zwift (optional), names never saved | None | None |
-| Ride history | FIT files in the Zwift folder | None: import FIT files or connect Strava | None: import FIT files or connect Strava |
-| **Tried on a real ride** | Distance, clock and sensors, on 6 December 2026. The course profile, pace plan, alerts and finish were only replayed offline or simulated | **No.** MyWhoosh was read correctly at a standstill; Rouvy only on public screenshots and a simulated window | **No** |
+| | Zwift | Sensors only (any other game, or none) |
+| --- | --- | --- |
+| How | The files Zwift writes on the computer | Your trainer and heart-rate strap |
+| Distance and speed | Exact: activity file every ~40 s, positions in the log every ~8 s | Not used by the coach. An estimate from power, marked "≈", shows in the sensor diagnostics |
+| Power, heart rate, cadence | Your sensors, else Sauce for Zwift, else the activity file, ignored past 90 s | Your sensors |
+| Grade | None from the game | The grade the game sends the trainer, if the trainer shares it |
+| Course profile | Estimated from your earlier rides on the same route | None |
+| Event distance | The route length in the log, or Sauce for Zwift (optional) | Typed by the rider, but nothing counts it down |
+| Riders nearby | Sauce for Zwift (optional), names never saved | None |
+| Ride history | FIT files in the Zwift folder | None: import FIT files or connect Strava |
+| **Tried on a real ride** | Distance, clock and sensors, on 6 December 2026. The course profile, pace plan, alerts and finish were only replayed offline or simulated | **No** |
 
 These tries were on a Mac. On Windows, only automatic tests have run, without a game or a sensor.
 
@@ -37,30 +35,14 @@ How the course profile, the finish and the time left are worked out: [AI-DESIGN.
 
 ## Rouvy and MyWhoosh
 
-They write no live ride file. When the rider turns it on (**Settings → Rouvy and MyWhoosh**), Borduro reads the numbers
-in the game's window, so that both show the same distance, speed, power, heart rate and
-cadence. One part of that one window is captured once a second and read on the computer by a small text recognition
-model (13 MB, downloaded once); no picture is sent. A number read with doubt, or that jumps without being confirmed, is
-left out rather than guessed. Expect a delay of one to two seconds, sometimes a few more when a number has to be
-confirmed. When it is off, the race is followed as with [sensors only](#sensors-only), and Borduro says that the distance
-does not count down.
+Rouvy and MyWhoosh offer no public live data API, and their terms of use forbid automated data extraction. Borduro
+therefore reads nothing from them.
 
-- Two readings of the power can be several seconds apart: a picture that cannot be read, a slow computer. Up to 10 s,
-  the time between them counts at the mean of both, in the reserve and in the averages. Longer, it is left out, as after
-  3 s without a sensor ([`src/live/session.ts`](../src/live/session.ts)). In simulation, with one picture in two unread,
-  the reserve was off by 1 to 7 points on average, against 5 to 18 when that time was left out.
-- **The game must run on the same computer as Borduro.** With the game on a tablet, a phone or an Apple TV, Borduro
-  neither detects it nor sees its numbers. The coach still works from the rider's own sensors, when they accept a second
-  Bluetooth connection, but without the game's distance or speed.
-- With both games open, Borduro looks at the window of each in turn, 20 seconds at a time, until one shows the numbers of
-  a ride, and stays with that one as long as it shows them. It also looks at them while nobody moves in Zwift. An old
-  ride left open in the other game does not count as long as nobody moves there.
-- A game update that moves its numbers can stop the reading until Borduro is updated. The window must stay open, with
-  its numbers visible.
-- On macOS, Borduro needs the **Screen Recording** permission, to be given again after each update as long as the app
-  has no Apple certificate ([DEPLOYMENT.md](DEPLOYMENT.md#macos-signing-and-the-hardened-runtime)).
-- The terms of both games forbid robots and data extraction, and do not mention reading one's own numbers on screen. It
-  is a grey area, so it is off by default and the app says so before it is turned on ([LEGAL.md](LEGAL.md)).
+You can still ride with Borduro next to them, with [sensors only](#sensors-only): the coach follows your power, your heart
+rate and your reserve, without the game's distance or speed. Your sensors must accept a second Bluetooth connection.
+
+A `.FIT` file import after the ride is planned for a later version. Today, imported `.fit` files only feed the power
+profile and the training load.
 
 ## Sensors only
 
@@ -70,8 +52,8 @@ No game gives it the distance left or the speed, so it cannot count the finish: 
 power, and that the finish is left out. A distance left typed during the race stays as you typed it. Choose **Ride** on the
 start screen, which has no finish, or put a duration in the question: *"+80 W for 2 min?"*.
 
-As long as no game is seen, the race window, the review, the history and its export say **Sensors only**. A game seen
-later in the race gives it its name, even if it is closed before the end. Zwift is seen by its program, its ride file, its
+As long as Zwift is not seen, the race window, the review, the history and its export say **Sensors only**. Seen later in
+the race, it gives the race its name, even if it is closed before the end. Zwift is seen by its program, its ride file, its
 log or Sauce for Zwift. Ridden on a tablet, a phone, an Apple TV or another computer, without Sauce, it is not seen: such a
 race stays **Sensors only**.
 

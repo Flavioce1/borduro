@@ -111,10 +111,13 @@ To ride with it, follow the [user guide](docs/USER-GUIDE.md); voice questions ne
 - **After:** the curves of the race with each piece of advice on them, and an image to share.
 - In English and French, with natural voices that run on your computer.
 
-| | Zwift | Rouvy, MyWhoosh | Another game, or none |
-| --- | --- | --- | --- |
-| How | The files the game writes | The numbers on its window, if you allow it | Your sensors only |
-| Tried on a real ride | Sensors, distance and clock: yes. Climbs, pace plan, alerts: only simulated or replayed | Not yet | Not yet |
+| | Zwift | Another game, or none |
+| --- | --- | --- |
+| How | The files the game writes | Your sensors only, without the game's distance or speed |
+| Tried on a real ride | Sensors, distance and clock: yes. Climbs, pace plan, alerts: only simulated or replayed | Not yet |
+
+Rouvy and MyWhoosh offer no public live data API, and their terms of use forbid automated data extraction: next to them,
+Borduro works with your sensors only. A `.FIT` file import after the ride is planned.
 
 These tries were on a Mac. On Windows, only automatic tests have run, without a game or a sensor.
 

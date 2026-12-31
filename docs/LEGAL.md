@@ -12,7 +12,6 @@ This document sets out the data protection principles and the usage limits of Bo
     no audio or text is ever sent.
   - Course index (`userData/course-index.json`): for each saved ride, its file name, the game route the logs give it (name, world, lap length, lead-in) and its virtual altitude every 20 m, used to know the road ahead, and where the route's checkpoints and finish fell in the ride (in metres from its start), used to place the finish of the next ride on the route. Built from the game's files, never sent.
   - Sensor log (`userData/logs/sensors-YYYY-MM-DD.jsonl`): connections and drop-outs of the rider's own Bluetooth sensors (their device id and name), changes of each reading's status with its last value, the heart-rate strap's skin-contact flag, and one line per sensor per minute (notification count, longest gap, min/median/max). No position, no name of other riders, no sample-by-sample series. Files older than 30 days are deleted; never sent.
-  - Pictures of the Rouvy or MyWhoosh window (only when the rider turns the reading on): the part that holds the rider's numbers, kept in memory for the time it takes to read them. With **Record a test**, one picture every 10 s is kept in `userData/screen-tests/`, next to the numbers read, until the rider deletes it. Never sent. The text recognition model is downloaded once from Hugging Face and checked against its SHA-256.
   - Race under way (`userData/race-in-progress.json`): what is needed to resume it after a crash, removed once the race is saved or discarded. Never sent.
   - Ride summaries (`userData/fit-cache.json`): best efforts and load of each ride file already read, so as not to read it again. Never sent.
   - Natural voice models: downloaded once from Hugging Face when the rider accepts, each file checked against its SHA-256. The text read aloud is never sent.
@@ -20,7 +19,7 @@ This document sets out the data protection principles and the usage limits of Bo
   - Image to share: drawn on this computer when the rider asks for it, then saved where they choose or put on the clipboard; Borduro sends it nowhere. It never holds other riders, the coach's advice or the name of the game; average heart rate, W/kg and weight are on it only when the rider turns them on.
   - Imported rides (`userData/imported-fits/`): a full copy of each `.fit` file the rider imports, positions included if the file holds them, kept until the rider deletes it. Never sent.
   - Settings (access token and the rider's own API keys encrypted at rest with the system keychain through `safeStorage`; they are never sent back to the interface, and a key is forgotten when the address it was saved for changes).
-  - **Settings → Your data** answers a rider's request to take away or erase their data. A backup is one file, written where the rider chooses and not encrypted: race journal, imported `.fit` files, preferences and the names of the saved sensors. API keys, tokens, addresses, folders and Strava data are never in it. **Erase everything** removes the settings, keys, race journal, imported rides, Strava data, sensor logs, test pictures and indexes from `userData/` and revokes the Strava access; downloaded models, the games' files and the backups the rider saved stay.
+  - **Settings → Your data** answers a rider's request to take away or erase their data. A backup is one file, written where the rider chooses and not encrypted: race journal, imported `.fit` files, preferences and the names of the saved sensors. API keys, tokens, addresses, folders and Strava data are never in it. **Erase everything** removes the settings, keys, race journal, imported rides, Strava data, sensor logs and indexes from `userData/` and revokes the Strava access; downloaded models, the games' files and the backups the rider saved stay.
 - **On our minimal server (`server/`), only when the rider chooses it in Settings** (by default no AI phrases the answers, and no fact leaves the computer):
   - Receives only **aggregated facts that are already computed**, filtered field by field by `validateCoachRequest`, each within numeric bounds:
     - the question's facts (e.g. verdict, target watts, reserve percentage, time left);
@@ -45,11 +44,8 @@ This document sets out the data protection principles and the usage limits of Bo
   - No name of a rival read by Borduro is sent to the server or to the language model (`riderLabel: "Rider ahead"`). For a question about a rival, their figures (gap, power, W/kg, heart rate, effort as a share of their threshold, category, racing score, threshold in W/kg, best 5 minutes) are sent without a name.
   - Before using rival reading, check compliance with the current terms of use of the virtual cycling platform in use.
 
-- **Rouvy and MyWhoosh, read on screen (optional):**
-  - Off by default. The app gives the notice below before the rider turns it on, and nothing is captured until then.
-  - Borduro looks at the picture of the window, like the rider does. It does not read the game's memory, network traffic or files, changes nothing in the game and presses no key in it.
-  - The terms of both games (read in December 2026) forbid robots, automated means and data extraction. Neither mentions a rider reading their own numbers on their own screen. This is a **grey area**, not a permission: each rider decides for their own account, and a publisher who objects should be heard.
-  - Borduro ships no logo of Rouvy or MyWhoosh. The icon beside their name is the one of the app installed on the rider's computer, given by the system and kept in `userData/app-icons/`.
+- **Games:**
+  - **Rouvy and MyWhoosh:** they offer no public live data API, and their terms of use forbid automated data extraction, so Borduro reads nothing from them. Riders can still use it next to them with their own sensors only; a `.FIT` file import after the ride is planned.
   - **Zwift is not read on screen.** Its terms forbid data extraction by any application without authorization; Borduro reads only the ride and log files that Zwift writes on the rider's computer.
 
 - **Strava (optional):**
