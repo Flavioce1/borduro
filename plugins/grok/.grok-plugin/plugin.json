@@ -1,0 +1,11 @@
+{
+  "name": "borduro",
+  "version": "0.1.0",
+  "description": "Analyze your own cycling .fit files with Borduro's engine: ride figures, power curve, critical power and W′. Local and read-only.",
+  "author": {
+    "name": "Flavien Hue"
+  },
+  "homepage": "https://github.com/Flavioce1/borduro",
+  "license": "MIT",
+  "keywords": ["borduro", "borduro fit", "borduro power curve", "borduro critical power"]
+}

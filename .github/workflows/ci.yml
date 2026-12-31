@@ -57,6 +57,14 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run test:coverage
+      # A plugin is installed as it is in the repository. `git add -N` also shows a file nobody committed.
+      - name: Check that the generated files of the Grok Build plugin match a fresh build
+        run: |
+          npm run build:grok-plugin
+          git add -N plugins/grok/server plugins/grok/.mcp.json
+          git diff --exit-code plugins/grok/server plugins/grok/.mcp.json
+      - name: Check the configuration files of the Grok Build plugin
+        run: node scripts/check-grok-plugin.mjs
 
   # The real app, driven from the setup to the review, then killed in a race and resumed. Made-up rides, no network.
   e2e:

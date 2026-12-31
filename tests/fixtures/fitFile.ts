@@ -35,6 +35,8 @@ export interface ExportedRide {
   startS: number;
   /** One record per second; undefined where the device measured no power. */
   powers: readonly (number | undefined)[];
+  /** The heart rate of every record, for a device that has the sensor. */
+  heartRate?: number;
   /** The session message some exporters leave out. */
   session?: { startS: number; elapsedS: number; timerS: number };
   /** Records without a time. */
@@ -46,9 +48,15 @@ export interface ExportedRide {
  * A finished ride as another app exports it, with its checksum. The power field of the format has no sign: a negative
  * power is written in a field described by the file itself, as an accessory adds one.
  */
-export function exportedRide({ startS, powers, session, untimed = false, wrongCrc = false }: ExportedRide): Buffer {
+export function exportedRide({ startS, powers, heartRate, session, untimed = false, wrongCrc = false }: ExportedRide): Buffer {
   const described = powers.some((power) => power !== undefined && power < 0);
-  const fields = [...(untimed ? [] : [253, 4, 0x86]), 5, 4, 0x86, ...(described ? [] : [7, 2, 0x84])];
+  const heart = Buffer.from(heartRate === undefined ? [] : [heartRate]);
+  const fields = [
+    ...(untimed ? [] : [253, 4, 0x86]),
+    ...(heartRate === undefined ? [] : [3, 1, 0x02]),
+    ...[5, 4, 0x86],
+    ...(described ? [] : [7, 2, 0x84]),
+  ];
   const parts: Buffer[] = [];
   if (described) {
     // "Field 0 of accessory 0 is a signed 16-bit number called power."
@@ -63,7 +71,7 @@ export function exportedRide({ startS, powers, session, untimed = false, wrongCr
     rest.writeUInt32LE(i * 1000);
     if (described) rest.writeInt16LE(power ?? 0x7fff, 4);
     else rest.writeUInt16LE(power ?? 0xffff, 4);
-    parts.push(Buffer.from([0x00]), time, rest);
+    parts.push(Buffer.from([0x00]), time, heart, rest);
   }
   if (session) {
     const message = Buffer.alloc(13);
