@@ -196,7 +196,7 @@ pie showData
 |---|---|---|
 | D3 | Non traité | Publier, signer et protéger `main` demandent vos comptes et vos décisions |
 | R5 | Non traité | Réécrire un historique public est votre choix |
-| B17 | Non traité | Un test existant ignore volontairement les puissances négatives ; il faut un essai avec un vrai capteur |
+| B17 | Corrigé | Une puissance négative d'au plus 50 W compte comme 0 W et la réserve remonte ; en dessous de -50 W, elle reste ignorée. Pas encore essayé avec un vrai capteur |
 
 ### Contrôles après correction
 

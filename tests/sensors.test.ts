@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CadenceFromCrank, parseCyclingPower } from "../src/sensors/cyclingPower";
 import { FrozenHeartRate, parseHeartRate } from "../src/sensors/heartRate";
 import { parseIndoorBikeData } from "../src/sensors/indoorBike";
-import { LiveReadings } from "../src/sensors/liveReadings";
+import { inRange, LiveReadings, NEGATIVE_POWER_TOLERANCE_W } from "../src/sensors/liveReadings";
 import { PowerSources } from "../src/sensors/powerSources";
 
 /** Builds a Bluetooth frame from bytes, like those received from the sensor. */
@@ -168,5 +168,23 @@ describe("LiveReadings", () => {
     const hr = r.get("hr", 5000);
     expect(hr.status).toBe("aberrant");
     expect(hr.value).toBeUndefined();
+  });
+
+  it("reads a slightly negative power as 0 W, and flags anything lower", () => {
+    const r = new LiveReadings();
+    for (const watts of [-2, NEGATIVE_POWER_TOLERANCE_W]) {
+      r.set("power", watts, 1000);
+      expect(r.get("power", 1000)).toMatchObject({ status: "ok", value: 0 });
+      expect(r.get("power", 5000)).toMatchObject({ status: "stale", lastRaw: 0 });
+    }
+    r.set("power", NEGATIVE_POWER_TOLERANCE_W - 1, 1000);
+    expect(r.get("power", 1000)).toEqual({ status: "aberrant", lastRaw: NEGATIVE_POWER_TOLERANCE_W - 1, ageMs: 0 });
+  });
+
+  it("tolerates negative values for power only", () => {
+    const accepted = (metric: "power" | "hr" | "cadence", values: number[]) => values.filter((v) => inRange(metric, v));
+    expect(accepted("power", [NaN, -Infinity, -51, -50, -1, 0, 2500, 2501])).toEqual([-50, -1, 0, 2500]);
+    expect(accepted("hr", [-1, 0, 29, 30, 230, 231])).toEqual([30, 230]);
+    expect(accepted("cadence", [-1, 0, 200, 201])).toEqual([0, 200]);
   });
 });

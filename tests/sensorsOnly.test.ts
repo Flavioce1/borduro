@@ -3,6 +3,7 @@ import { bestQuality } from "../src/game/adapter";
 import { SENSORS_ONLY_CAPABILITIES, SensorsOnlyAdapter } from "../src/game/sensorsOnly";
 import { DEFAULT_RIDE_PARAMS, steadySpeedMs } from "../src/game/virtualSpeed";
 import type { FitnessMachineStatus } from "../src/sensors/fitnessMachineStatus";
+import { NEGATIVE_POWER_TOLERANCE_W } from "../src/sensors/liveReadings";
 import { GRADE_STALE_MS } from "../src/sensors/trainerGrade";
 
 const grade = (gradePercent: number): FitnessMachineStatus => ({
@@ -59,6 +60,19 @@ describe("SensorsOnlyAdapter", () => {
     adapter.onPower(250, 180_000); // one minute without power
     expect(adapter.live(180_000).progress?.value.distanceM).toBe(before);
     expect(adapter.detail().gapS).toBe(60);
+  });
+
+  it("counts slightly negative power as 0 W, and leaves out anything lower", () => {
+    const coast = (watts: number) => {
+      const adapter = new SensorsOnlyAdapter({ riderKg: 75 });
+      ride(adapter, 250, 0, 60);
+      ride(adapter, watts, 61, 70);
+      return { live: adapter.live(70_000), detail: adapter.detail() };
+    };
+    expect(coast(-2)).toEqual(coast(0));
+    expect(coast(NEGATIVE_POWER_TOLERANCE_W)).toEqual(coast(0));
+    expect(coast(-2).detail).toMatchObject({ flatGradeS: 70, gapS: 0 });
+    expect(coast(NEGATIVE_POWER_TOLERANCE_W - 1).live.progress?.atMs).toBe(60_000);
   });
 
   it("leaves out implausible and out-of-order readings", () => {

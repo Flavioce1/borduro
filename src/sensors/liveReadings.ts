@@ -12,7 +12,7 @@ export interface Reading {
   status: ReadingStatus;
   /** Usable value, only when status === "ok". */
   value?: number;
-  /** Last value received, even if rejected (to show in an error message). */
+  /** Last value received, even if rejected (to show in an error message). A slightly negative power reads as 0. */
   lastRaw?: number;
   /** Age of the last reading, in milliseconds. */
   ageMs?: number;
@@ -29,12 +29,19 @@ export const LIMITS: Record<Metric, { min: number; max: number; staleMs: number 
   cadence: { min: 0, max: 200, staleMs: 4000 },
 };
 
+/**
+ * Lowest power accepted (W). Some power meters send small negative values when the rider stops pedalling: down to this
+ * value they count as 0 W. Below it, the value is implausible.
+ */
+export const NEGATIVE_POWER_TOLERANCE_W = -50;
+
 /** A picture of the game can take seconds to read, or not be read at all: a number read there is used for longer. */
 export const SCREEN_STALE_MS = 5000;
 
-/** Whether a value is physically plausible for this metric. */
+/** Whether a value can be used for this metric. A slightly negative power can: it is to be read as 0 W. */
 export function inRange(metric: Metric, value: number): boolean {
-  const { min, max } = LIMITS[metric];
+  const { max } = LIMITS[metric];
+  const min = metric === "power" ? NEGATIVE_POWER_TOLERANCE_W : LIMITS[metric].min;
   return Number.isFinite(value) && value >= min && value <= max;
 }
 
@@ -72,12 +79,13 @@ export class LiveReadings {
     if (!inRange(metric, entry.value)) {
       return { status: "aberrant", lastRaw: entry.value, ageMs };
     }
+    const value = metric === "power" ? Math.max(0, entry.value) : entry.value;
     const source = {
       ...(entry.fileUntilMs !== undefined && nowMs < entry.fileUntilMs && { fileActive: true }),
       ...(entry.onScreen && { onScreen: true }),
     };
-    if (ageMs > (entry.onScreen ? SCREEN_STALE_MS : LIMITS[metric].staleMs)) return { status: "stale", lastRaw: entry.value, ageMs, ...source };
-    return { status: "ok", value: entry.value, lastRaw: entry.value, ageMs, ...source };
+    if (ageMs > (entry.onScreen ? SCREEN_STALE_MS : LIMITS[metric].staleMs)) return { status: "stale", lastRaw: value, ageMs, ...source };
+    return { status: "ok", value, lastRaw: value, ageMs, ...source };
   }
 
   snapshot(nowMs: number): Record<Metric, Reading> {

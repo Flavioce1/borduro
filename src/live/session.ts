@@ -1,6 +1,6 @@
 import type { CriticalPowerModel } from "../engine/criticalPower";
 import { WBalanceTracker } from "../engine/wBalance";
-import { LIMITS } from "../sensors/liveReadings";
+import { inRange } from "../sensors/liveReadings";
 import { TraceRecorder } from "./trace";
 
 /**
@@ -127,11 +127,13 @@ export class RaceSession {
   }
 
   /**
-   * Adds a power sample at time tS (seconds, monotonic clock). Out-of-range values are ignored like missing samples.
+   * Adds a power sample at time tS (seconds, monotonic clock). Out-of-range values are ignored like missing samples;
+   * a slightly negative power counts as 0 W (see NEGATIVE_POWER_TOLERANCE_W).
    * `onScreen`: read on a game's screen (see MAX_SCREEN_STEP_S).
    */
-  addPower(power: number, tS: number, onScreen = false): void {
-    if (!Number.isFinite(power) || power < LIMITS.power.min || power > LIMITS.power.max) return;
+  addPower(watts: number, tS: number, onScreen = false): void {
+    if (!inRange("power", watts)) return;
+    const power = Math.max(0, watts);
     if (this.startT === undefined) this.startT = tS;
     const previous = this.lastT;
     if (previous !== undefined && tS <= previous) return;
