@@ -12,6 +12,7 @@ import type { RiderFacts } from "../../src/coach/rider";
 import type { GameApp } from "../../src/game/running";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import { LiveZwift, type SimRoute } from "./liveZwift";
+import { MemoryDisk } from "./memoryDisk";
 import { sensorLinks } from "./sensorLinks";
 
 export const MODEL = { cp: 250, wPrime: 20_000 };
@@ -41,6 +42,8 @@ export function expectFinishAtTheLine(seen: Followed): void {
   expect(delayS).toBeLessThanOrEqual(3);
 }
 
+type AsyncCall = (...args: unknown[]) => Promise<unknown>;
+
 interface WatchedFile {
   file: string;
   intervalS: number;
@@ -58,7 +61,7 @@ interface WatchedFile {
  */
 export class LiveRace {
   readonly dir = fs.mkdtempSync(path.join(os.tmpdir(), "borduro-live-"));
-  readonly zwift = new LiveZwift(this.dir, (file) => this.written(file));
+  readonly zwift: LiveZwift;
   engine: RaceEngine | undefined;
   /** What the list of programs tells of Zwift, undefined as long as it could not be read. */
   zwiftRuns: boolean | undefined;
@@ -83,10 +86,16 @@ export class LiveRace {
   /** File operations under way: the simulated second only ends once they are done. */
   private pendingIo = 0;
 
-  constructor(startMs: number) {
+  /**
+   * With `disk: "memory"`, the files of the game and of the app never reach the real disk: for long simulated times,
+   * whose thousands of writes would each wait for it.
+   */
+  constructor(startMs: number, options: { disk?: "real" | "memory" } = {}) {
     vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     vi.setSystemTime(startMs);
+    if (options.disk === "memory") new MemoryDisk(this.dir).install();
     this.trackIo();
+    this.zwift = new LiveZwift(this.dir, (file) => this.written(file));
     vi.spyOn(fs, "watchFile").mockImplementation(((file: string, options: { interval: number }, listener: WatchedFile["listener"]) => {
       this.files.add({ file, intervalS: options.interval / 1000, seenMs: this.mtimeMs(file), listener });
     }) as unknown as typeof fs.watchFile);
@@ -326,13 +335,16 @@ export class LiveRace {
   }
 
   private trackIo(): void {
-    const io = fs.promises as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
-    for (const name of ["readFile", "readdir", "stat", "open", "rename", "rm", "mkdir", "writeFile"]) {
-      const real = (io[name] as (...args: unknown[]) => Promise<unknown>).bind(fs.promises);
+    const io = fs.promises as unknown as Record<string, AsyncCall>;
+    for (const name of ["readFile", "readdir", "stat", "access", "open", "rename", "rm", "mkdir", "writeFile"]) {
+      const current = io[name] as AsyncCall;
+      // Spying twice gives the same spy: the answers of the disk in memory have to be taken out of it first.
+      const inMemory = vi.isMockFunction(current) ? (current.getMockImplementation() as AsyncCall | undefined) : undefined;
+      const answer = (inMemory ?? (current as AsyncCall)).bind(fs.promises);
       vi.spyOn(io, name).mockImplementation(async (...args) => {
         this.pendingIo += 1;
         try {
-          const result = await real(...args);
+          const result = await answer(...args);
           return name === "open" ? this.trackHandle(result as fs.promises.FileHandle) : result;
         } finally {
           this.pendingIo -= 1;

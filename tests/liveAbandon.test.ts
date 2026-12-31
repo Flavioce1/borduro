@@ -21,7 +21,8 @@ const FIRST_WRITE_S = 45;
 
 let live: LiveRace;
 beforeEach(() => {
-  live = new LiveRace(new Date(2026, 2, 14, 18, 0, 0).getTime());
+  // Up to an hour is simulated here, second by second: on the real disk, its flushes alone could outlast the time limit.
+  live = new LiveRace(new Date(2026, 2, 14, 18, 0, 0).getTime(), { disk: "memory" });
 });
 afterEach(() => live.close());
 
