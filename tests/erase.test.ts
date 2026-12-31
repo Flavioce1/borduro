@@ -42,6 +42,15 @@ it("erases the rider's data, once, and leaves the downloaded models", async () =
   expect(await fs.readdir(userData)).toContain("settings.json");
 });
 
+it("also erases the screen-reader model left by earlier versions", async () => {
+  const folder = path.join(userData, "screen-reader");
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(path.join(folder, "model.onnx"), "model");
+  await requestErase(userData);
+  expect(await eraseIfRequested(userData)).toEqual([]);
+  expect(await fs.readdir(userData)).not.toContain("screen-reader");
+});
+
 it("also erases the unreadable settings kept aside, which can hold a key", async () => {
   const file = path.join(userData, "settings.json");
   await fs.writeFile(file, '{ "openaiKey": "sk-typed-by-hand", }');
