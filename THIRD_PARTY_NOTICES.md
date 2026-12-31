@@ -51,6 +51,22 @@ package of the app has no license text, no row below, or another license than it
 | [`tailwindcss`](https://github.com/tailwindlabs/tailwindcss) (base styles) | MIT |
 | [`three`](https://github.com/mrdoob/three.js) (3D rendering of the home trainer) | MIT |
 
+## Packages built into the Grok Build plugin
+
+The server of the plugin, in `plugins/grok/`, is not part of the app. It is built with these packages; their license texts
+are in `plugins/grok/server/LICENSES.txt`. `npm run build:grok-plugin` writes both files, and fails when this table is not
+up to date.
+
+| Package | License |
+| --- | --- |
+| [`@modelcontextprotocol/sdk`](https://github.com/modelcontextprotocol/typescript-sdk) (connection with Grok Build) | MIT |
+| [`ajv`](https://github.com/ajv-validator/ajv), [`ajv-formats`](https://github.com/ajv-validator/ajv-formats) (used by the SDK) | MIT |
+| [`fast-deep-equal`](https://github.com/epoberezkin/fast-deep-equal), [`json-schema-traverse`](https://github.com/epoberezkin/json-schema-traverse) (used by ajv) | MIT |
+| [`fast-uri`](https://github.com/fastify/fast-uri) (used by ajv) | BSD-3-Clause |
+| [`fit-file-parser`](https://github.com/jimmykane/fit-parser) | MIT |
+| [`zod`](https://github.com/colinhacks/zod) (checks the arguments of the tools) | MIT |
+| [`zod-to-json-schema`](https://github.com/StefanTerdell/zod-to-json-schema) (used by the SDK) | ISC |
+
 ## Electron
 
 The desktop app is built on [Electron](https://github.com/electron/electron) (MIT), which contains Chromium, Node.js and

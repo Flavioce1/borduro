@@ -11,6 +11,7 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Added
 
+- A [Grok Build plugin](plugins/grok/README.md) analyzes one's own `.fit` rides with the app's engine, locally and read-only.
 - **Settings → Coach AI** offers Grok next to Claude: the rider pastes their own Grok API key, encrypted on this computer
   and only sent to the Grok API, and can change the model (`grok-4.7` by default). Tested on simulated answers only.
 - **Settings → Voice input** offers a second speech model on this computer, Parakeet Ultra (672 MB, about 900 MB of memory

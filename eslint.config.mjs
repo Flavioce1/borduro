@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 // A short list on purpose: each rule catches a kind of bug that the type checker accepts. Style is left to review.
 export default tseslint.config(
-  { ignores: ["out/", "dist/", "build/", "resources/"] },
+  { ignores: ["out/", "dist/", "build/", "resources/", "plugins/grok/server/"] },
   {
     files: ["**/*.ts", "**/*.tsx"],
     plugins: { "@typescript-eslint": tseslint.plugin, "react-hooks": reactHooks },

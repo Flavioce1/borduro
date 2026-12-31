@@ -124,11 +124,18 @@ These tries were on a Mac. On Windows, only automatic tests have run, without a 
 What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was tried on the bike, and what is still to try:
 [FIELD-TESTS.md](docs/FIELD-TESTS.md).
 
+## Grok Build plugin
+
+Besides Grok as the coach's model, Borduro has a plugin for Grok Build: ask Grok about your own `.fit` rides, and the
+app's engine computes the figures, power curve, critical power and W′ on your computer, read-only. To install it:
+[plugins/grok/README.md](plugins/grok/README.md).
+
 ## Find your way
 
 | To | Read |
 | --- | --- |
 | Install and use the app | [INSTALL.md](docs/INSTALL.md), [USER-GUIDE.md](docs/USER-GUIDE.md), [GAMES.md](docs/GAMES.md) |
+| Analyze your rides from Grok Build | [Plugin README](plugins/grok/README.md) |
 | See how the AI works and how it is measured | [AI-DESIGN.md](docs/AI-DESIGN.md), [EVALUATION.md](docs/EVALUATION.md), [COACH-MODELS.md](docs/COACH-MODELS.md), [PHYSIOLOGY.md](docs/PHYSIOLOGY.md) |
 | Know what it is for, and what it refuses to be | [PRODUCT.md](docs/PRODUCT.md) |
 | Know what leaves your computer | [LEGAL.md](docs/LEGAL.md), [security principles](docs/SECURITY.md) |

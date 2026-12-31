@@ -30,9 +30,9 @@ export function bundledPackages() {
   ];
 }
 
-/** Where the notices differ from these packages. */
-export function noticeProblems(packages, notices) {
-  const section = /^## Packages built into the app$(.*?)^## /ms.exec(notices)?.[1] ?? "";
+/** Where the notices differ from these packages, built into the app or into the Grok Build plugin. */
+export function noticeProblems(packages, notices, place = "the app") {
+  const section = new RegExp(`^## Packages built into ${place}$(.*?)^## `, "ms").exec(notices)?.[1] ?? "";
   const rows = section.split("\n").filter((line) => line.startsWith("|")).map((line) => ({ line, names: [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]) }));
   const covers = (listed, name) => (listed.endsWith("*") ? name.startsWith(listed.slice(0, -1)) : listed === name);
   const leftOver = rows.flatMap(({ names }) => names).filter((listed) => !packages.some(({ name }) => covers(listed, name)));
@@ -44,7 +44,7 @@ export function noticeProblems(packages, notices) {
         ...(!row ? [`${name} has no row in THIRD_PARTY_NOTICES.md`] : row.line.includes(identifier) ? [] : [`${name} is now under ${identifier}, not the license of its row in THIRD_PARTY_NOTICES.md`]),
       ];
     }),
-    ...leftOver.map((listed) => `${listed} is in THIRD_PARTY_NOTICES.md but not in the app`),
+    ...leftOver.map((listed) => `${listed} is in THIRD_PARTY_NOTICES.md but not in ${place}`),
   ];
 }
 
