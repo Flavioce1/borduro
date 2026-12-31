@@ -1,12 +1,14 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** The documentation points at the code in many places: a file moved or renamed must not leave a dead link behind. */
 
-const DOCUMENTS = [...fs.readdirSync(".").filter((f) => f.endsWith(".md")), ...fs.readdirSync("docs").filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)]
-  // Working notes kept out of the repository (.gitignore) may lie here too.
-  .filter((f) => !["CLAUDE.md", "docs/PRD.md"].includes(f));
+const DOCUMENTS = execFileSync("git", ["ls-files", "--", ":(glob)*.md", ":(glob)docs/*.md"], { encoding: "utf8" })
+  .split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line !== "");
 
 /** Anchor of a heading, as GitHub makes it. */
 const anchor = (heading: string) =>
