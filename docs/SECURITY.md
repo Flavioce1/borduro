@@ -17,7 +17,7 @@ vulnerability, follow the [security policy](../SECURITY.md). The list of the dat
 ```mermaid
 flowchart LR
   F["Files, backups, downloads<br/>not trusted"] --> M["Main process<br/>files, keys, network"]
-  B["Sensors, picture of the game<br/>not trusted"] --> W["Window<br/>sandboxed, no saved key"]
+  B["Sensors<br/>not trusted"] --> W["Window<br/>sandboxed, no saved key"]
   W <-- "preload bridge" --> M
   M -- "bounded facts only" --> S["Coach server or<br/>the rider's own AI"]
   S -- "text, not trusted" --> G["Check against the facts"]
