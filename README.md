@@ -61,8 +61,8 @@ flowchart LR
   A -- "no model, or refused" --> V
 ```
 
-The model is your choice: one running on your computer (Ollama, LM Studio), Claude, Grok or an OpenAI-compatible API with
-your own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
+The model is your choice: one running on your computer (Ollama, LM Studio), Claude, [Grok](#grok) or an OpenAI-compatible
+API with your own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
 
 ## How well does it work?
 
@@ -124,17 +124,33 @@ These tries were on a Mac. On Windows, only automatic tests have run, without a 
 What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was tried on the bike, and what is still to try:
 [FIELD-TESTS.md](docs/FIELD-TESTS.md).
 
-## Grok Build plugin
+## Grok
 
-Besides Grok as the coach's model, Borduro has a plugin for Grok Build: ask Grok about your own `.fit` rides, and the
-app's engine computes the figures, power curve, critical power and W′ on your computer, read-only. To install it:
-[plugins/grok/README.md](plugins/grok/README.md).
+Borduro works with Grok in two separate ways. Neither is needed to use the app.
+
+**As the coach's model.** In **Settings → Coach AI**, choose **Grok, with your API key**: Grok then phrases the answers the
+code computes. The key is stored on your computer, encrypted, and only sent to xAI. The steps are in the
+[user guide](docs/USER-GUIDE.md#grok-with-your-api-key), the design in
+[AI-DESIGN.md](docs/AI-DESIGN.md#bring-your-own-model). This was tested on simulated answers only: the default model,
+`grok-4.7`, has not been checked against the API with a real key.
+
+**As a Grok Build plugin.** Ask Grok about your own `.fit` rides: the app's engine computes the ride figures, power curve,
+critical power and W′. The plugin's server runs on your computer, only reads the files it is given and uses no network.
+The figures and file paths it returns become part of your conversation with Grok. With Grok Build and Node.js installed:
+
+```bash
+git clone https://github.com/Flavioce1/borduro.git
+grok plugin install ./borduro/plugins/grok --trust
+```
+
+`--trust` lets the plugin start its server. Its tools, limits and privacy: [plugins/grok/README.md](plugins/grok/README.md).
 
 ## Find your way
 
 | To | Read |
 | --- | --- |
 | Install and use the app | [INSTALL.md](docs/INSTALL.md), [USER-GUIDE.md](docs/USER-GUIDE.md), [GAMES.md](docs/GAMES.md) |
+| Use Grok as the coach's model | [USER-GUIDE.md](docs/USER-GUIDE.md#grok-with-your-api-key) |
 | Analyze your rides from Grok Build | [Plugin README](plugins/grok/README.md) |
 | See how the AI works and how it is measured | [AI-DESIGN.md](docs/AI-DESIGN.md), [EVALUATION.md](docs/EVALUATION.md), [COACH-MODELS.md](docs/COACH-MODELS.md), [PHYSIOLOGY.md](docs/PHYSIOLOGY.md) |
 | Know what it is for, and what it refuses to be | [PRODUCT.md](docs/PRODUCT.md) |

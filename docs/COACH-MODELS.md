@@ -226,6 +226,10 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
 - **One prompt for all.** Another wording could suit another model better.
 - **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
 - **No cloud model was measured**, the one of the server included. They are much larger, and nothing here speaks about them.
+- **Grok is one of the coach's providers, but was not measured here.** Its answers would not be comparable with these
+  tables: the evaluation sets the temperature and the seed of local models served by llama.cpp, which a hosted API does
+  not offer in the same way, and the model actually served is not guaranteed. The provider was tested on simulated
+  answers only.
 - **Speed was measured on six models only**, on a cloud machine that says little about a Mac or a gaming PC, and without a
   game beside it.
 - **The suggested model was not tried in Ollama**, nor on a real computer: it was measured with llama.cpp.

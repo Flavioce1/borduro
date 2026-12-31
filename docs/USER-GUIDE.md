@@ -145,7 +145,7 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 | **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
-| **Grok, with your API key** | A Grok key | xAI |
+| **Grok, with your API key** | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
 | **Borduro server** | A server you host ([DEPLOYMENT.md](DEPLOYMENT.md)) | Your server, then Anthropic |
 
@@ -160,6 +160,22 @@ next to the game), choose it in Settings, then **Save and ask a test question**.
 smaller and faster, and weaker on free questions. Borduro asks a local model to answer at once, without thinking first.
 One that thinks anyway is slower, and only its answer is read aloud. Keys are encrypted with the system keychain and
 never shown again.
+
+### Grok, with your API key
+
+1. Create an API key in the xAI Console ([console.x.ai](https://console.x.ai)).
+2. In **Settings → Coach AI**, under **Who phrases the answers**, choose **Grok, with your API key**, then paste the key.
+3. Optionally, change the **Model**: it is `grok-4.7` by default.
+4. Press **Save and ask a test question**. The test shows the answer or why it failed, and the models available if xAI
+   lists them.
+
+Your key stays on this computer, encrypted, and only goes to xAI. If Grok cannot be reached or takes too long, you keep
+the computed answer. This was tested on simulated answers only: `grok-4.7` has not been checked against the API with a
+real key, so run the test before a race.
+
+Apart from the coach, a plugin for Grok Build lets you ask Grok about your own `.fit` files. It computes the figures on
+your computer and only reads the files; the figures and the file paths then become part of your conversation with Grok.
+It does not use the app's settings. To install it: [plugin README](../plugins/grok/README.md).
 
 ## Voices
 
