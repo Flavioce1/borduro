@@ -236,7 +236,9 @@ Measured on 1 January 2027 through [OpenRouter](https://openrouter.ai), as `x-ai
 to xAI. The [answers file](../scripts/coach-eval/results/answers/grok-4.7-openrouter.json) records the settings.
 
 - **Same request as the local models**: the app's prompt, temperature 0.3, seeds 1 to 3, at most 400 tokens, streamed, the
-  same checks, and none of the app's time limits. All 147 answers came, none cut, none blocked.
+  same checks, and none of the app's time limits. The measurement went through the same path as the local models: the
+  evaluation script's local path (`askLocal` in [`run.ts`](../scripts/coach-eval/run.ts)), without the app's timeouts. All
+  147 answers came, none cut, none blocked.
 - **What differs.** Reasoning cannot be turned off for this model on OpenRouter, so it was set to "low", the lowest effort
   offered. The temperature and the seed were sent, but a hosted API does not guarantee them, and the model actually served
   depends on OpenRouter and xAI.
@@ -245,7 +247,11 @@ to xAI. The [answers file](../scripts/coach-eval/results/answers/grok-4.7-openro
 - **In the app.** The app's own client was tried on 2 situations, with the request the app sends and only the address
   changed to OpenRouter's. Both ended with "Model too slow": no visible text within the app's limit of 6 s for the first
   words. One more try with the reasoning effort set to "low" also timed out. At least through OpenRouter, the app today
-  falls back to the computed answer with Grok 4.7.
+  falls back to the computed answer with Grok 4.7. The reason is the model's reasoning, which cannot be turned off for
+  Grok 4.7 on OpenRouter (see "What differs"). In the measurement without the app's time limit, the same two situations got
+  their first words after 18.7 s ("race: attack with a fresh reserve near the line", run 1) and 16.3 s ("race (French):
+  fresh climber near the line", run 1), that is about 15 to 19 s, well past the app's 6 s. The app, as it is today, can
+  therefore answer "Model too slow" with Grok.
 - **Not tested.** The app's fixed address, `https://api.x.ai/v1`, and the model name `grok-4.7` at xAI were not tested with
   an xAI key. OpenRouter does list `x-ai/grok-4.7`.
 - **Script only.** The two readers did not read these answers. When the local models were read, 8 of the 43 answers the
