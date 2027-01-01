@@ -304,7 +304,7 @@ describe("coach AI", () => {
     const { rider } = await inSettings();
     for (const mode of AI_MODES) {
       await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
-      expect(screen.getByText("During a race: the computed answers, the only ones fast and reliable enough in our tests.")).toBeVisible();
+      expect(screen.getByText("During a race: GPT-6 Luna, about 80% correct answers and none wrong in our tests; Gemini 3.5 Flash-Lite, 82% but 6% wrong; without a model, the computed answers.")).toBeVisible();
       expect(screen.getByText("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")).toBeVisible();
       expect(screen.getByText("You can pick another model.")).toBeVisible();
     }
@@ -315,7 +315,7 @@ describe("coach AI", () => {
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     await screen.findByRole("heading", { level: 1, name: "Réglages" });
     expect(screen.getByText("Grok commente ta course après la sortie.")).toBeVisible();
-    expect(screen.getByText(/^En course\s: les réponses calculées, les seules assez rapides et fiables dans nos tests\.$/)).toBeVisible();
+    expect(screen.getByText(/^En course\s: GPT-6 Luna, environ 80\s% de bonnes réponses et aucune fausse dans nos tests\s; Gemini 3\.5 Flash-Lite, 82\s% mais 6\s% de fausses\s; sans modèle, les réponses calculées\.$/)).toBeVisible();
     expect(screen.getByText(/^Après la sortie\s: Grok 4\.7, le plus juste dans nos tests \(97\s% de bonnes réponses\)\.$/)).toBeVisible();
     expect(screen.getByText("Tu peux choisir un autre modèle.")).toBeVisible();
   });

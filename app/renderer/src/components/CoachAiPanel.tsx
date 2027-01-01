@@ -193,7 +193,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
         </NativeSelect>
         <FieldDescription>{modeHint(mode)}</FieldDescription>
         {/* The figures come from docs/COACH-MODELS.md. */}
-        <FieldDescription>{t("During a race: the computed answers, the only ones fast and reliable enough in our tests.")}</FieldDescription>
+        <FieldDescription>{t("During a race: GPT-6 Luna, about 80% correct answers and none wrong in our tests; Gemini 3.5 Flash-Lite, 82% but 6% wrong; without a model, the computed answers.")}</FieldDescription>
         <FieldDescription>{t("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")}</FieldDescription>
         <FieldDescription>{t("You can pick another model.")}</FieldDescription>
       </Field>

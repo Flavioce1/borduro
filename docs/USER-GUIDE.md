@@ -173,8 +173,12 @@ local models [that were compared](COACH-MODELS.md).
 
 The panel shows two recommendations, and you can still choose any model:
 
-- **During a race, the computed answers.** No measured model had at least 95 % of its first words within 6 s and at least
-  80 % of good answers.
+- **During a race, GPT-6 Luna, then Gemini 3.5 Flash-Lite, with 6 % wrong answers.** Without a model, the computed
+  answers. To use one of the two, choose **OpenAI-compatible API**, with the base URL `https://openrouter.ai/api/v1`, an
+  OpenRouter key and the model `openai/gpt-6-luna` or `google/gemini-3.5-flash-lite`. Measured through OpenRouter on 147
+  answers each, which nobody has read yet, a script graded 80 % of the answers of GPT-6 Luna good and found none wrong,
+  and 82 % of those of Gemini 3.5 Flash-Lite good and 6 % wrong, all with first words within 6 s, against 63 % good for
+  the computed answers ([details](COACH-MODELS.md)).
 - **For the debrief, Grok 4.7.** A script graded 97 % of its answers good, on in-race questions: no debrief was measured.
   Its wait does not matter after the ride.
 

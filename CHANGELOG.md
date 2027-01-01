@@ -15,9 +15,10 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   Grok, an OpenAI-compatible API or a local model) comment on it. The model only receives a summary of computed facts,
   without curve, date, route or file name, and has 45 s for its first words and 60 s in all. An answer with a figure
   absent from the race is not shown. The Borduro server does not offer it. No debrief was measured yet (#219).
-- **Settings → Coach AI** shows recommendations: during a race, the computed answers, because no measured model had at
-  least 95 % of its first words within 6 s and at least 80 % of good answers; for the debrief, Grok 4.7, with 97 % of good
-  answers from the script on in-race questions. Any model can still be chosen (#219).
+- **Settings → Coach AI** shows recommendations: during a race, GPT-6 Luna, with about 80 % of good
+  answers and none wrong for the script, then Gemini 3.5 Flash-Lite, with 82 % good but 6 % wrong, or the computed answers
+  without a model; for the debrief, Grok 4.7, with 97 % of good answers from the script on in-race questions. Any model
+  can still be chosen (#219).
 - A [Grok Build plugin](plugins/grok/README.md) analyzes one's own `.fit` rides with the app's engine, locally and read-only.
 - **Settings → Coach AI** offers Grok next to Claude: the rider pastes their own Grok API key, encrypted on this computer
   and only sent to the Grok API, and can change the model (`grok-4.7` by default). In a real trial through OpenRouter, the

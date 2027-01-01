@@ -19,7 +19,7 @@ describe("French text of the interface", () => {
 
   it("shows the texts about a slow model with their no-break spaces", () => {
     const shown = (text: string, seconds = 0) => visible(t(text, { seconds }, "fr"));
-    expect(shown("During a race: the computed answers, the only ones fast and reliable enough in our tests.")).toBe("En course~: les réponses calculées, les seules assez rapides et fiables dans nos tests.");
+    expect(shown("During a race: GPT-6 Luna, about 80% correct answers and none wrong in our tests; Gemini 3.5 Flash-Lite, 82% but 6% wrong; without a model, the computed answers.")).toBe("En course~: GPT-6 Luna, environ 80_% de bonnes réponses et aucune fausse dans nos tests_; Gemini 3.5 Flash-Lite, 82_% mais 6_% de fausses_; sans modèle, les réponses calculées.");
     expect(shown("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")).toBe("Après la sortie~: Grok 4.7, le plus juste dans nos tests (97_% de bonnes réponses).");
     expect(shown("The coach is thinking… This can take up to {seconds} s.", 45)).toBe("Le coach réfléchit… Cela peut prendre jusqu’à 45~s.");
     expect(shown("The model is thinking… This can take up to {seconds} s.", 45)).toBe("Le modèle réfléchit… Cela peut prendre jusqu’à 45~s.");
