@@ -170,8 +170,12 @@ never shown again.
    lists them.
 
 Your key stays on this computer, encrypted, and only goes to xAI. If Grok cannot be reached or takes too long, you keep
-the computed answer. This was tested on simulated answers only: `grok-4.7` has not been checked against the API with a
-real key, so run the test before a race.
+the computed answer.
+
+Run the test before a race. In a real trial through OpenRouter, Grok 4.7 did not start its answer within the app's limit of
+6 s, so the app gave the computed answer. Without that limit, a script graded 97 % of its answers good, with the same
+protocol as the local models; the readers did not read them ([details](COACH-MODELS.md#grok-47-a-hosted-model)). The direct
+address the app uses, `api.x.ai`, was not tested with an xAI key.
 
 Apart from the coach, a plugin for Grok Build lets you ask Grok about your own `.fit` files. It computes the figures on
 your computer and only reads the files; the figures and the file paths then become part of your conversation with Grok.

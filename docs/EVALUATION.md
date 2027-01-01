@@ -3,8 +3,8 @@
 How each part of Borduro is measured, what came out, and what the result does **not** prove.
 
 Read this first: the questions and situations below were **made up for the project**, not collected from riders. The only
-rides so far are the author's, no answer was graded by a person, and no cloud model has been measured,
-the one of the server included. The figures say whether each part does what it was built to do, not whether it makes anyone
+rides so far are the author's, no answer was graded by a person, and the only cloud model measured is Grok 4.7, by a script
+alone ([how](COACH-MODELS.md#grok-47-a-hosted-model)). The one of the server was not. The figures say whether each part does what it was built to do, not whether it makes anyone
 faster.
 
 | Part | Result | Measured on | What it does not prove |
@@ -12,7 +12,7 @@ faster.
 | [Decisions](#1-the-decisions) | All as expected, checked at each change of the code | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
 | [Understanding](#2-understanding-the-question), typed | 74 % of the questions read right, 11 % taken for another | 300 questions set aside | How real riders ask |
 | [Understanding](#spoken-questions), spoken | 52 % read right, 16 % taken for another | 800 recordings of these questions by synthetic voices, with breathing and trainer noise | How a real rider on a real trainer is heard |
-| [Words of a small local model](#3-the-words-of-the-model) | No model out of 14 does better than the computed answers. With the best ones, 25 % of what the rider hears holds something false, against 4 % without a model | 49 situations in French and English, graded by a script, then partly by two blind readings of a large language model | How a cloud model does. Most of the situations chose the prompt |
+| [Words of a small local model](#3-the-words-of-the-model) | No model out of 14 does better than the computed answers. With the best ones, 25 % of what the rider hears holds something false, against 4 % without a model | 49 situations in French and English, graded by a script, then partly by two blind readings of a large language model | How a cloud model does: only [Grok 4.7](COACH-MODELS.md#grok-47-a-hosted-model) was measured, by the script alone. Most of the situations chose the prompt |
 | [Reserve](#4-the-reserve) | Reads −13 % on average when it should read 0; typical error of 25 points | 13 cyclists of a published study | The error with a profile taken from past rides |
 | [Distance](#5-the-distance) | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved rides, replayed | Other routes, a ride under way |
 | [Voice](#6-the-voice) | Every figure understood by a speech recognizer | 44 lines the coach says | That a rider hears them over a fan |
@@ -245,7 +245,7 @@ are not enough rated races yet to say anything. What was tried on real rides, an
 
 ## Not measured yet
 
-- **Any cloud model**, the one of the server included: the scripts are ready, but each run is billed to the key.
+- **Any cloud model other than Grok 4.7**, the one of the server included: the scripts are ready, but each run is billed to the key.
 - **Real voices**, recorded on a trainer.
 - **The answers, graded by people**: riders, or a coach.
 - **Usefulness**, rated by riders other than the author.

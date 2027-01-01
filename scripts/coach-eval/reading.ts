@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gradesChart, type Theme } from "./charts";
 import type { Grade } from "./check";
-import { interval, publishedComputedAnswers, scoreAnswers, type AnswersFile, type ModelInfo, type Scored } from "./compare";
+import { interval, knownModels, publishedComputedAnswers, scoreAnswers, type AnswersFile, type Scored } from "./compare";
 
 type ReaderGrade = "good" | "clumsy" | "beside" | "false";
 
@@ -100,7 +100,7 @@ function table(head: string[], rows: string[][]): string {
 
 function main() {
   const { values } = parseArgs({ options: { charts: { type: "string" } } });
-  const labels = new Map(readJson<ModelInfo[]>("./models.json").map((m) => [m.id, m.label]));
+  const labels = new Map(knownModels().map((m) => [m.id, m.label]));
   const label = (id: string) => labels.get(id) ?? "No model";
 
   const sample = loadSample();

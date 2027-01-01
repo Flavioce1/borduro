@@ -13,7 +13,16 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 - A [Grok Build plugin](plugins/grok/README.md) analyzes one's own `.fit` rides with the app's engine, locally and read-only.
 - **Settings → Coach AI** offers Grok next to Claude: the rider pastes their own Grok API key, encrypted on this computer
-  and only sent to the Grok API, and can change the model (`grok-4.7` by default). Tested on simulated answers only.
+  and only sent to the Grok API, and can change the model (`grok-4.7` by default). In a real trial through OpenRouter, the
+  app's client timed out at its limit of 6 s for the first words, so the computed answer is given. The direct `api.x.ai`
+  address was not tested with an xAI key.
+- Grok 4.7 measured through OpenRouter with the same protocol as the local models: 97 % of good answers for the script, not
+  read by the readers ([COACH-MODELS.md](docs/COACH-MODELS.md#grok-47-a-hosted-model)). For this,
+  `scripts/coach-eval/run.ts` has five new options: `--cloud-sampling` (sends the temperature, seed and token limit of the
+  local models to an OpenAI-compatible API), `--extra-body` (adds fields to the request), `--key-env` (names the
+  environment variable whose key `--provider local` sends; without it, no key is sent), `--label` (names the provider in
+  the answers file) and `--no-warmup` (skips the first question, which is not scored). `compare.ts` marks hosted models,
+  keeps them out of the charts and lists the models still to be measured.
 - **Settings → Voice input** offers a second speech model on this computer, Parakeet Ultra (672 MB, about 900 MB of memory
   during a race). On 800 synthetic recordings with breathing and trainer noise, 61 % of the questions are read right
   instead of 52 %, in a quarter of a second. Whisper stays the default and takes over when it is missing or fails. Not

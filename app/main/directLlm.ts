@@ -163,8 +163,14 @@ async function readSse(
  */
 const NO_THINKING = { reasoning_effort: "none" };
 
-/** One streamed completion; `onText` receives the visible answer so far. */
-async function complete(e: Endpoint, system: string, user: string, onText: (text: string) => void): Promise<string> {
+/** One streamed completion; `onText` receives the visible answer so far. `extraBody` never replaces a field set here. */
+async function complete(
+  e: Endpoint,
+  system: string,
+  user: string,
+  onText: (text: string) => void,
+  extraBody?: Record<string, unknown>,
+): Promise<string> {
   const anthropic = e.protocol === "anthropic";
   const controller = new AbortController();
   let timedOut = false;
@@ -193,7 +199,7 @@ async function complete(e: Endpoint, system: string, user: string, onText: (text
         headers: headersFor(e),
         // Anthropic's key travels in a header of its own, which would follow a redirect to another host.
         ...(e.fixedAddress && { redirect: "error" as const }),
-        body: JSON.stringify({ ...body, ...extra }),
+        body: JSON.stringify({ ...extraBody, ...body, ...extra }),
       });
     let res = await send(e.noThinking ? NO_THINKING : {});
     if (e.noThinking && res.status === 400) {
@@ -285,13 +291,17 @@ function describeFailure(error: unknown, mode: DirectMode): string {
   return mode === "local" ? "Local model unreachable" : "Model unreachable";
 }
 
-/** Phrases the facts with the rider's own model; same contract as the Borduro server client. */
+/**
+ * Phrases the facts with the rider's own model; same contract as the Borduro server client.
+ * `extraBody` adds fields to the request, for scripts/coach-eval/run.ts only: the app never sets it.
+ */
 export async function phraseDirect(
   request: CoachRequest,
   mode: DirectMode,
   settings: Settings,
   onDelta?: (partialText: string) => void,
   testUrl?: string,
+  extraBody?: Record<string, unknown>,
 ): Promise<PhraseResult> {
   const started = Date.now();
   const endpoint = endpointFor(mode, settings, testUrl);
@@ -299,7 +309,7 @@ export async function phraseDirect(
   if (missing) return { error: missing, ms: 0 };
   try {
     const { system, user } = buildPrompt(request);
-    const text = await complete(endpoint, system, user, (partial) => onDelta?.(partial));
+    const text = await complete(endpoint, system, user, (partial) => onDelta?.(partial), extraBody);
     if (!text) return { error: "Empty response from the model", ms: Date.now() - started };
     return { text, ms: Date.now() - started };
   } catch (error) {
