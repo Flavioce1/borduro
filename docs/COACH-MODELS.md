@@ -27,7 +27,9 @@ does not prove.
   Neither is fit for the in-race coach today. [How they were measured](#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough).
 - **Of six other fast hosted models, two meet that same rule, for the script only**: Gemini 3.5 Flash-Lite, with 82 % of
   good answers, and GPT-6 Luna, with 80 %, just at the bar. Mistral 5 Flash, DeepSeek V4.1 Flash, Qwen4 35B-A3B and Claude
-  Haiku 5.5 do not. The readers did not read any of these answers.
+  Haiku 5.5 do not. The readers did not read any of these answers. For the script, Gemini 3.5 Flash-Lite has 6 % wrong
+  answers, more than the computed answers (0 %); GPT-6 Luna has none, but 13 % clumsy ones. The 4 % of computed answers
+  holding something false, given in the README, comes from reading them one by one, a different grading.
   [How they were measured](#six-other-fast-hosted-models-two-that-meet-the-rule).
 
 The readers are two passes of a large language model that did not know which model had answered. No person graded the
