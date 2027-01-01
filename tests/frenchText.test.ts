@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { typeset } from "../app/shared/i18n";
+import { t, typeset } from "../app/shared/i18n";
 import { FR, FR_PARTS } from "../app/shared/i18n/fr";
 import { frenchSpaces } from "../app/shared/i18n/typography";
 
@@ -15,6 +15,15 @@ describe("French text of the interface", () => {
 
   it("never lets a line start with a punctuation mark", () => {
     expect(Object.values(FR).filter((text) => / [;:!?%»]|« /.test(text))).toEqual([]);
+  });
+
+  it("shows the texts about a slow model with their no-break spaces", () => {
+    const shown = (text: string, seconds = 0) => visible(t(text, { seconds }, "fr"));
+    expect(shown("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")).toBe(
+      "Pour l’instant, Grok n’est utilisé nulle part dans l’app~: en course, tu entends les réponses calculées, car ses premiers mots arrivent souvent après plus de 10 secondes. Il servira plus tard au débrief après la sortie.",
+    );
+    expect(shown("The model is thinking… This can take up to {seconds} s.", 45)).toBe("Le modèle réfléchit… Cela peut prendre jusqu’à 45~s.");
+    expect(shown("No answer after {seconds} s. Try again or choose another model.", 6)).toBe("Pas de réponse après 6~s. Réessaie ou choisis un autre modèle.");
   });
 
   it("uses the words of cyclists, and one word for one thing", () => {

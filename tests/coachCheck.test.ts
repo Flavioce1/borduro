@@ -7,7 +7,10 @@ import { DEFAULT_SETTINGS, type Settings } from "../app/shared/settings";
 const settings = (patch: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, language: "en", ...patch });
 const answer = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it("asks nobody without an AI", async () => {
   const fetch = vi.fn();
@@ -99,6 +102,46 @@ describe("checking the rider's own model", () => {
     expect(fetch.mock.calls.map(([url]) => String(url)).sort()).toEqual(["https://api.x.ai/v1/chat/completions", "https://api.x.ai/v1/models"]);
     vi.stubGlobal("fetch", answer(401, { error: "xai-secret" }));
     expect(await checkCoach(grok)).toEqual({ ok: false, message: "The provider rejected the API key." });
+  });
+
+  it.each<[string, Partial<Settings>, number, string]>([
+    ["a model that answers in a race", {}, 6000, "6"],
+    ["the same API on a local address", { openaiBaseUrl: "http://127.0.0.1:1234/v1" }, 20_000, "20"],
+    ["Grok, not used during a race", { aiMode: "grok", grokKey: "xai-secret" }, 45_000, "45"],
+  ])("waits as long as the rider will, then says how long and what to do: %s", async (_name, patch, waitMs, seconds) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      url.endsWith("/models")
+        ? Promise.resolve(new Response("{}"))
+        : new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error))),
+    );
+    const done = vi.fn();
+    const check = checkCoach({ ...own, ...patch }).then(done);
+    await vi.advanceTimersByTimeAsync(waitMs - 1);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await check;
+    expect(done).toHaveBeenCalledWith({ ok: false, message: `No answer after ${seconds} s. Try again or choose another model.` });
+  });
+
+  it("does not say that no answer came when one started but never ended", async () => {
+    vi.useFakeTimers();
+    const chunk = { choices: [{ delta: { content: "Hold" } }] };
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+      url.endsWith("/models")
+        ? new Response("{}")
+        : new Response(
+            new ReadableStream({
+              start(stream) {
+                stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`));
+                init?.signal?.addEventListener("abort", () => stream.error(init.signal?.reason));
+              },
+            }),
+          ),
+    );
+    const check = checkCoach(own);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await check).toEqual({ ok: false, message: "The model took too long to answer." });
   });
 
   it("points to Ollama when no local model answers", async () => {

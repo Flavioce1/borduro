@@ -1,9 +1,10 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { endpointFor, listModels, phraseDirect, visibleAnswer } from "../app/main/directLlm";
+import { endpointFor, listModels, phraseDebrief, phraseForEval, phraseLive, visibleAnswer } from "../app/main/directLlm";
 import { buildPrompt } from "../src/coach/prompt";
 import type { CoachRequest } from "../src/coach/request";
+import { boundsFor } from "../app/shared/coachBounds";
 import { AI_MODES, DEFAULT_SETTINGS, normalizeSettings, SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks, type Settings } from "../app/shared/settings";
 
 const request: CoachRequest = { kind: "status", facts: { balancePercent: 82, cp: 230, profileLikelyLow: false }, language: "fr" };
@@ -57,7 +58,7 @@ describe("own AI: Claude with the rider's key", () => {
       ]),
     );
     const partials: string[] = [];
-    const result = await phraseDirect(
+    const result = await phraseLive(
       request,
       "anthropic",
       settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
@@ -82,8 +83,8 @@ describe("own AI: Claude with the rider's key", () => {
       res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }));
     });
     const s = settings({ aiMode: "anthropic", anthropicKey: "sk-ant-wrong" });
-    expect((await phraseDirect(request, "anthropic", s, undefined, provider.url)).error).toBe("API key rejected");
-    expect((await phraseDirect(request, "anthropic", settings({ anthropicKey: "" }), undefined, provider.url)).error).toBe("No API key");
+    expect((await phraseLive(request, "anthropic", s, undefined, provider.url)).error).toBe("API key rejected");
+    expect((await phraseLive(request, "anthropic", settings({ anthropicKey: "" }), undefined, provider.url)).error).toBe("No API key");
     expect(provider.seen).toHaveLength(1);
   });
 });
@@ -93,7 +94,7 @@ describe("own AI: Grok with the rider's key", () => {
 
   it("goes to the constant address with its own key and model, whatever the other settings say", () => {
     expect(endpointFor("grok", mine)).toMatchObject({
-      protocol: "openai", baseUrl: "https://api.x.ai/v1", key: "xai-secret", model: "grok-4.7", firstTextTimeoutMs: 6000, totalTimeoutMs: 15_000,
+      protocol: "openai", baseUrl: "https://api.x.ai/v1", key: "xai-secret", model: "grok-4.7",
     });
     const edited = normalizeSettings({ ...mine, grokBaseUrl: "https://elsewhere.example/v1" });
     expect(endpointFor("grok", edited).baseUrl).toBe("https://api.x.ai/v1");
@@ -104,7 +105,7 @@ describe("own AI: Grok with the rider's key", () => {
       sse(res, [{ choices: [{ delta: { content: "Réserve pleine, " } }] }, { choices: [{ delta: { content: "vas-y." }, finish_reason: "stop" }] }, "[DONE]"]),
     );
     const partials: string[] = [];
-    const result = await phraseDirect(request, "grok", mine, (text) => partials.push(text), provider.url);
+    const result = await phraseDebrief(request, "grok", mine, (text) => partials.push(text), provider.url);
     expect(result.text).toBe("Réserve pleine, vas-y.");
     expect(partials).toEqual(["Réserve pleine, ", "Réserve pleine, vas-y."]);
     const call = provider.seen[0]!;
@@ -118,7 +119,7 @@ describe("own AI: Grok with the rider's key", () => {
   it("calls nobody without a key", async () => {
     const provider = await fakeProvider((_seen, res) => res.end("{}"));
     const none = settings({ aiMode: "grok" });
-    expect((await phraseDirect(request, "grok", none, undefined, provider.url)).error).toBe("No API key");
+    expect((await phraseDebrief(request, "grok", none, undefined, provider.url)).error).toBe("No API key");
     expect((await listModels("grok", none, provider.url)).error).toBe("No API key");
     expect(provider.seen).toHaveLength(0);
   });
@@ -127,11 +128,11 @@ describe("own AI: Grok with the rider's key", () => {
     const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => undefined));
     try {
       const quoting = await fakeProvider((_seen, res) => sse(res, [{ error: { message: "Incorrect API key provided: xai-secret." } }]));
-      expect((await phraseDirect(request, "grok", mine, undefined, quoting.url)).error).toBe(`Incorrect API key provided: ${SAVED_KEY_MASK}.`);
+      expect((await phraseDebrief(request, "grok", mine, undefined, quoting.url)).error).toBe(`Incorrect API key provided: ${SAVED_KEY_MASK}.`);
       const refusing = await fakeProvider((_seen, res) => res.writeHead(401).end('{"error":"xai-secret"}'));
-      expect((await phraseDirect(request, "grok", mine, undefined, refusing.url)).error).toBe("API key rejected");
+      expect((await phraseDebrief(request, "grok", mine, undefined, refusing.url)).error).toBe("API key rejected");
       expect(await listModels("grok", mine, refusing.url)).toEqual({ models: [], error: "API key rejected" });
-      expect((await phraseDirect(request, "grok", mine, undefined, "http://127.0.0.1:9/v1")).error).toBe("Model unreachable");
+      expect((await phraseDebrief(request, "grok", mine, undefined, "http://127.0.0.1:9/v1")).error).toBe("Model unreachable");
       expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toContain("xai-secret");
     } finally {
       for (const log of logs) log.mockRestore();
@@ -144,7 +145,7 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     const provider = await fakeProvider((_seen, res) =>
       sse(res, [{ choices: [{ delta: { role: "assistant" } }] }, { choices: [{ delta: { content: "Go now." } }] }, "[DONE]"]),
     );
-    const result = await phraseDirect(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }));
+    const result = await phraseLive(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }));
     expect(result.text).toBe("Go now.");
     const call = provider.seen[0]!;
     expect(call.url).toBe("/v1/chat/completions");
@@ -163,7 +164,7 @@ describe("own AI: OpenAI-compatible API and local model", () => {
       ]),
     );
     const partials: string[] = [];
-    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }), (t) => partials.push(t));
+    const result = await phraseLive(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }), (t) => partials.push(t));
     expect(result.text).toBe("Tu as de la marge.");
     expect(partials).toEqual(["Tu as de la marge."]);
     expect(provider.seen[0]?.headers.authorization).toBeUndefined();
@@ -171,8 +172,8 @@ describe("own AI: OpenAI-compatible API and local model", () => {
 
   it("asks a local model to answer without thinking first, and a cloud model nothing of the kind", async () => {
     const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]));
-    await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "gemma4:e2b" }));
-    await phraseDirect(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "gpt-test" }));
+    await phraseLive(request, "local", settings({ localBaseUrl: provider.url, localModel: "gemma4:e2b" }));
+    await phraseLive(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "gpt-test" }));
     expect(provider.seen.map((s) => s.body.reasoning_effort)).toEqual(["none", undefined]);
   });
 
@@ -180,8 +181,8 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]));
     const mine = settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" });
     const extra = { temperature: 0.3, seed: 2, max_tokens: 400, reasoning: { effort: "low" } };
-    await phraseDirect(request, "openai", mine);
-    const result = await phraseDirect(request, "openai", mine, undefined, undefined, { ...extra, model: "other", stream: false, messages: [] });
+    await phraseLive(request, "openai", mine);
+    const result = await phraseForEval(request, "openai", mine, undefined, { ...extra, model: "other", stream: false, messages: [] });
     expect(result.text).toBe("Ça va.");
     const { system, user } = buildPrompt(request);
     const usual = { model: "some-model", stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
@@ -193,22 +194,22 @@ describe("own AI: OpenAI-compatible API and local model", () => {
       if (seen.body.reasoning_effort) res.writeHead(400).end('{"error":{"message":"invalid think value"}}');
       else sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]);
     });
-    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
+    const result = await phraseLive(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
     expect(result.text).toBe("Ça va.");
     expect(provider.seen).toHaveLength(2);
   });
 
   it("asks only twice when the local server refuses the question itself", async () => {
     const provider = await fakeProvider((_seen, res) => res.writeHead(400).end("{}"));
-    const result = await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
+    const result = await phraseLive(request, "local", settings({ localBaseUrl: provider.url, localModel: "qwen3:4b" }));
     expect(result.error).toBe("Model error 400");
     expect(provider.seen).toHaveLength(2);
   });
 
   it("says when no local server answers, or when no model is chosen", async () => {
     const closed = settings({ localBaseUrl: "http://127.0.0.1:9/v1", localModel: "llama3.2" });
-    expect((await phraseDirect(request, "local", closed)).error).toBe("Local model unreachable");
-    expect((await phraseDirect(request, "local", settings({ localModel: "" }))).error).toBe("No model chosen");
+    expect((await phraseLive(request, "local", closed)).error).toBe("Local model unreachable");
+    expect((await phraseLive(request, "local", settings({ localModel: "" }))).error).toBe("No model chosen");
   });
 
   it("lists the models the server offers", async () => {
@@ -237,7 +238,7 @@ describe("own AI: limits on what comes back", () => {
   it("gives up on an answer far longer than asked", async () => {
     const provider = await fakeProvider((_seen, res) => sse(res, [...Array.from({ length: 100 }, () => piece("Keep breathing, stay calm and seated. ")), "[DONE]"]));
     const partials: string[] = [];
-    const res = await phraseDirect(request, "local", local(provider.url), (partial) => partials.push(partial));
+    const res = await phraseLive(request, "local", local(provider.url), (partial) => partials.push(partial));
     expect(res.text).toBeUndefined();
     expect(res.error).toBe("Answer too long");
     expect(partials.length).toBeGreaterThan(0);
@@ -247,9 +248,9 @@ describe("own AI: limits on what comes back", () => {
   it("lets a reasoning model think longer than it answers, but not without end", async () => {
     const thinking = (pieces: number) => ["<think>", ...Array.from({ length: pieces }, () => "The rider asks for a status. ".repeat(10)), "</think>Hold on."].map(piece);
     const provider = await fakeProvider((_seen, res) => sse(res, [...thinking(100), "[DONE]"]));
-    expect((await phraseDirect(request, "local", local(provider.url))).text).toBe("Hold on.");
+    expect((await phraseLive(request, "local", local(provider.url))).text).toBe("Hold on.");
     const endless = await fakeProvider((_seen, res) => sse(res, [...thinking(1000), "[DONE]"]));
-    expect((await phraseDirect(request, "local", local(endless.url))).error).toBe("Answer too long");
+    expect((await phraseLive(request, "local", local(endless.url))).error).toBe("Answer too long");
   });
 
   it("stops reading a body that never ends", async () => {
@@ -263,7 +264,7 @@ describe("own AI: limits on what comes back", () => {
         };
         write();
       }).then(async (provider) => {
-        expect((await phraseDirect(request, "local", local(provider.url))).error).toBe("Answer too long");
+        expect((await phraseLive(request, "local", local(provider.url))).error).toBe("Answer too long");
       });
     });
     await closed;
@@ -273,10 +274,40 @@ describe("own AI: limits on what comes back", () => {
     const other = await fakeProvider((_seen, res) => res.end("{}"));
     const provider = await fakeProvider((_seen, res) => res.writeHead(307, { location: `${other.url}/elsewhere` }).end());
     const mine = settings({ anthropicKey: "sk-ant-secret", grokKey: "xai-secret" });
-    expect((await phraseDirect(request, mode, mine, undefined, provider.url)).text).toBeUndefined();
+    expect((await phraseDebrief(request, mode, mine, undefined, provider.url)).text).toBeUndefined();
     expect((await listModels(mode, mine, provider.url)).models).toEqual([]);
     expect(provider.seen).toHaveLength(2);
     expect(other.seen).toHaveLength(0);
+  });
+});
+
+describe("own AI: how long an answer is waited for", () => {
+  const CLOUD = "https://api.example/v1";
+
+  it.each([
+    ["live", CLOUD, 6000, 15_000],
+    ["live", "http://127.0.0.1:11434/v1", 20_000, 35_000],
+    ["live", "http://192.168.1.20:11434/v1", 20_000, 35_000],
+    ["debrief", CLOUD, 45_000, 60_000],
+    ["debrief", "http://127.0.0.1:11434/v1", 45_000, 60_000],
+  ] as const)("depends on the use and on where the model runs: %s, %s", (use, url, firstText, total) => {
+    expect(boundsFor(use, url)).toEqual({ firstText, total });
+  });
+
+  it("gives up in a race on a model that starts after 10 s, and waits for it outside one", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", (_url: string, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error));
+        setTimeout(() => resolve(new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "Go now." }, finish_reason: "stop" }] })}\n\n`)), 10_000);
+      }),
+    );
+    const mine = settings({ openaiBaseUrl: CLOUD, openaiKey: "sk-test", openaiModel: "some-model" });
+    const both = Promise.all([phraseLive(request, "openai", mine), phraseDebrief(request, "openai", mine)]);
+    await vi.advanceTimersByTimeAsync(10_100);
+    const [live, debrief] = await both;
+    expect(live).toMatchObject({ error: "Model too slow" });
+    expect(debrief).toMatchObject({ text: "Go now." });
   });
 });
 
@@ -321,7 +352,7 @@ describe("own AI: incomplete and failing streams", () => {
         { type: "error", error: { type: "overloaded_error", message: "Overloaded" } },
       ]),
     );
-    const res = await phraseDirect(
+    const res = await phraseLive(
       request,
       "anthropic",
       settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
@@ -340,7 +371,7 @@ describe("own AI: incomplete and failing streams", () => {
         { type: "message_stop" },
       ]),
     );
-    const res = await phraseDirect(
+    const res = await phraseLive(
       request,
       "anthropic",
       settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
@@ -355,7 +386,7 @@ describe("own AI: incomplete and failing streams", () => {
     const provider = await fakeProvider((_seen, res) =>
       sse(res, [{ type: "content_block_delta", delta: { type: "text_delta", text: "Réserve pleine, " } }]),
     );
-    const res = await phraseDirect(
+    const res = await phraseLive(
       request,
       "anthropic",
       settings({ aiMode: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-haiku-4-5" }),
@@ -370,7 +401,7 @@ describe("own AI: incomplete and failing streams", () => {
     const provider = await fakeProvider((_seen, res) =>
       sse(res, [{ choices: [{ delta: { content: "Go " } }] }, { error: { message: "Upstream dropped" } }]),
     );
-    const res = await phraseDirect(
+    const res = await phraseLive(
       request,
       "openai",
       settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }),
@@ -381,7 +412,7 @@ describe("own AI: incomplete and failing streams", () => {
 
   it("fails an OpenAI stream that ends without [DONE] or finish_reason after partial text", async () => {
     const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Go " } }] }]));
-    const res = await phraseDirect(
+    const res = await phraseLive(
       request,
       "openai",
       settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }),
@@ -394,7 +425,7 @@ describe("own AI: incomplete and failing streams", () => {
     const provider = await fakeProvider((_seen, res) =>
       sse(res, [{ choices: [{ delta: { content: "Go now." }, finish_reason: "stop" }] }]),
     );
-    const res = await phraseDirect(
+    const res = await phraseLive(
       request,
       "openai",
       settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" }),
@@ -423,7 +454,7 @@ describe("own AI: incomplete and failing streams", () => {
       return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
     });
 
-    const pending = phraseDirect(
+    const pending = phraseLive(
       request,
       "openai",
       settings({ openaiBaseUrl: "http://example.invalid/v1", openaiKey: "sk-test", openaiModel: "some-model" }),
@@ -443,7 +474,7 @@ describe("own AI: incomplete and failing streams", () => {
       });
     });
 
-    const pending = phraseDirect(
+    const pending = phraseLive(
       request,
       "openai",
       settings({ openaiBaseUrl: "http://example.invalid/v1", openaiKey: "sk-test", openaiModel: "some-model" }),
@@ -468,7 +499,7 @@ describe("own AI: incomplete and failing streams", () => {
       return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
     });
 
-    const pending = phraseDirect(
+    const pending = phraseLive(
       request,
       "openai",
       settings({ openaiBaseUrl: "http://example.invalid/v1", openaiKey: "sk-test", openaiModel: "some-model" }),

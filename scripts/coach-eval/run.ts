@@ -23,7 +23,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { phraseDirect, visibleAnswer } from "../../app/main/directLlm";
+import { phraseForEval, visibleAnswer } from "../../app/main/directLlm";
 import { DEFAULT_SETTINGS } from "../../app/shared/settings";
 import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
@@ -189,7 +189,7 @@ function askCloud(provider: "claude" | "openai", model: string, url: string | un
     const fields = { ...extraBody, ...(args["cloud-sampling"] && { temperature, seed, max_tokens: MAX_TOKENS }) };
     const t0 = performance.now();
     let firstMs: number | undefined;
-    const { text, error } = await phraseDirect(request, mode, settings, () => (firstMs ??= performance.now() - t0), undefined, fields);
+    const { text, error } = await phraseForEval(request, mode, settings, () => (firstMs ??= performance.now() - t0), fields);
     return { text: text ?? "", error, firstMs: firstMs ?? 0, totalMs: performance.now() - t0 };
   };
 }

@@ -75,6 +75,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "Model or address not found. Check the model name and the API address.": "Modèle ou adresse introuvable. Vérifie le nom du modèle et l’adresse de l’API.",
   "The provider refused: rate limit or quota reached.": "Le fournisseur a refusé : limite de requêtes ou quota atteint.",
   "The model took too long to answer.": "Le modèle a mis trop de temps à répondre.",
+  "No answer after {seconds} s. Try again or choose another model.": "Pas de réponse après {seconds} s. Réessaie ou choisis un autre modèle.",
   "No local model server answered. Is Ollama or LM Studio running?": "Aucun serveur de modèle local n’a répondu. Ollama ou LM Studio est-il lancé ?",
   "Could not reach the provider. Check the API address and your connection.": "Impossible de joindre le fournisseur. Vérifie l’adresse de l’API et ta connexion.",
   "The model gave no usable answer. Try again, or choose another model.":

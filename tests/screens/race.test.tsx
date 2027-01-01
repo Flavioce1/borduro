@@ -47,8 +47,8 @@ describe("race window", () => {
     expect(screen.getByText("Remaining").parentElement).toHaveTextContent("10.0km");
   });
 
-  it("answers the attack button with a verdict and the computed figures, without any model", async () => {
-    const { rider, coach } = await inRace();
+  it.each(["none", "grok"] as const)("answers the attack button with a verdict and the computed figures, without any model: %s", async (aiMode) => {
+    const { rider, coach } = await inRace({ aiMode, grokKey: "xai-secret" });
     await rider.click(button(/^Attack\?/));
     await waitFor(() => expect(within(advice()).getByRole("heading")).toHaveTextContent(/^(Yes|Partly|No)$/));
     expect(advice()).toHaveTextContent(/\d+ W/);

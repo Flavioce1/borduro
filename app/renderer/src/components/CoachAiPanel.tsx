@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/affectui/spinner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { t } from "../../../shared/i18n";
 import { sameOrigin } from "../../../shared/address";
-import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, type AiMode, type SecretField, type Settings } from "../../../shared/settings";
+import { boundsFor, COACH_TIMEOUT_MS } from "../../../shared/coachBounds";
+import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, usedInRace, type AiMode, type SecretField, type Settings } from "../../../shared/settings";
 import { useMessage } from "../lib/message";
 import { playSfx } from "../sfx/sfx";
 import { AddressField, validAddress } from "./AddressField";
@@ -59,6 +60,16 @@ const modeHint = (mode: AiMode): string =>
     local: t("The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model such as gemma4:e4b (6.6 GB) and test it: small models make more mistakes than the computed answers."),
   })[mode];
 
+/** Past the wait allowed during a race, the test says that the model is still at work, and how long that can take. */
+const THINKING_AFTER_MS = COACH_TIMEOUT_MS.live.cloud.firstText;
+
+/** How long the test waits for the first words of the chosen model (ms), as the main process does (see checkCoach). */
+function firstTextWait(ai: AiFields): number {
+  // Claude and Grok have a constant address, on the internet.
+  const address = ai.aiMode === "openai" ? ai.openaiBaseUrl : ai.aiMode === "local" ? ai.localBaseUrl : "";
+  return boundsFor(usedInRace(ai.aiMode) ? "live" : "debrief", address).firstText;
+}
+
 /**
  * Choice of who phrases the coach's answers: the Borduro server, Claude, Grok or an OpenAI-compatible API with
  * the rider's own key, or a model running on this computer. Controlled by the parent, which saves the fields;
@@ -77,10 +88,20 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
   const [models, setModels] = useState<string[]>([]);
   const id = (name: string) => `${idPrefix}-${name}`;
   const mode = value.aiMode;
+  const thinkingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(thinkingTimer.current), []);
 
   const test = async () => {
     setTesting(true);
     setMessage(mode === "server" ? t("Testing the server…") : t("Asking the model a sample question…"));
+    const wait = firstTextWait(value);
+    // With the wait of a race in the cloud, the test ends before there is anything more to say.
+    if (mode !== "server" && wait > THINKING_AFTER_MS) {
+      thinkingTimer.current = setTimeout(
+        () => setMessage(t("The model is thinking… This can take up to {seconds} s.", { seconds: wait / 1000 })),
+        THINKING_AFTER_MS,
+      );
+    }
     try {
       const result = await onTest();
       setMessage(result.message);
@@ -90,6 +111,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
       setMessage(t("Could not run the test."));
       playSfx("error");
     } finally {
+      clearTimeout(thinkingTimer.current);
       setTesting(false);
     }
   };
@@ -165,6 +187,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
             const next = event.target.value as AiMode;
             if (!AI_MODES.includes(next)) return;
             onChange({ aiMode: next });
+            clearTimeout(thinkingTimer.current);
             setMessage();
             setModels([]);
           }}
@@ -192,6 +215,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
       )}
       {mode === "grok" && (
         <>
+          <FieldDescription>{t("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")}</FieldDescription>
           {keyField("grokKey")}
           {modelField("grokModel", "grok-4.7")}
         </>

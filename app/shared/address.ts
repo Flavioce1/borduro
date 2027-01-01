@@ -19,6 +19,11 @@ function isLocalHost(hostname: string): boolean {
   );
 }
 
+/** Whether an address leads to this computer or the home network, rather than to the internet. */
+export function isLocalAddress(url: string): boolean {
+  return URL.canParse(url) && isLocalHost(new URL(url).hostname);
+}
+
 export type Address = { url: string } | { problem: "missing" | "invalid" | "insecure" };
 
 /**
