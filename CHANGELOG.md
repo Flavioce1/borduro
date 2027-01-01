@@ -194,12 +194,14 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Changed
 
-- The wait for the rider's own model now depends on what the answer is for and on where the model runs, and Grok is used
-  outside a race only. During a race, a cloud model has 6 s to give its first words and 15 s in all, a model on this
-  computer or the home network 20 s and 35 s; outside a race, any model has 45 s and 60 s. Measured through OpenRouter,
-  Grok 4.7 gave its first words after 13.5 s (median): during a race the rider now gets the computed answers at once,
-  without "Model too slow". **Settings → Coach AI** says so under Grok, and its test waits for Grok with the limits outside
-  a race (#218, #215).
+- The wait for the rider's own model now depends on what the answer is for and on where the model runs, and Grok is not
+  used anywhere in the app yet, except for the test in the Settings. During a race, a cloud model has 6 s to give its
+  first words and 15 s in all, a model on this computer or the home network 20 s and 35 s; outside a race, any model has
+  45 s and 60 s. An OpenAI-compatible API on a local address therefore now gets 20 s for its first words, instead of 6.
+  Measured through OpenRouter, Grok 4.7 gave its first words after 13.5 s (median): during a race the rider now hears the
+  computed answers at once, without "Model too slow". Grok will serve an after-ride debrief (#219). **Settings → Coach
+  AI** says so under Grok, and its test waits for Grok with the limits outside a race. When no answer comes, the test now
+  says how long it waited and what to do (#218, #215).
 - Power readings in FIT files above 2500 W are now left out, where they were kept up to 3000 W before, and slightly
   negative power (down to -50 W) now counts as 0 W, as with live sensors. Ride files are read once more to apply it.
 - Imported `.fit` files are checked before they are copied: a file that cannot be read or holds no timed record is

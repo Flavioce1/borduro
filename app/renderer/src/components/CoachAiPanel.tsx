@@ -215,7 +215,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
       )}
       {mode === "grok" && (
         <>
-          <FieldDescription>{t("Grok is not used during a race: it thinks before it answers, and its first words often take more than 10 seconds. During a race you hear the computed answers.")}</FieldDescription>
+          <FieldDescription>{t("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")}</FieldDescription>
           {keyField("grokKey")}
           {modelField("grokModel", "grok-4.7")}
         </>

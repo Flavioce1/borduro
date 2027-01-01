@@ -409,7 +409,7 @@ The rider chooses who phrases the answers, in Settings and in the first-launch s
 | No AI (the default) | Nowhere: the instant answer (step 6) is the answer, and no call is made | None |
 | Borduro server | The coach server, which calls Claude | On the server only |
 | Claude, own key | Anthropic's Messages API, streamed | Rider's, encrypted with the system keychain |
-| Grok, own key (not used during a race) | The Grok API (`https://api.x.ai/v1`), streamed | Rider's, encrypted |
+| Grok, own key (for now, only used by the test button) | The Grok API (`https://api.x.ai/v1`), streamed | Rider's, encrypted |
 | OpenAI-compatible | Any `/chat/completions` API (OpenAI, Mistral, Groq, OpenRouter…), streamed | Rider's, encrypted |
 | Local AI | Ollama, LM Studio or llama.cpp on `127.0.0.1` | None; nothing leaves the computer |
 
@@ -431,11 +431,11 @@ who provides it ([`app/shared/coachBounds.ts`](../app/shared/coachBounds.ts)):
 Past either limit during a race, the rider keeps the computed answer. The test button waits as long as in a race, except
 for Grok, which gets the limits outside a race.
 
-Grok is not used during a race: nothing is sent to it, and the rider gets the computed answer at once, as without an AI,
-with no error. Grok 4.7 reasons before it answers:
+For now, Grok is not used anywhere in the app except by the test button. During a race nothing is sent to it, and the
+rider hears the computed answer at once, as without an AI, with no error. Grok 4.7 reasons before it answers:
 [measured through OpenRouter](COACH-MODELS.md#grok-47-a-hosted-model), its first words came after a median of 13.5 s, and
-up to 39.3 s, which the 45 s cover. The rule holds for the whole mode, whatever the name of the model. Today only the test
-button calls Grok; a use after the ride is planned in a separate issue.
+up to 39.3 s, which the 45 s cover. The rule holds for the whole mode, whatever the name of the model. Grok will be
+used for an after-ride debrief ([#219](https://github.com/Flavioce1/borduro/issues/219)).
 
 Grok goes through the same `/chat/completions` client as the OpenAI-compatible APIs
 ([`app/main/directLlm.ts`](../app/main/directLlm.ts)), but its address is a constant, as for Claude: it cannot be

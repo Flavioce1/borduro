@@ -236,13 +236,13 @@ describe("first-time setup", () => {
     expect(coach.checkCoach).not.toHaveBeenCalled();
   });
 
-  it("says that Grok is not used during a race", async () => {
+  it("says that Grok is not used in the app for now", async () => {
     const { rider } = await firstLaunch();
     await rider.click(jump("Coach AI"));
     await step("Coach AI");
-    expect(screen.queryByText(/^Grok is not used during a race/)).toBeNull();
+    expect(screen.queryByText(/^For now, Grok is not used anywhere in the app/)).toBeNull();
     await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "grok");
-    expect(screen.getByText(/^Grok is not used during a race/)).toBeVisible();
+    expect(screen.getByText(/^For now, Grok is not used anywhere in the app/)).toBeVisible();
   });
 
   it("forgets the test of an AI once another is chosen", async () => {

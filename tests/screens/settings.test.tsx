@@ -291,12 +291,12 @@ describe("coach AI", () => {
     expect(app.settings.aiMode).toBe("local");
   });
 
-  it("says that Grok is not used during a race, for Grok only", async () => {
+  it("says that Grok is not used in the app for now, for Grok only", async () => {
     const { rider } = await inSettings({ aiMode: "grok" });
-    expect(screen.getByText("Grok is not used during a race: it thinks before it answers, and its first words often take more than 10 seconds. During a race you hear the computed answers.")).toBeVisible();
+    expect(screen.getByText("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")).toBeVisible();
     for (const mode of AI_MODES.filter((other) => other !== "grok")) {
       await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
-      expect(screen.queryByText(/not used during a race/)).toBeNull();
+      expect(screen.queryByText(/not used anywhere in the app/)).toBeNull();
     }
   });
 
@@ -304,7 +304,7 @@ describe("coach AI", () => {
     const { rider } = await inSettings({ aiMode: "grok" });
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     await screen.findByRole("heading", { level: 1, name: "Réglages" });
-    expect(screen.getByText("Grok n’est pas utilisé pendant une course : il réfléchit avant de répondre, et ses premiers mots arrivent souvent après plus de 10 secondes. En course, tu entends les réponses calculées.")).toBeVisible();
+    expect(screen.getByText("Pour l’instant, Grok n’est utilisé nulle part dans l’app : en course, tu entends les réponses calculées, car ses premiers mots arrivent souvent après plus de 10 secondes. Il servira plus tard au débrief après la sortie.")).toBeVisible();
   });
 });
 

@@ -105,8 +105,8 @@ listens for five seconds and says whether it hears you. macOS asks for its permi
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
-the computed answer. So do you with [Grok](#grok-with-your-api-key), which is not used during a race. A rider who says they
-feel unwell gets one fixed text: stop, and call for help if needed.
+the computed answer. So do you with [Grok](#grok-with-your-api-key), which only the test in the Settings uses for now. A rider
+who says they feel unwell gets one fixed text: stop, and call for help if needed.
 
 ### The coach speaks first
 
@@ -146,7 +146,7 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 | **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
-| **Grok, with your API key** (not used during a race) | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
+| **Grok, with your API key** (for now, only used by the test) | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
 | **Borduro server** | A server you host ([DEPLOYMENT.md](DEPLOYMENT.md)) | Your server, then Anthropic |
 
@@ -164,9 +164,10 @@ never shown again.
 
 ### Grok, with your API key
 
-**Grok is not used during a race**: you see and hear the computed answers, at once. Grok 4.7 thinks before it answers:
-measured through OpenRouter, its first words came after a median of 13.5 s, and up to 39.3 s. For now, Grok only answers
-the test question below; a use after the ride is planned in a separate issue.
+**For now, Grok is not used anywhere in the app**, except for the test question below. During a race you see and hear the
+computed answers, at once. Grok 4.7 thinks before it answers: measured through OpenRouter, its first words came after a
+median of 13.5 s, and up to 39.3 s. It will be used for an after-ride debrief
+([#219](https://github.com/Flavioce1/borduro/issues/219)).
 
 1. Create an API key in the xAI Console ([console.x.ai](https://console.x.ai)).
 2. In **Settings → Coach AI**, under **Who phrases the answers**, choose **Grok, with your API key**, then paste the key.
