@@ -70,11 +70,11 @@ API with your own key, or [your own server](docs/DEPLOYMENT.md). The full design
 | --- | --- | --- | --- |
 | Understanding a question | Typed: **74 % read right**, 11 % taken for another. Spoken, with breathing and trainer noise: **52 % and 16 %** | 300 questions set aside, made up for the project; 800 recordings of them by synthetic voices | How real riders ask, and how they are heard |
 | Decisions | All as expected, checked at each change | 49 made-up situations, 29 with a verdict to find | That the rules suit a given rider |
-| Phrasing by a small local model | **None of [14 free models](docs/COACH-MODELS.md) beats the computed answers**: with the best ones, 25 % of what the rider hears holds something false, against 4 % without a model | 49 made-up situations, graded by a script, then partly by two blind readings of a large language model | How a cloud model does: only [Grok 4.7](docs/COACH-MODELS.md#grok-47-a-hosted-model) was measured, by the script alone. No person graded the answers |
+| Phrasing by a small local model | **None of [14 free models](docs/COACH-MODELS.md) beats the computed answers**: with the best ones, 25 % of what the rider hears holds something false, against 4 % without a model | 49 made-up situations, graded by a script, then partly by two blind readings of a large language model | How a cloud model does: only [Grok 4.7](docs/COACH-MODELS.md#grok-47-a-hosted-model) (97 % good), and [Grok 4.3 and Grok 4.20](docs/COACH-MODELS.md#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough) (fast, but 58 % and 50 % good, under the bar of 80 %), were measured, by the script alone. No person graded the answers |
 | Energy reserve | **Reads −13 % on average when riders give up**, where it should read 0; typical error of 25 points | 13 cyclists of a published study | Your own profile. The formula was chosen on these riders |
 | Live distance | Median error of 1.3 m, 15 m at the 95th percentile | 8 saved Zwift rides, replayed | Other routes, a ride under way. The code has changed since |
 
-**Not measured yet:** any cloud model other than Grok 4.7 (the server's default included), real voices recorded on a trainer, and whether the
+**Not measured yet:** any cloud model other than Grok 4.7, Grok 4.3 and Grok 4.20 (the server's default included), real voices recorded on a trainer, and whether the
 advice helps on the bike. Methods, failures found on the way and limits: [EVALUATION.md](docs/EVALUATION.md). The formulas
 against ten published studies: [PHYSIOLOGY.md](docs/PHYSIOLOGY.md).
 
@@ -134,8 +134,10 @@ code computes. The key is stored on your computer, encrypted, and only sent to x
 [AI-DESIGN.md](docs/AI-DESIGN.md#bring-your-own-model). In a real trial through OpenRouter, Grok 4.7 did not start its
 answer within the app's limit of 6 s, so the app gave the computed answer. Without that limit, a script graded 97 % of its
 answers good, with the same protocol as the local models; the readers did not read them
-([details](docs/COACH-MODELS.md#grok-47-a-hosted-model)). The direct xAI address, `api.x.ai`, was not tested with an xAI
-key.
+([details](docs/COACH-MODELS.md#grok-47-a-hosted-model)). Grok 4.3 and Grok 4.20 are fast, with first words after 0.7 s and
+0.6 s (medians), but the script graded only 58 % and 50 % of their answers good, under the bar of 80 %
+([details](docs/COACH-MODELS.md#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough)). The direct xAI address,
+`api.x.ai`, was not tested with an xAI key.
 
 **As a Grok Build plugin.** Ask Grok about your own `.fit` rides: the app's engine computes the ride figures, power curve,
 critical power and W′. The plugin's server runs on your computer, only reads the files it is given and uses no network.
