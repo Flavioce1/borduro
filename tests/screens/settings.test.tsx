@@ -293,7 +293,7 @@ describe("coach AI", () => {
 
   it("says when Grok comments, for Grok only", async () => {
     const { rider } = await inSettings({ aiMode: "grok" });
-    expect(screen.getByText("Grok comments on your race after the ride. During a race, you hear the computed answers.")).toBeVisible();
+    expect(screen.getByText("Grok comments on your race after the ride.")).toBeVisible();
     for (const mode of AI_MODES.filter((other) => other !== "grok")) {
       await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
       expect(screen.queryByText(/^Grok comments on your race/)).toBeNull();
@@ -304,7 +304,9 @@ describe("coach AI", () => {
     const { rider } = await inSettings();
     for (const mode of AI_MODES) {
       await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
-      expect(screen.getByText("Recommendations: during a race, the computed answers, because no measured model had at least 95% of its first words within 6 s and at least 80% of good answers. For the debrief after the ride, Grok 4.7, with 97% of good answers from the script on in-race questions: its wait does not matter after the ride. You can still choose any model.")).toBeVisible();
+      expect(screen.getByText("During a race: the computed answers, the only ones fast and reliable enough in our tests.")).toBeVisible();
+      expect(screen.getByText("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")).toBeVisible();
+      expect(screen.getByText("You can pick another model.")).toBeVisible();
     }
   });
 
@@ -312,8 +314,10 @@ describe("coach AI", () => {
     const { rider } = await inSettings({ aiMode: "grok" });
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     await screen.findByRole("heading", { level: 1, name: "Réglages" });
-    expect(screen.getByText("Grok commente ta course après la sortie. En course, tu entends les réponses calculées.")).toBeVisible();
-    expect(screen.getByText(/^Recommandations : en course, les réponses calculées, .* Grok 4\.7, avec 97 % de bonnes réponses du script sur des questions de course .* Tu peux quand même choisir n’importe quel modèle\.$/)).toBeVisible();
+    expect(screen.getByText("Grok commente ta course après la sortie.")).toBeVisible();
+    expect(screen.getByText(/^En course\s: les réponses calculées, les seules assez rapides et fiables dans nos tests\.$/)).toBeVisible();
+    expect(screen.getByText(/^Après la sortie\s: Grok 4\.7, le plus juste dans nos tests \(97\s% de bonnes réponses\)\.$/)).toBeVisible();
+    expect(screen.getByText("Tu peux choisir un autre modèle.")).toBeVisible();
   });
 });
 

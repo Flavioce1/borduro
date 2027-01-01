@@ -193,7 +193,9 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
         </NativeSelect>
         <FieldDescription>{modeHint(mode)}</FieldDescription>
         {/* The figures come from docs/COACH-MODELS.md. */}
-        <FieldDescription>{t("Recommendations: during a race, the computed answers, because no measured model had at least 95% of its first words within 6 s and at least 80% of good answers. For the debrief after the ride, Grok 4.7, with 97% of good answers from the script on in-race questions: its wait does not matter after the ride. You can still choose any model.")}</FieldDescription>
+        <FieldDescription>{t("During a race: the computed answers, the only ones fast and reliable enough in our tests.")}</FieldDescription>
+        <FieldDescription>{t("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")}</FieldDescription>
+        <FieldDescription>{t("You can pick another model.")}</FieldDescription>
       </Field>
 
       {mode === "server" && (
@@ -214,7 +216,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
       )}
       {mode === "grok" && (
         <>
-          <FieldDescription>{t("Grok comments on your race after the ride. During a race, you hear the computed answers.")}</FieldDescription>
+          <FieldDescription>{t("Grok comments on your race after the ride.")}</FieldDescription>
           {keyField("grokKey")}
           {modelField("grokModel", "grok-4.7")}
         </>

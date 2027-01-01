@@ -1,3 +1,4 @@
+import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import { boundsFor } from "../shared/coachBounds";
 import { locale, t } from "../shared/i18n";
@@ -60,7 +61,7 @@ export async function checkCoach(settings: Settings): Promise<{ ok: boolean; mes
   const onDelta = () => {
     started = true;
   };
-  const answer = usedInRace(mode) ? phraseLive(sample, mode, settings, onDelta) : phraseDebrief(sample, mode, settings, onDelta);
+  const answer = usedInRace(mode) ? phraseLive(sample, mode, settings, onDelta) : phraseDebrief(buildPrompt(sample), mode, settings, onDelta);
   const [result, listed] = await Promise.all([answer, listModels(mode, settings)]);
   const models = listed.models.length > 0 ? listed.models : undefined;
   if (!result.text) return { ok: false, message: failureMessage(result.error ?? "", mode, started ? undefined : firstText), ...(models && { models }) };

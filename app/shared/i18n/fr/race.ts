@@ -116,6 +116,8 @@ export const FR_RACE: Readonly<Record<string, string>> = {
   "Coach advice": "Conseil du coach",
   "Coach debrief": "Débrief du coach",
   "Ask the coach for a debrief": "Demander un débrief au coach",
+  "Ask for another debrief": "Redemander un débrief",
+  "The coach is thinking… This can take up to {seconds} s.": "Le coach réfléchit… Cela peut prendre jusqu’à {seconds} s.",
   "Could not get the debrief. Try again, or restart Borduro.": "Impossible d’obtenir le débrief. Réessaie, ou redémarre Borduro.",
   "Ask a question during the race.": "Pose une question pendant la course.",
   "Ask a question during the ride.": "Pose une question pendant la sortie.",

@@ -105,7 +105,7 @@ describe("own AI: Grok with the rider's key", () => {
       sse(res, [{ choices: [{ delta: { content: "Réserve pleine, " } }] }, { choices: [{ delta: { content: "vas-y." }, finish_reason: "stop" }] }, "[DONE]"]),
     );
     const partials: string[] = [];
-    const result = await phraseDebrief(request, "grok", mine, (text) => partials.push(text), provider.url);
+    const result = await phraseDebrief(buildPrompt(request), "grok", mine, (text) => partials.push(text), provider.url);
     expect(result.text).toBe("Réserve pleine, vas-y.");
     expect(partials).toEqual(["Réserve pleine, ", "Réserve pleine, vas-y."]);
     const call = provider.seen[0]!;
@@ -119,7 +119,7 @@ describe("own AI: Grok with the rider's key", () => {
   it("calls nobody without a key", async () => {
     const provider = await fakeProvider((_seen, res) => res.end("{}"));
     const none = settings({ aiMode: "grok" });
-    expect((await phraseDebrief(request, "grok", none, undefined, provider.url)).error).toBe("No API key");
+    expect((await phraseDebrief(buildPrompt(request), "grok", none, undefined, provider.url)).error).toBe("No API key");
     expect((await listModels("grok", none, provider.url)).error).toBe("No API key");
     expect(provider.seen).toHaveLength(0);
   });
@@ -128,11 +128,11 @@ describe("own AI: Grok with the rider's key", () => {
     const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => undefined));
     try {
       const quoting = await fakeProvider((_seen, res) => sse(res, [{ error: { message: "Incorrect API key provided: xai-secret." } }]));
-      expect((await phraseDebrief(request, "grok", mine, undefined, quoting.url)).error).toBe(`Incorrect API key provided: ${SAVED_KEY_MASK}.`);
+      expect((await phraseDebrief(buildPrompt(request), "grok", mine, undefined, quoting.url)).error).toBe(`Incorrect API key provided: ${SAVED_KEY_MASK}.`);
       const refusing = await fakeProvider((_seen, res) => res.writeHead(401).end('{"error":"xai-secret"}'));
-      expect((await phraseDebrief(request, "grok", mine, undefined, refusing.url)).error).toBe("API key rejected");
+      expect((await phraseDebrief(buildPrompt(request), "grok", mine, undefined, refusing.url)).error).toBe("API key rejected");
       expect(await listModels("grok", mine, refusing.url)).toEqual({ models: [], error: "API key rejected" });
-      expect((await phraseDebrief(request, "grok", mine, undefined, "http://127.0.0.1:9/v1")).error).toBe("Model unreachable");
+      expect((await phraseDebrief(buildPrompt(request), "grok", mine, undefined, "http://127.0.0.1:9/v1")).error).toBe("Model unreachable");
       expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toContain("xai-secret");
     } finally {
       for (const log of logs) log.mockRestore();
@@ -274,7 +274,7 @@ describe("own AI: limits on what comes back", () => {
     const other = await fakeProvider((_seen, res) => res.end("{}"));
     const provider = await fakeProvider((_seen, res) => res.writeHead(307, { location: `${other.url}/elsewhere` }).end());
     const mine = settings({ anthropicKey: "sk-ant-secret", grokKey: "xai-secret" });
-    expect((await phraseDebrief(request, mode, mine, undefined, provider.url)).text).toBeUndefined();
+    expect((await phraseDebrief(buildPrompt(request), mode, mine, undefined, provider.url)).text).toBeUndefined();
     expect((await listModels(mode, mine, provider.url)).models).toEqual([]);
     expect(provider.seen).toHaveLength(2);
     expect(other.seen).toHaveLength(0);
@@ -303,7 +303,7 @@ describe("own AI: how long an answer is waited for", () => {
       }),
     );
     const mine = settings({ openaiBaseUrl: CLOUD, openaiKey: "sk-test", openaiModel: "some-model" });
-    const both = Promise.all([phraseLive(request, "openai", mine), phraseDebrief(request, "openai", mine)]);
+    const both = Promise.all([phraseLive(request, "openai", mine), phraseDebrief(buildPrompt(request), "openai", mine)]);
     await vi.advanceTimersByTimeAsync(10_100);
     const [live, debrief] = await both;
     expect(live).toMatchObject({ error: "Model too slow" });

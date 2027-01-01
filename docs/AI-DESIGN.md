@@ -472,7 +472,7 @@ request then goes through the IPC channel `coach:debrief`:
 3. **The rest comes from the saved settings**: `aiMode`, the language and the keys. The modes "none" (no model) and
    "server" (which only knows its own prompt) are refused.
 4. **`phraseDebrief` asks the model** ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) for 2 to 4 short sentences,
-   within the limits outside a race: 45 s for the first words, 60 s in all. After 6 s, the page says that the model is
+   within the limits outside a race: 45 s for the first words, 60 s in all. After 6 s, the page says that the coach is
    thinking.
 5. **The figures of the answer are checked** against the summary, more strictly than during a race: only a duration may be
    rounded. An answer with a figure absent from the summary is not shown.

@@ -19,9 +19,9 @@ describe("French text of the interface", () => {
 
   it("shows the texts about a slow model with their no-break spaces", () => {
     const shown = (text: string, seconds = 0) => visible(t(text, { seconds }, "fr"));
-    expect(shown("Recommendations: during a race, the computed answers, because no measured model had at least 95% of its first words within 6 s and at least 80% of good answers. For the debrief after the ride, Grok 4.7, with 97% of good answers from the script on in-race questions: its wait does not matter after the ride. You can still choose any model.")).toBe(
-      "Recommandations~: en course, les réponses calculées, car aucun modèle mesuré n’a eu au moins 95_% de ses premiers mots en moins de 6~s et au moins 80_% de bonnes réponses. Pour le débrief après la sortie, Grok 4.7, avec 97_% de bonnes réponses du script sur des questions de course~: son attente ne compte pas après la sortie. Tu peux quand même choisir n’importe quel modèle.",
-    );
+    expect(shown("During a race: the computed answers, the only ones fast and reliable enough in our tests.")).toBe("En course~: les réponses calculées, les seules assez rapides et fiables dans nos tests.");
+    expect(shown("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")).toBe("Après la sortie~: Grok 4.7, le plus juste dans nos tests (97_% de bonnes réponses).");
+    expect(shown("The coach is thinking… This can take up to {seconds} s.", 45)).toBe("Le coach réfléchit… Cela peut prendre jusqu’à 45~s.");
     expect(shown("The model is thinking… This can take up to {seconds} s.", 45)).toBe("Le modèle réfléchit… Cela peut prendre jusqu’à 45~s.");
     expect(shown("No answer after {seconds} s. Try again or choose another model.", 6)).toBe("Pas de réponse après 6~s. Réessaie ou choisis un autre modèle.");
   });

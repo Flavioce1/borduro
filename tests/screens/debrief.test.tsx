@@ -8,7 +8,8 @@ import { connectPower, later, openApp, pedal, race } from "./app";
 /** The comment of the rider's own model, asked for on the review of the race just finished. */
 
 const ASK = "Ask the coach for a debrief";
-const THINKING = "The model is thinking… This can take up to 45 s.";
+const ASK_AGAIN = "Ask for another debrief";
+const THINKING = "The coach is thinking… This can take up to 45 s.";
 const button = (name: string) => screen.getByRole("button", { name });
 const section = () => screen.getByRole("region", { name: "Coach debrief" });
 
@@ -73,7 +74,7 @@ describe("debrief of a finished race", () => {
     expect(debrief.mock.calls[0]![0]).not.toHaveProperty("trace");
   });
 
-  it("says after 6 s that the model is thinking, and asks only once meanwhile", async () => {
+  it("says after 6 s that the coach is thinking, and asks only once meanwhile", async () => {
     const { debrief, end } = await asked();
     await pass(5900);
     expect(within(section()).getByText("Coach is answering…")).toBeVisible();
@@ -86,7 +87,19 @@ describe("debrief of a finished race", () => {
     await end({ ok: true, text: "A steady race." });
     expect(within(section()).getByText("A steady race.")).toBeVisible();
     expect(screen.queryByText(THINKING)).toBeNull();
-    expect(button(ASK)).toBeEnabled();
+    expect(button(ASK_AGAIN)).toBeEnabled();
+  });
+
+  it("offers another debrief once one was shown, even while it waits or after a failure", async () => {
+    const { debrief, end } = await asked();
+    await end({ ok: true, text: "A steady race." });
+    expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+    fireEvent.click(button(ASK_AGAIN));
+    expect(debrief).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("A steady race.")).toBeNull();
+    expect(button(ASK_AGAIN)).toBeDisabled();
+    await end({ ok: false, message: "Try again later." });
+    expect(button(ASK_AGAIN)).toBeEnabled();
   });
 
   it("keeps an answer that came sooner", async () => {

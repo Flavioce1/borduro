@@ -236,13 +236,13 @@ describe("first-time setup", () => {
     expect(coach.checkCoach).not.toHaveBeenCalled();
   });
 
-  it("says that Grok comments on a race after the ride, not during it", async () => {
+  it("says that Grok comments on a race after the ride", async () => {
     const { rider } = await firstLaunch();
     await rider.click(jump("Coach AI"));
     await step("Coach AI");
-    expect(screen.queryByText(/^Grok comments on your race after the ride/)).toBeNull();
+    expect(screen.queryByText("Grok comments on your race after the ride.")).toBeNull();
     await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), "grok");
-    expect(screen.getByText(/^Grok comments on your race after the ride/)).toBeVisible();
+    expect(screen.getByText("Grok comments on your race after the ride.")).toBeVisible();
   });
 
   it("forgets the test of an AI once another is chosen", async () => {

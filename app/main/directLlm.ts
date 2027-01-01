@@ -285,10 +285,10 @@ function describeFailure(error: unknown, mode: DirectMode): string {
   return mode === "local" ? "Local model unreachable" : "Model unreachable";
 }
 
-/** Phrases the facts with the rider's own model; same contract as the Borduro server client. */
+/** Sends a prompt to the rider's own model; same result as the Borduro server client. */
 async function phraseDirect(
   use: CoachUse,
-  request: CoachRequest | Prompt,
+  prompt: Prompt,
   mode: DirectMode,
   settings: Settings,
   onDelta?: (partialText: string) => void,
@@ -300,8 +300,7 @@ async function phraseDirect(
   const missing = missingSetting(mode, endpoint);
   if (missing) return { error: missing, ms: 0 };
   try {
-    const { system, user } = "system" in request ? request : buildPrompt(request);
-    const text = await complete(endpoint, boundsFor(use, endpoint.baseUrl), system, user, (partial) => onDelta?.(partial), extraBody);
+    const text = await complete(endpoint, boundsFor(use, endpoint.baseUrl), prompt.system, prompt.user, (partial) => onDelta?.(partial), extraBody);
     if (!text) return { error: "Empty response from the model", ms: Date.now() - started };
     return { text, ms: Date.now() - started };
   } catch (error) {
@@ -317,7 +316,7 @@ export function phraseLive(
   onDelta?: (partialText: string) => void,
   testUrl?: string,
 ): Promise<PhraseResult> {
-  return phraseDirect("live", request, mode, settings, onDelta, testUrl);
+  return phraseDirect("live", buildPrompt(request), mode, settings, onDelta, testUrl);
 }
 
 /**
@@ -325,13 +324,13 @@ export function phraseLive(
  * with a prompt of its own (see debrief.ts), or the sample question of the settings.
  */
 export function phraseDebrief(
-  request: CoachRequest | Prompt,
+  prompt: Prompt,
   mode: DirectMode,
   settings: Settings,
   onDelta?: (partialText: string) => void,
   testUrl?: string,
 ): Promise<PhraseResult> {
-  return phraseDirect("debrief", request, mode, settings, onDelta, testUrl);
+  return phraseDirect("debrief", prompt, mode, settings, onDelta, testUrl);
 }
 
 /** `phraseLive` with fields added to the request, for scripts/coach-eval/run.ts only: the app never calls it. */
@@ -342,7 +341,7 @@ export function phraseForEval(
   onDelta?: (partialText: string) => void,
   extraBody?: Record<string, unknown>,
 ): Promise<PhraseResult> {
-  return phraseDirect("live", request, mode, settings, onDelta, undefined, extraBody);
+  return phraseDirect("live", buildPrompt(request), mode, settings, onDelta, undefined, extraBody);
 }
 
 /** Models offered by the provider (GET /models works with Anthropic, Grok, OpenAI-compatible APIs, Ollama and LM Studio). */

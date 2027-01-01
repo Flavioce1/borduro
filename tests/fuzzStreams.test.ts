@@ -3,6 +3,7 @@ import { phrase } from "../app/main/coachClient";
 import { phraseDebrief, phraseLive } from "../app/main/directLlm";
 import { normalizeSettings } from "../app/shared/settings";
 import { AnthropicLlm } from "../server/anthropicLlm";
+import { buildPrompt } from "../src/coach/prompt";
 import type { CoachRequest } from "../src/coach/request";
 import { forSeeds, type Random } from "./fixtures/random";
 
@@ -113,7 +114,7 @@ describe("streamed answers, however the network cuts them", () => {
         : thinking + pieces.map((content) => chat(random, nl, { content })).join("") + chatEnd(random, nl, end);
       answerWith(chunks(random, body), end === "cut");
       const partials: string[] = [];
-      const result = await phraseDebrief(REQUEST, mode, SETTINGS, (text) => partials.push(text));
+      const result = await phraseDebrief(buildPrompt(REQUEST), mode, SETTINGS, (text) => partials.push(text));
       for (const partial of partials) expect(pieces.join("").startsWith(partial), partial).toBe(true);
       if (end === "whole") expect(result.text).toBe(pieces.join(""));
       else expect(result).toEqual({ error: expect.any(String), ms: expect.any(Number) });

@@ -13,6 +13,8 @@ export function CoachDebrief({ race }: { race: RaceJournal }) {
   /** That the model is at work, or what went wrong. */
   const [message, setMessage] = useState<string>();
   const [answer, setAnswer] = useState<string>();
+  /** An answer was shown, even if it is gone while another one is asked for. */
+  const [answered, setAnswered] = useState(false);
   const thinkingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(thinkingTimer.current), []);
 
@@ -21,13 +23,14 @@ export function CoachDebrief({ race }: { race: RaceJournal }) {
     setAnswer(undefined);
     setMessage(t("Coach is answering…"));
     thinkingTimer.current = setTimeout(
-      () => setMessage(t("The model is thinking… This can take up to {seconds} s.", { seconds: COACH_TIMEOUT_MS.debrief.cloud.firstText / 1000 })),
+      () => setMessage(t("The coach is thinking… This can take up to {seconds} s.", { seconds: COACH_TIMEOUT_MS.debrief.cloud.firstText / 1000 })),
       THINKING_AFTER_MS,
     );
     try {
       const result = await window.coach.debrief(debriefSummary(race, alertTitle));
       setAnswer(result.ok ? result.text : undefined);
       setMessage(result.ok ? undefined : result.message);
+      if (result.ok) setAnswered(true);
     } catch {
       setMessage(t("Could not get the debrief. Try again, or restart Borduro."));
     } finally {
@@ -41,7 +44,7 @@ export function CoachDebrief({ race }: { race: RaceJournal }) {
       <h2 className="section-title" id="report-debrief">{t("Coach debrief")}</h2>
       <Button type="button" variant="outline" disabled={asking} onClick={() => void ask()}>
         {asking && <Spinner />}
-        {t("Ask the coach for a debrief")}
+        {answered ? t("Ask for another debrief") : t("Ask the coach for a debrief")}
       </Button>
       {/* Always there: a screen reader only announces what changes in a region it already knows. */}
       <div aria-live="polite">
