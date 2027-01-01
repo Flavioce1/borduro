@@ -11,6 +11,13 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 
 ### Added
 
+- A debrief after the ride: after a real race or ride, **Ask the coach for a debrief** has the rider's own model (Claude,
+  Grok, an OpenAI-compatible API or a local model) comment on it. The model only receives a summary of computed facts,
+  without curve, date, route or file name, and has 45 s for its first words and 60 s in all. An answer with a figure
+  absent from the race is not shown. The Borduro server does not offer it. No debrief was measured yet (#219).
+- **Settings → Coach AI** shows recommendations: during a race, the computed answers, because no measured model had at
+  least 95 % of its first words within 6 s and at least 80 % of good answers; for the debrief, Grok 4.7, with 97 % of good
+  answers from the script on in-race questions. Any model can still be chosen (#219).
 - A [Grok Build plugin](plugins/grok/README.md) analyzes one's own `.fit` rides with the app's engine, locally and read-only.
 - **Settings → Coach AI** offers Grok next to Claude: the rider pastes their own Grok API key, encrypted on this computer
   and only sent to the Grok API, and can change the model (`grok-4.7` by default). In a real trial through OpenRouter, the
@@ -195,13 +202,14 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
 ### Changed
 
 - The wait for the rider's own model now depends on what the answer is for and on where the model runs, and Grok is not
-  used anywhere in the app yet, except for the test in the Settings. During a race, a cloud model has 6 s to give its
-  first words and 15 s in all, a model on this computer or the home network 20 s and 35 s; outside a race, any model has
-  45 s and 60 s. An OpenAI-compatible API on a local address therefore now gets 20 s for its first words, instead of 6.
+  used during a race. There, a cloud model has 6 s to give its first words and 15 s in all, a model on
+  this computer or the home network 20 s and 35 s; outside a race, any model has 45 s and 60 s. An OpenAI-compatible API on a local address therefore now gets 20 s for its first words, instead of 6.
   Measured through OpenRouter, Grok 4.7 gave its first words after 13.5 s (median): during a race the rider now hears the
-  computed answers at once, without "Model too slow". Grok will serve an after-ride debrief (#219). **Settings → Coach
-  AI** says so under Grok, and its test waits for Grok with the limits outside a race. When no answer comes, the test now
-  says how long it waited and what to do (#218, #215).
+  computed answers at once, without "Model too slow". The test in the Settings waits for Grok with the limits
+  outside a race. When no answer comes, the test now says how long it waited and what to do (#218, #215).
+- The note under Grok in **Settings → Coach AI** says that Grok comments on the race after the ride, and that the computed
+  answers are heard during a race. When an answer starts but does not end in time, the test now says "The answer took too
+  long. Try again or choose another model." (#219).
 - Power readings in FIT files above 2500 W are now left out, where they were kept up to 3000 W before, and slightly
   negative power (down to -50 W) now counts as 0 W, as with live sensors. Ride files are read once more to apply it.
 - Imported `.fit` files are checked before they are copied: a file that cannot be read or holds no timed record is

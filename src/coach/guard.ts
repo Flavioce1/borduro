@@ -25,7 +25,7 @@ const OWN_WORDS = /^Question \(the rider's own words\): .*$/m;
  * that 35 percent will be left, nor "moins de 35 %".
  */
 const BELOW_ZERO = /(?<=(?:reserve:?|after bridging:) )-\d+%/gi;
-const SAYS_BELOW_ZERO = /(?<![\p{L}\p{N}])[-−](?:\s?\p{N}|\p{L})|(?<!\p{L})(?:minus|(?<!au )moins(?! de )|negative|négati(?:f|ve)|(?:below|under|past|beyond|sous) z[eé]ro|(?<!in )short|debt|dette|deficit|déficit|manqu\p{L}*)(?!\p{L})/iu;
+export const SAYS_BELOW_ZERO = /(?<![\p{L}\p{N}])[-−](?:\s?\p{N}|\p{L})|(?<!\p{L})(?:minus|(?<!au )moins(?! de )|negative|négati(?:f|ve)|(?:below|under|past|beyond|sous) z[eé]ro|(?<!in )short|debt|dette|deficit|déficit|manqu\p{L}*)(?!\p{L})/iu;
 
 /**
  * The rider's best efforts: context, not advice. "480 watts will hold to the line" must not pass because 480 watts is
@@ -42,7 +42,7 @@ interface FactFigures {
 }
 
 /** Models write either apostrophe. */
-const straight = (text: string) => plainText(text).replace(/’/g, "'");
+export const straight = (text: string) => plainText(text).replace(/’/g, "'");
 
 /** Figures of the facts, kept while the answer to this request streams in. */
 const factsOf = new WeakMap<CoachRequest, FactFigures>();
@@ -61,10 +61,10 @@ function factFigures(request: CoachRequest, sentence: string): Figure[] {
 }
 
 /** The most a rounded figure may be off, whatever the rounding: "2 minutes" is not a way to say 1 min 5 s. */
-const MAX_ROUNDING = 0.25;
+export const MAX_ROUNDING = 0.25;
 
 /** Rounding people do when they speak: a duration to the minute, long ones to 5 minutes, seconds to 5 s. */
-function durationStep(f: Figure): number {
+export function durationStep(f: Figure): number {
   if (f.value >= 1200 && f.value % 300 === 0) return Math.max(300, f.step);
   if (f.step === 1 && f.value >= 10 && f.value % 5 === 0) return 5;
   return f.step;
@@ -104,7 +104,7 @@ const opening = (text: string) => straight(text).replace(/^[«"“\s]+/u, "").re
  * power included. A figure with a unit of its own ("your heart rate is fine, hold 320 watts") is left alone.
  */
 const HEART_RATE = /((?:heart rate|(?:fréquence|rythme) cardiaque|cardio|cœur|coeur|pouls)(?:[’']s|\s+(?:now|right now|currently|still|is|was|at|around|about|est|bat|monte|à|de|autour|environ|toujours|maintenant|actuellement))*\s+\d{2,3})(?=\s*(?:[.,;:!?](?!\d)|$|\s(?:right|now|and|but|which|at the|et|mais|là|maintenant|en ce moment)(?!\p{L})))/giu;
-const withHeartRateUnit = (text: string) => plainText(text).replace(HEART_RATE, "$1 bpm");
+export const withHeartRateUnit = (text: string) => plainText(text).replace(HEART_RATE, "$1 bpm");
 
 /**
  * Figures of the answer that the facts do not contain, as said. A figure with a unit must come from a fact in the
@@ -122,7 +122,7 @@ export function inventedNumbers(text: string, request: CoachRequest): number[] {
 }
 
 /** Digits of another script: the voice may say them, and nothing here can check them. */
-const UNREADABLE = /(?![0-9])\p{N}/u;
+export const UNREADABLE = /(?![0-9])\p{N}/u;
 
 /** What makes a yes a short one: "yes, but…", "only", "not to the line". Not "until the finish", nor "under your best". */
 const LIMIT = /(?<!\p{L})(?:only|but|just for|at most|max(?:imum)?|no (?:more|longer)|not (?:for long|all the way|to the)|won't (?:last|hold)|can't hold|short|brief(?:ly)?|(?:until|up to)(?! the (?:finish|line|end))|(?:under|below)(?! your (?:best|record|limit))|(?<!(?:under|below|within) your )limit(?:ed)?|careful(?:ly)?|then (?:ease|back|recover|sit|settle)|ease (?:off|back|up)|back off|mais|seulement|juste (?:pour|pendant)|au (?:plus|maximum)|pas (?:plus|longtemps|jusqu)|court(?:e|es|s)?|bref|jusqu'(?:à|au)(?! (?:l'|la |le )?(?:arrivée|ligne|fin|bout))|(?:sous|en dessous)(?! (?:de )?t(?:on|a|es) (?:record|meilleur|limite))|(?<!(?:sous|dessous de) ta )limite|attention|puis|ensuite|relâche|lève le pied)(?!\p{L})/iu;

@@ -141,7 +141,7 @@ describe("checking the rider's own model", () => {
     );
     const check = checkCoach(own);
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await check).toEqual({ ok: false, message: "The model took too long to answer." });
+    expect(await check).toEqual({ ok: false, message: "The answer took too long. Try again or choose another model." });
   });
 
   it("points to Ollama when no local model answers", async () => {

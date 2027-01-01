@@ -105,8 +105,8 @@ listens for five seconds and says whether it hears you. macOS asks for its permi
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
-the computed answer. So do you with [Grok](#grok-with-your-api-key), which only the test in the Settings uses for now. A rider
-who says they feel unwell gets one fixed text: stop, and call for help if needed.
+the computed answer. So do you with [Grok](#grok-with-your-api-key), which is not used during a race. A rider who says they
+feel unwell gets one fixed text: stop, and call for help if needed.
 
 ### The coach speaks first
 
@@ -131,6 +131,20 @@ Power, heart rate and reserve on one time axis, with each piece of advice at the
 the two minutes that followed. Rate each piece of advice, say whether you blew up, and find past races in **History**
 (Markdown export).
 
+### Coach debrief
+
+After a race or a ride, the review shows **Coach debrief** if you chose a model of your own in [Coach AI](#coach-ai):
+Claude, Grok, an OpenAI-compatible API or a local model. Press **Ask the coach for a debrief**, and the model comments on
+how it went.
+
+- **What is sent:** a short summary of computed facts, such as the duration, the average power, the lowest reserve, your
+  questions, the coach's alerts and what you did in the two minutes after each. No curve, date, route or file name.
+- **How long it takes:** the model has up to 45 s for its first words and 60 s in all. After 6 s, a message says that it
+  is thinking.
+- **What is checked:** an answer that gives a figure absent from your race is not shown. Try again or choose another model.
+
+Nothing is sent until you press the button. The Borduro server does not offer the debrief, nor does the demo.
+
 ### Image to share
 
 <img src="images/share-image.jpg" alt="Image of a race to share: route, relief, distance, time, average power and power curve" width="260">
@@ -139,14 +153,15 @@ Made on your computer: save it or copy it. Heart rate, W/kg and weight stay off 
 
 ## Coach AI
 
-In **Settings → Coach AI**, choose who phrases the answers. The numbers never come from it.
+In **Settings → Coach AI**, choose who phrases the answers. The numbers never come from it. A model of your own also
+gives the [debrief](#coach-debrief) after the ride.
 
 | Choice | What you need | Where the facts go |
 | --- | --- | --- |
 | **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
-| **Grok, with your API key** (for now, only used by the test) | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
+| **Grok, with your API key** (for the debrief, not during a race) | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
 | **Borduro server** | A server you host ([DEPLOYMENT.md](DEPLOYMENT.md)) | Your server, then Anthropic |
 
@@ -156,6 +171,13 @@ too, without addresses, long numbers and the names of the riders nearby.
 The computed answers are drier, and silent on anything but the ride. They also hold fewer mistakes than those of the small
 local models [that were compared](COACH-MODELS.md).
 
+The panel shows two recommendations, and you can still choose any model:
+
+- **During a race, the computed answers.** No measured model had at least 95 % of its first words within 6 s and at least
+  80 % of good answers.
+- **For the debrief, Grok 4.7.** A script graded 97 % of its answers good, on in-race questions: no debrief was measured.
+  Its wait does not matter after the ride.
+
 For a local model: install a recent Ollama, run `ollama pull gemma4:e4b` (6.6 GB, and about as much memory while it runs,
 next to the game), choose it in Settings, then **Save and ask a test question**. If memory is short, `gemma4:e2b` is
 smaller and faster, and weaker on free questions. Borduro asks a local model to answer at once, without thinking first.
@@ -164,10 +186,9 @@ never shown again.
 
 ### Grok, with your API key
 
-**For now, Grok is not used anywhere in the app**, except for the test question below. During a race you see and hear the
-computed answers, at once. Grok 4.7 thinks before it answers: measured through OpenRouter, its first words came after a
-median of 13.5 s, and up to 39.3 s. It will be used for an after-ride debrief
-([#219](https://github.com/Flavioce1/borduro/issues/219)).
+**Grok comments on your race after the ride**, in the [debrief](#coach-debrief). During a race it is not used: you see and
+hear the computed answers, at once. Grok 4.7 thinks before it answers: measured through OpenRouter, its first words came
+after a median of 13.5 s, and up to 39.3 s.
 
 1. Create an API key in the xAI Console ([console.x.ai](https://console.x.ai)).
 2. In **Settings → Coach AI**, under **Who phrases the answers**, choose **Grok, with your API key**, then paste the key.
@@ -177,9 +198,9 @@ median of 13.5 s, and up to 39.3 s. It will be used for an after-ride debrief
 
 Your key stays on this computer, encrypted, and only goes to xAI.
 
-Without a time limit, a script graded 97 % of the answers of Grok 4.7 good, with the same protocol as the local models; the
-readers did not read them ([details](COACH-MODELS.md#grok-47-a-hosted-model)). The direct address the app uses,
-`api.x.ai`, was not tested with an xAI key.
+Without a time limit, a script graded 97 % of the answers of Grok 4.7 to in-race questions good, with the same protocol as
+the local models; the readers did not read them ([details](COACH-MODELS.md#grok-47-a-hosted-model)). The direct address
+the app uses, `api.x.ai`, was not tested with an xAI key.
 
 Apart from the coach, a plugin for Grok Build lets you ask Grok about your own `.fit` files. It computes the figures on
 your computer and only reads the files; the figures and the file paths then become part of your conversation with Grok.

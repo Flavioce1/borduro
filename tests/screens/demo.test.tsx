@@ -7,7 +7,7 @@ import { fakeDesktop } from "./app";
 /** Plays the demo to its end from the screen shown, on a clock moved by hand. */
 async function playDemo(setupDone: boolean) {
   vi.useFakeTimers();
-  const desktop = fakeDesktop({ setupDone });
+  const desktop = fakeDesktop({ setupDone, aiMode: "grok", grokKey: "xai-secret" });
   render(<App />);
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   fireEvent.click(screen.getByRole("button", { name: "Try a demo" }));
@@ -18,10 +18,11 @@ async function playDemo(setupDone: boolean) {
 }
 
 describe("demo", () => {
-  it("opens its review by itself at the end, saves nothing and offers no image to share", async () => {
+  it("opens its review by itself at the end, saves nothing and offers no image to share nor debrief", async () => {
     const { coach, races, autosaves } = await playDemo(true);
     expect(screen.getByRole("heading", { level: 1, name: "Demo review" })).toBeVisible();
     expect(screen.queryByTestId("share-image")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask the coach for a debrief" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Useful" })).toBeNull();
     expect(races).toEqual([]);
     expect(autosaves).toEqual([]);

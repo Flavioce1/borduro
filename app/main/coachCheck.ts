@@ -6,7 +6,7 @@ import { endpointFor, listModels, phraseDebrief, phraseLive, type DirectMode } f
 import { checkServer } from "./serverCheck";
 
 /** Message shown for a failure of the rider's own model. `silentMs` is the wait for its first words, when none came. */
-function failureMessage(error: string, mode: DirectMode, silentMs?: number): string {
+export function failureMessage(error: string, mode: DirectMode, silentMs?: number): string {
   const status = /^Model error (\d+)$/.exec(error)?.[1];
   if (status) return mode === "local" ? t("The local model returned error {status}.", { status }) : t("The provider returned error {status}.", { status });
   switch (error) {
@@ -24,7 +24,7 @@ function failureMessage(error: string, mode: DirectMode, silentMs?: number): str
       return t("The provider refused: rate limit or quota reached.");
     case "Model too slow":
       return silentMs === undefined
-        ? t("The model took too long to answer.")
+        ? t("The answer took too long. Try again or choose another model.")
         : t("No answer after {seconds} s. Try again or choose another model.", { seconds: silentMs / 1000 });
     case "Local model unreachable":
       return t("No local model server answered. Is Ollama or LM Studio running?");

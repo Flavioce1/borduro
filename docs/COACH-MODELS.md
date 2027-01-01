@@ -19,8 +19,11 @@ measured, and what it does not prove.
   readers agreed on, and the local model it put first comes fifth out of six by reading.
 - **Grok 4.7, a hosted model, gets 97 % of good answers from that same script**, but the readers did not read it, so it
   cannot be ranked with the models that were read. Through OpenRouter it is also too slow for a race, where the
-  app gives the computed answers. For now the app uses Grok only for the test in the Settings.
-  [How it was measured](#grok-47-a-hosted-model).
+  app gives the computed answers. The app uses it after the ride, for the
+  [debrief](AI-DESIGN.md#debrief-after-the-ride). [How it was measured](#grok-47-a-hosted-model).
+- **What the app recommends.** During a race, the computed answers: no measured model had at least 95 % of its first words
+  within 6 s and at least 80 % of good answers. For the debrief, Grok 4.7, for its 97 %, which come from the script and
+  from in-race questions: no debrief was measured. The rider can still choose any model.
 - **Grok 4.20 and Grok 4.3, also hosted, are fast enough but not good enough.** All their answers start within 6 s, but
   the script calls only 58 % of them good for Grok 4.3 and 50 % for Grok 4.20, under the 80 % set before the measurement.
   Neither is fit for the in-race coach today. [How they were measured](#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough).
@@ -264,10 +267,10 @@ to xAI. The [answers file](../scripts/coach-eval/results/answers/grok-4.7-openro
   their first words after 18.7 s ("race: attack with a fresh reserve near the line", run 1) and 16.3 s ("race (French):
   fresh climber near the line", run 1), that is about 15 to 19 s, well past the app's 6 s. The app, as it is today, can
   therefore answer "Model too slow" with Grok.
-- **In the app, since then.** For now the app uses its Grok setting only for the test in the Settings, which waits up to
-  45 s for the first words. During a race the rider hears the computed answer at once, without "Model too slow". Grok will
-  be used for an after-ride debrief ([#219](https://github.com/Flavioce1/borduro/issues/219)). A Grok model reached
-  through the OpenAI-compatible setting, as in this trial, keeps the limit of 6 s.
+- **In the app, since then.** During a race the app does not use its Grok setting: the rider hears the computed answer at
+  once, without "Model too slow". Grok serves after the ride, for the [debrief](AI-DESIGN.md#debrief-after-the-ride), and
+  for the test in the Settings; both wait up to 45 s for the first words. A Grok model reached through the
+  OpenAI-compatible setting, as in this trial, keeps the limit of 6 s during a race.
 - **Not tested.** The app's fixed address, `https://api.x.ai/v1`, and the model name `grok-4.7` at xAI were not tested with
   an xAI key. OpenRouter does list `x-ai/grok-4.7`.
 - **Script only.** The two readers did not read these answers. When the local models were read, 8 of the 43 answers the
@@ -329,8 +332,9 @@ provider restricted to xAI and no fallback. The answers files
 - **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
 - **Grok 4.7, Grok 4.20 and Grok 4.3 are the only cloud models measured**, by the script only and through OpenRouter. The
   model of the server and the other cloud models were not measured, and nothing here speaks about them.
-- **Grok 4.7's 97 % is not what a rider hears.** For now the app uses its Grok setting only for the test in the
-  Settings: during a race the rider hears the computed answers. The direct xAI address was not tested with an xAI key.
+- **Grok 4.7's 97 % is not what a rider hears.** During a race the rider hears the computed answers. After it,
+  Grok can comment on the race, but the 97 % were measured on in-race questions, not on debriefs. The direct xAI address
+  was not tested with an xAI key.
 - **Local speed was measured on six models only**, on a cloud machine that says little about a Mac or a gaming PC, and without a
   game beside it.
 - **The suggested model was not tried in Ollama**, nor on a real computer: it was measured with llama.cpp.

@@ -1,11 +1,14 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { isReplaySource, type JournalAlert, type RaceJournal } from "../../../shared/api";
+import { canDebrief } from "../../../shared/debrief";
 import { locale, t, typeset } from "../../../shared/i18n";
+import type { AiMode } from "../../../shared/settings";
 import { followUp, type RaceTrace } from "../../../../src/live/trace";
 import { AnimatedNumber } from "../components/AnimatedNumber";
+import { CoachDebrief } from "../components/CoachDebrief";
 import { RaceCurves, type AdviceMark } from "../components/RaceCurves";
 import { ShareImage } from "../components/ShareImage";
 import { Metric, PageHeading } from "../components/Shell";
@@ -13,8 +16,10 @@ import { fmtClock, fmtDecimal, fmtDuration, fmtInt, fmtKm } from "../format";
 import type { RaceEngine } from "../race/engine";
 import { alertTitle, verdictWord } from "./Race";
 
-export function After({ engine, onNew, onDemo, onJournal, save }: {
+export function After({ engine, aiMode, onNew, onDemo, onJournal, save }: {
   engine: RaceEngine;
+  /** Who phrases the answers: a model of the rider's own can also comment on the race. */
+  aiMode: AiMode;
   onNew: () => void;
   /** Plays the demo again. */
   onDemo: () => void;
@@ -71,7 +76,9 @@ export function After({ engine, onNew, onDemo, onJournal, save }: {
       }>
         <p>{raceLabel(race)}</p>
       </PageHeading>
-      <RaceReport race={race} onJudge={judge} onJudgeAlert={judgeAlert} onBonked={setBonked} />
+      <RaceReport race={race} onJudge={judge} onJudgeAlert={judgeAlert} onBonked={setBonked}>
+        {canDebrief(aiMode) && !isReplaySource(race.source) && <CoachDebrief race={race} />}
+      </RaceReport>
     </>
   );
 }
@@ -122,6 +129,7 @@ export function RaceReport({
   onJudgeAlert,
   onBonked,
   madeUp = false,
+  children,
 }: {
   race: RaceJournal;
   onJudge?: (index: number, value: boolean) => void;
@@ -130,6 +138,8 @@ export function RaceReport({
   onBonked?: (value: boolean) => void;
   /** The demo: no image to share, which would pass for a race that was ridden. */
   madeUp?: boolean;
+  /** Shown just before the advice. */
+  children?: ReactNode;
 }) {
   const { summary, exchanges } = race;
   const answered = exchanges.filter((exchange) => !exchange.refused);
@@ -181,6 +191,8 @@ export function RaceReport({
       {race.trace && race.trace.power.length > 1 && <RaceCurves trace={race.trace} marks={adviceMarks(items)} ride={race.mode === "ride"} />}
 
       {!madeUp && <ShareImage race={race} />}
+
+      {children}
 
       <section className="panel panel-pad min-w-0" aria-labelledby="report-advice">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

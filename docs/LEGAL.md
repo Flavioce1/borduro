@@ -33,6 +33,9 @@ This document sets out the data protection principles and the usage limits of Bo
 - **With the rider's own AI (optional, chosen in Settings):**
   - Own API key (Anthropic, xAI or an OpenAI-compatible provider): the same aggregated facts go straight from the computer to that provider, under the rider's own account and that provider's terms. The Borduro server is not involved.
   - Local model (Ollama, LM Studio): the facts stay on the computer.
+  - **Coach debrief:** when the rider presses **Ask the coach for a debrief** after a race or a ride, a summary of computed facts about it goes to the chosen provider (own API key), under the rider's own account and that provider's terms, or stays on the computer with a local model. Nothing is sent until the button is pressed, and the Borduro server is not involved. The summary holds:
+    - the ride mode (race or ride), the target distance of a race, the duration, the average power, the lowest reserve, how long the power signal was lost, whether the app closed before the end, and the rider's answer to "Did the coach make you blow up?";
+    - the rider's questions and the coach's alerts (the last 30 at most): when each came, the text of the question or the title of the alert, the coach's verdict or that data was missing, whether the rider found it useful, and what the rider did in the two minutes after it (average power, reserve at the start and at the end). No curve, date, route or file name.
 
 ## 2. Sensors, game and rivals (read-only)
 

@@ -55,6 +55,7 @@ const api: CoachApi = {
   getProfile: () => ipcRenderer.invoke("profile:get"),
   demoRide: () => ipcRenderer.invoke("demo:ride"),
   phrase: (request, requestId) => ipcRenderer.invoke("coach:phrase", request, requestId),
+  debrief: (summary) => ipcRenderer.invoke("coach:debrief", summary),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setSettings: (patch) => ipcRenderer.invoke("settings:set", patch),
   chooseFolder: () => ipcRenderer.invoke("folder:choose"),

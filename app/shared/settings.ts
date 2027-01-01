@@ -24,7 +24,8 @@ export const AI_MODES: readonly AiMode[] = ["none", "server", "anthropic", "grok
 
 /**
  * The modes that answer during a race. Grok is not one of them: it always reasons first, and its first words come
- * after 13.5 s (median), far longer than a rider can wait. It is used outside a race only.
+ * after 13.5 s (median), far longer than a rider can wait. It is used for the debrief after the ride,
+ * and for the test in the settings.
  */
 const RACE_MODES = ["server", "anthropic", "openai", "local"] as const satisfies readonly AiMode[];
 export type RaceMode = (typeof RACE_MODES)[number];

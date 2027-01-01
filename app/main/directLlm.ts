@@ -12,6 +12,12 @@ import type { PhraseResult } from "./coachClient";
  * (or nowhere, with a local model).
  */
 
+/** What a model receives: its instructions, and the facts. */
+export interface Prompt {
+  system: string;
+  user: string;
+}
+
 export type DirectMode = Exclude<AiMode, "none" | "server">;
 
 interface Endpoint {
@@ -282,7 +288,7 @@ function describeFailure(error: unknown, mode: DirectMode): string {
 /** Phrases the facts with the rider's own model; same contract as the Borduro server client. */
 async function phraseDirect(
   use: CoachUse,
-  request: CoachRequest,
+  request: CoachRequest | Prompt,
   mode: DirectMode,
   settings: Settings,
   onDelta?: (partialText: string) => void,
@@ -294,7 +300,7 @@ async function phraseDirect(
   const missing = missingSetting(mode, endpoint);
   if (missing) return { error: missing, ms: 0 };
   try {
-    const { system, user } = buildPrompt(request);
+    const { system, user } = "system" in request ? request : buildPrompt(request);
     const text = await complete(endpoint, boundsFor(use, endpoint.baseUrl), system, user, (partial) => onDelta?.(partial), extraBody);
     if (!text) return { error: "Empty response from the model", ms: Date.now() - started };
     return { text, ms: Date.now() - started };
@@ -314,9 +320,12 @@ export function phraseLive(
   return phraseDirect("live", request, mode, settings, onDelta, testUrl);
 }
 
-/** An answer outside a race, where the rider can wait for a model that reasons first. */
+/**
+ * An answer outside a race, where the rider can wait for a model that reasons first: the comment on a finished race,
+ * with a prompt of its own (see debrief.ts), or the sample question of the settings.
+ */
 export function phraseDebrief(
-  request: CoachRequest,
+  request: CoachRequest | Prompt,
   mode: DirectMode,
   settings: Settings,
   onDelta?: (partialText: string) => void,

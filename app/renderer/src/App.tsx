@@ -463,7 +463,7 @@ export function App() {
       {screen === "bench" && <div className="page-enter"><Bench onBack={() => setScreen("settings")} /></div>}
       {screen === "after" && engine && (
         <div className="page-enter">
-          <After engine={engine} onDemo={startDemo} onNew={() => setScreen(settings.setupDone ? "before" : "setup")} onJournal={() => navigate("journal")} save={() => void saveRace(engine)} />
+          <After engine={engine} aiMode={settings.aiMode} onDemo={startDemo} onNew={() => setScreen(settings.setupDone ? "before" : "setup")} onJournal={() => navigate("journal")} save={() => void saveRace(engine)} />
         </div>
       )}
       {screen === "journal" && (

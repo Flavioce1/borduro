@@ -291,20 +291,29 @@ describe("coach AI", () => {
     expect(app.settings.aiMode).toBe("local");
   });
 
-  it("says that Grok is not used in the app for now, for Grok only", async () => {
+  it("says when Grok comments, for Grok only", async () => {
     const { rider } = await inSettings({ aiMode: "grok" });
-    expect(screen.getByText("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")).toBeVisible();
+    expect(screen.getByText("Grok comments on your race after the ride. During a race, you hear the computed answers.")).toBeVisible();
     for (const mode of AI_MODES.filter((other) => other !== "grok")) {
       await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
-      expect(screen.queryByText(/not used anywhere in the app/)).toBeNull();
+      expect(screen.queryByText(/^Grok comments on your race/)).toBeNull();
     }
   });
 
-  it("says it in French too", async () => {
+  it("recommends what was measured, whatever the choice", async () => {
+    const { rider } = await inSettings();
+    for (const mode of AI_MODES) {
+      await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
+      expect(screen.getByText("Recommendations: during a race, the computed answers, because no measured model had at least 95% of its first words within 6 s and at least 80% of good answers. For the debrief after the ride, Grok 4.7, with 97% of good answers from the script on in-race questions: its wait does not matter after the ride. You can still choose any model.")).toBeVisible();
+    }
+  });
+
+  it("says both in French too", async () => {
     const { rider } = await inSettings({ aiMode: "grok" });
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     await screen.findByRole("heading", { level: 1, name: "Réglages" });
-    expect(screen.getByText("Pour l’instant, Grok n’est utilisé nulle part dans l’app : en course, tu entends les réponses calculées, car ses premiers mots arrivent souvent après plus de 10 secondes. Il servira plus tard au débrief après la sortie.")).toBeVisible();
+    expect(screen.getByText("Grok commente ta course après la sortie. En course, tu entends les réponses calculées.")).toBeVisible();
+    expect(screen.getByText(/^Recommandations : en course, les réponses calculées, .* Grok 4\.7, avec 97 % de bonnes réponses du script sur des questions de course .* Tu peux quand même choisir n’importe quel modèle\.$/)).toBeVisible();
   });
 });
 

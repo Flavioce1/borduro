@@ -21,5 +21,8 @@ export const COACH_TIMEOUT_MS: Record<CoachUse, Record<"cloud" | "local", Bounds
   debrief: { cloud: { firstText: 45_000, total: 60_000 }, local: { firstText: 45_000, total: 60_000 } },
 };
 
+/** Past the wait allowed during a race, the page says that the model is still at work, and how long that can take. */
+export const THINKING_AFTER_MS = COACH_TIMEOUT_MS.live.cloud.firstText;
+
 /** The bounds of an answer, from its use and the address of the model. */
 export const boundsFor = (use: CoachUse, baseUrl: string): Bounds => COACH_TIMEOUT_MS[use][isLocalAddress(baseUrl) ? "local" : "cloud"];
