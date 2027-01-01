@@ -436,9 +436,11 @@ is sent to it, and the rider hears the computed answer at once, as without an AI
 answers: [measured through OpenRouter](COACH-MODELS.md#grok-47-a-hosted-model), its first words came after a median of
 13.5 s, and up to 39.3 s, which the 45 s cover. The rule holds for the whole mode, whatever the name of the model.
 
-The settings show a recommendation for each use, and the rider can still choose any model. During a race, the computed
-answers: no measured model had at least 95 % of its first words within 6 s and at least 80 % of good answers. For the
-debrief, Grok 4.7, with 97 % of good answers from the script, measured on in-race questions and not on debriefs.
+The settings show a recommendation for each use, and the rider can still choose any model. During a race, GPT-6
+Luna, with about 80 % of good answers and none wrong for the script, then Gemini 3.5 Flash-Lite, with 82 % good and 6 %
+wrong, and without a model the computed answers. Both models gave all their first words within 6 s, but
+[nobody has read their answers](COACH-MODELS.md#six-other-fast-hosted-models-two-that-meet-the-rule). For the debrief,
+Grok 4.7, with 97 % of good answers from the script, measured on in-race questions and not on debriefs.
 
 Grok goes through the same `/chat/completions` client as the OpenAI-compatible APIs
 ([`app/main/directLlm.ts`](../app/main/directLlm.ts)), but its address is a constant, as for Claude: it cannot be
