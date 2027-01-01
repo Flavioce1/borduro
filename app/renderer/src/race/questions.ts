@@ -65,7 +65,7 @@ export interface QuestionsOptions {
   onChange: () => void;
   /** Saves the race in progress at once. */
   save: () => void;
-  /** False without an AI (setting): the text computed by the code is the answer, nothing is asked nor waited for. */
+  /** False without an AI that answers during a race (setting): the computed text is the answer, nothing is asked nor waited for. */
   phrased: boolean;
 }
 

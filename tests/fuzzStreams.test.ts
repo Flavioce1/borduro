@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { phrase } from "../app/main/coachClient";
-import { phraseDirect } from "../app/main/directLlm";
+import { phraseDebrief, phraseLive } from "../app/main/directLlm";
 import { normalizeSettings } from "../app/shared/settings";
 import { AnthropicLlm } from "../server/anthropicLlm";
 import type { CoachRequest } from "../src/coach/request";
@@ -113,7 +113,7 @@ describe("streamed answers, however the network cuts them", () => {
         : thinking + pieces.map((content) => chat(random, nl, { content })).join("") + chatEnd(random, nl, end);
       answerWith(chunks(random, body), end === "cut");
       const partials: string[] = [];
-      const result = await phraseDirect(REQUEST, mode, SETTINGS, (text) => partials.push(text));
+      const result = await phraseDebrief(REQUEST, mode, SETTINGS, (text) => partials.push(text));
       for (const partial of partials) expect(pieces.join("").startsWith(partial), partial).toBe(true);
       if (end === "whole") expect(result.text).toBe(pieces.join(""));
       else expect(result).toEqual({ error: expect.any(String), ms: expect.any(Number) });
@@ -131,13 +131,13 @@ describe("what a provider may send", () => {
       chunk({ content: [{ type: "thinking", thinking: [] }, { type: "text", text: "Yes, " }] }),
       chunk({ content: "go." }, "stop"),
     ));
-    expect((await phraseDirect(REQUEST, "openai", SETTINGS)).text).toBe("Yes, go.");
+    expect((await phraseLive(REQUEST, "openai", SETTINGS)).text).toBe("Yes, go.");
   });
 
   it("an answer cut at the token limit, or stopped by its filter: the computed answer is used", async () => {
     for (const reason of ["length", "content_filter"]) {
       answerWith(bytes(chunk({ content: "Yes, you can hold" }), chunk({}, reason), "data: [DONE]\n\n"));
-      expect(await phraseDirect(REQUEST, "local", SETTINGS), reason).toMatchObject({ error: "Incomplete response from the model" });
+      expect(await phraseLive(REQUEST, "local", SETTINGS), reason).toMatchObject({ error: "Incomplete response from the model" });
     }
   });
 

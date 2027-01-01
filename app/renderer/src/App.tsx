@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { CriticalPowerModel } from "../../../src/engine/criticalPower";
 import type { PendingRace, ProfileMessage, RestoreMessage, ResumeMessage, RideMode, StravaStatusMessage } from "../../shared/api";
 import { setLanguage, t } from "../../shared/i18n";
-import { pushRecentKm, type Settings, type ThemeMode } from "../../shared/settings";
+import { pushRecentKm, usedInRace, type Settings, type ThemeMode } from "../../shared/settings";
 import { Shell, type Page } from "./components/Shell";
 import { useMessage } from "./lib/message";
 import { crossFade } from "./lib/motion";
@@ -218,7 +218,7 @@ export function App() {
       mode,
       settings.alertsEnabled,
       resume,
-      settings.aiMode !== "none",
+      usedInRace(settings.aiMode),
     );
     race.start();
     playSfx("countdown");
@@ -234,7 +234,7 @@ export function App() {
   const startDemo = () => {
     engine?.stop();
     const tour = demoRace();
-    const demo = new RaceEngine(tour.model, tour.distanceM, tourSource(tour), refresh, undefined, tour.weightKg, tour.rider, "race", true, undefined, settings?.aiMode !== "none");
+    const demo = new RaceEngine(tour.model, tour.distanceM, tourSource(tour), refresh, undefined, tour.weightKg, tour.rider, "race", true, undefined, settings !== undefined && usedInRace(settings.aiMode));
     demo.start();
     playSfx("countdown");
     setEngine(demo);

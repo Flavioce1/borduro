@@ -144,7 +144,7 @@ export class RaceEngine {
     alerts = false,
     /** A race saved before a restart, carried on from where it was (see restore). */
     resume?: ResumeMessage,
-    /** An AI phrases the answers (setting); without one, they are the text computed by the code. */
+    /** An AI phrases the answers during the race (setting); without one, they are the text computed by the code. */
     phrased = true,
   ) {
     if (alerts) this.monitor = new AlertMonitor();

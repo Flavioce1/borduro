@@ -1,6 +1,7 @@
 import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
-import { SAVED_KEY_MASK, type AiMode, type Settings } from "../shared/settings";
+import { boundsFor, type Bounds, type CoachUse } from "../shared/coachBounds";
+import { SAVED_KEY_MASK, type AiMode, type LiveAiMode, type Settings } from "../shared/settings";
 import { AnswerTooLong, limitBytes, limitedJson, MAX_ANSWER_CHARS } from "./answerLimits";
 import type { PhraseResult } from "./coachClient";
 
@@ -22,37 +23,23 @@ interface Endpoint {
   noThinking?: boolean;
   /** The address is a constant: neither the key nor the facts follow a redirect elsewhere. */
   fixedAddress?: boolean;
-  firstTextTimeoutMs: number;
-  totalTimeoutMs: number;
 }
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1";
 const GROK_URL = "https://api.x.ai/v1";
 
-/**
- * First bound waits for the first piece of visible text; the second bounds the whole answer.
- * A cloud model starts in a couple of seconds; a local one can load on its first question and stream slower.
- */
-const TIMEOUT_MS: Record<DirectMode, { firstText: number; total: number }> = {
-  anthropic: { firstText: 6000, total: 15_000 },
-  grok: { firstText: 6000, total: 15_000 },
-  openai: { firstText: 6000, total: 15_000 },
-  local: { firstText: 20_000, total: 35_000 },
-};
-
 /** `testUrl` replaces the constant address of Claude or Grok in tests, which answer from a local fake server. */
 export function endpointFor(mode: DirectMode, s: Settings, testUrl?: string): Endpoint {
-  const { firstText, total } = TIMEOUT_MS[mode];
   if (mode === "anthropic") {
-    return { protocol: "anthropic", baseUrl: testUrl ?? ANTHROPIC_URL, key: s.anthropicKey, model: s.anthropicModel, fixedAddress: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+    return { protocol: "anthropic", baseUrl: testUrl ?? ANTHROPIC_URL, key: s.anthropicKey, model: s.anthropicModel, fixedAddress: true };
   }
   if (mode === "grok") {
-    return { protocol: "openai", baseUrl: testUrl ?? GROK_URL, key: s.grokKey, model: s.grokModel, fixedAddress: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+    return { protocol: "openai", baseUrl: testUrl ?? GROK_URL, key: s.grokKey, model: s.grokModel, fixedAddress: true };
   }
   if (mode === "openai") {
-    return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+    return { protocol: "openai", baseUrl: s.openaiBaseUrl, key: s.openaiKey, model: s.openaiModel };
   }
-  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, noThinking: true, firstTextTimeoutMs: firstText, totalTimeoutMs: total };
+  return { protocol: "openai", baseUrl: s.localBaseUrl, key: "", model: s.localModel, noThinking: true };
 }
 
 /** What a model may send in all: its thinking first, for some, and the envelope of each streamed piece. */
@@ -166,6 +153,7 @@ const NO_THINKING = { reasoning_effort: "none" };
 /** One streamed completion; `onText` receives the visible answer so far. `extraBody` never replaces a field set here. */
 async function complete(
   e: Endpoint,
+  bounds: Bounds,
   system: string,
   user: string,
   onText: (text: string) => void,
@@ -178,8 +166,8 @@ async function complete(
     timedOut = true;
     controller.abort(new DOMException("The operation timed out.", "TimeoutError"));
   };
-  let firstTextTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(abortForTimeout, e.firstTextTimeoutMs);
-  const totalTimer = setTimeout(abortForTimeout, e.totalTimeoutMs);
+  let firstTextTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(abortForTimeout, bounds.firstText);
+  const totalTimer = setTimeout(abortForTimeout, bounds.total);
   const onFirstText = () => {
     if (firstTextTimer !== undefined) {
       clearTimeout(firstTextTimer);
@@ -291,11 +279,9 @@ function describeFailure(error: unknown, mode: DirectMode): string {
   return mode === "local" ? "Local model unreachable" : "Model unreachable";
 }
 
-/**
- * Phrases the facts with the rider's own model; same contract as the Borduro server client.
- * `extraBody` adds fields to the request, for scripts/coach-eval/run.ts only: the app never sets it.
- */
-export async function phraseDirect(
+/** Phrases the facts with the rider's own model; same contract as the Borduro server client. */
+async function phraseDirect(
+  use: CoachUse,
   request: CoachRequest,
   mode: DirectMode,
   settings: Settings,
@@ -309,12 +295,45 @@ export async function phraseDirect(
   if (missing) return { error: missing, ms: 0 };
   try {
     const { system, user } = buildPrompt(request);
-    const text = await complete(endpoint, system, user, (partial) => onDelta?.(partial), extraBody);
+    const text = await complete(endpoint, boundsFor(use, endpoint.baseUrl), system, user, (partial) => onDelta?.(partial), extraBody);
     if (!text) return { error: "Empty response from the model", ms: Date.now() - started };
     return { text, ms: Date.now() - started };
   } catch (error) {
     return { error: describeFailure(error, mode), ms: Date.now() - started };
   }
+}
+
+/** The answer to a question asked during a race: only the modes that answer during one are accepted. */
+export function phraseLive(
+  request: CoachRequest,
+  mode: LiveAiMode,
+  settings: Settings,
+  onDelta?: (partialText: string) => void,
+  testUrl?: string,
+): Promise<PhraseResult> {
+  return phraseDirect("live", request, mode, settings, onDelta, testUrl);
+}
+
+/** An answer outside a race, where the rider can wait for a model that reasons first. */
+export function phraseDebrief(
+  request: CoachRequest,
+  mode: DirectMode,
+  settings: Settings,
+  onDelta?: (partialText: string) => void,
+  testUrl?: string,
+): Promise<PhraseResult> {
+  return phraseDirect("debrief", request, mode, settings, onDelta, testUrl);
+}
+
+/** `phraseLive` with fields added to the request, for scripts/coach-eval/run.ts only: the app never calls it. */
+export function phraseForEval(
+  request: CoachRequest,
+  mode: LiveAiMode,
+  settings: Settings,
+  onDelta?: (partialText: string) => void,
+  extraBody?: Record<string, unknown>,
+): Promise<PhraseResult> {
+  return phraseDirect("live", request, mode, settings, onDelta, undefined, extraBody);
 }
 
 /** Models offered by the provider (GET /models works with Anthropic, Grok, OpenAI-compatible APIs, Ollama and LM Studio). */

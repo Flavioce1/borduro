@@ -61,8 +61,9 @@ flowchart LR
   A -- "no model, or refused" --> V
 ```
 
-The model is your choice: one running on your computer (Ollama, LM Studio), Claude, [Grok](#grok) or an OpenAI-compatible
-API with your own key, or [your own server](docs/DEPLOYMENT.md). The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
+The model is your choice: one running on your computer (Ollama, LM Studio), Claude or an OpenAI-compatible API with
+your own key, or [your own server](docs/DEPLOYMENT.md). [Grok](#grok) can be chosen too, but is not used during a race. The
+full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
 
 ## How well does it work?
 
@@ -128,12 +129,13 @@ What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was t
 
 Borduro works with Grok in two separate ways. Neither is needed to use the app.
 
-**As the coach's model.** In **Settings → Coach AI**, choose **Grok, with your API key**: Grok then phrases the answers the
-code computes. The key is stored on your computer, encrypted, and only sent to xAI. The steps are in the
-[user guide](docs/USER-GUIDE.md#grok-with-your-api-key), the design in
-[AI-DESIGN.md](docs/AI-DESIGN.md#bring-your-own-model). In a real trial through OpenRouter, Grok 4.7 did not start its
-answer within the app's limit of 6 s, so the app gave the computed answer. Without that limit, a script graded 97 % of its
-answers good, with the same protocol as the local models; the readers did not read them
+**As the coach's model.** In **Settings → Coach AI**, choose **Grok, with your API key**. Grok is not used during a race,
+where you get the answers the code computes: measured through OpenRouter, Grok 4.7 gave its first words after a median of
+13.5 s, and up to 39.3 s. For now it only answers the test question of the Settings, which waits up to 45 s for its first
+words; a use after the ride is planned in a separate issue. The key is stored on your computer, encrypted, and only sent
+to xAI. The steps are in the [user guide](docs/USER-GUIDE.md#grok-with-your-api-key), the design in
+[AI-DESIGN.md](docs/AI-DESIGN.md#bring-your-own-model). Without a time limit, a script graded 97 % of the answers of Grok
+4.7 good, with the same protocol as the local models; the readers did not read them
 ([details](docs/COACH-MODELS.md#grok-47-a-hosted-model)). Grok 4.3 and Grok 4.20 are fast, with first words after 0.7 s and
 0.6 s (medians), but the script graded only 58 % and 50 % of their answers good, under the bar of 80 %
 ([details](docs/COACH-MODELS.md#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough)). The direct xAI address,

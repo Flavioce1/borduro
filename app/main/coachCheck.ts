@@ -1,7 +1,7 @@
 import type { CoachRequest } from "../../src/coach/request";
 import { locale, t } from "../shared/i18n";
-import type { Settings } from "../shared/settings";
-import { listModels, phraseDirect, type DirectMode } from "./directLlm";
+import { usedInRace, type Settings } from "../shared/settings";
+import { listModels, phraseDebrief, phraseLive, type DirectMode } from "./directLlm";
 import { checkServer } from "./serverCheck";
 
 /** Message shown for a failure of the rider's own model. */
@@ -40,6 +40,7 @@ function failureMessage(error: string, mode: DirectMode): string {
 /**
  * Checks whoever phrases the coach's answers: the Borduro server, or the rider's own model,
  * which answers a sample question so the rider sees the latency and the tone.
+ * It is waited for as long as it will be in use: as in a race, unless it only answers outside one.
  */
 export async function checkCoach(settings: Settings): Promise<{ ok: boolean; message: string; models?: string[] }> {
   // Nobody to ask: the button that tests is not shown.
@@ -51,7 +52,8 @@ export async function checkCoach(settings: Settings): Promise<{ ok: boolean; mes
     facts: { balancePercent: 64, cp: 250, profileLikelyLow: false },
     language: settings.language,
   };
-  const [result, listed] = await Promise.all([phraseDirect(sample, mode, settings), listModels(mode, settings)]);
+  const answer = usedInRace(mode) ? phraseLive(sample, mode, settings) : phraseDebrief(sample, mode, settings);
+  const [result, listed] = await Promise.all([answer, listModels(mode, settings)]);
   const models = listed.models.length > 0 ? listed.models : undefined;
   if (!result.text) return { ok: false, message: failureMessage(result.error ?? "", mode), ...(models && { models }) };
   return {

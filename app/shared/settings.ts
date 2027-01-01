@@ -22,6 +22,18 @@ export type ThemeMode = "system" | "light" | "dark";
 export type AiMode = "none" | "server" | "anthropic" | "grok" | "openai" | "local";
 export const AI_MODES: readonly AiMode[] = ["none", "server", "anthropic", "grok", "openai", "local"];
 
+/**
+ * The modes that answer during a race. Grok is not one of them: it always reasons first, and its first words come
+ * after 13.5 s (median), far longer than a rider can wait. It is used outside a race only.
+ */
+const RACE_MODES = ["server", "anthropic", "openai", "local"] as const satisfies readonly AiMode[];
+export type RaceMode = (typeof RACE_MODES)[number];
+/** The rider's own models that answer during a race. */
+export type LiveAiMode = Exclude<RaceMode, "server">;
+
+/** Whether this mode answers during a race; when not, the computed text is the answer, as without an AI. */
+export const usedInRace = (mode: AiMode): mode is RaceMode => (RACE_MODES as readonly AiMode[]).includes(mode);
+
 /** Shown instead of a saved API key or access token: they never go back to the interface. */
 export const SAVED_KEY_MASK = "••••••••";
 

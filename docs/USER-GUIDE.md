@@ -105,7 +105,8 @@ listens for five seconds and says whether it hears you. macOS asks for its permi
 
 The answer computed by the code shows at once. The model's sentence replaces it when it arrives, if it passes the
 checks described in [AI-DESIGN.md](AI-DESIGN.md#limitations). Without a model, or with one that is too slow, you keep
-the computed answer. A rider who says they feel unwell gets one fixed text: stop, and call for help if needed.
+the computed answer. So do you with [Grok](#grok-with-your-api-key), which is not used during a race. A rider who says they
+feel unwell gets one fixed text: stop, and call for help if needed.
 
 ### The coach speaks first
 
@@ -145,7 +146,7 @@ In **Settings → Coach AI**, choose who phrases the answers. The numbers never 
 | **No AI: computed answers** (the default) | Nothing | Nowhere: you see and hear the text the code computes |
 | **Local AI** | [Ollama](https://ollama.com), LM Studio or llama.cpp | Nowhere, as long as the address is this computer's |
 | **Claude, with your API key** | An Anthropic key | Anthropic |
-| **Grok, with your API key** | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
+| **Grok, with your API key** (not used during a race) | A Grok key ([steps](#grok-with-your-api-key)) | xAI |
 | **OpenAI-compatible API** | A key (OpenAI, Mistral, Groq, OpenRouter…) | The provider you choose |
 | **Borduro server** | A server you host ([DEPLOYMENT.md](DEPLOYMENT.md)) | Your server, then Anthropic |
 
@@ -163,19 +164,21 @@ never shown again.
 
 ### Grok, with your API key
 
+**Grok is not used during a race**: you see and hear the computed answers, at once. Grok 4.7 thinks before it answers:
+measured through OpenRouter, its first words came after a median of 13.5 s, and up to 39.3 s. For now, Grok only answers
+the test question below; a use after the ride is planned in a separate issue.
+
 1. Create an API key in the xAI Console ([console.x.ai](https://console.x.ai)).
 2. In **Settings → Coach AI**, under **Who phrases the answers**, choose **Grok, with your API key**, then paste the key.
 3. Optionally, change the **Model**: it is `grok-4.7` by default.
 4. Press **Save and ask a test question**. The test shows the answer or why it failed, and the models available if xAI
-   lists them.
+   lists them. It waits up to 45 s for the first words of Grok.
 
-Your key stays on this computer, encrypted, and only goes to xAI. If Grok cannot be reached or takes too long, you keep
-the computed answer.
+Your key stays on this computer, encrypted, and only goes to xAI.
 
-Run the test before a race. In a real trial through OpenRouter, Grok 4.7 did not start its answer within the app's limit of
-6 s, so the app gave the computed answer. Without that limit, a script graded 97 % of its answers good, with the same
-protocol as the local models; the readers did not read them ([details](COACH-MODELS.md#grok-47-a-hosted-model)). The direct
-address the app uses, `api.x.ai`, was not tested with an xAI key.
+Without a time limit, a script graded 97 % of the answers of Grok 4.7 good, with the same protocol as the local models; the
+readers did not read them ([details](COACH-MODELS.md#grok-47-a-hosted-model)). The direct address the app uses,
+`api.x.ai`, was not tested with an xAI key.
 
 Apart from the coach, a plugin for Grok Build lets you ask Grok about your own `.fit` files. It computes the figures on
 your computer and only reads the files; the figures and the file paths then become part of your conversation with Grok.

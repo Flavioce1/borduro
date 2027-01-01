@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CoachApi } from "../../app/shared/api";
 import { t } from "../../app/shared/i18n";
-import { SAVED_KEY_MASK, type Settings } from "../../app/shared/settings";
+import { AI_MODES, SAVED_KEY_MASK, type Settings } from "../../app/shared/settings";
 import { connectPower, importOf, openApp } from "./app";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -289,5 +289,107 @@ describe("coach AI", () => {
     await app.rider.click(button("Save and ask a test question"));
     expect(await screen.findByText("The model did not answer.")).toBeVisible();
     expect(app.settings.aiMode).toBe("local");
+  });
+
+  it("says that Grok is not used during a race, for Grok only", async () => {
+    const { rider } = await inSettings({ aiMode: "grok" });
+    expect(screen.getByText("Grok is not used during a race: it thinks before it answers, and its first words often take more than 10 seconds. During a race you hear the computed answers.")).toBeVisible();
+    for (const mode of AI_MODES.filter((other) => other !== "grok")) {
+      await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
+      expect(screen.queryByText(/not used during a race/)).toBeNull();
+    }
+  });
+
+  it("says it in French too", async () => {
+    const { rider } = await inSettings({ aiMode: "grok" });
+    await rider.click(screen.getByRole("radio", { name: "Français" }));
+    await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    expect(screen.getByText("Grok n’est pas utilisé pendant une course : il réfléchit avant de répondre, et ses premiers mots arrivent souvent après plus de 10 secondes. En course, tu entends les réponses calculées.")).toBeVisible();
+  });
+});
+
+describe("test of the coach AI, while it waits", () => {
+  const ASKING = "Asking the model a sample question…";
+  const THINKING = /^The model is thinking/;
+  const CLOUD = "https://api.example/v1";
+  const LOCAL = "http://127.0.0.1:11434/v1";
+  const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
+  /** A test started on a clock moved by hand, which ends when `answer` is called. */
+  async function startTest(aiMode: Settings["aiMode"], saved: Partial<Settings> = {}, french = false) {
+    let end: (result: Awaited<ReturnType<CoachApi["checkCoach"]>>) => void = () => undefined;
+    const checkCoach = vi.fn<CoachApi["checkCoach"]>(() => new Promise((resolve) => { end = resolve; }));
+    const { rider } = await inSettings({ ...saved, aiMode }, { checkCoach });
+    if (french) {
+      await rider.click(screen.getByRole("radio", { name: "Français" }));
+      await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    }
+    vi.useFakeTimers();
+    fireEvent.click(button(aiMode === "server" ? t("Save and test") : t("Save and ask a test question")));
+    await pass(0);
+    expect(checkCoach).toHaveBeenCalledOnce();
+    return (message: string) => act(async () => end({ ok: true, message }));
+  }
+
+  it.each([
+    ["grok", {}, 45],
+    ["local", { localBaseUrl: LOCAL }, 20],
+    ["openai", { openaiBaseUrl: LOCAL }, 20],
+  ] as const)("says that the model is thinking, and for how long at most: %s, %o", async (aiMode, saved, seconds) => {
+    const answer = await startTest(aiMode, saved);
+    await pass(5900);
+    expect(screen.getByText(ASKING)).toBeVisible();
+    await pass(100);
+    expect(screen.getByText(`The model is thinking… This can take up to ${seconds} s.`)).toHaveAttribute("role", "status");
+    expect(screen.queryByText(ASKING)).toBeNull();
+    await answer("The model answered.");
+    expect(screen.getByText("The model answered.")).toBeVisible();
+    expect(screen.queryByText(THINKING)).toBeNull();
+  });
+
+  it.each([
+    ["anthropic", {}],
+    ["openai", { openaiBaseUrl: CLOUD }],
+    ["local", { localBaseUrl: CLOUD }],
+  ] as const)("does not say it of a cloud model, given up sooner: %s, %o", async (aiMode, saved) => {
+    await startTest(aiMode, saved);
+    await pass(10_000);
+    expect(screen.getByText(ASKING)).toBeVisible();
+    expect(screen.queryByText(THINKING)).toBeNull();
+  });
+
+  it("says it in French too", async () => {
+    await startTest("grok", {}, true);
+    await pass(6000);
+    expect(screen.getByText("Le modèle réfléchit… Cela peut prendre jusqu’à 45 s.")).toBeVisible();
+  });
+
+  it("keeps an answer that came sooner", async () => {
+    const answer = await startTest("grok");
+    await pass(2000);
+    await answer("The model answered.");
+    await pass(10_000);
+    expect(screen.getByText("The model answered.")).toBeVisible();
+  });
+
+  it("says nothing more once another AI is chosen", async () => {
+    await startTest("grok");
+    fireEvent.change(screen.getByRole("combobox", { name: "Who phrases the answers" }), { target: { value: "local" } });
+    await pass(10_000);
+    expect(screen.queryByText(THINKING)).toBeNull();
+  });
+
+  it("does not speak of a model for the Borduro server", async () => {
+    await startTest("server");
+    await pass(10_000);
+    expect(screen.getByText("Testing the server…")).toBeVisible();
+  });
+
+  it("leaves no timer behind when the screen closes", async () => {
+    await startTest("grok");
+    const before = vi.getTimerCount();
+    cleanup();
+    expect(vi.getTimerCount()).toBeLessThan(before);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

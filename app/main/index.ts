@@ -2,7 +2,6 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, i
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { validateCoachRequest } from "../../src/coach/request";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { BackupMessage, CourseMessage, DemoRide, FitImportResult, GameProgressMessage, PendingRace, ProfileMessage, RaceJournal, RestoreMessage, SetupStatus, StravaStatusMessage, WindowMode, ZwiftRouteInfo } from "../shared/api";
 import { withoutKeyMasks, type Settings } from "../shared/settings";
@@ -10,8 +9,7 @@ import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, 
 import { BACKUP_EXTENSION, BackupError, restoreBackup, writeBackup } from "./backup";
 import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
 import { checkCoach } from "./coachCheck";
-import { phrase } from "./coachClient";
-import { listModels, phraseDirect } from "./directLlm";
+import { listModels } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
 import { fileProblem } from "./fileProblem";
 import { importFitFiles, renameImportedFits } from "./fitImport";
@@ -19,6 +17,7 @@ import { computeProfile, isRefused, listGameRides, listImportedRides, listRides,
 import { alwaysOnTopLevel, appMenu, zwiftFolders, type ZwiftFolders } from "./platform";
 import { createRacePowerBlocker } from "./powerSave";
 import { deleteRace, flushRaces, hasPendingRaces, listRaces, raceRecords, removeUnfinishedWrites, saveRace } from "./raceJournal";
+import { phraseInRace } from "./racePhrase";
 import { imageFileName, pngBytes } from "./shareImage";
 import { RaceWindow } from "./raceWindow";
 import { removeScreenReaderFolder } from "./screenReaderFolder";
@@ -408,21 +407,15 @@ ipcMain.handle("demo:ride", async (): Promise<DemoRide | null> => {
   const speed = Number(process.env.COACH_DEMO_SPEED);
   return { file: newest.file, samples: await loadRide(ridesDir(), newest.file), speed: speed > 0 ? speed : 10 };
 });
-// Validate the request here too: only valid facts leave the computer.
 ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const settings = getSettingsStore().get();
-  // Without an AI, the race window keeps the computed answer and does not ask: nothing may leave from here either.
-  if (settings.aiMode === "none") return { error: "No AI", ms: 0 };
-  const valid = validateCoachRequest(request);
   const onDelta =
     requestId && win
       ? (text: string) => {
           if (!win.isDestroyed()) win.webContents.send("coach:delta", { requestId, text });
         }
       : undefined;
-  // The Borduro server, or the rider's own model (API key or local model).
-  return settings.aiMode === "server" ? phrase(valid, settings, onDelta) : phraseDirect(valid, settings.aiMode, settings, onDelta);
+  return phraseInRace(request, getSettingsStore().get(), onDelta);
 });
 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.

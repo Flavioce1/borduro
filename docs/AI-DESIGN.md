@@ -409,7 +409,7 @@ The rider chooses who phrases the answers, in Settings and in the first-launch s
 | No AI (the default) | Nowhere: the instant answer (step 6) is the answer, and no call is made | None |
 | Borduro server | The coach server, which calls Claude | On the server only |
 | Claude, own key | Anthropic's Messages API, streamed | Rider's, encrypted with the system keychain |
-| Grok, own key | The Grok API (`https://api.x.ai/v1`), streamed | Rider's, encrypted |
+| Grok, own key (not used during a race) | The Grok API (`https://api.x.ai/v1`), streamed | Rider's, encrypted |
 | OpenAI-compatible | Any `/chat/completions` API (OpenAI, Mistral, Groq, OpenRouter…), streamed | Rider's, encrypted |
 | Local AI | Ollama, LM Studio or llama.cpp on `127.0.0.1` | None; nothing leaves the computer |
 
@@ -419,6 +419,24 @@ Reasoning models served locally write their thinking between `<think>` tags: it 
 the rider only hears the answer. The test button asks a sample question, shows the latency and the answer, and
 lists the models the provider offers.
 
+How long the app waits for the rider's own model depends on what the answer is for and on where the model runs, never on
+who provides it ([`app/shared/coachBounds.ts`](../app/shared/coachBounds.ts)):
+
+| Use | Where the model runs | First words | Whole answer |
+| --- | --- | --- | --- |
+| During a race | In the cloud | 6 s | 15 s |
+| During a race | On this computer or the home network | 20 s | 35 s |
+| Outside a race | Anywhere | 45 s | 60 s |
+
+Past either limit during a race, the rider keeps the computed answer. The test button waits as long as in a race, except
+for Grok, which gets the limits outside a race.
+
+Grok is not used during a race: nothing is sent to it, and the rider gets the computed answer at once, as without an AI,
+with no error. Grok 4.7 reasons before it answers:
+[measured through OpenRouter](COACH-MODELS.md#grok-47-a-hosted-model), its first words came after a median of 13.5 s, and
+up to 39.3 s, which the 45 s cover. The rule holds for the whole mode, whatever the name of the model. Today only the test
+button calls Grok; a use after the ride is planned in a separate issue.
+
 Grok goes through the same `/chat/completions` client as the OpenAI-compatible APIs
 ([`app/main/directLlm.ts`](../app/main/directLlm.ts)), but its address is a constant, as for Claude: it cannot be
 edited, and a redirect is refused, so neither the key nor the facts go elsewhere. A question sends the key, the name of
@@ -426,7 +444,7 @@ the model (`grok-4.7` by default), the system prompt and the validated facts, wi
 The test button also asks for the list of models, with the key alone.
 
 This client was tried for real through OpenRouter, in the OpenAI-compatible mode: with Grok 4.7 it stopped at its limit of
-6 s for the first words, and the app then falls back to the computed answer. Measured by the script without that limit, with
+6 s for the first words, which is still the limit of that mode during a race. Measured by the script without that limit, with
 the same protocol as the local models, Grok 4.7 gets 97 % of good answers; the readers did not read them
 ([COACH-MODELS.md](COACH-MODELS.md#grok-47-a-hosted-model)). The direct address, `https://api.x.ai/v1`, was not tested with
 an xAI key.
