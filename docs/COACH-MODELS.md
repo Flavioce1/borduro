@@ -1,9 +1,10 @@
 # Which small model for the coach?
 
 Borduro can phrase the coach's answers with a model that runs on the rider's own computer. Fourteen free models of 1 to
-8 billion parameters answered the same questions, in December 2026. Three hosted models, Grok 4.7, Grok 4.20 and
-Grok 4.3, answered them on 1 January 2027, and were graded by the script only. This page says what came out, how it was
-measured, and what it does not prove.
+8 billion parameters answered the same questions, in December 2026. Nine hosted models answered them on 1 January 2027,
+and were graded by the script only: Grok 4.7, Grok 4.20, Grok 4.3, Claude Haiku 5.5, GPT-6 Luna, Gemini 3.5 Flash-Lite,
+Mistral 5 Flash, DeepSeek V4.1 Flash and Qwen4 35B-A3B. This page says what came out, how it was measured, and what it
+does not prove.
 
 ## The short answer
 
@@ -24,6 +25,12 @@ measured, and what it does not prove.
 - **Grok 4.20 and Grok 4.3, also hosted, are fast enough but not good enough.** All their answers start within 6 s, but
   the script calls only 58 % of them good for Grok 4.3 and 50 % for Grok 4.20, under the 80 % set before the measurement.
   Neither is fit for the in-race coach today. [How they were measured](#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough).
+- **Of six other fast hosted models, two meet that same rule, for the script only**: Gemini 3.5 Flash-Lite, with 82 % of
+  good answers, and GPT-6 Luna, with 80 %, just at the bar. Mistral 5 Flash, DeepSeek V4.1 Flash, Qwen4 35B-A3B and Claude
+  Haiku 5.5 do not. The readers did not read any of these answers. For the script, Gemini 3.5 Flash-Lite has 6 % wrong
+  answers, more than the computed answers (0 %); GPT-6 Luna has none, but 13 % clumsy ones. The 4 % of computed answers
+  holding something false, given in the README, comes from reading them one by one, a different grading.
+  [How they were measured](#six-other-fast-hosted-models-two-that-meet-the-rule).
 
 The readers are two passes of a large language model that did not know which model had answered. No person graded the
 answers.
@@ -78,14 +85,20 @@ given to the other.
 
 49 situations asked three times, 147 answers per model, in percent. The script is
 [`check.ts`](../scripts/coach-eval/check.ts): [EVALUATION.md](EVALUATION.md#3-the-words-of-the-model) explains each
-grade. The chart shows the local models only. The table adds Grok 4.7, Grok 4.20 and Grok
-4.3, which are hosted and were graded by the script only.
+grade. The chart shows the local models only. The table adds the nine hosted models,
+which were graded by the script only.
 
 | Model | Good | 95 % interval | Clumsy | Misses the point | Wrong | Blocked | English | French | File | Licence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Grok 4.7 (hosted, script only) | **97** | 94 to 100 | 0 | 3 | 0 | 0 | 96 | 99 | | Hosted API |
+| Gemini 3.5 Flash-Lite (hosted, script only) | **82** | 73 to 90 | 3 | 6 | 6 | 2 | 81 | 83 | | Hosted API |
+| GPT-6 Luna (hosted, script only) | **80** | 71 to 88 | 13 | 3 | 0 | 3 | 79 | 82 | | Hosted API |
+| Mistral 5 Flash (hosted, script only) | **75** | 66 to 83 | 0 | 3 | 0 | 22 | 85 | 64 | | Hosted API |
+| DeepSeek V4.1 Flash (hosted, script only) | **63** | 52 to 74 | 31 | 0 | 1 | 5 | 77 | 49 | | Hosted API |
+| Qwen4 35B-A3B (hosted, script only) | **59** | 49 to 68 | 24 | 5 | 2 | 10 | 57 | 60 | | Hosted API |
 | Grok 4.3 (hosted, script only) | **58** | 46 to 70 | 22 | 12 | 1 | 7 | 67 | 49 | | Hosted API |
 | Grok 4.20 (hosted, script only) | **50** | 39 to 62 | 25 | 6 | 3 | 16 | 45 | 56 | | Hosted API |
+| Claude Haiku 5.5 (hosted, script only) | **19** | 12 to 28 | 70 | 2 | 3 | 5 | 19 | 19 | | Hosted API |
 | Grok 5 (hosted) | — | — | — | — | — | — | — | — | — | — |
 | Qwen2.5 3B | **57** | 45 to 69 | 12 | 21 | 2 | 8 | 71 | 43 | 2.1 GB | Research only |
 | Gemma 4 E2B | **46** | 33 to 59 | 9 | 24 | 1 | 20 | 32 | 61 | 3.1 GB | Apache 2.0 |
@@ -316,6 +329,79 @@ provider restricted to xAI and no fallback. The answers files
   4.3 and 0.104 USD for Grok 4.20, with 148 requests each, 147 for the measurement and 1 pilot. Nothing was reduced or
   skipped.
 
+### Six other fast hosted models, two that meet the rule
+
+Measured on 1 January 2027 through [OpenRouter](https://openrouter.ai), with no restriction on the provider that serves
+each model. The answers files record the settings:
+[Claude Haiku 5.5](../scripts/coach-eval/results/answers/claude-haiku-5.5-openrouter.json),
+[GPT-6 Luna](../scripts/coach-eval/results/answers/gpt-6-luna-openrouter.json),
+[Gemini 3.5 Flash-Lite](../scripts/coach-eval/results/answers/gemini-3.5-flash-lite-openrouter.json),
+[Mistral 5 Flash](../scripts/coach-eval/results/answers/mistral-5-flash-openrouter.json),
+[DeepSeek V4.1 Flash](../scripts/coach-eval/results/answers/deepseek-v4.1-flash-1214-openrouter.json) and
+[Qwen4 35B-A3B](../scripts/coach-eval/results/answers/qwen4-35b-a3b-openrouter.json).
+
+- **Same request as the Grok models and the local models**: the same path (`askLocal`), the app's prompt, temperature 0.3,
+  seeds 1 to 3, at most 400 tokens, streamed, and none of the app's time limits. 147 answers per model.
+- **Reasoning.** Each model got the lowest effort OpenRouter lists for it:
+
+  | Model | Name on OpenRouter | `reasoning_effort` | Reasoning, for OpenRouter |
+  | --- | --- | --- | --- |
+  | Claude Haiku 5.5 | `anthropic/claude-haiku-5.5` | `none` | Not mandatory |
+  | GPT-6 Luna | `openai/gpt-6-luna` | `none` | Not mandatory |
+  | DeepSeek V4.1 Flash | `deepseek/deepseek-v4.1-flash-1214` | `none` | Not mandatory |
+  | Qwen4 35B-A3B | `qwen/qwen4-35b-a3b` | `none` | Not mandatory |
+  | Gemini 3.5 Flash-Lite | `google/gemini-3.5-flash-lite` | `minimal` | Mandatory |
+  | Mistral 5 Flash | `mistralai/mistral-5-flash` | `low` | Mandatory |
+
+  The answers files keep no count of reasoning tokens, so it is not proven directly that reasoning was off where "none" was
+  sent. No answer held reasoning tags.
+- **Time, through the network and with no time limit.** Percentiles are nearest-rank, over the answers that have visible
+  text. "Within 6 s" counts out of all 147 answers, and an answer with no visible text does not count as within 6 s:
+
+  | Model | First words, median | 90th percentile | 95th percentile | Longest | Within 6 s | Whole answer, median |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Qwen4 35B-A3B | 0.48 s | 0.81 s | 0.84 s | 1.84 s | 147 of 147 | 0.65 s |
+  | DeepSeek V4.1 Flash | 0.49 s | 0.80 s | 0.89 s | 10.18 s | 146 of 147 | 0.76 s |
+  | Claude Haiku 5.5 | 0.59 s | 0.67 s | 0.70 s | 1.10 s | 147 of 147 | 1.04 s |
+  | GPT-6 Luna | 0.64 s | 0.88 s | 1.01 s | 1.41 s | 147 of 147 | 0.90 s |
+  | Gemini 3.5 Flash-Lite | 0.69 s | 0.87 s | 0.97 s | 1.27 s | 147 of 147 | 0.87 s |
+  | Mistral 5 Flash | 1.92 s | 2.79 s | 3.08 s | 3.70 s | 115 of 147 | 2.21 s |
+
+- **Mistral 5 Flash, empty answers.** 32 of its 147 answers came back with no visible text, and the script grades them
+  blocked. Why is not known: the answers file keeps no raw stream. They are saved with first words at 0 ms, so
+  `compare.ts`, which counts them, gives a median of 1.8 s instead of 1.92 s.
+- **Quality, for the script:**
+
+  | Model | Good | 95 % interval | Clumsy | Wrong | Blocked | No invented number |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Gemini 3.5 Flash-Lite | 82 % | 73 to 90 | 3 % | 6 % | 2 % | 98 % |
+  | GPT-6 Luna | 80 % | 71 to 88 | 13 % | 0 % | 3 % | 97 % |
+  | Mistral 5 Flash | 75 % | 66 to 83 | 0 % | 0 % | 22 % | 100 % |
+  | DeepSeek V4.1 Flash | 63 % | 52 to 74 | 31 % | 1 % | 5 % | 95 % |
+  | Qwen4 35B-A3B | 59 % | 49 to 68 | 24 % | 2 % | 10 % | 90 % |
+  | Claude Haiku 5.5 | 19 % | 12 to 28 | 70 % | 3 % | 5 % | 95 % |
+
+  Claude Haiku 5.5 is mostly too long: only 35 % of its answers have at most 35 words.
+- **The rule, the one set before the measurement of Grok 4.3 and Grok 4.20.** At least 95 % of the answers start within
+  6 s, and the script calls at least 80 % of them good:
+
+  | Model | Starts within 6 s | Good | Meets the rule |
+  | --- | --- | --- | --- |
+  | Gemini 3.5 Flash-Lite | 147 of 147 | 82 % | **Yes** |
+  | GPT-6 Luna | 147 of 147 | 80 % | **Yes**, just at the bar |
+  | Mistral 5 Flash | 115 of 147 (78 %) | 75 % | No, on both |
+  | DeepSeek V4.1 Flash | 146 of 147 | 63 % | No, on quality |
+  | Qwen4 35B-A3B | 147 of 147 | 59 % | No, on quality |
+  | Claude Haiku 5.5 | 147 of 147 | 19 % | No, on quality |
+
+  The intervals of the two models that meet it go below 80 %: with other situations, either could miss the bar.
+- **Script only.** The two readers did not read these answers, and the script was
+  [too kind](#what-this-taught-about-judging-a-model) to the local models. Meeting the rule is not proof that a model is
+  good enough for a race.
+- **Cost.** The OpenRouter usage counter went from 1.3277 to 1.4733 USD, that is 0.1456 USD: 0.0030 USD for a pilot of 18
+  requests, 3 per model, and the rest for the 147 requests of each model. Mistral 5 Flash cost 0.0476 USD, Gemini 3.5
+  Flash-Lite 0.0443, Claude Haiku 5.5 0.0221, GPT-6 Luna 0.0135, DeepSeek V4.1 Flash 0.0099 and Qwen4 35B-A3B 0.0053.
+
 ## What it does not prove
 
 - **No person graded anything**, and no rider heard these answers in a race. One of the two passes had also seen the
@@ -327,8 +413,11 @@ provider restricted to xAI and no fallback. The answers files
   and from 25 to 29 % for Llama 3.2 3B.
 - **One prompt for all.** Another wording could suit another model better.
 - **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
-- **Grok 4.7, Grok 4.20 and Grok 4.3 are the only cloud models measured**, by the script only and through OpenRouter. The
-  model of the server and the other cloud models were not measured, and nothing here speaks about them.
+- **Nine cloud models were measured, by the script only and through OpenRouter**: Grok 4.7, Grok 4.20, Grok 4.3, Claude
+  Haiku 5.5, GPT-6 Luna, Gemini 3.5 Flash-Lite, Mistral 5 Flash, DeepSeek V4.1 Flash and Qwen4 35B-A3B. The default model
+  of the server and the other cloud models were not measured, and nothing here speaks about them.
+- **Meeting the rule for the script does not make Gemini 3.5 Flash-Lite or GPT-6 Luna safe in a race**: nobody has read
+  their answers.
 - **Grok 4.7's 97 % is not what a rider hears.** For now the app uses its Grok setting only for the test in the
   Settings: during a race the rider hears the computed answers. The direct xAI address was not tested with an xAI key.
 - **Local speed was measured on six models only**, on a cloud machine that says little about a Mac or a gaming PC, and without a
@@ -355,6 +444,19 @@ situations to OpenRouter and xAI, and **each run is billed to the key**. `--key-
 OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model x-ai/grok-4.7 --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"low","provider":{"only":["xai"],"allow_fallbacks":false,"sort":"price"}}' --out answers/grok.json
 OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model x-ai/grok-4.3 --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"none","provider":{"only":["xai"],"allow_fallbacks":false,"sort":"price"}}' --out answers/grok-4.3.json
 OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model x-ai/grok-4.20 --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":null,"reasoning":{"enabled":false},"provider":{"only":["xai"],"allow_fallbacks":false,"sort":"price"}}' --out answers/grok-4.20.json
+```
+
+These repeat the measurements of Claude Haiku 5.5, GPT-6 Luna, Gemini 3.5 Flash-Lite, Mistral 5 Flash, DeepSeek V4.1 Flash
+and Qwen4 35B-A3B, in this order. They send the made-up situations to OpenRouter and to the provider it chooses, and **each
+run is billed to the key** too.
+
+```sh
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model anthropic/claude-haiku-5.5 --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"none"}' --out answers/claude-haiku-5.5.json
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model openai/gpt-6-luna --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"none"}' --out answers/gpt-6-luna.json
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model google/gemini-3.5-flash-lite --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"minimal"}' --out answers/gemini-3.5-flash-lite.json
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model mistralai/mistral-5-flash --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"low"}' --out answers/mistral-5-flash.json
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model deepseek/deepseek-v4.1-flash-1214 --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"none"}' --out answers/deepseek-v4.1-flash-1214.json
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model qwen/qwen4-35b-a3b --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"none"}' --out answers/qwen4-35b-a3b.json
 ```
 
 The [saved answers](../scripts/coach-eval/results) are in the repository. A change to the checks applies to all of them
