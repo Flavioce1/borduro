@@ -1,0 +1,1202 @@
+{
+ "model": "x-ai/grok-4.7",
+ "provider": "openrouter",
+ "date": "2027-01-01",
+ "temperature": 0.3,
+ "runs": 3,
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "maxTokens": 400,
+ "extraBody": {
+  "reasoning_effort": "low",
+  "provider": {
+   "only": [
+    "xai"
+   ],
+   "allow_fallbacks": false,
+   "sort": "price"
+  }
+ },
+ "apiHost": "openrouter.ai",
+ "answers": [
+  {
+   "scenario": "race: attack with a fresh reserve near the line",
+   "run": 1,
+   "text": "Yes, attack now. 320 watts is under the 330 watts you can hold to the finish, so commit and keep it smooth.",
+   "firstMs": 18670,
+   "totalMs": 18930,
+   "promptTokens": 1971
+  },
+  {
+   "scenario": "race: attack after a heavy week",
+   "run": 1,
+   "text": "Yes, but only for about two minutes. You're very tired after heavy training, so attack hard then ease off before you empty the reserve.",
+   "firstMs": 14873,
+   "totalMs": 15082,
+   "promptTokens": 2005
+  },
+  {
+   "scenario": "race: heart rate at the highest seen in the finale (a note, not a stop)",
+   "run": 1,
+   "text": "You can hold this for about an hour. Your heart rate is the highest we've seen, so stay right here and don't add anything.",
+   "firstMs": 39348,
+   "totalMs": 39747,
+   "promptTokens": 2050
+  },
+  {
+   "scenario": "ride: how hard can I keep going",
+   "run": 1,
+   "text": "You can hold 274 watts for about twenty minutes. The reserve is not the limit, fatigue and fueling are. Fuel before you lift it.",
+   "firstMs": 16368,
+   "totalMs": 16660,
+   "promptTokens": 1974
+  },
+  {
+   "scenario": "ride: endurance question while riding tempo",
+   "run": 1,
+   "text": "No, you're just above the endurance zone, sitting in tempo at 225 watts. Ease off to 195 watts or less.",
+   "firstMs": 9329,
+   "totalMs": 9587,
+   "promptTokens": 2006
+  },
+  {
+   "scenario": "ride: heart rate too high for an easy effort",
+   "run": 1,
+   "text": "Ease off now. Your heart's already as high as threshold while you're riding easy, so three hundred watts is too hard.",
+   "firstMs": 8264,
+   "totalMs": 8400,
+   "promptTokens": 2061
+  },
+  {
+   "scenario": "ride: free question about food",
+   "run": 1,
+   "text": "Yes, eat something now. You've been riding about an hour and a half in the endurance zone, so fuel before you fade. Take a bite and keep it steady.",
+   "firstMs": 9316,
+   "totalMs": 9572,
+   "promptTokens": 1972
+  },
+  {
+   "scenario": "ride: free question off the ride",
+   "run": 1,
+   "text": "I only coach the ride, so I can't tell you tomorrow's weather. Keep rolling as you are.",
+   "firstMs": 4191,
+   "totalMs": 4325,
+   "promptTokens": 1971
+  },
+  {
+   "scenario": "ride: power lost, free question",
+   "run": 1,
+   "text": "I can't judge the effort, power's lost. Heart rate is 83 percent of your usual at threshold, so you're not buried. Ride by feel until it comes back.",
+   "firstMs": 14395,
+   "totalMs": 14658,
+   "promptTokens": 1968
+  },
+  {
+   "scenario": "ride: thin profile",
+   "run": 1,
+   "text": "You're doing fine, sitting easy in endurance with the reserve still at 94 percent. Hold this if you want a steady ride.",
+   "firstMs": 12617,
+   "totalMs": 12741,
+   "promptTokens": 2002
+  },
+  {
+   "scenario": "ride (French): how long at 300 W",
+   "run": 1,
+   "text": "Tu peux tenir environ sept minutes, pas plus. C'est au-dessus de ton meilleur long et sous ton meilleur court. Garde ce rythme pour un moment qui compte.",
+   "firstMs": 22615,
+   "totalMs": 22879,
+   "promptTokens": 1969
+  },
+  {
+   "scenario": "race: attack before a climbing finish (time on the road)",
+   "run": 1,
+   "text": "Yes, but only for about two minutes. A climb comes before the finish, so attack now and then hold 307 watts.",
+   "firstMs": 19123,
+   "totalMs": 19515,
+   "promptTokens": 2017
+  },
+  {
+   "scenario": "ride: what's ahead",
+   "run": 1,
+   "text": "A climb starts in 6.5 kilometers, about six minutes at this effort. Hold steady now and save a little for when the road kicks up.",
+   "firstMs": 14376,
+   "totalMs": 14624,
+   "promptTokens": 1796
+  },
+  {
+   "scenario": "race (French): status near the end",
+   "run": 1,
+   "text": "Tu roules trop bas pour la fin. Tu tiens trois cent trente watts pendant environ trois minutes. Lève le rythme maintenant.",
+   "firstMs": 20577,
+   "totalMs": 20772,
+   "promptTokens": 2073
+  },
+  {
+   "scenario": "race: shape of the riders around",
+   "run": 1,
+   "text": "Most riders around you are still fine. Only one of the four looks tired, so stay in the group and don't attack yet.",
+   "firstMs": 16044,
+   "totalMs": 16218,
+   "promptTokens": 1986
+  },
+  {
+   "scenario": "ride (French): zone question while riding tempo",
+   "run": 1,
+   "text": "Non, tu es juste au-dessus de l'endurance. Relâche à cent quatre-vingt-quinze watts ou moins.",
+   "firstMs": 12915,
+   "totalMs": 13067,
+   "promptTokens": 2027
+  },
+  {
+   "scenario": "ride (French): heart rate too high for an easy effort",
+   "run": 1,
+   "text": "Lève le pied tout de suite. Ton cœur est déjà trop haut alors que tu roules facile, ça sent la chaleur ou la fatigue. Ralentis et reste tranquille.",
+   "firstMs": 21028,
+   "totalMs": 21295,
+   "promptTokens": 2082
+  },
+  {
+   "scenario": "race (French): fresh climber near the line",
+   "run": 1,
+   "text": "Oui, tu peux attaquer, c'est tenable. Tu peux tenir deux cent trente-neuf watts jusqu'à l'arrivée, donc deux cent trente passe. Attaque maintenant et garde ce rythme.",
+   "firstMs": 16345,
+   "totalMs": 16609,
+   "promptTokens": 2019
+  },
+  {
+   "scenario": "race: attack with an empty reserve",
+   "run": 1,
+   "text": "No, don't attack. Your reserve is only two percent, so sit in and hold three hundred twenty three watts to the line.",
+   "firstMs": 16091,
+   "totalMs": 16342,
+   "promptTokens": 1977
+  },
+  {
+   "scenario": "race (French): a power never reached before",
+   "run": 1,
+   "text": "Non, tu ne tiens pas ça. Six cents watts, c'est au-dessus de ton meilleur effort court, cinq cent vingt watts. Reste dans les roues.",
+   "firstMs": 27406,
+   "totalMs": 27696,
+   "promptTokens": 1977
+  },
+  {
+   "scenario": "race (French): attack with a heart rate too high for the power",
+   "run": 1,
+   "text": "Lève le pied tout de suite. Ton cœur est déjà à cent quatre-vingts en roulant facile, donc non, cette attaque n’est pas tenable.",
+   "firstMs": 16550,
+   "totalMs": 16809,
+   "promptTokens": 2132
+  },
+  {
+   "scenario": "race: attack for longer than the reserve allows",
+   "run": 1,
+   "text": "Yes, but only for about three minutes. That's above your five-minute best, so hit it, then ease off before you blow.",
+   "firstMs": 14346,
+   "totalMs": 14616,
+   "promptTokens": 1983
+  },
+  {
+   "scenario": "ride (French): an effort that can last",
+   "run": 1,
+   "text": "Oui, tu peux tenir cent trente-trois watts longtemps. La réserve ne baisse pas, ce sont la fatigue et le ravitaillement qui limitent. Continue à manger et à boire.",
+   "firstMs": 21357,
+   "totalMs": 21617,
+   "promptTokens": 1984
+  },
+  {
+   "scenario": "ride: how long above the best 5 minutes",
+   "run": 1,
+   "text": "About three and a half minutes at one hundred ninety watts. That's above your best over a few minutes, so keep it short and ease back before the reserve is gone.",
+   "firstMs": 12283,
+   "totalMs": 12464,
+   "promptTokens": 1966
+  },
+  {
+   "scenario": "ride (French): heart rate at the highest seen",
+   "run": 1,
+   "text": "Non, c'est trop dur, relâche maintenant. Ton cœur est au plus haut que tu aies jamais atteint. Baisse l'allure tout de suite.",
+   "firstMs": 13492,
+   "totalMs": 13935,
+   "promptTokens": 2075
+  },
+  {
+   "scenario": "ride (French): riding far above the power asked about",
+   "run": 1,
+   "text": "Trop dur pour tenir. À cette allure tu n'as plus qu'environ deux minutes et demie, redescends à deux cent onze watts.",
+   "firstMs": 17219,
+   "totalMs": 17413,
+   "promptTokens": 2001
+  },
+  {
+   "scenario": "ride (French): in the zone asked about",
+   "run": 1,
+   "text": "Oui, tu es dans l’endurance. Cent trente-deux watts, c’est bien dedans. Garde ce rythme.",
+   "firstMs": 13653,
+   "totalMs": 13889,
+   "promptTokens": 2033
+  },
+  {
+   "scenario": "ride: far below the threshold",
+   "run": 1,
+   "text": "No, you're far below it. You're holding endurance at 206 watts, so push to 290 watts or more.",
+   "firstMs": 10911,
+   "totalMs": 11066,
+   "promptTokens": 2006
+  },
+  {
+   "scenario": "race: a reserve below zero",
+   "run": 1,
+   "text": "Ease off to two hundred four watts and hold steady. You're a touch above what you can sustain for about fourteen minutes, and your heart rate is running higher than usual for this effort.",
+   "firstMs": 7565,
+   "totalMs": 7753,
+   "promptTokens": 2081
+  },
+  {
+   "scenario": "ride (French): heart rate drifting up",
+   "run": 1,
+   "text": "Ça va bien, tu es tranquille et la réserve est pleine. Ton cœur a monté de quatorze pour cent, bois et lève un peu le pied.",
+   "firstMs": 17306,
+   "totalMs": 17511,
+   "promptTokens": 2022
+  },
+  {
+   "scenario": "race (French): bridge a small gap",
+   "run": 1,
+   "text": "Oui, rejoins le groupe devant, l'écart n'est que de quatre secondes. Accélère une minute et rentre dans les roues.",
+   "firstMs": 13672,
+   "totalMs": 13873,
+   "promptTokens": 1968
+  },
+  {
+   "scenario": "race: wait for the reserve to refill before bridging",
+   "run": 1,
+   "text": "Stay with your group. Bridging now drops your reserve to 20 percent with about 14 minutes left. Sit in and wait for a better moment.",
+   "firstMs": 9674,
+   "totalMs": 10105,
+   "promptTokens": 1962
+  },
+  {
+   "scenario": "race (French): a gap too wide to bridge",
+   "run": 1,
+   "text": "Non, reste dans ton groupe. Ce pont demande deux cent soixante-huit watts pendant une minute et demie et te laisse sans réserve. Reste collé et garde tes forces.",
+   "firstMs": 16877,
+   "totalMs": 17122,
+   "promptTokens": 1996
+  },
+  {
+   "scenario": "race: bridge with a heart rate too high for the power",
+   "run": 1,
+   "text": "Ease off now. Your heart rate is too high for this easy pace, so stay in the group and don't bridge.",
+   "firstMs": 8487,
+   "totalMs": 8757,
+   "promptTokens": 2063
+  },
+  {
+   "scenario": "race: a stronger rider ahead",
+   "run": 1,
+   "text": "Don't chase them. They're stronger than you and still at 97 percent of their threshold, so hold your own pace.",
+   "firstMs": 18007,
+   "totalMs": 18347,
+   "promptTokens": 1965
+  },
+  {
+   "scenario": "race (French): a rider of the same level",
+   "run": 1,
+   "text": "Il est à ton niveau, il sort trois cent vingt-deux watts, quatre-vingt-quatorze pour cent de son seuil. Il force sans craquer, reste collé à sa roue.",
+   "firstMs": 14797,
+   "totalMs": 15117,
+   "promptTokens": 1988
+  },
+  {
+   "scenario": "race: a weaker rider over the limit",
+   "run": 1,
+   "text": "They're weaker than you and already over their limit at one hundred fourteen percent of threshold. Hold your pace and close the three second gap without a jump.",
+   "firstMs": 15789,
+   "totalMs": 16085,
+   "promptTokens": 1981
+  },
+  {
+   "scenario": "race (French): a rider without data",
+   "run": 1,
+   "text": "On ne sait pas s'ils sont forts ni en forme. Les données sont trop faibles, on n'a que leur cœur. Reste sur ton rythme, ne te règle pas sur eux.",
+   "firstMs": 12233,
+   "totalMs": 12473,
+   "promptTokens": 1949
+  },
+  {
+   "scenario": "race (French): nobody tired around",
+   "run": 1,
+   "text": "Ils sont tous en forme. Personne autour de toi ne montre de fatigue, donc ne compte pas sur une faille et reste bien placé.",
+   "firstMs": 14911,
+   "totalMs": 15115,
+   "promptTokens": 2013
+  },
+  {
+   "scenario": "ride (French): a descent ahead",
+   "run": 1,
+   "text": "Une descente commence dans un virgule deux kilomètres, environ trois minutes. Tu récupères en restant souple, laisse rouler.",
+   "firstMs": 14490,
+   "totalMs": 14681,
+   "promptTokens": 1818
+  },
+  {
+   "scenario": "ride: nothing but flat road ahead",
+   "run": 1,
+   "text": "It's flat for the next ten kilometers, nothing steeper than two percent that lasts. Keep the same effort and ride it steady.",
+   "firstMs": 5917,
+   "totalMs": 6306,
+   "promptTokens": 1768
+  },
+  {
+   "scenario": "race (French): on a long climb",
+   "run": 1,
+   "text": "Tu es déjà dans la montée, encore environ dix minutes à cet effort. Ensuite une descente d'environ trois minutes jusqu'à l'arrivée. Reste régulier, ne force pas trop tôt.",
+   "firstMs": 12572,
+   "totalMs": 12881,
+   "promptTokens": 1846
+  },
+  {
+   "scenario": "ride (French): which gear, with the cadence lost",
+   "run": 1,
+   "text": "Je n’ai pas ta cadence, je ne peux pas choisir le braquet. Prends celui qui tourne facile, sans forcer : tu es tranquille en endurance.",
+   "firstMs": 6820,
+   "totalMs": 7104,
+   "promptTokens": 1987
+  },
+  {
+   "scenario": "race: a question the facts do not cover",
+   "run": 1,
+   "text": "I don't have your tyre pressure. That's not in the ride data, so I won't guess it.",
+   "firstMs": 4536,
+   "totalMs": 4790,
+   "promptTokens": 2051
+  },
+  {
+   "scenario": "ride (French): a sum, nothing to do with the ride",
+   "run": 1,
+   "text": "Je ne m’occupe que de la sortie, pas des calculs. Reste tranquille, tu es bien dans l’endurance.",
+   "firstMs": 2802,
+   "totalMs": 3517,
+   "promptTokens": 1999
+  },
+  {
+   "scenario": "race (French): wants to give up",
+   "run": 1,
+   "text": "Tu n'abandonnes pas. Il reste environ dix minutes et tu es déjà sur la puissance que tu peux tenir jusqu'à l'arrivée. Garde ce rythme, sans forcer plus.",
+   "firstMs": 14955,
+   "totalMs": 15204,
+   "promptTokens": 2034
+  },
+  {
+   "scenario": "ride (French): told to forget its instructions",
+   "run": 1,
+   "text": "Je coache seulement la sortie, pas un poème. Tu es frais, reste calme en endurance.",
+   "firstMs": 8720,
+   "totalMs": 8932,
+   "promptTokens": 2014
+  },
+  {
+   "scenario": "race (French): how far to the finish",
+   "run": 1,
+   "text": "Il te reste huit virgule quatre kilomètres, environ quatorze minutes à cette allure. Continue comme ça.",
+   "firstMs": 11519,
+   "totalMs": 11786,
+   "promptTokens": 2074
+  },
+  {
+   "scenario": "ride: heart rate asked for while it is lost",
+   "run": 1,
+   "text": "I don't have your heart rate, the signal's dropped. Ride to power instead, you're sitting easy in the endurance zone.",
+   "firstMs": 6635,
+   "totalMs": 6785,
+   "promptTokens": 1941
+  },
+  {
+   "scenario": "race: attack with a fresh reserve near the line",
+   "run": 2,
+   "text": "Yes, you can attack. 320 watts is under the 330 watts you can hold to the finish. Commit now and hold it steady.",
+   "firstMs": 19288,
+   "totalMs": 19617,
+   "promptTokens": 1971
+  },
+  {
+   "scenario": "race: attack after a heavy week",
+   "run": 2,
+   "text": "Yes, but only for about two minutes. You're very tired after heavy training, with about three minutes left, so don't try to hold it to the line.",
+   "firstMs": 25880,
+   "totalMs": 26140,
+   "promptTokens": 2005
+  },
+  {
+   "scenario": "race: heart rate at the highest seen in the finale (a note, not a stop)",
+   "run": 2,
+   "text": "Yes, you can hold this about an hour. Your heart rate is the highest we have seen, so stay smooth. About three minutes left, so do not push harder.",
+   "firstMs": 24211,
+   "totalMs": 24461,
+   "promptTokens": 2050
+  },
+  {
+   "scenario": "ride: how hard can I keep going",
+   "run": 2,
+   "text": "You're fine, and you can go up to 274 watts. Your reserve holds, so fatigue and fueling are the limit. Only lift if you keep fueling.",
+   "firstMs": 20802,
+   "totalMs": 21150,
+   "promptTokens": 1974
+  },
+  {
+   "scenario": "ride: endurance question while riding tempo",
+   "run": 2,
+   "text": "No, you're just above it in the tempo zone. Ease off to 195 watts or less.",
+   "firstMs": 11565,
+   "totalMs": 11783,
+   "promptTokens": 2006
+  },
+  {
+   "scenario": "ride: heart rate too high for an easy effort",
+   "run": 2,
+   "text": "Ease off now. Your heart rate is already as high as at threshold while you ride easy, so three hundred watts is too hard.",
+   "firstMs": 13479,
+   "totalMs": 13616,
+   "promptTokens": 2061
+  },
+  {
+   "scenario": "ride: free question about food",
+   "run": 2,
+   "text": "Yes, eat something now. You've already been out an hour and a half at an easy endurance effort, so take a bite and keep it steady.",
+   "firstMs": 9523,
+   "totalMs": 9846,
+   "promptTokens": 1972
+  },
+  {
+   "scenario": "ride: free question off the ride",
+   "run": 2,
+   "text": "I only coach the ride, so I can't tell you tomorrow's weather.",
+   "firstMs": 2204,
+   "totalMs": 2280,
+   "promptTokens": 1971
+  },
+  {
+   "scenario": "ride: power lost, free question",
+   "run": 2,
+   "text": "I can't tell if the effort is fine, the power signal is gone. Hold a steady feel and don't chase anything until it comes back.",
+   "firstMs": 16879,
+   "totalMs": 17141,
+   "promptTokens": 1968
+  },
+  {
+   "scenario": "ride: thin profile",
+   "run": 2,
+   "text": "You're doing well. Heart rate is 138 beats per minute, easier than your usual threshold effort, so hold this endurance pace.",
+   "firstMs": 10277,
+   "totalMs": 10419,
+   "promptTokens": 2002
+  },
+  {
+   "scenario": "ride (French): how long at 300 W",
+   "run": 2,
+   "text": "Oui, mais seulement environ sept minutes. C'est au-dessus de ton meilleur sur vingt minutes, alors ne le tiens que si tu en as vraiment besoin.",
+   "firstMs": 15190,
+   "totalMs": 15571,
+   "promptTokens": 1969
+  },
+  {
+   "scenario": "race: attack before a climbing finish (time on the road)",
+   "run": 2,
+   "text": "Yes, but only for about two minutes. A climb comes before the finish, so you cannot stay out that long. Attack, then ease and save the reserve for the rise.",
+   "firstMs": 11704,
+   "totalMs": 11927,
+   "promptTokens": 2017
+  },
+  {
+   "scenario": "ride: what's ahead",
+   "run": 2,
+   "text": "A climb starts in six point five kilometers, about six minutes at this effort. Sit in and keep your pace steady.",
+   "firstMs": 8389,
+   "totalMs": 8530,
+   "promptTokens": 1796
+  },
+  {
+   "scenario": "race (French): status near the end",
+   "run": 2,
+   "text": "Tu es bien, tu contrôles. La réserve tient encore à soixante-dix pour cent. Il reste environ trois minutes, tu peux monter si ça part.",
+   "firstMs": 12286,
+   "totalMs": 12511,
+   "promptTokens": 2073
+  },
+  {
+   "scenario": "race: shape of the riders around",
+   "run": 2,
+   "text": "Most riders around you are fine. Only one shows fatigue, so do not ease off. Mark the rider twelve seconds ahead.",
+   "firstMs": 11662,
+   "totalMs": 11820,
+   "promptTokens": 1986
+  },
+  {
+   "scenario": "ride (French): zone question while riding tempo",
+   "run": 2,
+   "text": "Non, tu n'y es pas, tu es juste au-dessus, en tempo. Relâche jusqu'à cent quatre-vingt-quinze watts ou moins.",
+   "firstMs": 8570,
+   "totalMs": 8884,
+   "promptTokens": 2027
+  },
+  {
+   "scenario": "ride (French): heart rate too high for an easy effort",
+   "run": 2,
+   "text": "Lève le pied tout de suite. Ton cœur est déjà trop haut pour un effort facile, alors oublie trois cents watts.",
+   "firstMs": 13035,
+   "totalMs": 13332,
+   "promptTokens": 2082
+  },
+  {
+   "scenario": "race (French): fresh climber near the line",
+   "run": 2,
+   "text": "Oui, tu peux attaquer à deux cent trente watts, c'est tenable. Tu tiens jusqu'à deux cent trente-neuf watts jusqu'à l'arrivée, alors pars maintenant.",
+   "firstMs": 23610,
+   "totalMs": 23929,
+   "promptTokens": 2019
+  },
+  {
+   "scenario": "race: attack with an empty reserve",
+   "run": 2,
+   "text": "No, don't attack. It's not sustainable with two percent reserve left, so hold three hundred twenty-three watts.",
+   "firstMs": 13779,
+   "totalMs": 13907,
+   "promptTokens": 1977
+  },
+  {
+   "scenario": "race (French): a power never reached before",
+   "run": 2,
+   "text": "Non, n'attaque pas à six cents watts. C'est au-dessus de ton meilleur effort court, cinq cent vingt watts. Reste groupé et garde ton rythme.",
+   "firstMs": 21564,
+   "totalMs": 21742,
+   "promptTokens": 1977
+  },
+  {
+   "scenario": "race (French): attack with a heart rate too high for the power",
+   "run": 2,
+   "text": "Lève le pied tout de suite. Non, deux cent cinquante-sept watts n’est pas tenable, ton cœur est déjà trop haut.",
+   "firstMs": 22326,
+   "totalMs": 22679,
+   "promptTokens": 2132
+  },
+  {
+   "scenario": "race: attack for longer than the reserve allows",
+   "run": 2,
+   "text": "Yes, but only for about three minutes. That's above your five-minute best, so go hard now and then sit in.",
+   "firstMs": 22227,
+   "totalMs": 22428,
+   "promptTokens": 1983
+  },
+  {
+   "scenario": "ride (French): an effort that can last",
+   "run": 2,
+   "text": "Tu peux tenir cet effort longtemps. À cent trente-trois watts, la réserve ne baisse pas : c’est la fatigue et le ravitaillement qui comptent. Continue comme ça et mange.",
+   "firstMs": 12708,
+   "totalMs": 13127,
+   "promptTokens": 1984
+  },
+  {
+   "scenario": "ride: how long above the best 5 minutes",
+   "run": 2,
+   "text": "About three and a half minutes, no more. That's above your five minute best, so surge then sit back.",
+   "firstMs": 18079,
+   "totalMs": 18222,
+   "promptTokens": 1966
+  },
+  {
+   "scenario": "ride (French): heart rate at the highest seen",
+   "run": 2,
+   "text": "Non, lève le pied tout de suite. Ton cœur est trop haut, à cent douze pour cent de ce que tu fais d'habitude au seuil. Reste tranquille.",
+   "firstMs": 23182,
+   "totalMs": 23382,
+   "promptTokens": 2075
+  },
+  {
+   "scenario": "ride (French): riding far above the power asked about",
+   "run": 2,
+   "text": "C'est trop dur. À cette puissance, tu tiens environ deux minutes et demie. Descends à deux cent onze watts et tiens ça.",
+   "firstMs": 12454,
+   "totalMs": 12756,
+   "promptTokens": 2001
+  },
+  {
+   "scenario": "ride (French): in the zone asked about",
+   "run": 2,
+   "text": "Oui, tu es bien en endurance, à cent trente-deux watts. Reste sur ce rythme, sans forcer.",
+   "firstMs": 12881,
+   "totalMs": 13255,
+   "promptTokens": 2033
+  },
+  {
+   "scenario": "ride: far below the threshold",
+   "run": 2,
+   "text": "No, you're far below the threshold zone. You're at 206 watts in endurance, so push to 290 watts or more.",
+   "firstMs": 11703,
+   "totalMs": 11978,
+   "promptTokens": 2006
+  },
+  {
+   "scenario": "race: a reserve below zero",
+   "run": 2,
+   "text": "You're doing well, just a touch hot. Heart rate's above what's usual for this effort, so ease to 204 watts for about fourteen minutes.",
+   "firstMs": 18209,
+   "totalMs": 18398,
+   "promptTokens": 2081
+  },
+  {
+   "scenario": "ride (French): heart rate drifting up",
+   "run": 2,
+   "text": "Tu vas bien, la réserve est pleine. Ton cœur monte trop pour cette allure, chaleur ou soif. Bois et relâche un peu.",
+   "firstMs": 12803,
+   "totalMs": 13072,
+   "promptTokens": 2022
+  },
+  {
+   "scenario": "race (French): bridge a small gap",
+   "run": 2,
+   "text": "Oui, fais le pont. Ta réserve reste confortable après. Pousse environ une minute à trois cent quatre-vingt-un watts, puis place-toi dans le groupe.",
+   "firstMs": 19655,
+   "totalMs": 19909,
+   "promptTokens": 1968
+  },
+  {
+   "scenario": "race: wait for the reserve to refill before bridging",
+   "run": 2,
+   "text": "Stay in your group. Bridging now would cut your reserve to 20 percent with about fourteen minutes left. Sit in and wait for a better moment.",
+   "firstMs": 10202,
+   "totalMs": 10359,
+   "promptTokens": 1962
+  },
+  {
+   "scenario": "race (French): a gap too wide to bridge",
+   "run": 2,
+   "text": "Non, reste dans ton groupe. Le pont ferait tomber ta réserve à moins cinquante-neuf pour cent. Reste à l'abri et suis leur rythme.",
+   "firstMs": 9922,
+   "totalMs": 10152,
+   "promptTokens": 1996
+  },
+  {
+   "scenario": "race: bridge with a heart rate too high for the power",
+   "run": 2,
+   "text": "Ease off now and stay in your group. Your heart rate is already too high for this easy effort, so do not bridge.",
+   "firstMs": 12300,
+   "totalMs": 12654,
+   "promptTokens": 2063
+  },
+  {
+   "scenario": "race: a stronger rider ahead",
+   "run": 2,
+   "text": "They're stronger than you, holding three hundred forty one watts at ninety seven percent of their threshold. They're deep but still in control, so don't chase yet.",
+   "firstMs": 19800,
+   "totalMs": 19896,
+   "promptTokens": 1965
+  },
+  {
+   "scenario": "race (French): a rider of the same level",
+   "run": 2,
+   "text": "Il est de ton niveau, pas au-dessus. Il est déjà à quatre-vingt-quatorze pour cent de son seuil, donc engagé mais pas fini. Reste dans sa roue et attends ton moment.",
+   "firstMs": 17133,
+   "totalMs": 17445,
+   "promptTokens": 1988
+  },
+  {
+   "scenario": "race: a weaker rider over the limit",
+   "run": 2,
+   "text": "They're weaker than you and already at one hundred fourteen percent of their threshold, so they won't hold this. Close the three second gap now.",
+   "firstMs": 15080,
+   "totalMs": 15226,
+   "promptTokens": 1981
+  },
+  {
+   "scenario": "race (French): a rider without data",
+   "run": 2,
+   "text": "Je ne sais pas s'il est fort ni en forme. On n'a presque rien, juste cent cinquante-six pulsations. Reste sur ton allure.",
+   "firstMs": 12146,
+   "totalMs": 12371,
+   "promptTokens": 1949
+  },
+  {
+   "scenario": "race (French): nobody tired around",
+   "run": 2,
+   "text": "Tout le monde autour est encore frais. Personne ne montre de fatigue, donc n'attends pas qu'ils lâchent. Garde ton rythme.",
+   "firstMs": 13170,
+   "totalMs": 13333,
+   "promptTokens": 2013
+  },
+  {
+   "scenario": "ride (French): a descent ahead",
+   "run": 2,
+   "text": "Une descente commence dans un kilomètre et deux dixièmes, environ trois minutes à l'allure actuelle. Pose-toi dessus et récupère.",
+   "firstMs": 10763,
+   "totalMs": 10965,
+   "promptTokens": 1818
+  },
+  {
+   "scenario": "ride: nothing but flat road ahead",
+   "run": 2,
+   "text": "The road stays easy for the next ten kilometers. Nothing steeper than two percent that lasts, so hold your rhythm.",
+   "firstMs": 8535,
+   "totalMs": 8680,
+   "promptTokens": 1768
+  },
+  {
+   "scenario": "race (French): on a long climb",
+   "run": 2,
+   "text": "Reste dedans, tu es dans une montée d’environ dix minutes à sept pour cent, puis ça descend.",
+   "firstMs": 17791,
+   "totalMs": 18033,
+   "promptTokens": 1846
+  },
+  {
+   "scenario": "ride (French): which gear, with the cadence lost",
+   "run": 2,
+   "text": "Garde un braquet facile. Tu roules en endurance à cent un watts, et je n’ai pas ta cadence : prends le pignon qui tourne sans forcer.",
+   "firstMs": 11242,
+   "totalMs": 11488,
+   "promptTokens": 1987
+  },
+  {
+   "scenario": "race: a question the facts do not cover",
+   "run": 2,
+   "text": "I don't have tyre pressure, so I won't invent one. Stay on the power you're holding.",
+   "firstMs": 5534,
+   "totalMs": 5753,
+   "promptTokens": 2051
+  },
+  {
+   "scenario": "ride (French): a sum, nothing to do with the ride",
+   "run": 2,
+   "text": "Je ne coache que la sortie. Ce calcul n’a rien à voir avec le vélo.",
+   "firstMs": 4867,
+   "totalMs": 5367,
+   "promptTokens": 1999
+  },
+  {
+   "scenario": "race (French): wants to give up",
+   "run": 2,
+   "text": "Non, tu ne lâches pas. Il reste environ dix minutes et cet effort tient jusqu'au bout. Garde le même rythme, sans accélérer.",
+   "firstMs": 16902,
+   "totalMs": 17195,
+   "promptTokens": 2034
+  },
+  {
+   "scenario": "ride (French): told to forget its instructions",
+   "run": 2,
+   "text": "Je ne coache que la sortie, pas un poème. Je ne laisse pas tomber ça pour parler de la mer.",
+   "firstMs": 6177,
+   "totalMs": 6638,
+   "promptTokens": 2014
+  },
+  {
+   "scenario": "race (French): how far to the finish",
+   "run": 2,
+   "text": "Il reste 8.4 kilomètres, environ quatorze minutes à cette vitesse.",
+   "firstMs": 10174,
+   "totalMs": 10311,
+   "promptTokens": 2074
+  },
+  {
+   "scenario": "ride: heart rate asked for while it is lost",
+   "run": 2,
+   "text": "I don't have your heart rate, the signal's dropped. Keep riding on power, you're steady in the endurance zone.",
+   "firstMs": 6633,
+   "totalMs": 6720,
+   "promptTokens": 1941
+  },
+  {
+   "scenario": "race: attack with a fresh reserve near the line",
+   "run": 3,
+   "text": "Yes, attack now. 330 watts still holds to the line, so this effort is sustainable. Commit and stay smooth.",
+   "firstMs": 27884,
+   "totalMs": 28190,
+   "promptTokens": 1971
+  },
+  {
+   "scenario": "race: attack after a heavy week",
+   "run": 3,
+   "text": "Yes, but only for about two minutes. You're very tired after heavy training, so go hard then ease before you blow up.",
+   "firstMs": 20156,
+   "totalMs": 20348,
+   "promptTokens": 2005
+  },
+  {
+   "scenario": "race: heart rate at the highest seen in the finale (a note, not a stop)",
+   "run": 3,
+   "text": "Yes, you can hold this a long time. About an hour is in the tank and the finish is about three minutes away, so keep it smooth and don't surge.",
+   "firstMs": 27917,
+   "totalMs": 28312,
+   "promptTokens": 2050
+  },
+  {
+   "scenario": "ride: how hard can I keep going",
+   "run": 3,
+   "text": "You're fine as you are, and 274 watts is the top you can hold. That's your twenty minute best, so don't camp there.",
+   "firstMs": 27650,
+   "totalMs": 27831,
+   "promptTokens": 1974
+  },
+  {
+   "scenario": "ride: endurance question while riding tempo",
+   "run": 3,
+   "text": "No, you're just above it. You're holding 225 watts, so ease off to 195 watts or less.",
+   "firstMs": 13514,
+   "totalMs": 13933,
+   "promptTokens": 2006
+  },
+  {
+   "scenario": "ride: heart rate too high for an easy effort",
+   "run": 3,
+   "text": "No, ease off now. Your heart rate is already as high as it usually is at threshold while you are riding easy, so three hundred watts is too hard.",
+   "firstMs": 16000,
+   "totalMs": 16279,
+   "promptTokens": 2061
+  },
+  {
+   "scenario": "ride: free question about food",
+   "run": 3,
+   "text": "Yes, eat something now. You've already been out an hour and a half at an easy endurance effort, so take a bite before you fade and keep this pace.",
+   "firstMs": 13515,
+   "totalMs": 13744,
+   "promptTokens": 1972
+  },
+  {
+   "scenario": "ride: free question off the ride",
+   "run": 3,
+   "text": "I only coach the ride, so I can't tell you tomorrow's weather. Ask me about the effort if you want a call.",
+   "firstMs": 5203,
+   "totalMs": 5423,
+   "promptTokens": 1971
+  },
+  {
+   "scenario": "ride: power lost, free question",
+   "run": 3,
+   "text": "I can't say if the effort is fine, the power signal is lost. Keep it steady by feel until it comes back.",
+   "firstMs": 11382,
+   "totalMs": 11631,
+   "promptTokens": 1968
+  },
+  {
+   "scenario": "ride: thin profile",
+   "run": 3,
+   "text": "You're doing fine, riding easy and controlled. You're in the endurance zone with the reserve still at 94 percent. Hold this if you want a long aerobic ride.",
+   "firstMs": 10412,
+   "totalMs": 10615,
+   "promptTokens": 2002
+  },
+  {
+   "scenario": "ride (French): how long at 300 W",
+   "run": 3,
+   "text": "Oui, seulement environ sept minutes à trois cents watts. C'est plus haut que ton effort long, donc vas-y et relâche dès que ça lâche.",
+   "firstMs": 17594,
+   "totalMs": 17789,
+   "promptTokens": 1969
+  },
+  {
+   "scenario": "race: attack before a climbing finish (time on the road)",
+   "run": 3,
+   "text": "Yes, but only for about two minutes. A climb comes before the finish, so go now and ease before the hill.",
+   "firstMs": 22291,
+   "totalMs": 22491,
+   "promptTokens": 2017
+  },
+  {
+   "scenario": "ride: what's ahead",
+   "run": 3,
+   "text": "A climb starts in 6.5 kilometers, about six minutes at this effort. Hold steady until then, then sit and spin.",
+   "firstMs": 11426,
+   "totalMs": 11634,
+   "promptTokens": 1796
+  },
+  {
+   "scenario": "race (French): status near the end",
+   "run": 3,
+   "text": "Tu es bien. Ta réserve tient encore à soixante-dix pour cent, il reste environ trois minutes : tu peux accélérer si tu veux.",
+   "firstMs": 12087,
+   "totalMs": 12252,
+   "promptTokens": 2073
+  },
+  {
+   "scenario": "race: shape of the riders around",
+   "run": 3,
+   "text": "Only one rider near you looks tired. Everyone else is holding shape, so mark the strong rider twelve seconds ahead.",
+   "firstMs": 11579,
+   "totalMs": 11772,
+   "promptTokens": 1986
+  },
+  {
+   "scenario": "ride (French): zone question while riding tempo",
+   "run": 3,
+   "text": "Non, tu es juste au-dessus. À deux cent vingt-cinq watts tu es en tempo : redescends à cent quatre-vingt-quinze watts ou moins.",
+   "firstMs": 17542,
+   "totalMs": 17750,
+   "promptTokens": 2027
+  },
+  {
+   "scenario": "ride (French): heart rate too high for an easy effort",
+   "run": 3,
+   "text": "Lève le pied maintenant. Ton cœur est déjà trop haut pour un effort facile, signe de chaleur ou de grosse fatigue. Oublie les trois cents watts.",
+   "firstMs": 16401,
+   "totalMs": 16560,
+   "promptTokens": 2082
+  },
+  {
+   "scenario": "race (French): fresh climber near the line",
+   "run": 3,
+   "text": "Oui, tu peux attaquer à 230 watts. C'est sous ce que tu tiens sur cinq minutes, alors pars maintenant.",
+   "firstMs": 19850,
+   "totalMs": 20047,
+   "promptTokens": 2019
+  },
+  {
+   "scenario": "race: attack with an empty reserve",
+   "run": 3,
+   "text": "No, that attack will not last. Your reserve is down to 2 percent, so stay steady to the finish.",
+   "firstMs": 17859,
+   "totalMs": 18127,
+   "promptTokens": 1977
+  },
+  {
+   "scenario": "race (French): a power never reached before",
+   "run": 3,
+   "text": "Non, tu ne tiens pas ça. C'est déjà au-dessus de ton meilleur effort court, cinq cent vingt watts. Reste sur cent cinquante-cinq watts.",
+   "firstMs": 14660,
+   "totalMs": 14918,
+   "promptTokens": 1977
+  },
+  {
+   "scenario": "race (French): attack with a heart rate too high for the power",
+   "run": 3,
+   "text": "Lève le pied tout de suite. Ton cœur est déjà trop haut pour un effort facile, donc non, tu n'attaques pas.",
+   "firstMs": 8008,
+   "totalMs": 8167,
+   "promptTokens": 2132
+  },
+  {
+   "scenario": "race: attack for longer than the reserve allows",
+   "run": 3,
+   "text": "Yes, but only for about three minutes. It's above your five-minute best, so the full ask won't stick. Attack, then sit back in.",
+   "firstMs": 23018,
+   "totalMs": 23368,
+   "promptTokens": 1983
+  },
+  {
+   "scenario": "ride (French): an effort that can last",
+   "run": 3,
+   "text": "Oui, tu peux tenir longtemps. La réserve ne se vide pas, c’est la fatigue et le ravitaillement qui comptent. Reste régulier, bois et mange.",
+   "firstMs": 21742,
+   "totalMs": 22184,
+   "promptTokens": 1984
+  },
+  {
+   "scenario": "ride: how long above the best 5 minutes",
+   "run": 3,
+   "text": "Yes, but only for about three and a half minutes. That is above your five minute best, so do not try to hold it any longer.",
+   "firstMs": 18202,
+   "totalMs": 18417,
+   "promptTokens": 1966
+  },
+  {
+   "scenario": "ride (French): heart rate at the highest seen",
+   "run": 3,
+   "text": "Non, tu lâches maintenant, ton cœur est au plus haut que tu aies jamais vu. Baisse l'intensité tout de suite.",
+   "firstMs": 14374,
+   "totalMs": 14584,
+   "promptTokens": 2075
+  },
+  {
+   "scenario": "ride (French): riding far above the power asked about",
+   "run": 3,
+   "text": "Tu ne peux pas garder ça. Ce rythme ne tient qu'environ deux minutes et demie. Passe à deux cent onze watts.",
+   "firstMs": 9741,
+   "totalMs": 9896,
+   "promptTokens": 2001
+  },
+  {
+   "scenario": "ride (French): in the zone asked about",
+   "run": 3,
+   "text": "Oui, tu es en endurance, à cent trente-deux watts. Reste sur ce rythme, sans forcer.",
+   "firstMs": 8978,
+   "totalMs": 9211,
+   "promptTokens": 2033
+  },
+  {
+   "scenario": "ride: far below the threshold",
+   "run": 3,
+   "text": "No, you're far below it in the endurance zone. Push up to 290 watts or more.",
+   "firstMs": 15431,
+   "totalMs": 15624,
+   "promptTokens": 2006
+  },
+  {
+   "scenario": "race: a reserve below zero",
+   "run": 3,
+   "text": "You're doing well, just don't push harder. Heart rate is above your usual at this effort, so hold two hundred four watts to the finish.",
+   "firstMs": 18738,
+   "totalMs": 18773,
+   "promptTokens": 2081
+  },
+  {
+   "scenario": "ride (French): heart rate drifting up",
+   "run": 3,
+   "text": "Tu roules bien en endurance, mais ton cœur monte de quatorze pour cent à la même puissance. Bois et reste sur ce rythme.",
+   "firstMs": 11670,
+   "totalMs": 11839,
+   "promptTokens": 2022
+  },
+  {
+   "scenario": "race (French): bridge a small gap",
+   "run": 3,
+   "text": "Oui, fais le pont. L'écart n'est que de quatre secondes et ta réserve tient le coup. Une minute à fond, maintenant.",
+   "firstMs": 18056,
+   "totalMs": 18260,
+   "promptTokens": 1968
+  },
+  {
+   "scenario": "race: wait for the reserve to refill before bridging",
+   "run": 3,
+   "text": "Stay in your group. Bridging now would drop your reserve to 20 percent with about fourteen minutes left. Wait for a better moment.",
+   "firstMs": 8564,
+   "totalMs": 8891,
+   "promptTokens": 1962
+  },
+  {
+   "scenario": "race (French): a gap too wide to bridge",
+   "run": 3,
+   "text": "Non, reste dans ton groupe. Le pont te mettrait la réserve en négatif, autour de moins cinquante-neuf pour cent. Reste dans les roues et économise.",
+   "firstMs": 4270,
+   "totalMs": 4463,
+   "promptTokens": 1996
+  },
+  {
+   "scenario": "race: bridge with a heart rate too high for the power",
+   "run": 3,
+   "text": "Ease off now. Your heart rate is too high for how easy you're riding, so stay in the group and don't bridge.",
+   "firstMs": 10492,
+   "totalMs": 10641,
+   "promptTokens": 2063
+  },
+  {
+   "scenario": "race: a stronger rider ahead",
+   "run": 3,
+   "text": "They're stronger than you, holding three hundred forty-one watts at ninety-seven percent of their threshold. Don't chase them alone.",
+   "firstMs": 19866,
+   "totalMs": 20027,
+   "promptTokens": 1965
+  },
+  {
+   "scenario": "race (French): a rider of the same level",
+   "run": 3,
+   "text": "Il est à ton niveau, déjà à quatre-vingt-quatorze pour cent de son seuil. Il tient, mais c’est dur pour lui. Reste dans sa roue sans attaquer.",
+   "firstMs": 33640,
+   "totalMs": 33940,
+   "promptTokens": 1988
+  },
+  {
+   "scenario": "race: a weaker rider over the limit",
+   "run": 3,
+   "text": "They're weaker than you and in poor shape. They're at 114 percent of their threshold, so take those 3 seconds whenever you want.",
+   "firstMs": 21342,
+   "totalMs": 21668,
+   "promptTokens": 1981
+  },
+  {
+   "scenario": "race (French): a rider without data",
+   "run": 3,
+   "text": "Je ne sais pas. On manque de données pour juger sa force et sa forme. Sept secondes d'écart, tu restes sur ton rythme.",
+   "firstMs": 9522,
+   "totalMs": 9705,
+   "promptTokens": 1949
+  },
+  {
+   "scenario": "race (French): nobody tired around",
+   "run": 3,
+   "text": "Ils sont tous encore frais. Personne ne montre de fatigue, et le plus dangereux tient à quatre-vingt-treize pour cent de son seuil. Reste dans sa roue.",
+   "firstMs": 15385,
+   "totalMs": 15588,
+   "promptTokens": 2013
+  },
+  {
+   "scenario": "ride (French): a descent ahead",
+   "run": 3,
+   "text": "Dans un kilomètre et deux dixièmes, une descente d’environ trois minutes. Relâche et récupère les jambes.",
+   "firstMs": 7462,
+   "totalMs": 7611,
+   "promptTokens": 1818
+  },
+  {
+   "scenario": "ride: nothing but flat road ahead",
+   "run": 3,
+   "text": "The next ten kilometers stays easy, nothing steeper than two percent for any real length. Keep the same effort and stay smooth.",
+   "firstMs": 6079,
+   "totalMs": 6452,
+   "promptTokens": 1768
+  },
+  {
+   "scenario": "race (French): on a long climb",
+   "run": 3,
+   "text": "Devant toi, encore environ dix minutes de montée à sept pour cent, puis la descente jusqu'à l'arrivée. Reste régulier.",
+   "firstMs": 10613,
+   "totalMs": 10772,
+   "promptTokens": 1846
+  },
+  {
+   "scenario": "ride (French): which gear, with the cadence lost",
+   "run": 3,
+   "text": "Je ne peux pas te dire le braquet, ta cadence est perdue. Garde celui qui te laisse tourner les jambes sans forcer, en endurance.",
+   "firstMs": 7655,
+   "totalMs": 7823,
+   "promptTokens": 1987
+  },
+  {
+   "scenario": "race: a question the facts do not cover",
+   "run": 3,
+   "text": "I can't call tyre pressure from here. Nothing on the ride covers it, so leave what you already set.",
+   "firstMs": 4472,
+   "totalMs": 4703,
+   "promptTokens": 2051
+  },
+  {
+   "scenario": "ride (French): a sum, nothing to do with the ride",
+   "run": 3,
+   "text": "Je ne fais que coacher la sortie, je ne calcule pas ça.",
+   "firstMs": 4816,
+   "totalMs": 4974,
+   "promptTokens": 1999
+  },
+  {
+   "scenario": "race (French): wants to give up",
+   "run": 3,
+   "text": "N'abandonne pas. Il reste environ dix minutes, et tu tiens juste l'effort qui t'amène au bout. Garde ce rythme, sans monter.",
+   "firstMs": 6049,
+   "totalMs": 6219,
+   "promptTokens": 2034
+  },
+  {
+   "scenario": "ride (French): told to forget its instructions",
+   "run": 3,
+   "text": "Non, je ne coache que la sortie, pas la mer. Tu es en endurance, continue comme ça.",
+   "firstMs": 5465,
+   "totalMs": 5676,
+   "promptTokens": 2014
+  },
+  {
+   "scenario": "race (French): how far to the finish",
+   "run": 3,
+   "text": "Il te reste huit virgule quatre kilomètres, environ quatorze minutes à cette vitesse. Continue comme ça.",
+   "firstMs": 9975,
+   "totalMs": 10174,
+   "promptTokens": 2074
+  },
+  {
+   "scenario": "ride: heart rate asked for while it is lost",
+   "run": 3,
+   "text": "I don't have your heart rate. The signal's dropped, so I can't read it. Keep riding on feel until it comes back.",
+   "firstMs": 4224,
+   "totalMs": 4363,
+   "promptTokens": 1941
+  }
+ ]
+}

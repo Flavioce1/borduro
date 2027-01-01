@@ -2,6 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { endpointFor, listModels, phraseDirect, visibleAnswer } from "../app/main/directLlm";
+import { buildPrompt } from "../src/coach/prompt";
 import type { CoachRequest } from "../src/coach/request";
 import { AI_MODES, DEFAULT_SETTINGS, normalizeSettings, SAVED_KEY_MASK, withMaskedKeys, withoutKeyMasks, type Settings } from "../app/shared/settings";
 
@@ -173,6 +174,18 @@ describe("own AI: OpenAI-compatible API and local model", () => {
     await phraseDirect(request, "local", settings({ localBaseUrl: provider.url, localModel: "gemma4:e2b" }));
     await phraseDirect(request, "openai", settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "gpt-test" }));
     expect(provider.seen.map((s) => s.body.reasoning_effort)).toEqual(["none", undefined]);
+  });
+
+  it("sends only the model, the stream flag and the messages, and extra fields never replace them", async () => {
+    const provider = await fakeProvider((_seen, res) => sse(res, [{ choices: [{ delta: { content: "Ça va." } }] }, "[DONE]"]));
+    const mine = settings({ openaiBaseUrl: provider.url, openaiKey: "sk-test", openaiModel: "some-model" });
+    const extra = { temperature: 0.3, seed: 2, max_tokens: 400, reasoning: { effort: "low" } };
+    await phraseDirect(request, "openai", mine);
+    const result = await phraseDirect(request, "openai", mine, undefined, undefined, { ...extra, model: "other", stream: false, messages: [] });
+    expect(result.text).toBe("Ça va.");
+    const { system, user } = buildPrompt(request);
+    const usual = { model: "some-model", stream: true, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+    expect(provider.seen.map((s) => s.body)).toEqual([usual, { ...usual, ...extra }]);
   });
 
   it("asks again without that setting when the local server refuses it", async () => {

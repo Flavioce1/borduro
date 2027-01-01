@@ -1,8 +1,8 @@
 # Which small model for the coach?
 
 Borduro can phrase the coach's answers with a model that runs on the rider's own computer. Fourteen free models of 1 to
-8 billion parameters answered the same questions, in December 2026. This page says what came out, how it was measured,
-and what it does not prove.
+8 billion parameters answered the same questions, in December 2026. A hosted model, Grok 4.7, answered them on 1 January
+2027, and was graded by the script only. This page says what came out, how it was measured, and what it does not prove.
 
 ## The short answer
 
@@ -15,7 +15,10 @@ and what it does not prove.
   comes out best by reading, and the three are too close to be ranked. [Why this one](#the-model-the-app-suggests).
   Llama 3.2 3B, which the app suggested before, is the worst of the six that were read.
 - The first grades came from a script, and **the script was too kind**: it caught 3 of the 41 false answers that two
-  readers agreed on, and it put first a model that comes fifth out of six by reading.
+  readers agreed on, and the local model it put first comes fifth out of six by reading.
+- **Grok 4.7, a hosted model, gets 97 % of good answers from that same script**, but the readers did not read it, so it
+  cannot be ranked with the models that were read. Through OpenRouter it is also too slow for the app, which gives the
+  computed answer instead. [How it was measured](#grok-47-a-hosted-model).
 
 The readers are two passes of a large language model that did not know which model had answered. No person graded the
 answers.
@@ -70,10 +73,12 @@ given to the other.
 
 49 situations asked three times, 147 answers per model, in percent. The script is
 [`check.ts`](../scripts/coach-eval/check.ts): [EVALUATION.md](EVALUATION.md#3-the-words-of-the-model) explains each
-grade.
+grade. The chart shows the local models only. The table adds Grok 4.7, which is hosted and was graded by the script only.
 
 | Model | Good | 95 % interval | Clumsy | Misses the point | Wrong | Blocked | English | French | File | Licence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Grok 4.7 (hosted, script only) | **97** | 94 to 100 | 0 | 3 | 0 | 0 | 96 | 99 | | Hosted API |
+| Grok 5 (hosted) | — | — | — | — | — | — | — | — | — | — |
 | Qwen2.5 3B | **57** | 45 to 69 | 12 | 21 | 2 | 8 | 71 | 43 | 2.1 GB | Research only |
 | Gemma 4 E2B | **46** | 33 to 59 | 9 | 24 | 1 | 20 | 32 | 61 | 3.1 GB | Apache 2.0 |
 | Gemma 4 E4B | **46** | 33 to 59 | 11 | 16 | 12 | 16 | 41 | 50 | 5.0 GB | Apache 2.0 |
@@ -90,26 +95,37 @@ grade.
 | Llama 3.2 1B | **12** | 4 to 21 | 11 | 29 | 0 | 48 | 23 | 0 | 0.8 GB | Llama 3.2 Community |
 | LFM3 1.7B | **3** | 0 to 6 | 39 | 14 | 1 | 42 | 1 | 4 | 1.1 GB | Free under a revenue limit |
 
+Grok 5: not measured yet. It will be measured with the same protocol once it is available.
+
 "File" is the 4-bit file that was measured (Q4_K_M); Ollama's own can be larger: 4.6 GB for `gemma4:e2b`.
 
+- **Grok 4.7 is far ahead for the script**: +40 points of good answers (+27 to +54) against Qwen2.5 3B, and +56 (+41 to
+  +71) against the computed answer. It passes every check 100 % of the time, except the expected content, at 97 %. Nobody
+  has read its answers, and [the script alone is not enough](#what-this-taught-about-judging-a-model).
 - **Below 2 billion parameters, almost half of the answers are blocked.** French goes first: 0 to 4 % of good answers.
 - **A score in one language says nothing of the other.** Gemma 4 E2B does twice as well in French. Qwen3.5 4B does
   almost three times as well in English, partly because it says "vous" to a rider it should call "tu".
 - **"Clumsy" is often a matter of figures.** Gemma 3 4B and Qwen3 4B know the point, then give more than two numbers.
-- **A newer model is not a better one here.** Release dates go from September 2024 to October 2026, and one of the two
-  oldest is first.
+- **A newer local model is not a better one here.** Release dates go from September 2024 to October 2026, and one of the
+  two oldest is first among them.
 
 ### By kind of question
 
-Good answers, in percent, for the first four models and without a model:
+Good answers, in percent, for Grok, for the first four local models and without a model:
 
 | Model | Attack | Hold | Zone | Free | Status | Road ahead | Riders around | Bridge | Rival |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No model | **75** | **67** | 25 | 0 | **75** | 25 | 0 | 50 | 25 |
+| Grok 4.7 (hosted, script only) | 100 | 100 | 100 | 100 | 83 | 83 | 100 | 100 | 100 |
+| Grok 5 (hosted) | — | — | — | — | — | — | — | — | — |
+| No model | **75** | 67 | 25 | 0 | **75** | 25 | 0 | 50 | 25 |
 | Qwen2.5 3B | 71 | 56 | 75 | **30** | 67 | **83** | **50** | 58 | 50 |
-| Gemma 4 E2B | 54 | 70 | **92** | 13 | 25 | 42 | 0 | 42 | 67 |
+| Gemma 4 E2B | 54 | **70** | **92** | 13 | 25 | 42 | 0 | 42 | **67** |
 | Gemma 4 E4B | 38 | 63 | 83 | 20 | 17 | 58 | 0 | **83** | 50 |
 | SmolLM3 3B | 50 | 67 | 75 | 23 | 17 | 25 | 0 | 50 | 25 |
+
+Bold marks the best figure among the local models and no model.
+
+Grok 5: not measured yet. It will be measured with the same protocol once it is available.
 
 There are 2 to 10 situations of each kind: read this table for its gaps, not for its figures. The computed answer is
 strong where a rule decides. Its weak spots are zones ("Partly: zone 3" when the answer is no), the riders around and
@@ -172,7 +188,7 @@ It does not see that the power given is the one to leave. It errs the other way 
 Gemma 4 E4B are the same advice, which both readers found good. The check of the app itself comes out well: what it blocks deserves it.
 
 **3. The model used to build the prompt has a home advantage.** The prompt and the script were both improved by reading
-Qwen2.5 3B. It is first for the script, with 80 % of good answers on the seventeen situations used for that work and 61
+Qwen2.5 3B. It is the first local model for the script, with 80 % of good answers on the seventeen situations used for that work and 61
 % on the twelve never used, and fifth out of six by reading.
 
 **4. A judge can prefer a way of writing.** The script first counted numbers in digits only, which spared the models
@@ -196,7 +212,7 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
 - **Questions.** The 49 situations of [`scenarios.ts`](../scripts/coach-eval/scenarios.ts): four made-up riders, half in
   a race, half in French. The model gets the app's own prompt and facts. One line of the facts, on how long an effort can
   last, was reworded after the measures.
-- **Models.** The files of [`models.json`](../scripts/coach-eval/models.json), 4 bits, temperature 0.3, thinking turned
+- **Local models.** The files of [`models.json`](../scripts/coach-eval/models.json), 4 bits, temperature 0.3, thinking turned
   off, served by llama.cpp on a cloud machine with 4 cores and no graphics card. The app leaves the temperature to the
   server. Gemma 4 E2B was asked everything again that way: 48 % of good answers, against 46 %.
 - **No model.** Its answers are what the app computed on the day of the comparison, kept in
@@ -214,29 +230,51 @@ minutes, a rider with chest pain got a pacing tip, a question on the rider behin
   minutes". The first is the exact value, so their grade was changed, and the file says so. Without this, 12 % of the
   computed answers would be false instead of 4 %, and 25 to 46 % with a model.
 
+### Grok 4.7, a hosted model
+
+Measured on 1 January 2027 through [OpenRouter](https://openrouter.ai), as `x-ai/grok-4.7`, with the provider restricted
+to xAI. The [answers file](../scripts/coach-eval/results/answers/grok-4.7-openrouter.json) records the settings.
+
+- **Same request as the local models**: the app's prompt, temperature 0.3, seeds 1 to 3, at most 400 tokens, streamed, the
+  same checks, and none of the app's time limits. All 147 answers came, none cut, none blocked.
+- **What differs.** Reasoning cannot be turned off for this model on OpenRouter, so it was set to "low", the lowest effort
+  offered. The temperature and the seed were sent, but a hosted API does not guarantee them, and the model actually served
+  depends on OpenRouter and xAI.
+- **Time, through the network and with no time limit.** First words: median of 13.5 s, from 2.2 to 39.3 s. Whole answer:
+  median of 13.7 s. 13 of the 147 answers started within 6 s.
+- **In the app.** The app's own client was tried on 2 situations, with the request the app sends and only the address
+  changed to OpenRouter's. Both ended with "Model too slow": no visible text within the app's limit of 6 s for the first
+  words. One more try with the reasoning effort set to "low" also timed out. At least through OpenRouter, the app today
+  falls back to the computed answer with Grok 4.7.
+- **Not tested.** The app's fixed address, `https://api.x.ai/v1`, and the model name `grok-4.7` at xAI were not tested with
+  an xAI key. OpenRouter does list `x-ai/grok-4.7`.
+- **Script only.** The two readers did not read these answers. When the local models were read, 8 of the 43 answers the
+  script called good were false for both readers.
+- **Cost.** The OpenRouter usage counter went from 0 to 1.12 USD for 150 requests: 147 for the measurement and 3 for the
+  tries with the app's client.
+
 ## What it does not prove
 
 - **No person graded anything**, and no rider heard these answers in a race. One of the two passes had also seen the
   situations and their expected answers before.
 - **Phi-4-mini was not read**, although the script puts it level with Qwen3.5 4B.
-- **The three answers to a question are close to each other**: nearly all runs used the same seed, and 63 to 95 % of the
-  answers of a model are distinct. The intervals account for it, since they draw situations and not answers.
+- **The three answers of a local model to a question are close to each other**: nearly all runs used the same seed, and 63
+  to 95 % of the answers of a model are distinct. The intervals account for it, since they draw situations and not answers.
   Two models were asked everything again with three different seeds: from 46 to 48 % of good answers for Gemma 4 E2B,
   and from 25 to 29 % for Llama 3.2 3B.
 - **One prompt for all.** Another wording could suit another model better.
 - **Fourteen models and nine kinds of questions make many comparisons**: some gaps are luck.
-- **No cloud model was measured**, the one of the server included. They are much larger, and nothing here speaks about them.
-- **Grok is one of the coach's providers, but was not measured here.** Its answers would not be comparable with these
-  tables: the evaluation sets the temperature and the seed of local models served by llama.cpp, which a hosted API does
-  not offer in the same way, and the model actually served is not guaranteed. The provider was tested on simulated
-  answers only.
-- **Speed was measured on six models only**, on a cloud machine that says little about a Mac or a gaming PC, and without a
+- **Grok 4.7 is the only cloud model measured**, by the script only and through OpenRouter. The model of the server and the
+  other cloud models were not measured, and nothing here speaks about them.
+- **Grok's 97 % is not what a rider hears.** The app waits 6 s for the first words, so today it does not give Grok's
+  answers, at least through OpenRouter. The direct xAI address was not tested with an xAI key.
+- **Local speed was measured on six models only**, on a cloud machine that says little about a Mac or a gaming PC, and without a
   game beside it.
 - **The suggested model was not tried in Ollama**, nor on a real computer: it was measured with llama.cpp.
 
 ## Do it again
 
-Nothing leaves the computer, and nothing is billed.
+With these commands, nothing leaves the computer and nothing is billed.
 
 ```sh
 npx tsx scripts/coach-eval/compare.ts      # the tables of the script, from the saved answers
@@ -245,6 +283,12 @@ npx tsx scripts/coach-eval/reading.ts      # the tables of the readers
 # another model, with a llama.cpp or LM Studio server
 npx tsx scripts/coach-eval/run.ts --provider local --model my-model --url http://127.0.0.1:8080/v1 --runs 3 --out answers/my-model.json
 npx tsx scripts/coach-eval/compare.ts answers/
+```
+
+The command used for Grok 4.7 sends the made-up situations to OpenRouter and xAI, and **each run is billed to the key**:
+
+```sh
+OPENAI_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model x-ai/grok-4.7 --url https://openrouter.ai/api/v1 --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"low","provider":{"only":["xai"],"allow_fallbacks":false,"sort":"price"}}' --out answers/grok.json
 ```
 
 The [saved answers](../scripts/coach-eval/results) are in the repository. A change to the checks applies to all of them

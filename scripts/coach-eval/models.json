@@ -12,5 +12,7 @@
   {"id": "granite4.2-3b", "label": "Granite 4.2 3B", "maker": "IBM", "released": "2026-08", "parametersB": 3.7, "fileGB": 2.2, "licence": "Apache 2.0", "gguf": "ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q4_K_M.gguf", "ollama": "granite4.2:3b"},
   {"id": "lfm3-1.7b", "label": "LFM3 1.7B", "maker": "Liquid AI", "released": "2026-10", "parametersB": 1.7, "fileGB": 1.1, "licence": "LFM Open, revenue limit", "gguf": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_K_M.gguf", "ollama": "lfm3:1.7b"},
   {"id": "smollm3-3b", "label": "SmolLM3 3B", "maker": "Hugging Face", "released": "2025-07", "parametersB": 3.1, "fileGB": 1.9, "licence": "Apache 2.0", "gguf": "ggml-org/SmolLM3-3B-GGUF/SmolLM3-Q4_K_M.gguf"},
-  {"id": "phi4-mini", "label": "Phi-4-mini", "maker": "Microsoft", "released": "2025-02", "parametersB": 3.8, "fileGB": 2.5, "licence": "MIT", "gguf": "unsloth/Phi-4-mini-instruct-GGUF/Phi-4-mini-instruct-Q4_K_M.gguf", "ollama": "phi4-mini"}
+  {"id": "phi4-mini", "label": "Phi-4-mini", "maker": "Microsoft", "released": "2025-02", "parametersB": 3.8, "fileGB": 2.5, "licence": "MIT", "gguf": "unsloth/Phi-4-mini-instruct-GGUF/Phi-4-mini-instruct-Q4_K_M.gguf", "ollama": "phi4-mini"},
+  {"id": "x-ai/grok-4.7", "label": "Grok 4.7", "maker": "xAI", "hosted": true, "licence": "Hosted API"},
+  {"label": "Grok 5", "maker": "xAI", "hosted": true, "planned": true}
 ]

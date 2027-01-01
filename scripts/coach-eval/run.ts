@@ -10,10 +10,13 @@
  *
  * --runs N repeats the scenarios (answers vary from one run to the next), --out file.json keeps every answer, to
  * compare models with compare.ts. --parallel N asks N questions at once, which is faster but makes the times mean
- * nothing: they are then left out. --temperature applies to local models only (0.3 unless set, "none" for the
- * server's own).
+ * nothing: they are then left out. --temperature applies to local models (0.3 unless set, "none" for the server's
+ * own), and to --provider openai with --cloud-sampling, which also sends it the local models' seed and token limit.
+ * --extra-body '{"reasoning":{"effort":"low"}}' adds fields to the request of --provider openai or local; for local it
+ * may replace reasoning_effort (null removes it), and OPENAI_API_KEY, when set, is sent to the server of --url.
+ * --label names the provider in the answers file. --no-warmup skips the first question, which is not scored but which a cloud bills.
  * --only French keeps the situations whose name holds this text.
- * The scenarios are synthetic. With a local model nothing leaves the computer; a cloud provider receives the
+ * The scenarios are synthetic. With a model on this computer nothing leaves it; a cloud provider receives the
  * scenarios and bills each run to the key.
  */
 import { writeFileSync } from "node:fs";
@@ -37,6 +40,10 @@ const { values: args, positionals } = parseArgs({
     temperature: { type: "string", default: "0.3" },
     out: { type: "string" },
     only: { type: "string", default: "" },
+    "cloud-sampling": { type: "boolean", default: false },
+    "extra-body": { type: "string" },
+    label: { type: "string" },
+    "no-warmup": { type: "boolean", default: false },
   },
 });
 
@@ -54,7 +61,7 @@ interface Result extends Answer, AnswerCheck {
   run: number;
 }
 
-/** `seed` makes a local model's run repeatable, as far as its server allows. */
+/** `seed` makes a run repeatable, as far as the server allows. A cloud model only gets it with --cloud-sampling. */
 type Ask = (request: CoachRequest, seed: number) => Promise<Answer>;
 
 /** Hands over each line of a streamed response. */
@@ -120,14 +127,33 @@ function askOllama(model: string, baseUrl: string): Ask {
 /** Longer than any answer the rules allow: stops a model that never ends, which the app does with a timeout. */
 const MAX_TOKENS = 400;
 
-/** Any OpenAI-compatible server on this computer, without the app's timeouts: a slow computer can still be used to compare. */
-function askLocal(model: string, baseUrl: string): Ask {
+/** The key is optional here. The error of an invalid header would quote it, hence the check. */
+function localHeaders(key: string | undefined): Record<string, string> {
+  const headers = { "content-type": "application/json" };
+  if (!key) return headers;
+  if (!/^[\x21-\x7e]+$/.test(key)) throw new Error("OPENAI_API_KEY has a space or a character that a header cannot carry.");
+  return { ...headers, authorization: `Bearer ${key}` };
+}
+
+/** Why the server refused, in at most 200 characters. The key is removed before the cut, which could leave a part of it. */
+async function refusal(res: Response, key: string | undefined): Promise<string> {
+  const body = await res.text().catch(() => "");
+  const text = (key ? body.replaceAll(key, "[key]") : body).trim().slice(0, 200);
+  return `The local server answered ${res.status}${text && `: ${text}`}`;
+}
+
+/** Any OpenAI-compatible server, without the app's timeouts: a slow computer can still be used to compare. */
+function askLocal(model: string, baseUrl: string, extraBody?: Record<string, unknown>): Ask {
+  const key = process.env.OPENAI_API_KEY;
+  const headers = localHeaders(key);
+  // No thinking unless --extra-body says otherwise, as the app does: a model that can think would do so first.
+  const { reasoning_effort, ...fields }: Record<string, unknown> = { reasoning_effort: "none", ...extraBody };
   return async (request, seed) => {
     const { system, user } = buildPrompt(request);
     const answer = follow();
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body: JSON.stringify({
         model,
         stream: true,
@@ -135,12 +161,12 @@ function askLocal(model: string, baseUrl: string): Ask {
         temperature,
         seed,
         max_tokens: MAX_TOKENS,
-        // As the app does: a model that can think would do so first.
-        reasoning_effort: "none",
+        reasoning_effort: reasoning_effort ?? undefined,
+        ...fields,
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
     });
-    if (!res.ok || !res.body) throw new Error(`The local server answered ${res.status}`);
+    if (!res.ok || !res.body) throw new Error(await refusal(res, key));
     let promptTokens: number | undefined;
     await eachLine(res.body, (line) => {
       if (!line.startsWith("data:") || line.endsWith("[DONE]")) return;
@@ -153,7 +179,7 @@ function askLocal(model: string, baseUrl: string): Ask {
 }
 
 /** Cloud models go through the app's own client, with its timeouts: what fails here also fails in a race. */
-function askCloud(provider: "claude" | "openai", model: string, url: string | undefined): Ask {
+function askCloud(provider: "claude" | "openai", model: string, url: string | undefined, extraBody?: Record<string, unknown>): Ask {
   const mode = provider === "claude" ? "anthropic" : "openai";
   const settings = {
     ...DEFAULT_SETTINGS,
@@ -164,30 +190,71 @@ function askCloud(provider: "claude" | "openai", model: string, url: string | un
     openaiModel: model,
     ...(url && { openaiBaseUrl: url }),
   } as const;
-  return async (request) => {
+  return async (request, seed) => {
+    const fields = { ...extraBody, ...(args["cloud-sampling"] && { temperature, seed, max_tokens: MAX_TOKENS }) };
     const t0 = performance.now();
     let firstMs: number | undefined;
-    const { text, error } = await phraseDirect(request, mode, settings, () => (firstMs ??= performance.now() - t0));
+    const { text, error } = await phraseDirect(request, mode, settings, () => (firstMs ??= performance.now() - t0), undefined, fields);
     return { text: text ?? "", error, firstMs: firstMs ?? 0, totalMs: performance.now() - t0 };
   };
 }
 
-function chooseModel(): { model: string; ask: Ask } {
+/** The fields of --extra-body. Those the request already has are refused: the answers file would record what was not sent. */
+function readExtraBody(): Record<string, unknown> | undefined {
+  const raw = args["extra-body"];
+  if (raw === undefined) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    // Not JSON: refused below.
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("--extra-body must be a JSON object.");
+  const local = args.provider === "local";
+  const reserved = [
+    "model",
+    "stream",
+    "messages",
+    ...(local ? ["stream_options"] : []),
+    ...(local || args["cloud-sampling"] ? ["temperature", "seed", "max_tokens"] : []),
+  ];
+  const fields = value as Record<string, unknown>;
+  const taken = reserved.filter((name) => Object.hasOwn(fields, name));
+  if (taken.length > 0) throw new Error(`--extra-body cannot set ${taken.join(", ")}: the request already does.`);
+  return fields;
+}
+
+function hostOf(url: string): string {
+  if (!URL.canParse(url)) throw new Error("--url must be a full address, such as https://example.com/v1.");
+  return new URL(url).hostname;
+}
+
+/** `sent` goes to the answers file as is. */
+function chooseModel(): { model: string; ask: Ask; sent?: Pick<AnswersFile, "extraBody" | "apiHost"> } {
   const url = (args.url ?? positionals[1])?.replace(/\/+$/, "");
   const model = args.model ?? positionals[0];
+  if (args["cloud-sampling"] && args.provider !== "openai") throw new Error("--cloud-sampling needs --provider openai.");
+  if (args["extra-body"] !== undefined && args.provider !== "openai" && args.provider !== "local") {
+    throw new Error("--extra-body needs --provider openai or local.");
+  }
+  const sentWith = (extraBody?: Record<string, unknown>) => ({ ...(extraBody && { extraBody }), ...(url && { apiHost: hostOf(url) }) });
   switch (args.provider) {
     case "ollama":
       return { model: model ?? "qwen3:4b", ask: askOllama(model ?? "qwen3:4b", url ?? "http://127.0.0.1:11434") };
-    case "local":
+    case "local": {
+      const extraBody = readExtraBody();
       if (!model) throw new Error("Choose a model with --model.");
-      return { model, ask: askLocal(model, url ?? DEFAULT_SETTINGS.localBaseUrl) };
+      return { model, ask: askLocal(model, url ?? DEFAULT_SETTINGS.localBaseUrl, extraBody), sent: sentWith(extraBody) };
+    }
     case "claude":
       if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY to evaluate Claude.");
       return { model: model ?? DEFAULT_SETTINGS.anthropicModel, ask: askCloud("claude", model ?? DEFAULT_SETTINGS.anthropicModel, undefined) };
-    case "openai":
+    case "openai": {
+      const extraBody = readExtraBody();
       if (!process.env.OPENAI_API_KEY) throw new Error("Set OPENAI_API_KEY (any value for a server that needs none).");
       if (!model) throw new Error("Choose a model with --model.");
-      return { model, ask: askCloud("openai", model, url) };
+      return { model, ask: askCloud("openai", model, url, extraBody), sent: sentWith(extraBody) };
+    }
     default:
       throw new Error("--provider must be ollama, local, claude or openai.");
   }
@@ -253,7 +320,7 @@ async function main() {
   const runs = wholeNumber("runs");
   const parallel = wholeNumber("parallel");
   if (temperature !== undefined && !(temperature >= 0)) throw new Error("--temperature must be a number, or none.");
-  const { model, ask } = chooseModel();
+  const { model, ask, sent } = chooseModel();
   const timed = parallel === 1;
   // One language after the other, as with a real rider: the server keeps the instructions it has just read.
   const cases = SCENARIOS.filter((s) => s.name.includes(args.only)).map((scenario) => ({ scenario, ...requestOf(scenario) })).sort(
@@ -261,8 +328,10 @@ async function main() {
   );
   // Warm-up: loads a local model so the first scenario is not charged for it, and stops early on a wrong key or model.
   if (!cases[0]) throw new Error(`No situation has "${args.only}" in its name.`);
-  const { error } = await ask(cases[0].request, 0);
-  if (error) throw new Error(error);
+  if (!args["no-warmup"]) {
+    const { error } = await ask(cases[0].request, 0);
+    if (error) throw new Error(error);
+  }
 
   const results: Result[] = [];
   const answerOnce = async ({ scenario, request }: (typeof cases)[number], run: number) => {
@@ -291,10 +360,12 @@ async function main() {
   if (args.out) {
     const file: AnswersFile = {
       model,
-      provider: args.provider,
+      provider: args.label ?? args.provider,
       date: new Date().toISOString().slice(0, 10),
       ...(temperature !== undefined && { temperature }),
       runs,
+      ...((args["cloud-sampling"] || args.provider === "local") && { seeds: everyRun, maxTokens: MAX_TOKENS }),
+      ...sent,
       answers: results.map((r) => ({
         scenario: r.scenario,
         run: r.run,

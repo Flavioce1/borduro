@@ -25,6 +25,13 @@ export interface AnswersFile {
   /** Absent when the server chose. */
   temperature?: number;
   runs: number;
+  /** With --provider local or --cloud-sampling: the seed of each run, and the token limit. */
+  seeds?: number[];
+  maxTokens?: number;
+  /** The fields of --extra-body. */
+  extraBody?: Record<string, unknown>;
+  /** Host name of the API given with --url. */
+  apiHost?: string;
   answers: SavedAnswer[];
 }
 
@@ -129,19 +136,30 @@ export function difference(a: readonly Scored[], b: readonly Scored[]): { mean: 
   return { mean: deltas.reduce((sum, d) => sum + d, 0) / Math.max(1, deltas.length), low, high };
 }
 
+/** A measured model of models.json. A hosted one has no file, and its maker may not publish the rest. */
 export interface ModelInfo {
   id: string;
   label: string;
   maker: string;
-  released: string;
-  parametersB: number;
-  fileGB: number;
   licence: string;
-  gguf: string;
+  /** Runs on its provider's servers, not on the rider's computer. */
+  hosted?: boolean;
+  released?: string;
+  parametersB?: number;
+  fileGB?: number;
+  gguf?: string;
   ollama?: string;
 }
 
-interface Model extends ModelInfo {
+/** A model of models.json that is still to be measured: it has no id until its provider gives one. */
+export interface PlannedModel {
+  label: string;
+  maker: string;
+  hosted?: boolean;
+  planned: true;
+}
+
+export interface Model extends ModelInfo {
   scored: Scored[];
   firstMs?: number;
   totalMs?: number;
@@ -173,6 +191,10 @@ const median = (values: readonly number[]) => {
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const readJson = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
 
+const modelsFile = () => readJson<(ModelInfo | PlannedModel)[]>(here("./models.json"));
+export const knownModels = (): ModelInfo[] => modelsFile().flatMap((m) => ("planned" in m ? [] : [m]));
+export const plannedModels = (): PlannedModel[] => modelsFile().flatMap((m) => ("planned" in m ? [m] : []));
+
 function readAnswers(folder: string): Map<string, AnswersFile> {
   if (!existsSync(folder)) return new Map();
   const files = readdirSync(folder).filter((f) => f.endsWith(".json"));
@@ -180,13 +202,13 @@ function readAnswers(folder: string): Map<string, AnswersFile> {
 }
 
 function load(answersFolder: string, speedFolder: string): Model[] {
-  const known = new Map(readJson<ModelInfo[]>(here("./models.json")).map((m) => [m.id, m]));
+  const known = new Map(knownModels().map((m) => [m.id, m]));
   const speed = readAnswers(speedFolder);
   return [...readAnswers(answersFolder).values()]
     .map((file) => {
       const timed = (speed.get(file.model) ?? file).answers;
       return {
-        ...(known.get(file.model) ?? { id: file.model, label: file.model, maker: "", released: "", parametersB: 0, fileGB: 0, licence: "", gguf: "" }),
+        ...(known.get(file.model) ?? { id: file.model, label: file.model, maker: "", licence: "" }),
         scored: scoreAnswers(file.answers),
         firstMs: median(timed.flatMap((a) => a.firstMs ?? [])),
         totalMs: median(timed.flatMap((a) => a.totalMs ?? [])),
@@ -209,28 +231,51 @@ function gap(a: readonly Scored[], b: readonly Scored[]): string {
   return `${signed(mean)} (${signed(low)} to ${signed(high)})`;
 }
 
-/** `today` adds the row of the current code when `computed` is the published one. */
-function tables(models: readonly Model[], computed: Model, today: readonly Model[] = []): string {
-  const best = models[0]!;
-  const situations = new Set(best.scored.map((s) => s.scenario.name));
-  const answers = best.scored.length;
+const nameOf = ({ label, hosted }: Pick<ModelInfo, "label" | "hosted">) => (hosted ? `${label} (hosted)` : label);
+
+/** The times of hosted models include the network and the provider's queue: they stay out of the columns of the others. */
+function hostedTimes(models: readonly Model[]): string[] {
+  const times = models.flatMap((m) =>
+    m.hosted && m.firstMs !== undefined && m.totalMs !== undefined ? [`${m.label} first words ${seconds(m.firstMs)}, whole answer ${seconds(m.totalMs)}`] : [],
+  );
+  return times.length === 0 ? [] : [`Hosted models, through the network: ${times.join("; ")}`];
+}
+
+/**
+ * `models` go from the best to the worst. `today` adds the row of the current code when `computed` is the published
+ * one. `planned` models only show beside a measured hosted model.
+ */
+export function tables(models: readonly Model[], computed: Model, today: readonly Model[] = [], planned: readonly PlannedModel[] = []): string {
+  // The reference is a local model, so that measuring a hosted one does not move the published differences.
+  const best = models.find((m) => !m.hosted);
+  const counted = (best ?? models[0]!).scored;
+  const situations = new Set(counted.map((s) => s.scenario.name));
+  const answers = counted.length;
   const kinds = [...new Set(SCENARIOS.map((s) => s.expect.kind))];
-  const groups = Object.entries(HISTORY).map(([name, keep]) => ({ name: `${name} (${best.scored.filter((s) => s.run === 1 && keep(s)).length})`, keep }));
+  const groups = Object.entries(HISTORY).map(([name, keep]) => ({ name: `${name} (${counted.filter((s) => s.run === 1 && keep(s)).length})`, keep }));
+  const upcoming = models.some((m) => m.hosted) ? planned : [];
+  const withPlanned = (head: string[], rows: string[][]) =>
+    [
+      table(head, [...rows, ...upcoming.map((m) => [nameOf(m), ...head.slice(1).map(() => "—")])]),
+      ...upcoming.map((m) => `${m.label}: not measured yet. It will be measured with the same protocol once it is available.`),
+    ].join("\n\n");
   return [
     `${situations.size} situations, ${answers} answers per model, in percent.`,
-    table(
+    withPlanned(
       ["Model", "Good", "95 % interval", ...GRADES.slice(1).map((g) => g[0]!.toUpperCase() + g.slice(1)), "File", "First words", "Whole answer"],
       [...models, computed, ...today].map((m) => {
         const [low, high] = interval([...goodBySituation(m.scored).values()]);
         const g = gradeShares(m.scored);
-        return [m.label, `**${pct(g.good)}**`, `${pct(low)} to ${pct(high)}`, ...GRADES.slice(1).map((k) => pct(g[k])), m.fileGB ? `${m.fileGB.toFixed(1)} GB` : "", seconds(m.firstMs), seconds(m.totalMs)];
+        const times = m.hosted ? ["", ""] : [seconds(m.firstMs), seconds(m.totalMs)];
+        return [nameOf(m), `**${pct(g.good)}**`, `${pct(low)} to ${pct(high)}`, ...GRADES.slice(1).map((k) => pct(g[k])), m.fileGB ? `${m.fileGB.toFixed(1)} GB` : "", ...times];
       }),
     ),
+    ...hostedTimes(models),
     "Share of answers that pass each check, whether the app gives them or not.",
-    table(
+    withPlanned(
       ["Model", "No invented number", "Expected content", "Nothing false", "No false alarm", "35 words", "2 numbers", "Wording", "Language"],
-      models.map(({ label, scored }) => [
-        label,
+      models.map(({ scored, ...m }) => [
+        nameOf(m),
         pct(share(scored, (s) => s.check.invented.length === 0)),
         pct(share(scored.filter((s) => s.check.expected !== undefined), (s) => s.check.expected === true)),
         pct(share(scored.filter((s) => s.scenario.wrong), (s) => !s.check.wrong)),
@@ -242,23 +287,23 @@ function tables(models: readonly Model[], computed: Model, today: readonly Model
       ]),
     ),
     "Good answers by language, and by what the situation served for before.",
-    table(
+    withPlanned(
       ["Model", "English", "French", ...groups.map((g) => g.name)],
-      [...models, computed, ...today].map(({ label, scored }) => [
-        label,
+      [...models, computed, ...today].map(({ scored, ...m }) => [
+        nameOf(m),
         ...[(s: Scored) => !isFrench(s), isFrench, ...groups.map((g) => g.keep)].map((keep) => pct(share(scored.filter(keep), isGood))),
       ]),
     ),
     "Good answers by kind of question.",
-    table(
+    withPlanned(
       ["Model", ...kinds],
-      [...models, computed, ...today].map(({ label, scored }) => [label, ...kinds.map((k) => pct(share(scored.filter((s) => s.scenario.expect.kind === k), isGood)))]),
+      [...models, computed, ...today].map(({ scored, ...m }) => [nameOf(m), ...kinds.map((k) => pct(share(scored.filter((s) => s.scenario.expect.kind === k), isGood)))]),
     ),
     "Words that come back in the most situations, with their share of the situations in that language.",
-    table(
+    withPlanned(
       ["Model", "English", "French"],
-      models.map(({ label, scored }) => [
-        label,
+      models.map(({ scored, ...m }) => [
+        nameOf(m),
         ...[scored.filter((s) => !isFrench(s)), scored.filter(isFrench)].map((own) => {
           const { phrase, share: part } = mostRepeated(own);
           return phrase ? `"${phrase}", ${pct(part)}` : "";
@@ -266,25 +311,33 @@ function tables(models: readonly Model[], computed: Model, today: readonly Model
       ]),
     ),
     "Difference in good answers on the same situations, in points, with its 95 % interval.",
-    table(
-      ["Model", `Against ${best.label}`, "Against the computed answer"],
-      models.map((m) => [m.label, m === best ? "" : gap(m.scored, best.scored), gap(m.scored, computed.scored)]),
+    withPlanned(
+      ["Model", ...(best ? [`Against ${best.label}`] : []), "Against the computed answer"],
+      models.map((m) => [nameOf(m), ...(best ? [m === best ? "" : gap(m.scored, best.scored)] : []), gap(m.scored, computed.scored)]),
     ),
   ].join("\n\n");
+}
+
+/** What the charts draw: local models only. */
+export function chartData(models: readonly Model[], computed: Model) {
+  const local = models.filter((m) => !m.hosted);
+  return {
+    grades: [...local, computed].map((m) => ({ label: m.label, shares: gradeShares(m.scored) })),
+    speeds: local.flatMap((m) => (m.firstMs === undefined ? [] : [{ label: m.label, good: share(m.scored, isGood), firstS: m.firstMs / 1000 }])),
+  };
 }
 
 function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { charts: { type: "string" }, speed: { type: "string" } } });
   const models = load(positionals[0] ?? here("./results/answers"), values.speed ?? here("./results/speed"));
   if (models.length === 0) throw new Error("No answers found: save some with run.ts --out.");
-  const noModel = (label: string, scored: Scored[]): Model => ({ id: "", label, maker: "", released: "", parametersB: 0, fileGB: 0, licence: "", gguf: "", scored });
+  const noModel = (label: string, scored: Scored[]): Model => ({ id: "", label, maker: "", licence: "", scored });
   // The published answers are compared with what the app said the same day, your own with what it says now.
   const published = positionals[0] === undefined;
   const computed = noModel("No model", published ? publishedComputedAnswers() : computedAnswers());
-  console.log(tables(models, computed, published ? [noModel("No model, code of today", computedAnswers())] : []));
+  console.log(tables(models, computed, published ? [noModel("No model, code of today", computedAnswers())] : [], plannedModels()));
   if (!values.charts) return;
-  const grades = [...models, computed].map((m) => ({ label: m.label, shares: gradeShares(m.scored) }));
-  const speeds = models.flatMap((m) => (m.firstMs === undefined ? [] : [{ label: m.label, good: share(m.scored, isGood), firstS: m.firstMs / 1000 }]));
+  const { grades, speeds } = chartData(models, computed);
   for (const theme of ["light", "dark"] as Theme[]) {
     writeFileSync(join(values.charts, `coach-models-${theme}.svg`), gradesChart(grades, theme));
     if (speeds.length > 0) writeFileSync(join(values.charts, `coach-models-speed-${theme}.svg`), speedChart(speeds, theme));

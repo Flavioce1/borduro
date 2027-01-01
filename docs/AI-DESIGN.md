@@ -423,8 +423,13 @@ Grok goes through the same `/chat/completions` client as the OpenAI-compatible A
 ([`app/main/directLlm.ts`](../app/main/directLlm.ts)), but its address is a constant, as for Claude: it cannot be
 edited, and a redirect is refused, so neither the key nor the facts go elsewhere. A question sends the key, the name of
 the model (`grok-4.7` by default), the system prompt and the validated facts, with the cleaned words of a free question.
-The test button also asks for the list of models, with the key alone. This was tested on simulated answers only:
-`grok-4.7` has not been checked against the API with a real key.
+The test button also asks for the list of models, with the key alone.
+
+This client was tried for real through OpenRouter, in the OpenAI-compatible mode: with Grok 4.7 it stopped at its limit of
+6 s for the first words, and the app then falls back to the computed answer. Measured by the script without that limit, with
+the same protocol as the local models, Grok 4.7 gets 97 % of good answers; the readers did not read them
+([COACH-MODELS.md](COACH-MODELS.md#grok-47-a-hosted-model)). The direct address, `https://api.x.ai/v1`, was not tested with
+an xAI key.
 
 The [Grok Build plugin](../plugins/grok/README.md) is separate: it computes figures from `.fit` files with the same
 engine, and has no part in the coach's answers.
