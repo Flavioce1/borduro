@@ -14,5 +14,7 @@
   {"id": "smollm3-3b", "label": "SmolLM3 3B", "maker": "Hugging Face", "released": "2025-07", "parametersB": 3.1, "fileGB": 1.9, "licence": "Apache 2.0", "gguf": "ggml-org/SmolLM3-3B-GGUF/SmolLM3-Q4_K_M.gguf"},
   {"id": "phi4-mini", "label": "Phi-4-mini", "maker": "Microsoft", "released": "2025-02", "parametersB": 3.8, "fileGB": 2.5, "licence": "MIT", "gguf": "unsloth/Phi-4-mini-instruct-GGUF/Phi-4-mini-instruct-Q4_K_M.gguf", "ollama": "phi4-mini"},
   {"id": "x-ai/grok-4.7", "label": "Grok 4.7", "maker": "xAI", "hosted": true, "licence": "Hosted API"},
+  {"id": "x-ai/grok-4.20", "label": "Grok 4.20", "maker": "xAI", "hosted": true, "licence": "Hosted API"},
+  {"id": "x-ai/grok-4.3", "label": "Grok 4.3", "maker": "xAI", "hosted": true, "licence": "Hosted API"},
   {"label": "Grok 5", "maker": "xAI", "hosted": true, "planned": true}
 ]
