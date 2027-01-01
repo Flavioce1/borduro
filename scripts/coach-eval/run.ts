@@ -13,7 +13,9 @@
  * nothing: they are then left out. --temperature applies to local models (0.3 unless set, "none" for the server's
  * own), and to --provider openai with --cloud-sampling, which also sends it the local models' seed and token limit.
  * --extra-body '{"reasoning":{"effort":"low"}}' adds fields to the request of --provider openai or local; for local it
- * may replace reasoning_effort (null removes it), and OPENAI_API_KEY, when set, is sent to the server of --url.
+ * may replace reasoning_effort (null removes it).
+ * --key-env OPENROUTER_API_KEY sends the key held by this environment variable to the server of --url, with --provider
+ * local only. Without it, that provider sends no key, whatever the environment holds.
  * --label names the provider in the answers file. --no-warmup skips the first question, which is not scored but which a cloud bills.
  * --only French keeps the situations whose name holds this text.
  * The scenarios are synthetic. With a model on this computer nothing leaves it; a cloud provider receives the
@@ -27,6 +29,7 @@ import { buildPrompt } from "../../src/coach/prompt";
 import type { CoachRequest } from "../../src/coach/request";
 import { checkAnswer, GRADES, requestOf, type AnswerCheck } from "./check";
 import type { AnswersFile } from "./compare";
+import { localHeaders, localKey } from "./key";
 import { SCENARIOS } from "./scenarios";
 
 const { values: args, positionals } = parseArgs({
@@ -42,6 +45,7 @@ const { values: args, positionals } = parseArgs({
     only: { type: "string", default: "" },
     "cloud-sampling": { type: "boolean", default: false },
     "extra-body": { type: "string" },
+    "key-env": { type: "string" },
     label: { type: "string" },
     "no-warmup": { type: "boolean", default: false },
   },
@@ -127,14 +131,6 @@ function askOllama(model: string, baseUrl: string): Ask {
 /** Longer than any answer the rules allow: stops a model that never ends, which the app does with a timeout. */
 const MAX_TOKENS = 400;
 
-/** The key is optional here. The error of an invalid header would quote it, hence the check. */
-function localHeaders(key: string | undefined): Record<string, string> {
-  const headers = { "content-type": "application/json" };
-  if (!key) return headers;
-  if (!/^[\x21-\x7e]+$/.test(key)) throw new Error("OPENAI_API_KEY has a space or a character that a header cannot carry.");
-  return { ...headers, authorization: `Bearer ${key}` };
-}
-
 /** Why the server refused, in at most 200 characters. The key is removed before the cut, which could leave a part of it. */
 async function refusal(res: Response, key: string | undefined): Promise<string> {
   const body = await res.text().catch(() => "");
@@ -143,8 +139,7 @@ async function refusal(res: Response, key: string | undefined): Promise<string> 
 }
 
 /** Any OpenAI-compatible server, without the app's timeouts: a slow computer can still be used to compare. */
-function askLocal(model: string, baseUrl: string, extraBody?: Record<string, unknown>): Ask {
-  const key = process.env.OPENAI_API_KEY;
+function askLocal(model: string, baseUrl: string, key: string | undefined, extraBody?: Record<string, unknown>): Ask {
   const headers = localHeaders(key);
   // No thinking unless --extra-body says otherwise, as the app does: a model that can think would do so first.
   const { reasoning_effort, ...fields }: Record<string, unknown> = { reasoning_effort: "none", ...extraBody };
@@ -237,6 +232,7 @@ function chooseModel(): { model: string; ask: Ask; sent?: Pick<AnswersFile, "ext
   if (args["extra-body"] !== undefined && args.provider !== "openai" && args.provider !== "local") {
     throw new Error("--extra-body needs --provider openai or local.");
   }
+  const key = localKey(args["key-env"], args.provider, process.env);
   const sentWith = (extraBody?: Record<string, unknown>) => ({ ...(extraBody && { extraBody }), ...(url && { apiHost: hostOf(url) }) });
   switch (args.provider) {
     case "ollama":
@@ -244,7 +240,7 @@ function chooseModel(): { model: string; ask: Ask; sent?: Pick<AnswersFile, "ext
     case "local": {
       const extraBody = readExtraBody();
       if (!model) throw new Error("Choose a model with --model.");
-      return { model, ask: askLocal(model, url ?? DEFAULT_SETTINGS.localBaseUrl, extraBody), sent: sentWith(extraBody) };
+      return { model, ask: askLocal(model, url ?? DEFAULT_SETTINGS.localBaseUrl, key, extraBody), sent: sentWith(extraBody) };
     }
     case "claude":
       if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY to evaluate Claude.");

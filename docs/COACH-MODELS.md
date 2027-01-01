@@ -291,10 +291,11 @@ npx tsx scripts/coach-eval/run.ts --provider local --model my-model --url http:/
 npx tsx scripts/coach-eval/compare.ts answers/
 ```
 
-The command used for Grok 4.7 sends the made-up situations to OpenRouter and xAI, and **each run is billed to the key**:
+This command repeats the measurement of Grok 4.7. It sends the made-up situations to OpenRouter and xAI, and **each run is
+billed to the key**. `--key-env` names the variable that holds the key: without it, `--provider local` sends none.
 
 ```sh
-OPENAI_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model x-ai/grok-4.7 --url https://openrouter.ai/api/v1 --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"low","provider":{"only":["xai"],"allow_fallbacks":false,"sort":"price"}}' --out answers/grok.json
+OPENROUTER_API_KEY=<OpenRouter key> npx tsx scripts/coach-eval/run.ts --provider local --model x-ai/grok-4.7 --url https://openrouter.ai/api/v1 --key-env OPENROUTER_API_KEY --runs 3 --no-warmup --label openrouter --extra-body '{"reasoning_effort":"low","provider":{"only":["xai"],"allow_fallbacks":false,"sort":"price"}}' --out answers/grok.json
 ```
 
 The [saved answers](../scripts/coach-eval/results) are in the repository. A change to the checks applies to all of them

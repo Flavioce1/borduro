@@ -18,11 +18,11 @@ balance, attack decisions, coach server with fact validation, replay mode, senso
   address was not tested with an xAI key.
 - Grok 4.7 measured through OpenRouter with the same protocol as the local models: 97 % of good answers for the script, not
   read by the readers ([COACH-MODELS.md](docs/COACH-MODELS.md#grok-47-a-hosted-model)). For this,
-  `scripts/coach-eval/run.ts` has four new options: `--cloud-sampling` (sends the temperature, seed and token limit of the
-  local models to an OpenAI-compatible API), `--extra-body` (adds fields to the request), `--label` (names the provider in
-  the answers file) and `--no-warmup` (skips the first question, which is not scored). `--provider local` sends
-  `OPENAI_API_KEY` when it is set. `compare.ts` marks hosted models, keeps them out of the charts and lists the models
-  still to be measured.
+  `scripts/coach-eval/run.ts` has five new options: `--cloud-sampling` (sends the temperature, seed and token limit of the
+  local models to an OpenAI-compatible API), `--extra-body` (adds fields to the request), `--key-env` (names the
+  environment variable whose key `--provider local` sends; without it, no key is sent), `--label` (names the provider in
+  the answers file) and `--no-warmup` (skips the first question, which is not scored). `compare.ts` marks hosted models,
+  keeps them out of the charts and lists the models still to be measured.
 - **Settings → Voice input** offers a second speech model on this computer, Parakeet Ultra (672 MB, about 900 MB of memory
   during a race). On 800 synthetic recordings with breathing and trainer noise, 61 % of the questions are read right
   instead of 52 %, in a quarter of a second. Whisper stays the default and takes over when it is missing or fails. Not
