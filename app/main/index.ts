@@ -9,6 +9,7 @@ import { BUILTIN_SHORTCUTS, refusalReason, registerShortcuts, remoteKeyProblem, 
 import { BACKUP_EXTENSION, BackupError, restoreBackup, writeBackup } from "./backup";
 import { BleDevicePicker, type BleKind, type SavedBleDevice } from "./bleDevicePicker";
 import { checkCoach } from "./coachCheck";
+import { debriefRace } from "./debrief";
 import { listModels } from "./directLlm";
 import { eraseIfRequested, requestErase } from "./erase";
 import { fileProblem } from "./fileProblem";
@@ -417,6 +418,7 @@ ipcMain.handle("coach:phrase", (event, request: unknown, requestId?: string) => 
       : undefined;
   return phraseInRace(request, getSettingsStore().get(), onDelta);
 });
+ipcMain.handle("coach:debrief", (_event, summary: unknown) => debriefRace(summary, getSettingsStore().get()));
 
 // API keys and the access token never go back to the interface: it sees a mask, sent back unchanged to keep them.
 ipcMain.handle("settings:get", () => getSettingsStore().shown());

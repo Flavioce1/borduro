@@ -291,20 +291,33 @@ describe("coach AI", () => {
     expect(app.settings.aiMode).toBe("local");
   });
 
-  it("says that Grok is not used in the app for now, for Grok only", async () => {
+  it("says when Grok comments, for Grok only", async () => {
     const { rider } = await inSettings({ aiMode: "grok" });
-    expect(screen.getByText("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")).toBeVisible();
+    expect(screen.getByText("Grok comments on your race after the ride.")).toBeVisible();
     for (const mode of AI_MODES.filter((other) => other !== "grok")) {
       await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
-      expect(screen.queryByText(/not used anywhere in the app/)).toBeNull();
+      expect(screen.queryByText(/^Grok comments on your race/)).toBeNull();
     }
   });
 
-  it("says it in French too", async () => {
+  it("recommends what was measured, whatever the choice", async () => {
+    const { rider } = await inSettings();
+    for (const mode of AI_MODES) {
+      await rider.selectOptions(screen.getByRole("combobox", { name: "Who phrases the answers" }), mode);
+      expect(screen.getByText("During a race: GPT-6 Luna, about 80% correct answers and none wrong in our tests; Gemini 3.5 Flash-Lite, 82% but 6% wrong; without a model, the computed answers.")).toBeVisible();
+      expect(screen.getByText("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")).toBeVisible();
+      expect(screen.getByText("You can pick another model.")).toBeVisible();
+    }
+  });
+
+  it("says both in French too", async () => {
     const { rider } = await inSettings({ aiMode: "grok" });
     await rider.click(screen.getByRole("radio", { name: "Français" }));
     await screen.findByRole("heading", { level: 1, name: "Réglages" });
-    expect(screen.getByText("Pour l’instant, Grok n’est utilisé nulle part dans l’app : en course, tu entends les réponses calculées, car ses premiers mots arrivent souvent après plus de 10 secondes. Il servira plus tard au débrief après la sortie.")).toBeVisible();
+    expect(screen.getByText("Grok commente ta course après la sortie.")).toBeVisible();
+    expect(screen.getByText(/^En course\s: GPT-6 Luna, environ 80\s% de bonnes réponses et aucune fausse dans nos tests\s; Gemini 3\.5 Flash-Lite, 82\s% mais 6\s% de fausses\s; sans modèle, les réponses calculées\.$/)).toBeVisible();
+    expect(screen.getByText(/^Après la sortie\s: Grok 4\.7, le plus juste dans nos tests \(97\s% de bonnes réponses\)\.$/)).toBeVisible();
+    expect(screen.getByText("Tu peux choisir un autre modèle.")).toBeVisible();
   });
 });
 

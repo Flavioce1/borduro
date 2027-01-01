@@ -409,13 +409,13 @@ The rider chooses who phrases the answers, in Settings and in the first-launch s
 | No AI (the default) | Nowhere: the instant answer (step 6) is the answer, and no call is made | None |
 | Borduro server | The coach server, which calls Claude | On the server only |
 | Claude, own key | Anthropic's Messages API, streamed | Rider's, encrypted with the system keychain |
-| Grok, own key (for now, only used by the test button) | The Grok API (`https://api.x.ai/v1`), streamed | Rider's, encrypted |
+| Grok, own key (for the debrief and the test button, not during a race) | The Grok API (`https://api.x.ai/v1`), streamed | Rider's, encrypted |
 | OpenAI-compatible | Any `/chat/completions` API (OpenAI, Mistral, Groq, OpenRouter…), streamed | Rider's, encrypted |
 | Local AI | Ollama, LM Studio or llama.cpp on `127.0.0.1` | None; nothing leaves the computer |
 
-The five others share the system prompt and the validated facts: the main process re-validates the request before
-any call. API keys are never sent back to the interface (it sees a mask, and sending the mask back keeps the key).
-Reasoning models served locally write their thinking between `<think>` tags: it is stripped from the stream, so
+For a question, the five others share the system prompt and the validated facts: the main process re-validates the request
+before any call. The [debrief](#debrief-after-the-ride) has a prompt and facts of its own. API keys are never
+sent back to the interface (it sees a mask, and sending the mask back keeps the key). Reasoning models served locally write their thinking between `<think>` tags: it is stripped from the stream, so
 the rider only hears the answer. The test button asks a sample question, shows the latency and the answer, and
 lists the models the provider offers.
 
@@ -431,17 +431,22 @@ who provides it ([`app/shared/coachBounds.ts`](../app/shared/coachBounds.ts)):
 Past either limit during a race, the rider keeps the computed answer. The test button waits as long as in a race, except
 for Grok, which gets the limits outside a race.
 
-For now, Grok is not used anywhere in the app except by the test button. During a race nothing is sent to it, and the
-rider hears the computed answer at once, as without an AI, with no error. Grok 4.7 reasons before it answers:
-[measured through OpenRouter](COACH-MODELS.md#grok-47-a-hosted-model), its first words came after a median of 13.5 s, and
-up to 39.3 s, which the 45 s cover. The rule holds for the whole mode, whatever the name of the model. Grok will be
-used for an after-ride debrief ([#219](https://github.com/Flavioce1/borduro/issues/219)).
+Grok is used outside a race only: for the [debrief](#debrief-after-the-ride) and by the test button. During a race nothing
+is sent to it, and the rider hears the computed answer at once, as without an AI, with no error. Grok 4.7 reasons before it
+answers: [measured through OpenRouter](COACH-MODELS.md#grok-47-a-hosted-model), its first words came after a median of
+13.5 s, and up to 39.3 s, which the 45 s cover. The rule holds for the whole mode, whatever the name of the model.
+
+The settings show a recommendation for each use, and the rider can still choose any model. During a race, GPT-6
+Luna, with about 80 % of good answers and none wrong for the script, then Gemini 3.5 Flash-Lite, with 82 % good and 6 %
+wrong, and without a model the computed answers. Both models gave all their first words within 6 s, but
+[nobody has read their answers](COACH-MODELS.md#six-other-fast-hosted-models-two-that-meet-the-rule). For the debrief,
+Grok 4.7, with 97 % of good answers from the script, measured on in-race questions and not on debriefs.
 
 Grok goes through the same `/chat/completions` client as the OpenAI-compatible APIs
 ([`app/main/directLlm.ts`](../app/main/directLlm.ts)), but its address is a constant, as for Claude: it cannot be
-edited, and a redirect is refused, so neither the key nor the facts go elsewhere. A question sends the key, the name of
-the model (`grok-4.7` by default), the system prompt and the validated facts, with the cleaned words of a free question.
-The test button also asks for the list of models, with the key alone.
+edited, and a redirect is refused, so neither the key nor the facts go elsewhere. A debrief sends the key, the name of
+the model (`grok-4.7` by default), the system prompt of the debrief and the facts of the summary. The test button sends a
+sample question with the system prompt of a race, and also asks for the list of models, with the key alone.
 
 This client was tried for real through OpenRouter, in the OpenAI-compatible mode: with Grok 4.7 it stopped at its limit of
 6 s for the first words, which is still the limit of that mode during a race. Measured by the script without that limit, with
@@ -451,6 +456,31 @@ an xAI key.
 
 The [Grok Build plugin](../plugins/grok/README.md) is separate: it computes figures from `.fit` files with the same
 engine, and has no part in the coach's answers.
+
+### Debrief after the ride
+
+After a real race or ride, the After screen shows **Coach debrief** when the rider chose a model of their own: Claude, Grok,
+an OpenAI-compatible API or a local model. Nothing is sent before the rider presses **Ask the coach for a debrief**. The
+request then goes through the IPC channel `coach:debrief`:
+
+1. **The renderer sends only a summary** ([`app/shared/debrief.ts`](../app/shared/debrief.ts)), built from the race journal:
+   race or ride, target distance, duration, average power, lowest reserve, time without a power signal, whether the app
+   closed before the end and whether the rider says they blew up; then the questions and the alerts, each with its time,
+   the decision, the rider's rating and what the rider did in the 2 minutes after it. No curve, date, route, file name or
+   note.
+2. **The main process validates it** ([`app/main/debrief.ts`](../app/main/debrief.ts)): it is rebuilt field by field from an
+   allow-list with numeric bounds, and a question must already be cleaned like a free question. An invalid summary is not
+   sent.
+3. **The rest comes from the saved settings**: `aiMode`, the language and the keys. The modes "none" (no model) and
+   "server" (which only knows its own prompt) are refused.
+4. **`phraseDebrief` asks the model** ([`app/main/directLlm.ts`](../app/main/directLlm.ts)) for 2 to 4 short sentences,
+   within the limits outside a race: 45 s for the first words, 60 s in all. After 6 s, the page says that the coach is
+   thinking.
+5. **The figures of the answer are checked** against the summary, more strictly than during a race: only a duration may be
+   rounded. An answer with a figure absent from the summary is not shown.
+
+Every failure message says what to do next. Only figures are checked: a wrong judgment without a figure would be shown. The
+quality of the debriefs was not measured.
 
 ### Written for the ear
 

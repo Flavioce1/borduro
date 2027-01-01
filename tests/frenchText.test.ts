@@ -19,9 +19,9 @@ describe("French text of the interface", () => {
 
   it("shows the texts about a slow model with their no-break spaces", () => {
     const shown = (text: string, seconds = 0) => visible(t(text, { seconds }, "fr"));
-    expect(shown("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")).toBe(
-      "Pour l’instant, Grok n’est utilisé nulle part dans l’app~: en course, tu entends les réponses calculées, car ses premiers mots arrivent souvent après plus de 10 secondes. Il servira plus tard au débrief après la sortie.",
-    );
+    expect(shown("During a race: GPT-6 Luna, about 80% correct answers and none wrong in our tests; Gemini 3.5 Flash-Lite, 82% but 6% wrong; without a model, the computed answers.")).toBe("En course~: GPT-6 Luna, environ 80_% de bonnes réponses et aucune fausse dans nos tests_; Gemini 3.5 Flash-Lite, 82_% mais 6_% de fausses_; sans modèle, les réponses calculées.");
+    expect(shown("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")).toBe("Après la sortie~: Grok 4.7, le plus juste dans nos tests (97_% de bonnes réponses).");
+    expect(shown("The coach is thinking… This can take up to {seconds} s.", 45)).toBe("Le coach réfléchit… Cela peut prendre jusqu’à 45~s.");
     expect(shown("The model is thinking… This can take up to {seconds} s.", 45)).toBe("Le modèle réfléchit… Cela peut prendre jusqu’à 45~s.");
     expect(shown("No answer after {seconds} s. Try again or choose another model.", 6)).toBe("Pas de réponse après 6~s. Réessaie ou choisis un autre modèle.");
   });

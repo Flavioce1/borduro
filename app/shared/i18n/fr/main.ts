@@ -74,7 +74,7 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The provider rejected the API key.": "Le fournisseur a refusé la clé API.",
   "Model or address not found. Check the model name and the API address.": "Modèle ou adresse introuvable. Vérifie le nom du modèle et l’adresse de l’API.",
   "The provider refused: rate limit or quota reached.": "Le fournisseur a refusé : limite de requêtes ou quota atteint.",
-  "The model took too long to answer.": "Le modèle a mis trop de temps à répondre.",
+  "The answer took too long. Try again or choose another model.": "La réponse a mis trop de temps. Réessaie ou choisis un autre modèle.",
   "No answer after {seconds} s. Try again or choose another model.": "Pas de réponse après {seconds} s. Réessaie ou choisis un autre modèle.",
   "No local model server answered. Is Ollama or LM Studio running?": "Aucun serveur de modèle local n’a répondu. Ollama ou LM Studio est-il lancé ?",
   "Could not reach the provider. Check the API address and your connection.": "Impossible de joindre le fournisseur. Vérifie l’adresse de l’API et ta connexion.",
@@ -85,6 +85,20 @@ export const FR_MAIN: Readonly<Record<string, string>> = {
   "The local model returned an error: {error}": "Le modèle local a renvoyé une erreur : {error}",
   "The provider returned an error: {error}": "Le fournisseur a renvoyé une erreur : {error}",
   "The model answered in {seconds} s: “{text}”": "Le modèle a répondu en {seconds} s : « {text} »",
+
+  // Comment on a finished race (app/main/debrief.ts)
+  "The debrief needs a model of your own. Choose one in Settings, then try again.":
+    "Le débrief a besoin d’un modèle à toi. Choisis-en un dans les réglages, puis réessaie.",
+  "The local model server refused the request. Check its address and its access settings, then try again.":
+    "Le serveur de modèle local a refusé la demande. Vérifie son adresse et ses réglages d’accès, puis réessaie.",
+  "Start it, then try again.": "Lance-le, puis réessaie.",
+  "The figures of this race could not be read, so nothing was sent. Try again with another race.":
+    "Les chiffres de cette course sont illisibles, donc rien n’a été envoyé. Réessaie avec une autre course.",
+  "The answer gave a figure that is not in your race, so it is not shown. Try again or choose another model.":
+    "La réponse donnait un chiffre absent de ta course, donc elle n’est pas affichée. Réessaie ou choisis un autre modèle.",
+  "Could not reach the provider. Check your connection, then try again.": "Impossible de joindre le fournisseur. Vérifie ta connexion, puis réessaie.",
+  "Check your key in Settings.": "Vérifie ta clé dans les réglages.",
+  "Try again later or choose another model.": "Réessaie plus tard ou choisis un autre modèle.",
 
   // Natural voice (app/main/neuralVoice.ts, app/main/voiceModel.ts)
   "Invalid request.": "Requête invalide.",

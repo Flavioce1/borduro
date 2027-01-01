@@ -21,6 +21,7 @@ import type { RoadModel } from "../../src/race/timeToFinish";
 import type { RivalsSnapshot } from "../../src/rivals/types";
 import type { SensorLogEvent } from "../../src/sensors/sensorLog";
 import type { AthleteProfile, Sample } from "../../src/types";
+import type { DebriefMessage, DebriefSummary } from "./debrief";
 import type { Language } from "./i18n";
 import type { NeuralSynthesisRequest, NeuralSynthesisResult, VoiceStatus } from "./neuralVoice";
 import type { Settings, ThemeMode } from "./settings";
@@ -485,6 +486,8 @@ export interface CoachApi {
   synthesizeNeural(request: NeuralSynthesisRequest, registerCancel?: (cancel: () => void) => void): Promise<NeuralSynthesisResult>;
   /** Has the facts phrased: by the Borduro server (which holds its model key) or by the rider's own model. */
   phrase(request: CoachRequest, requestId?: string): Promise<PhraseMessage>;
+  /** Has the rider's own model comment on a finished race, from its summary only (see app/shared/debrief.ts). */
+  debrief(summary: DebriefSummary): Promise<DebriefMessage>;
   platform: string;
   /** The language when the page opened: its first words come before the settings (they follow `getSettings` afterwards). */
   language: Language;

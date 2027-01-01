@@ -62,8 +62,13 @@ flowchart LR
 ```
 
 The model is your choice: one running on your computer (Ollama, LM Studio), Claude or an OpenAI-compatible API with
-your own key, or [your own server](docs/DEPLOYMENT.md). [Grok](#grok) can be chosen too, but for now only the test
-in the Settings uses it. The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
+your own key, or [your own server](docs/DEPLOYMENT.md). [Grok](#grok) can be chosen too: it comments on the race
+afterwards, and is not used during it. The full design is in [AI-DESIGN.md](docs/AI-DESIGN.md).
+
+After a race or a ride, a model of your own (Claude, Grok, an OpenAI-compatible API or a local model) can also comment on
+it: press **Ask the coach for a debrief** in the review. It receives a summary of computed facts, without curve, date,
+route or file name, and an answer with a figure absent from the race is not shown. The Borduro server does not offer it
+([how it works](docs/AI-DESIGN.md#debrief-after-the-ride)).
 
 ## How well does it work?
 
@@ -129,14 +134,15 @@ What each game gives, and how exact it is: [GAMES.md](docs/GAMES.md). What was t
 
 Borduro works with Grok in two separate ways. Neither is needed to use the app.
 
-**As the coach's model.** In **Settings → Coach AI**, choose **Grok, with your API key**. For now, Grok is not used
-anywhere in the app except the test question of the Settings, which waits up to 45 s for its first words. During a race
-you hear the answers the code computes: measured through OpenRouter, Grok 4.7 gave its first words after a median of
-13.5 s, and up to 39.3 s. It will be used for an after-ride debrief
-([#219](https://github.com/Flavioce1/borduro/issues/219)). The key is stored on your computer, encrypted, and only sent
+**As the coach's model.** In **Settings → Coach AI**, choose **Grok, with your API key**. After a race or a ride, press
+**Ask the coach for a debrief**: Grok comments on it from a summary of computed facts, and has up to 45 s for its first
+words. During a race Grok is not used, and you hear the answers the code computes: measured through OpenRouter, Grok 4.7
+gave its first words after a median of 13.5 s, and up to 39.3 s. The Settings recommend Grok 4.7 for the debrief, where
+that wait does not matter; you can still choose any model. The key is stored on your computer, encrypted, and only sent
 to xAI. The steps are in the [user guide](docs/USER-GUIDE.md#grok-with-your-api-key), the design in
 [AI-DESIGN.md](docs/AI-DESIGN.md#bring-your-own-model). Without a time limit, a script graded 97 % of the answers of Grok
-4.7 good, with the same protocol as the local models; the readers did not read them
+4.7 good, on in-race questions and with the same protocol as the local models; the readers did not read them, and no
+debrief was measured
 ([details](docs/COACH-MODELS.md#grok-47-a-hosted-model)). Grok 4.3 and Grok 4.20 are fast, with first words after 0.7 s and
 0.6 s (medians), but the script graded only 58 % and 50 % of their answers good, under the bar of 80 %
 ([details](docs/COACH-MODELS.md#grok-420-and-grok-43-hosted-models-fast-but-not-good-enough)). The direct xAI address,

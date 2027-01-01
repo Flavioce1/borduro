@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { t } from "../../../shared/i18n";
 import { sameOrigin } from "../../../shared/address";
-import { boundsFor, COACH_TIMEOUT_MS } from "../../../shared/coachBounds";
+import { boundsFor, THINKING_AFTER_MS } from "../../../shared/coachBounds";
 import { AI_MODES, SAVED_KEY_MASK, SECRET_ADDRESS, usedInRace, type AiMode, type SecretField, type Settings } from "../../../shared/settings";
 import { useMessage } from "../lib/message";
 import { playSfx } from "../sfx/sfx";
@@ -59,9 +59,6 @@ const modeHint = (mode: AiMode): string =>
     openai: t("For OpenAI, Mistral, Groq, OpenRouter or any API that speaks the OpenAI format. Your key stays on this computer, encrypted, and only goes to that address."),
     local: t("The model runs on this computer and nothing leaves it. Ollama listens on http://127.0.0.1:11434/v1, LM Studio on http://127.0.0.1:1234/v1. Pick a small model such as gemma4:e4b (6.6 GB) and test it: small models make more mistakes than the computed answers."),
   })[mode];
-
-/** Past the wait allowed during a race, the test says that the model is still at work, and how long that can take. */
-const THINKING_AFTER_MS = COACH_TIMEOUT_MS.live.cloud.firstText;
 
 /** How long the test waits for the first words of the chosen model (ms), as the main process does (see checkCoach). */
 function firstTextWait(ai: AiFields): number {
@@ -195,6 +192,10 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
           {AI_MODES.map((m) => <NativeSelectOption key={m} value={m}>{modeLabel(m)}</NativeSelectOption>)}
         </NativeSelect>
         <FieldDescription>{modeHint(mode)}</FieldDescription>
+        {/* The figures come from docs/COACH-MODELS.md. */}
+        <FieldDescription>{t("During a race: GPT-6 Luna, about 80% correct answers and none wrong in our tests; Gemini 3.5 Flash-Lite, 82% but 6% wrong; without a model, the computed answers.")}</FieldDescription>
+        <FieldDescription>{t("After the ride: Grok 4.7, the most accurate in our tests (97% correct answers).")}</FieldDescription>
+        <FieldDescription>{t("You can pick another model.")}</FieldDescription>
       </Field>
 
       {mode === "server" && (
@@ -215,7 +216,7 @@ export function CoachAiPanel({ idPrefix, value, saved, onChange, onTest }: {
       )}
       {mode === "grok" && (
         <>
-          <FieldDescription>{t("For now, Grok is not used anywhere in the app: during a race you hear the computed answers, because its first words often take more than 10 seconds. It will be used for an after-ride debrief later.")}</FieldDescription>
+          <FieldDescription>{t("Grok comments on your race after the ride.")}</FieldDescription>
           {keyField("grokKey")}
           {modelField("grokModel", "grok-4.7")}
         </>

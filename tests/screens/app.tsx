@@ -149,6 +149,7 @@ export function fakeDesktop(saved: Partial<Settings> = {}, answers: Partial<Coac
     streamNeural: () => nothing,
     synthesizeNeural: async () => ({ ok: false, error: "No voice in the tests" }),
     phrase: vi.fn(async () => ({ error: "No model in the tests", ms: 0 })),
+    debrief: vi.fn(async () => ({ ok: false as const, message: "No model in the tests" })),
     ...answers,
   };
   window.coach = coach;
